@@ -268,7 +268,7 @@ documents:
   - id: scenario
     path: docs/en/scenario/index.md
     title: Scenarios
-    version: 0.2.0
+    version: 0.3.0
     status: draft
     abstraction: protocol
     has_translation: docs/ru/scenario/index-RU.md
