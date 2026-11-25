@@ -1,6 +1,6 @@
 # Council Reference (Draft)
 id: project-reference
-Version: 0.3.4
+Version: 0.5.0-draft
 Status: draft
 Abstraction: reference
 has_translation: docs/ru/project-reference/index-RU.md
@@ -10,10 +10,9 @@ changelog-path: CHANGELOGS/project-reference.changes.md
 
 ## Technical Implementation
 
-**Principle:** whatever is not hard to implement in code is done in code; everything else is delegated to AI.
-Code provides protocol predictability; AI provides the content of decisions.
+**Principle:** whatever is not hard to implement in code is done in code; everything else is delegated to AI. Code provides protocol predictability; AI provides the content of decisions.
 
-**Stack:** Python + LangChain. LangChain provides abstractions over LLM calls, chains, agents, and memory — what is needed to orchestrate a multi-agent system.
+**Stack:** Python + LangChain. LangChain provides abstractions over LLM calls, chains, agents, and memory — what is needed to orchestrate a multi-agent system. The Moderator (deterministic consensus/validation) operates independently of LLM layers; agent orchestration uses LangGraph while the core protocol remains pure code. Under Principle 5 (Code over Instruction, project-concept), verified capabilities migrate from prompt-contracts to deterministic implementations.
 
 **Architectural decisions:**
 
@@ -27,19 +26,25 @@ Protocol phases → components: Moderator (the StateGraph orchestrator), Role Ag
 
 ---
 
+## Project Context
+
+The four roles — Architect, Reliability & Security Specialist, Human-Centric Designer, Operations Engineer — participate according to an activation tier model. Core tier (first three) is active by default; Extended adds additional roles when task scope justifies. Maximum five roles under the sequential protocol; beyond that, parallel review mode must be implemented first.
+
+Pre-Phase 0 — before Phase 1 — two service agents populate the Scenario artifact: CA-1 (Context Collector) gathers authoritative repository sources; CA-2 (Task Analyzer) selects and locks participant roles. A deterministic pre-check validates role composition against the locked-core invariant. Simple tasks (complexity all-green) skip both agents. See protocol-core (#service-agents).
+
+---
+
 ## Project Artifacts
 
 The protocol revolves around three artifacts. Each has a fixed set of elements, and all protocol transitions are computed from these elements in code; the exact serialization format (file layout, field naming, schema syntax) is an implementation concern and is not specified here.
 
-**Role review** — produced by each role in each round. Must contain: a one-sentence summary position; a list of findings, where every finding carries a severity (low / medium / high / critical), a reference to a subject from the task's subject list, an optional stance (support / oppose) when it addresses a proposed decision on that subject, and — for critical severity only — a justification naming a concrete failure mode or attack scenario; plus recommended actions, open questions, and the role's status from the fixed set (agree / concerns / blocked-in-scope / blocked-escalation), the latter paired with an escalation reason when applicable.
+**Role Review** — produced by each role in each round; contains summary position, severity-tagged findings, stance, justification (for critical), recommended actions, open questions, and role status. Schema defined in service-contract (#session-manifest).
 
-Three rules bind the review's elements together and are enforced mechanically: a blocking status requires at least one finding of medium severity or above; a blocked-escalation status requires a stated escalation reason; a critical finding without a format-valid justification is processed as high severity, with its original rating retained and reported to the operator.
+**Consensus Document** — primary output artifact produced when a task resolves; contains decision, rationale, subject outcomes, reservations, action items, escalation references, and transparency log of downgraded critical findings. Produced per protocol-core (#phase-5).
 
-**Consensus document** — the primary output, produced when a task resolves. Must contain: the decision taken and its rationale; the task's subjects with their outcome (agreed or conditionally agreed); the reservations of roles that raised concerns, each tied to a subject; open questions; action items raised during the discussion; references to any escalations that were resolved en route; and, for transparency, the list of critical assessments that were downgraded for lacking a valid justification, as raised by their original raters.
+**Escalation Record** — produced each time the system hands a problem to the operator; contains escalation type (information gap / irresolvable conflict / risk threshold breach / invalid scenario preview), raising role, severity, blocker description, conflicting positions (if applicable), operator request, fallback strategy with timeout, resolution outcome, and resumption phase.
 
-**Escalation record** — produced each time the system hands a problem to the operator. Must contain: the escalation type (information gap / irresolvable conflict / risk threshold breach), the raising role, severity, a description of the blocker, the conflicting parties' positions when the escalation is a conflict, the concrete request to the operator, an optional fallback strategy with its response timeout, the resolution outcome (operator decision / deferred fallback / partial continuation), and the phase from which work resumes once resolved.
-
-Every element listed above exists because a protocol rule reads it. An element no rule depends on does not belong in the artifact; a rule that cannot be expressed through the elements means the artifact definition is incomplete.
+Mechanical constraints bind review elements (blocking requires medium+ severity, blocked-escalation requires stated reason, critical-without-justification downgrades to high); see protocol-core (#interaction-protocol) for enforcement details.
 
 ---
 
@@ -47,12 +52,20 @@ Every element listed above exists because a protocol rule reads it. An element n
 
 Council starts minimal and evolves organically.
 
-Phase 1 — three initial roles, a sequential protocol, three escalation types.
+Phase 1 — four roles under tier-based activation (Core default, Extended when justified), a sequential protocol, four escalation types.
 
-Phase 2 — expanding the role set (for example, adding a domain expert), introducing a parallel task-review mode.
-
-Phase 3 — implementing a weighted-voting mechanism for resolving disagreements, developing an automated tool for composing recommendations from different roles.
+Phase 2 — expanding the role set via Extended-tier activation, introducing a parallel task-review mode.
 
 Phase N — full support for nested sessions, cross-session dependencies, and automated audit logs.
 
+Council evolves through staged capabilities. Current readiness status for each capability is tracked in protocol-core (#capability-lifecycle).
 
+---
+
+## Cross-References
+
+- Roles & tier activation → protocol-core (#role-activation-rules)
+- Artifact schemas → service-contract (#session-manifest)
+- Escalation reasons → protocol-core (#escalation-protocol)
+- Capability lifecycle → protocol-core (#capability-lifecycle)
+- Dynamic scenarios → project-concept (#core-principles) 6, protocol-core (#scenario-driven-assignment)
