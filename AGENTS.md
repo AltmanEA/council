@@ -1,5 +1,5 @@
 # Documentation Agent Instructions (AGENTS.md)
-Version: 3.3.0
+Version: 3.4.0
 Status: active
 changelog-path: CHANGELOGS/agents.changes.md
 
@@ -104,7 +104,7 @@ The current work state lives in `WIP.md` (repository root, implementation file, 
 - Plan item state is marked in place: `[ ]` pending, `[x]` done. Permitted content: task titles, `depends-on` lines, plan items, and `BLOCKER:` lines. A task with a `BLOCKER:` line is blocked: the reason is stated inline on the line and re-evaluated at the next session.
 - Scope: `WIP.md` records *operational* work state (what remains, what is done). It never restates requirements, designs, or specifications — those live in `docs/` (or `draft/` per §1.8). Plan items are tracking entries that reference paths, not directives.
 - After each Council session, the orchestrating agent updates `WIP.md` (mark completed items, add discovered ones) as part of the same atomic commit (§2) that records the session's changes; if the session produced no commit, the update stands alone. Subagents do not write to `WIP.md` directly.
-- Completed tasks move to a trailing `## Archived` section as one-line entries (`YYYY-MM-DD: <task title>`); the operator prunes periodically (target: quarterly or when the main body exceeds ~50 entries); agents never prune automatically.
+- Completed tasks move to a trailing `## Archived` section as one-line entries (`YYYY-MM-DD: <task title>`); the operator prunes periodically (target: quarterly or when the main body exceeds ~50 entries); agents never prune automatically. When `## Archived` grows beyond ~50 entries, the operator moves it to `WIP-ARCHIVE.md` (repository root, implementation file, same §2 exemption); until that threshold the archive remains a trailing section of `WIP.md` (operator decision 2026-11-25).
 - `WIP.md` is an implementation file: edited directly by the orchestrating agent, never routed through the Documentation Worker (§2 Write Rule exemption). Routine item updates need no approval; changes to the §1.9 rules themselves do (**Instant operator approval**).
 
 ---
