@@ -13,8 +13,8 @@ only — requirements and specifications live in `docs/`.
 6. [x] glossary: Service Agent, CA-1, CA-2, Scenario Preview, Locked-Core Invariant
 7. [x] RU mirrors of the above
 8. [x] glossary update (incl. Framework Principles name-only entries — sess-principle-identifiers merged with sess-glossary-update)
-9. [ ] planned architecture (planned-architecture)
-10. [ ] document state check and planning of further edits
+9. [x] planned architecture (planned-architecture) — sess-planned-architecture-alignment: ScenarioLoader CA-2 wording, Service Agents note, Capability Lifecycle/Code over instruction link, post-reconstruction Documenter/Operator Ingress corrections, ADR supersession note
+10. [ ] document state check and planning of further edits (incl. deferred: full reconciliation of `docs/en/operator-ingress/index.md` mixed live/dormant content — per sess-planned-architecture-alignment)
 
 ## Prose-contract: check_drift --validate-glossary flag missing
 

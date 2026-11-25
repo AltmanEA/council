@@ -173,7 +173,7 @@ documents:
   - id: operator-ingress
     path: docs/en/operator-ingress/index.md
     title: Operator Ingress & Escalation
-    version: 1.3.1
+    version: 1.3.2
     status: draft
     abstraction: protocol
     has_translation: docs/ru/operator-ingress/index-RU.md
@@ -185,7 +185,7 @@ documents:
   - id: planned-architecture
     path: docs/en/planned-architecture/index.md
     title: Planned Architecture
-    version: 0.6.0
+    version: 0.6.1
     status: draft
     abstraction: conceptual
     has_translation: docs/ru/planned-architecture/index-RU.md
@@ -201,7 +201,7 @@ documents:
   - id: planned-architecture-decisions
     path: docs/en/planned-architecture/decisions/index.md
     title: Decisions Index
-    version: 0.17.0
+    version: 0.17.1
     status: draft
     abstraction: reference
     changelog-path: CHANGELOGS/planned-architecture.changes.md
@@ -219,7 +219,7 @@ documents:
   - id: planned-architecture-layer-1
     path: docs/en/planned-architecture/layer-1.md
     title: Layer 1 — Execution Runtime
-    version: 0.2.4
+    version: 0.2.5
     status: draft
     abstraction: protocol
     has_translation: docs/ru/planned-architecture/layer-1-RU.md
@@ -229,7 +229,7 @@ documents:
   - id: planned-architecture-layer-2
     path: docs/en/planned-architecture/layer-2.md
     title: Layer 2 — External Interfaces / Adapters
-    version: 0.5.0
+    version: 0.5.1
     status: draft
     abstraction: protocol
     has_translation: docs/ru/planned-architecture/layer-2-RU.md

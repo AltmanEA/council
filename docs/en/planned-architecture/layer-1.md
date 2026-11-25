@@ -1,7 +1,7 @@
 # Layer 1 — Execution Runtime
 
 id: planned-architecture-layer-1
-Version: 0.2.4
+Version: 0.2.5
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/planned-architecture/layer-1-RU.md
@@ -20,7 +20,7 @@ Execute the Council protocol. Layer 1 combines a deterministic control plane (th
 |--------|----------------|------------|
 | `orchestrator/` | Phase state machine, Moderator, consensus and escalation routing | `agents/`, `scenario/`, `persistence/`, Layer 0 |
 | `agents/` | Role Agents, Auxiliary Agents, `RoleAgentFactory`, `get_model()` | `scenario/`, Layer 0 parser types |
-| `scenario/` | `ScenarioLoader`, scenario validation | Layer 0 catalog types |
+| `scenario/` | `ScenarioLoader`, scenario validation | Layer 0 validation types |
 | `persistence/` | Session manifest, phase files, atomic writes | — |
 
 Import rules:
@@ -67,11 +67,13 @@ Factory injects scenario-specific context (task scope, scenario name, pre-phase 
 
 ## Auxiliary Agents
 
-Auxiliary Agents are non-role LLM workers invoked by the runtime for supporting tasks. The Documentation Worker used by Documenter is the first instance: Documenter calls a Layer 1 execution port, which instantiates the worker through `agents/`. Auxiliary Agents never participate in consensus, never vote, and never advance a phase.
+Auxiliary Agents are non-role LLM workers invoked by the runtime for supporting tasks. The Documentation Worker is the first such instance: it is a reusable harness skill, not an instantiated Layer 1 worker, and Documenter's audit engine runs deterministically under `tools/`. Auxiliary Agents never participate in consensus, never vote, and never advance a phase.
+
+Note: Service Agents (CA-1, CA-2) operate at Pre-Phase 0, outside the Layer 1 phase execution pipeline. They produce the **Scenario Preview** artifact that Layer 1 receives as validated input; they are distinct from Auxiliary Agents. See `protocol-core` §Service Agents.
 
 ## ScenarioLoader
 
-Loads and validates scenario configuration files. Maps problem_type declarations to default role sets. Pre-validates that activated roles exist in the catalog before passing to RoleAgentFactory. Scenario matching is a Layer 1 concern; Layer 2 only passes the task and scenario identifier.
+Loads and validates the scenario configuration produced by Pre-Phase 0 service agents (CA-2). Validates that activated roles exist in the `protocol-core` registry before passing to RoleAgentFactory. Falls back to tier-based defaults (Core set) when no CA-2 output is available. Scenario matching is a Layer 1 concern; Layer 2 only passes the task and scenario identifier.
 
 ## Model Abstraction
 

@@ -1,7 +1,7 @@
 # Operator Ingress & Escalation
 
 id: operator-ingress
-Version: 1.3.1
+Version: 1.3.2
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/operator-ingress/index-RU.md
@@ -213,7 +213,7 @@ Deferred items (A10, p2 roadmap; source: p3 impl-plan out-of-scope list): crash-
 
 - `service-contract/index.md` — artifact, event, and error schemas
 - `execution-runtime/index.md` — phase machine, persistence, escalation routing
-- `documenter-service/index.md` — Documenter interfaces and trust tiers
+- `documenter-service/index.md` — Documenter operating model (post-2026-11-19 thin approval loop)
 - `archive/documenter-service/approval-surface.md` — operator-side Tier 2+ approval and override workflow (SUPERSEDED, archived)
 - `archive/documenter-service/mvp-contract.md` §4 — canonical Tier 2+ approval contract and `documenter.*` event schemas (SUPERSEDED, archived)
 - `planned-architecture/layer-2.md` — adapter responsibilities

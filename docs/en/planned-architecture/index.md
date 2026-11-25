@@ -1,7 +1,7 @@
 # Planned Architecture
 
 id: planned-architecture
-Version: 0.6.0
+Version: 0.6.1
 Status: draft
 Abstraction: conceptual
 has_translation: docs/ru/planned-architecture/index-RU.md
@@ -21,7 +21,7 @@ Layer 2 ─ External Interfaces / Adapters
               │ invoke
               ▼
 Layer 1 ─ Execution Runtime
-          deterministic Moderator · Role Agents · Auxiliary Agents · ScenarioLoader · persistence
+          deterministic Moderator · Role Agents · Auxiliary Agents · ScenarioLoader (CA-2 input) · persistence
               │
               ▼
 Layer 0 ─ Protocol Enforcement
@@ -32,6 +32,8 @@ Supporting services (outside the layer chain)
 
 FALLBACK NOTICE — see §Operational Modes
 ```
+
+Every architectural element carries a maturity marker (`[draft]` / `[tried]` / `[code]`) per `protocol-core` §Capability Lifecycle; the **Code over instruction** principle governs conversion from prompt-contract to deterministic code.
 
 ## Layer Summary
 
@@ -55,7 +57,7 @@ Supporting services sit outside the layer chain. They may call Layer 1 and MUST 
 
 | Service | Role | Call surface |
 |---------|------|--------------|
-| Documenter | Documentation audit and delegated writes | Invoked by the Layer 2 Operator Ingress; LLM-backed writes use a Layer 1 execution port |
+| Documenter | Documentation audit and delegated writes via the Documentation Worker skill | Invoked by the primary agent through the skill; audit engine `tools/check_all.py` is read-only and advisory; no MCP interface |
 | JSON persistence | Session state store (`sessions/<id>/`) | Used by Layer 1 `persistence/`; local-only, not committed |
 
 ## Distribution
@@ -67,7 +69,7 @@ installer/updater pair described in `council-distribution.md`. See
 
 ## Operational Modes
 
-**Fallback mode** is an operational mode that replaces the code-based Moderator before implementation (see `fallback/index.md`). It operates via named subagents launched through this agent harness. Fallback sessions are excluded from `SessionManifest` requirements (see `execution-runtime/index.md` §Namespace Rule) and share only the artifact format with the canonical specification. The code-based Moderator, once implemented, will replace fallback as the default mode for development.
+**Fallback mode** is an operational mode that replaces the code-based Moderator before implementation (see `fallback/index.md`). It operates via named subagents launched through this agent harness. Fallback sessions are excluded from `SessionManifest` requirements (see `execution-runtime/index.md` §Namespace Rule) and share only the artifact format with the canonical specification. The code-based Moderator, once implemented through the seven-step switch-over procedure (AGENTS.md §1.8), will replace fallback as the default mode. Fallback is frozen and remains the working mode for development until then.
 
 ## Migration Path
 

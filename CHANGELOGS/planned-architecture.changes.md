@@ -1,3 +1,7 @@
+<!-- CHANGES v0.17.1: add supersession note for ADR-011..020 Documenter machinery rows (consensus sess-planned-architecture-alignment) -->
+<!-- CHANGES v0.5.1: align with post-2026-11-19 reconstruction: remove deleted Operator Ingress Documenter tools and Layer 1 execution port claims (consensus sess-planned-architecture-alignment) -->
+<!-- CHANGES v0.2.5: align with project-concept v0.4.0: ScenarioLoader CA-2 wording, Auxiliary Agents note distinguishing Service Agents (consensus sess-planned-architecture-alignment) -->
+<!-- CHANGES v0.6.1: align with project-concept v0.4.0: Capability Lifecycle/Code over instruction link, CA-2 input in diagram, Documenter row and Operational Modes corrections (consensus sess-planned-architecture-alignment) -->
 <!-- CHANGES v0.2.6: Consistency remediation per sess-doc-consistency-review: excluded_core_roles rename completion -->
 <!-- CHANGES v0.17.0: retarget ADR-019/020 references to archive/documenter-service and resolve numeric §3/§4 (low audit cleanup) -->
 <!-- CHANGES v0.16.0: Registered ADR-020 runtime activation overlay (external YAML, read-time merge, 4 scope presets, --verify-activation CLI, fail-closed). RU mirror synchronized in same changeset. -->

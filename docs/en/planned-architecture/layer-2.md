@@ -1,7 +1,7 @@
 # Layer 2 — External Interfaces / Adapters
 
 id: planned-architecture-layer-2
-Version: 0.5.0
+Version: 0.5.1
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/planned-architecture/layer-2-RU.md
@@ -17,7 +17,7 @@ All external-facing interfaces between human operators and the internal layers. 
 
 ## Transport (MVP: MCP stdio)
 
-The Operator Ingress (formerly Operator Surface) exposes a small set of MCP tools: submit a task, inspect session status, resolve an escalation, retrieve artifacts, and invoke Documenter (`audit`, `delegate`). Each tool validates its input, authenticates the caller, and calls Layer 1. No tool calls Layer 0 directly.
+The Operator Ingress exposes MCP tools through which the operator interacts with the Council runtime. Each tool validates its input, authenticates the caller, and calls Layer 1. No tool calls Layer 0 directly. Tool names and capabilities reflect current MCP registrations; see workspace configuration.
 
 ## Structured Input Validation
 
@@ -76,7 +76,7 @@ The following are control-plane concerns and belong to Layer 1, not Layer 2:
 
 ## Supporting Services
 
-Documenter is not a Layer 2 component. It is a Supporting service invoked through this layer's Operator Ingress; LLM-backed writes use a Layer 1 execution port. Layer 2 never invokes an LLM on Documenter's behalf. Full specification: `../documenter-service/index.md`; placement: `../index.md`. See: `operator-ingress/index.md`.
+Documenter is not a Layer 2 component. It is a Supporting service: the Documentation Worker skill plus deterministic tools under `tools/`. It is invoked by the primary agent through the skill; there is no MCP interface and no Layer 1 execution port. Full specification: `../documenter-service/index.md`; placement: `../index.md`. See: `operator-ingress/index.md`.
 
 ## Cross-References
 
