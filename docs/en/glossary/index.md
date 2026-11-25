@@ -1,6 +1,6 @@
 # Glossary
 id: glossary
-Version: 0.22.0
+Version: 0.23.0
 Status: active
 Abstraction: reference
 has_translation: docs/ru/glossary/index-RU.md
@@ -129,6 +129,10 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 ## Resolution
 
 **Resolution** (Резолюция) The final decision or outcome of a task processing cycle — either a fully resolved Consensus Document, a conditionally resolved document with reservations, or an escalated item forwarded to the human operator for a binding decision.
+
+**Value** (Значение) A specific assigned content of a field or parameter. Distinct from *Concerns*: «value» is never rendered «замечание».
+
+**Default** (Значение по умолчанию) A fallback value applied when no explicit value is provided. Rendered «значение по умолчанию», never «замечание».
 
 ---
 
