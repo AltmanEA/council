@@ -15,7 +15,10 @@ ONLY the deterministic side:
   rule-2  changelog-existence  delegated to docmeta.validate
                                           (changelog-path-missing / changelog-path-location)
   rule-4  cross-ref-anchors    file references: high when a referenced
-                                          docs/en file is missing
+                                          docs/en file is missing; LOW
+                                          `exempt-reference` when the token sits
+                                          in implementation territory (AGENTS.md
+                                          §1.6: root *.md, fallback/, .agents/)
                                           anchors (#fragment): medium
                                           §Name refs: see resolver posture
                                           (high / medium / low by context)
@@ -138,7 +141,7 @@ RULE_GROUPS = {
     "line-count": {"line-count"},
     "changelog": {"changelog-path-missing", "changelog-path-location"},
     "cross-ref": {"missing-reference", "broken-anchor", "unresolved-reference",
-                  "ambiguous-section-reference"},
+                  "ambiguous-section-reference", "exempt-reference"},
     "manifest-parity": {"manifest-drift", "orphan", "parity-skipped"},
     "naming": {"naming"},
     "link-integrity": {"docs-manifest-link", "code-docs-link"},
@@ -662,6 +665,19 @@ class _Corpus:
                 cands.append(cand)
         return cands
 
+    def in_impl_territory(self, token: str) -> bool:
+        """True when token SITS in implementation-file territory (AGENTS.md
+        §1.6: root-level *.md, fallback/, .agents/) — regardless of whether
+        the file currently exists. Used to cap broken-reference findings to
+        LOW `exempt-reference`: implementation files are deliberately outside
+        docs/ (frozen or workspace-local, e.g. `fallback/index.md` absent in
+        the dev workspace per AGENTS.md §1.8), so their unresolvability is
+        permanent noise, not a live broken link. Accepted trade-off: a typo
+        in a root-level *.md name yields LOW instead of HIGH."""
+        token = token.strip().strip("/").removeprefix("./")
+        return (token.startswith("fallback/") or token.startswith(".agents/")
+                or ("/" not in token and token.endswith(".md")))
+
     def resolve_file(self, token: str, source_rel: str):
         """Resolve a file-reference token to a corpus-relative docs/en path.
 
@@ -1086,7 +1102,12 @@ def _refs_from_line(corpus: _Corpus, rel: str, idx: int, line: str) -> list:
     # (c) Cross-References sections: canonical identifiers `dir/file.md` or
     #     bare kebab ids that are not paths. References to existing
     #     implementation files (AGENTS.md §1.6: fallback/, .agents/, tools/)
-    #     are legal and not flagged.
+    #     are legal and not flagged. References SITTING in implementation
+    #     territory that do not resolve are capped to LOW `exempt-reference`
+    #     (WIP Batch 2, consensus sess-document-state-check): the target is
+    #     deliberately outside docs/ (frozen or workspace-local), so its
+    #     unresolvability is permanent noise; real broken doc→doc links
+    #     remain high.
     if _in_cross_references_section(corpus, rel, idx):
         for m in _BACKTICK_REF_RE.finditer(line):
             token = m.group(1)
@@ -1095,10 +1116,19 @@ def _refs_from_line(corpus: _Corpus, rel: str, idx: int, line: str) -> list:
             if not token.startswith(("docs/", "CHANGELOGS/", "tools/", "tests/")):
                 if (corpus.resolve_file(token, rel) is None
                         and not corpus.exists_anywhere(token, rel)):
-                    out.append(_finding(
-                        "missing-reference", "high", rel,
-                        f"rule-4 cross-ref-anchors: canonical identifier {token!r} "
-                        f"on line {idx + 1} does not resolve to a file under docs/en"))
+                    if corpus.in_impl_territory(token):
+                        out.append(_finding(
+                            "exempt-reference", "low", rel,
+                            f"rule-4 cross-ref-anchors: canonical identifier "
+                            f"{token!r} on line {idx + 1} sits in implementation "
+                            f"territory (AGENTS.md §1.6) and is exempt from "
+                            f"docs/ resolution"))
+                    else:
+                        out.append(_finding(
+                            "missing-reference", "high", rel,
+                            f"rule-4 cross-ref-anchors: canonical identifier "
+                            f"{token!r} on line {idx + 1} does not resolve to a "
+                            f"file under docs/en"))
         # Bullet-list cross-reference identifier check (restored per audit contract):
         # bare kebab-id like `- \`foo\`` must be a known doc id — host manifest
         # first; when --core-root is set, core frontmatter ids are accepted too.

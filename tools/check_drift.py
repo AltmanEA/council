@@ -10,7 +10,8 @@ Usage:
 Exit codes (per check_all contract):
     0  no findings (or vacuous gate)
     1  findings present
-    2  internal error (fail loud)
+    2  usage error (stderr line prefixed `ERROR:`, check_all.py convention)
+       or internal error (fail loud)
 """
 from __future__ import annotations
 
@@ -775,7 +776,7 @@ def main():
         if vg_json:
             args.remove("--json")
         if len(args) != 1:
-            print("Usage: check_drift.py --validate-glossary <glossary.md> "
+            print("ERROR: Usage: check_drift.py --validate-glossary <glossary.md> "
                   "[--json]", file=sys.stderr)
             sys.exit(2)
         path = args[0]
@@ -822,7 +823,7 @@ def main():
                 i += 1
 
         if len(args) != 2:
-            print("Usage: check_drift.py --phase4 <en_path> <ru_path> "
+            print("ERROR: Usage: check_drift.py --phase4 <en_path> <ru_path> "
                   "--report <report.json> --glossary <glossary.md|none> [--json]",
                   file=sys.stderr)
             sys.exit(2)
@@ -891,7 +892,8 @@ def main():
         args = args[1:]
 
     if len(args) != 2:
-        print(f"Usage: {sys.argv[0]} <en_path> <ru_path> [--json]", file=sys.stderr)
+        print(f"ERROR: Usage: {sys.argv[0]} <en_path> <ru_path> [--json]",
+              file=sys.stderr)
         sys.exit(2)
 
     en_path, ru_path = args

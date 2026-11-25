@@ -9,7 +9,11 @@ Batches per consensus (doc-group = one operator approval; sub-items pluggable pe
 
 1. [x] Batch: operator-ingress reconciliation — extract dormant ADR-013 Tier 2+ content to `archive/documenter-service/tier2-workflow.md` (id decision at execution); condense live doc ≤200 content lines (§7.3); consolidate duplicated verb tables into one source of truth (Verb | Caller Scope | Owner | Status); machine-readable dormancy via `<!-- DORMANT: rationale -->` comment directives (no frontmatter schema change)
    1. [x] EN reconciliation landed (sess-operator-ingress-reconciliation, EN 1.4.0, archive file + verb-table consolidation + banner dedup + RU staleness note)
-2. [ ] Batch: cross-ref and audit hygiene — manifest `execution-runtime` references `operator-surface` → `operator-ingress`; `check_all.py` rule-4: `_impl_files()`-resolved refs capped LOW `exempt-reference` + manifest-id resolution for doc→doc links; `check_drift.py` usage line `ERROR:` prefix
+2. [x] Batch: cross-ref and audit hygiene — manifest `execution-runtime` references `operator-surface` → `operator-ingress`; `check_all.py` rule-4: `_impl_files()`-resolved refs capped LOW `exempt-reference` + manifest-id resolution for doc→doc links; `check_drift.py` usage line `ERROR:` prefix
+   1. [x] manifest `operator-surface` → `operator-ingress` (EN 0.5.0 → 0.5.1, RU mirror synced, manifest regenerated)
+   2. [x] rule-4 impl-territory cap LOW `exempt-reference` (territory-based per AGENTS.md §1.6/§1.8 — `fallback/` absent in dev workspace; tests + README prose contract synced)
+   3. [x] manifest-id resolution for doc→doc links — closed as obsolete: bare kebab-id cross-refs already resolve against `manifest_ids() | core_doc_ids()` (check_all.py rule-4 (c)); `operator-surface`-class doc→doc id drift covered by sub-item 1 + gen_manifest parity
+   4. [x] `check_drift.py` usage line `ERROR:` prefix (all three usage-error paths; docstring + README contracts synced)
 3. [ ] Batch: metadata normalization — `project-reference` `Version: 0.5.1-draft` → `0.5.1`; `id:` frontmatter field policy (operator decision pending); normalize offenders after decision
 4. [ ] Vendor patch provenance — `python3 tools/record_vendor_patch.py translate-sh-deviation`, update lock file annotation (tooling, no doc approval)
 5. [ ] AGENTS.md §1.7 vs `check_parity.py` absence — root-cause via git history; remove listing or schedule tool

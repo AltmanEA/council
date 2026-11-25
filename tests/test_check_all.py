@@ -593,6 +593,82 @@ class TestRule4CrossRefs(unittest.TestCase):
 
 
 
+class TestImplementationTerritoryExemption(unittest.TestCase):
+    """rule-4 (c): canonical identifiers SITTING in implementation territory
+    (AGENTS.md §1.6 roots: fallback/, .agents/, root *.md) cap to LOW
+    `exempt-reference` when they do not resolve (WIP Batch 2, consensus
+    sess-document-state-check). The cap is territory-based, not existence-
+    based: in the dev workspace fallback/ is absent by design (AGENTS.md
+    §1.8), and the 4 HIGH findings it produced were permanent noise.
+    Real broken doc→doc links stay high."""
+
+    def test_fallback_ref_missing_caps_low_exempt(self):
+        root = _clean_root()  # fixture corpus has NO fallback/ directory
+        text = _read_doc(root, "docs/en/beta/index.md")
+        _write_doc(root, "docs/en/beta/index.md",
+                   text + "\n## Cross-References\n\n"
+                   "- `fallback/index.md` — fallback-mode procedure\n")
+        _touch_manifest(root)
+        rc, records = _jsonl(root)
+        self.assertEqual(_find(records, rule="missing-reference"), [])
+        hits = _find(records, rule="exempt-reference")
+        self.assertTrue(any("fallback/index.md" in h["description"]
+                            for h in hits))
+        self.assertTrue(all(h["severity"] == "low" for h in hits))
+        self.assertEqual(rc, 1)  # low reported, nothing high
+
+    def test_agents_dir_ref_missing_caps_low_exempt(self):
+        root = _clean_root()
+        text = _read_doc(root, "docs/en/beta/index.md")
+        _write_doc(root, "docs/en/beta/index.md",
+                   text + "\n## Cross-References\n\n"
+                   "- `.agents/skills/documentation/SKILL.md` — worker skill\n")
+        _touch_manifest(root)
+        rc, records = _jsonl(root)
+        self.assertEqual(_find(records, rule="missing-reference"), [])
+        self.assertTrue(_find(records, rule="exempt-reference", severity="low"))
+        self.assertEqual(rc, 1)
+
+    def test_existing_fallback_ref_not_flagged(self):
+        root = _clean_root()
+        _write_doc(root, "fallback/index.md",
+                   "# Subagent Fallback Mode\n\n## Overview\n\nFlow.\n")
+        text = _read_doc(root, "docs/en/beta/index.md")
+        _write_doc(root, "docs/en/beta/index.md",
+                   text + "\n## Cross-References\n\n"
+                   "- `fallback/index.md` — fallback-mode procedure\n")
+        _touch_manifest(root)
+        rc, records = _jsonl(root)
+        self.assertEqual(_find(records, rule="missing-reference"), [])
+        self.assertEqual(_find(records, rule="exempt-reference"), [])
+        self.assertEqual(rc, 0)
+
+    def test_non_impl_broken_canonical_id_stays_high(self):
+        root = _clean_root()
+        text = _read_doc(root, "docs/en/beta/index.md")
+        _write_doc(root, "docs/en/beta/index.md",
+                   text + "\n## Cross-References\n\n"
+                   "- `archive/documenter-service/ghost.md` — broken doc link\n")
+        _touch_manifest(root)
+        rc, records = _jsonl(root)
+        hits = _find(records, rule="missing-reference", severity="high")
+        self.assertTrue(any("archive/documenter-service/ghost.md"
+                            in h["description"] for h in hits))
+        self.assertEqual(_find(records, rule="exempt-reference"), [])
+        self.assertEqual(rc, 2)
+
+    def test_exempt_reference_enabled_under_cross_ref_group(self):
+        """The new finding rule must belong to the --rule cross-ref group."""
+        root = _clean_root()
+        text = _read_doc(root, "docs/en/beta/index.md")
+        _write_doc(root, "docs/en/beta/index.md",
+                   text + "\n## Cross-References\n\n"
+                   "- `fallback/index.md` — fallback-mode procedure\n")
+        _touch_manifest(root)
+        rc, records = _jsonl(root, "--rule", "cross-ref")
+        self.assertTrue(_find(records, rule="exempt-reference"))
+
+
 class TestHumanReadableTokenFormat(unittest.TestCase):
     def test_finding_lines_carry_tokens_and_parse(self):
         root = _clean_root()

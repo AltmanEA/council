@@ -510,9 +510,11 @@ class TestDriftRegression(unittest.TestCase):
         self.assertEqual(rc, 1)
 
     def test_drift_bad_usage_exits_2(self):
-        """Wrong number of args → exit 2."""
+        """Wrong number of args → exit 2 with `ERROR:`-prefixed usage line
+        (check_all.py convention, consensus sess-document-state-check)."""
         rc, _, err = _run_cli()
         self.assertEqual(rc, 2)
+        self.assertIn("ERROR: Usage:", err)
 
 
 class TestCheckParityDeleted(unittest.TestCase):

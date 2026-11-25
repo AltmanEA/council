@@ -163,14 +163,14 @@ documents:
   - id: execution-runtime
     path: docs/en/execution-runtime/index.md
     title: Execution Runtime & Session Lifecycle
-    version: 0.5.0
+    version: 0.5.1
     status: draft
     abstraction: protocol
     has_translation: docs/ru/execution-runtime/index-RU.md
     changelog-path: CHANGELOGS/execution-runtime.changes.md
     references:
       - service-contract
-      - operator-surface
+      - operator-ingress
 
   - id: glossary
     path: docs/en/glossary/index.md

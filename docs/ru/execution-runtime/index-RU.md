@@ -1,11 +1,11 @@
 # Среда исполнения и жизненный цикл сессии
 
 id: execution-runtime
-Version: 0.5.0
+Version: 0.5.1
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/execution-runtime/index-RU.md
-references: [service-contract, operator-surface]
+references: [service-contract, operator-ingress]
 changelog-path: CHANGELOGS/execution-runtime.changes.md
 
 ---
