@@ -1,3 +1,4 @@
+<!-- CHANGES v1.4.0: извлечение спящего Tier 2+ контента из operator-ingress в архив с консолидацией таблицы глаголов (consensus sess-operator-ingress-reconciliation) -->
 <!-- CHANGES v1.3.2: fix stale trust-tiers cross-reference to post-reconstruction documenter-service spec (consensus sess-planned-architecture-alignment) -->
 <!-- CHANGES v1.3.1: Citations rewritten to canonical bold name form (consensus sess-principle-identifiers 2026-11-25) -->
 <!-- CHANGES v1.3.0: Consistency remediation per sess-doc-consistency-review: pre_check gate rewritten to two-check model, notice vestiges purged, verdict logic aligned to CA-2 invariant -->

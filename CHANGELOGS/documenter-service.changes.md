@@ -1,3 +1,4 @@
+<!-- CHANGES v0.1.0 (tier2-workflow.md): Initial creation — Tier 2+ approval workflow (verb registry, Documenter Integration, sentinel/overlay mechanics, corpus-audit event path, Deferred gating assertions) extracted from operator-ingress v1.3.2 as SUPERSEDED tombstone (consensus sess-operator-ingress-reconciliation 2026-11-25). -->
 <!-- CHANGES v1.6.0: De-acronymization: operator principles cited by canonical bold name form; historical nomenclature note added (consensus sess-principle-identifiers 2026-11-25) -->
 <!-- CHANGES v1.5.0: Clarify single-commit ownership: skill assembles the bundle, primary agent executes the one git commit -->
 <!-- CHANGES v1.4.0: Remove the OP-2 hard ceiling: no fixed numeric ceiling, operator judges complexity at approval; displacement becomes a recommendation (operator-approved) -->

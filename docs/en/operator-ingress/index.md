@@ -1,7 +1,7 @@
 # Operator Ingress & Escalation
 
 id: operator-ingress
-Version: 1.3.2
+Version: 1.4.0
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/operator-ingress/index-RU.md
@@ -18,7 +18,7 @@ Defines the single MVP transport, caller identity, operator verbs, the `pre_chec
 
 ## Transport and Entry Point
 
-<!-- STATUS: stdio transport implemented (p3 MVP); MCP registration is an operator act (AGENTS.md §1.7); Tier 2+ dormant (ADR-013). -->
+<!-- STATUS: stdio transport implemented (p3 MVP); MCP registration is an operator act (AGENTS.md §1.7). -->
 
 <span style="color:red;font-weight:bold">⚠ MCP UNREGISTERED — stdio ONLY</span> This section describes the transport contract; the MCP server is not registered in the workspace configuration (operator decision). Sessions run in fallback mode per `AGENTS.md` §1.7 until a Moderator adapter is available.
 
@@ -31,7 +31,7 @@ Three caller classes: `operator`, `agent`, `service`.
 - AuthN: local stdio process plus `COUNCIL_OPERATOR_ID` and `COUNCIL_OPERATOR_TOKEN` from the environment. The surface verifies the token and never forwards it to Layer 1.
 - AuthZ is deny-by-default. Auth failures (unknown caller, missing/invalid/revoked credential, expired token) are rejected per the AUTH.* error codes in `operator-ingress/index.md` §Caller Identity and Authorization; structural schema violations remain `VAL.001`.
 - `operator_id` is a human principal. Agent principals MUST NOT approve Documenter writes or resolve escalations at MVP.
-- Operator identity is defined **exclusively** in this section. The `operator_id` that resolves escalations (§Resolution Binding and Resume) and approves Documenter writes (`documenter.approve`, `archive/documenter-service/approval-surface.md`) is the same human principal, valid cross-document. No other document may define or extend who counts as an operator.
+- Operator identity is defined **exclusively** in this section. The `operator_id` that resolves escalations (§Resolution Binding and Resume) and approved Documenter writes (the `documenter.approve` verb of the service deleted on 2026-11-19) is the same human principal, valid cross-document. No other document may define or extend who counts as an operator.
 
 #### Authentication (MVP)
 
@@ -51,53 +51,31 @@ Error codes for auth failures:
 - `AUTH.003` — Unrecognized caller class. Verify MCP tool permissions or integration config.
 - `AUTH.004` — Revoked credential (e.g., operator logout revokes all agent tokens from the session).
 
-| Verb | Operator | Agent | Service | Owner |
-|------|----------|-------|---------|-------|
-| `council.submit_task` | allow | deny | deny | `operator-surface` |
-| `council.status` | allow | allow (read-only) | allow (read-only) | `operator-surface` |
-| `council.list_sessions` | allow | allow (read-only) | allow (read-only) | `operator-surface` |
-| `council.get_artifacts` | deferred (roadmap KD-1; CONFIG.001 envelope to every caller class) | deferred | deferred | `operator-surface` |
-| `council.resolve_escalation` | allow | deny | deny | `operator-surface` |
-| `council.override_precheck` | allow + reason | deny | deny | `operator-surface` |
-| `documenter.audit` | allow | allow (read-only) | allow (read-only) | `archive/documenter-service/mvp-contract.md` §4 — DORMANT (ADR-013) |
-| `documenter.delegate` | allow (Tier 0–1 preview) | deny | deny | `archive/documenter-service/mvp-contract.md` §4 — DORMANT (ADR-013) |
-| `documenter.approve` | allow (Tier 2+, implemented; policy-gated) | deny | deny | `archive/documenter-service/mvp-contract.md` §4 — DORMANT (ADR-013) |
-| `documenter.override_gate` | allow + reason | deny | deny | `archive/documenter-service/mvp-contract.md` §4 — DORMANT (ADR-013) |
+<!-- STATUS: stdio Tier 0-1 MVP implemented (p3 Steps 0-9); MCP unregistered — see §Transport; get_artifacts deferred (KD-1). See AGENTS.md §1.7 -->
 
-This table is the single transport-level permission registry owned by this document. Contract semantics of `documenter.*` verbs are defined by their owner (`archive/documenter-service/mvp-contract.md` §4), not here.
+| Verb | Caller Scope | Owner | Status |
+|------|--------------|-------|--------|
+| `council.submit_task` | operator only | `operator-surface` | active — creates a session from a task brief and scenario; returns `session_id` and initial status |
+| `council.status` | operator; agent and service read-only | `operator-surface` | active — returns the operator status projection: where am I, what needs me, what changed |
+| `council.list_sessions` | operator; agent and service read-only | `operator-surface` | active — lists sessions filtered by `phase_state` or `mode` |
+| `council.get_artifacts` | deferred (CONFIG.001 envelope to every caller class) | `operator-surface` | deferred (roadmap KD-1) — retrieves phase files, consensus document, or escalation record |
+| `council.resolve_escalation` | operator only | `operator-surface` | active — binds an authenticated decision to an `escalation_id` |
+| `council.override_precheck` | operator only, reason required | `operator-surface` | active — records an authenticated `pre_check` override with a reason |
+
+This table is the single transport-level permission and verb registry owned by this document. Legacy `documenter.*` verbs (`audit`, `delegate`, `approve`, `override_gate`) were served by the Documenter service deleted on 2026-11-19; they are archived in `archive/documenter-service/tier2-workflow.md` (SUPERSEDED) and carry no live transport behavior.
+
+**Stub-swap record (historical).** Of the six deferred-tool envelopes drafted at implementation Step 2, five were superseded by real authenticated handlers in the MVP transport: `council.resolve_escalation` and `council.override_precheck` among them, together with the then-live `documenter.*` handlers. Their drafted CONFIG.001 texts remain the localization source for the withdrawn drafts. `council.get_artifacts` continues to serve its drafted deferred envelope.
 
 ## Security and Threat Model (MVP)
 
 <!-- STATUS: Describes the implemented MVP (p3 Steps 0-9, sess-operator-surface-split). -->
 
 - **Ingress.** The only entry point is the local stdio JSON-RPC server. Authentication is enforced before any verb route; unauthenticated requests receive AUTH.* envelopes and no verb executes. Only the `operator` caller class may exercise governance verbs; `agent` and `service` are denied by default per the permission table above. The HMAC secret comes from `COUNCIL_OPERATOR_SECRET` (fail-closed: missing or empty aborts startup).
-- **No write path.** The Tier 2+ write branch is unreachable from the surface (ADR-013 dual interlock). `documenter.delegate` is preview-only; `documenter.override_gate` records the override event without invoking the Documenter port.
-- **Sentinel is not activation.** `documenter/.operator_ingress_ready` is a code consequence of a successful READY handshake; activation remains exclusively a policy-file state act (ADR-016). Sentinel presence grants nothing. With the overlay mechanism, policy readiness is determined by the overlay file's content (scope, `active_tier`, `briefing_ref`) merged into the effective policy at read-time while the sentinel remains the second interlock condition (ADR-013/ADR-016); the base policy file stays at Tier 1 baseline.
+- **No write path.** At MVP, the Tier 2+ write branch is unreachable from the surface. The policy overlay and sentinel mechanics that once gated it were deleted on 2026-11-19 and are documented in `archive/documenter-service/tier2-workflow.md` (SUPERSEDED).
 - **Volatile state.** Escalation and approval registries are in-memory; they are lost on restart. The surface reports this through the advisory `notice.fallback-deferred` notice.
 - **Degradation.** The pre_check gate evaluates the CA-2 locked-core invariant (gating) and surfaces audit observability; the removed Documenter service is not invoked. If the gating predicate cannot execute, the `unavailable` verdict is reserved-stub behavior (see §Verdict Logic and `error-management.md` `PROT.008`); `documenter.*` verbs return an honest IO.004 envelope naming `council.status` as the fallback action.
 - **Crash integrity.** The session store silently skips malformed trailing lines on cold start and ignores stale intent records; roll-forward recovery is deferred (OD-3).
 - **Out of MVP scope (threats accepted):** shared-secret rotation/revocation, replay protection, and state-root tamper resistance are deferred (see §Deferred).
-
-## Operator Verbs
-
-<!-- STATUS: stdio Tier 0-1 MVP implemented (p3 Steps 0-9); MCP unregistered; get_artifacts deferred (KD-1); Tier 2+ dormant (ADR-013). See AGENTS.md §1.7 -->
-
-<span style="color:red;font-weight:bold">⚠ MCP UNREGISTERED — stdio ONLY</span> Entries below are implemented behind the stdio transport at Tier 0–1; `council.get_artifacts` remains deferred (roadmap KD-1); no MCP tools are callable while the MCP server is unregistered (operator decision).
-
-| Tool | Purpose |
-|------|---------|
-| `council.submit_task` | Create a session from a task brief and scenario; returns `session_id` and initial status |
-| `council.status` | Return the operator status projection: where am I, what needs me, what changed |
-| `council.list_sessions` | List sessions filtered by `phase_state` or `mode` |
-| `council.get_artifacts` | Retrieve phase files, consensus document, or escalation record |
-| `council.resolve_escalation` | Bind an authenticated decision to an `escalation_id` |
-| `council.override_precheck` | Record an authenticated `pre_check` override with a reason |
-| `documenter.audit` | Run a read-only compliance scan; `pre_check=true` returns a gate verdict |
-| `documenter.delegate` | Validate a change and return a diff preview; no writes at Tier 0–1 |
-| `documenter.approve` | Out-of-band approval for Tier 2+ (implemented; policy-gated — see `archive/documenter-service/approval-surface.md`) |
-| `documenter.override_gate` | Override a pre-check or audit-gate failure with a recorded reason and authenticated `operator_id`; emits `documenter.override_gate` event in the canonical envelope |
-
-**Stub-swap record.** Of the six deferred-tool envelopes drafted at implementation Step 2, five were superseded by real authenticated handlers in the MVP transport: `documenter.delegate`, `documenter.approve`, `council.resolve_escalation`, `council.override_precheck`, and `documenter.override_gate`. Their drafted CONFIG.001 texts remain the localization source for the withdrawn drafts. `council.get_artifacts` continues to serve its drafted deferred envelope.
 
 ## `pre_check` Gate
 
@@ -193,13 +171,13 @@ Notices map to the following event types in the canonical envelope: `notice.simp
 
 ## Documenter Integration
 
-<!-- STATUS: approval-lifecycle moved to `archive/documenter-service/approval-surface.md` (Phase 2, sess-operator-surface-split); canonical contract mvp-contract.md §4. See AGENTS.md §1.7 -->
+<!-- DORMANT: Tier 2+ approval and gate-override workflow deleted 2026-11-19 (consensus sess-documenter-concept-revision); history archived -->
 
-<span style="color:red;font-weight:bold">⚠ DORMANT (ADR-013) — MCP UNREGISTERED</span> The operator-side Tier 2+ approval and gate-override workflow is specified in `archive/documenter-service/approval-surface.md`; the canonical approval contract and `documenter.*` event schemas are in `archive/documenter-service/mvp-contract.md` §4. The Tier 2+ write branch is implemented and dormant behind the ADR-013 dual interlock.
+The Tier 2+ approval and gate-override workflow was deleted on 2026-11-19 together with the Documenter service; its former specification is archived in `archive/documenter-service/tier2-workflow.md` (SUPERSEDED). No activation path exists.
 
 ## Event Delivery
 
-Events are appended to `sessions/<session_id>/events.jsonl` in the canonical envelope. This is the **single storage location** for all event data corpus-wide. The rule for `session_id = null` (corpus-wide Documenter audits) is: when `session_id` is `null`, events are appended to `documenter/corpus-audit/events.jsonl`. No other location is valid. Both paths follow the same at-least-once delivery semantics; consumers deduplicate by `event_id`.
+Events are appended to `sessions/<session_id>/events.jsonl` in the canonical envelope. This is the **single storage location** for all event data corpus-wide; no other location is valid. Events follow at-least-once delivery semantics; consumers deduplicate by `event_id`.
 
 ## Error Handling
 
@@ -207,14 +185,13 @@ Errors use the registry in `service-contract/index.md` and are localized by the 
 
 ## Deferred
 
-Deferred items (A10, p2 roadmap; source: p3 impl-plan out-of-scope list): crash-recovery roll-forward (OD-3); full error taxonomy; Typer CLI and REST transport; parallel mode and distributed locking; automatic escalation expiry; mid-phase checkpoint/resume (ADR-004); shared-secret rotation and revocation (roadmap SUBJ-003); Agent and Service caller classes; real Layer 1 / Moderator adapters; `council.get_artifacts` (the sole remaining deferred surface tool, roadmap KD-1). Tier 2+ writes are not deferred but **gated**: the write branch is implemented and dormant behind the ADR-013 dual interlock, activatable by the operator out-of-session only.
+Deferred items (A10, p2 roadmap; source: p3 impl-plan out-of-scope list): crash-recovery roll-forward (OD-3); full error taxonomy; Typer CLI and REST transport; parallel mode and distributed locking; automatic escalation expiry; mid-phase checkpoint/resume (ADR-004); shared-secret rotation and revocation (roadmap SUBJ-003); Agent and Service caller classes; real Layer 1 / Moderator adapters; `council.get_artifacts` (the sole remaining deferred surface tool, roadmap KD-1). Tier 2+ writes are neither deferred nor gated: the write branch was **deleted** on 2026-11-19 (consensus `sess-documenter-concept-revision`) — there is no dormant code, no activation path; former mechanics are archived in `archive/documenter-service/tier2-workflow.md` (SUPERSEDED).
 
 ## Cross-References
 
 - `service-contract/index.md` — artifact, event, and error schemas
 - `execution-runtime/index.md` — phase machine, persistence, escalation routing
 - `documenter-service/index.md` — Documenter operating model (post-2026-11-19 thin approval loop)
-- `archive/documenter-service/approval-surface.md` — operator-side Tier 2+ approval and override workflow (SUPERSEDED, archived)
-- `archive/documenter-service/mvp-contract.md` §4 — canonical Tier 2+ approval contract and `documenter.*` event schemas (SUPERSEDED, archived)
+- `archive/documenter-service/tier2-workflow.md` — archived Tier 2+ approval and override workflow, verb registry, sentinel/overlay mechanics (SUPERSEDED, archived)
 - `planned-architecture/layer-2.md` — adapter responsibilities
 - `fallback/index.md` — manual fallback workflow

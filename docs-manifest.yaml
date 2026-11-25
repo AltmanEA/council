@@ -149,6 +149,17 @@ documents:
     changelog-path: CHANGELOGS/documenter-policy-reference.changes.md
     allow_non_index_paths: true
 
+  - id: documenter-service-tier2-workflow
+    path: docs/en/archive/documenter-service/tier2-workflow.md
+    title: Tier 2+ Approval Workflow — Legacy (SUPERSEDED)
+    version: 0.1.0
+    status: archive
+    abstraction: protocol
+    changelog-path: CHANGELOGS/documenter-service.changes.md
+    references:
+      - operator-ingress
+    allow_non_index_paths: true
+
   - id: execution-runtime
     path: docs/en/execution-runtime/index.md
     title: Execution Runtime & Session Lifecycle
@@ -173,7 +184,7 @@ documents:
   - id: operator-ingress
     path: docs/en/operator-ingress/index.md
     title: Operator Ingress & Escalation
-    version: 1.3.2
+    version: 1.4.0
     status: draft
     abstraction: protocol
     has_translation: docs/ru/operator-ingress/index-RU.md
