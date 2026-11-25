@@ -1,3 +1,4 @@
+<!-- CHANGES v0.6.1: Citations rewritten to canonical bold name form (consensus sess-principle-identifiers 2026-11-25) -->
 <!-- CHANGES v0.6.0: Clarify who executes the single commit after step-5 Approve -->
 <!-- CHANGES v0.5.0: Replace OP-2 ceiling compliance section with non-normative simplicity/displacement guidance after ceiling removal (operator-approved) -->
 <!-- CHANGES v0.4.0: Adopted as normative (impl-guide Phase 3, operator approve 'Выполняй' on card 'approve impl-guide: adoption as normative'): Status draft->active, Version 0.2.0-draft->0.4.0; stale pending-annotations actualized for Phases 0-1 -->

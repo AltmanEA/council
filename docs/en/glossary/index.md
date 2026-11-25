@@ -1,6 +1,6 @@
 # Glossary
 id: glossary
-Version: 0.24.0
+Version: 0.25.0
 Status: active
 Abstraction: reference
 has_translation: docs/ru/glossary/index-RU.md
@@ -30,7 +30,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 
 **Task Analyzer** (Анализатор задач, CA-2, Role Analyzer) A Service Agent that selects and locks participant roles from task brief fields at Pre-Phase 0. Its output IS the **Scenario Preview**. See also: **Service Agent**.
 
-**Scenario Preview** (Предварительный просмотр сценария) The artifact produced by Task Analyzer (CA-2) at Pre-Phase 0: locked role recommendations watermarked `generated_by: advisory-analyzer`. Reviewed and approved by the operator via OP-1 before Phase 1 begins. A failed **Locked-Core Invariant** check raises the `invalid scenario preview` escalation. See also: **Task Analyzer**.
+**Scenario Preview** (Предварительный просмотр сценария) The artifact produced by Task Analyzer (CA-2) at Pre-Phase 0: locked role recommendations watermarked `generated_by: advisory-analyzer`. Reviewed and approved by the operator under **Instant operator approval** before Phase 1 begins. A failed **Locked-Core Invariant** check raises the `invalid scenario preview` escalation. See also: **Task Analyzer**.
 
 **Locked-Core Invariant** (Инвариант заблокированного ядра) The deterministic pre-check predicate run on CA-2 output before Phase 1: presence of `core_locked`, all three Core tier roles present, no excluded locked roles, no unauthorized roles. Failure falls back to full Core and escalates with `invalid scenario preview`. See also: **Scenario Preview**.
 
@@ -162,11 +162,33 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 
 **Supporting Service** (Вспомогательный сервис) A service outside the three-layer chain, invoked by Layer 2, may call Layer 1, never calls Layer 2 or Layer 0.
 
+### Framework Principles
+
+Canonical citation forms for the named principles of `project-concept` and `documenter-service`; the citation rule is `documentation-rules` §7.7 (bold name form only — acronyms and positional references prohibited).
+
+**Multi-perspective evaluation** (Многоперспективная оценка) Core Principle: each design artifact is analyzed independently by different roles before agreement is reached, preventing single-perspective blind spots. Defined in: `project-concept` §Core Principles.
+
+**Consensus before commitment** (Консенсус перед обязательством) Core Principle: a recommendation is not final until all participants converge or the escalation path is triggered; no single agent holds a monopoly on the decision. Defined in: `project-concept` §Core Principles.
+
+**Escalation capability** (Возможность эскалации) Core Principle: situations where alignment is impossible are explicitly tracked and routed to the human operator; escalation is a normal outcome, not a failure. Defined in: `project-concept` §Core Principles.
+
+**Iterative evolution** (Итеративное развитие) Core Principle: roles, protocols, and escalation rules are updated as the system is used; start minimal, refine in practice. Defined in: `project-concept` §Core Principles.
+
+**Code over instruction** (Код вместо инструкции) Core Principle: whatever can be done with code is done with code; an AI instruction is a draft of a future code function. Defined in: `project-concept` §Core Principles.
+
+**Dynamic scenario formation** (Динамическое формирование сценария) Core Principle: rigid pre-written scenario catalogs are not used; service agents form the Council scenario before a session, subject to operator approval. Defined in: `project-concept` §Core Principles.
+
+**Instant operator approval** (Мгновенное утверждение оператором) Operator principle: a single operator may approve any documentation edit at any moment; the approval act is one conversation turn, no waiting, no gating. Defined in: `documenter-service` §Principles.
+
+**Maximum simplicity** (Максимальная простота) Operator principle: every retained mechanism must justify its existence; the default is deletion. Defined in: `documenter-service` §Principles.
+
+**Commit audit as primary error control** (Аудит коммитов как основной контроль ошибок) Operator principle: errors are controlled after the fact — commits are audited against the documentation rules and a bad commit is reverted with git; audit never blocks any action. Defined in: `documenter-service` §Principles.
+
 ---
 
 ## Tooling & Services
 
-**Documenter** (Документатор) The project's documentation quality concept and thin operational process, reconstructed in v1.5.0. It is not a Council participant and not a runtime service. The current system consists of: the Documentation Worker skill as the sole writer of `docs/`, `docs-manifest.yaml`, and `CHANGELOGS/`; deterministic tools under `tools/` (including `check_all.py` as the read-only advisory audit engine); in-chat operator approval (OP-1); single-commit bundling; and git revert as the primary recovery path (OP-3). Audit findings are informational and never gating. Specification: `documenter-service/index.md`.
+**Documenter** (Документатор) The project's documentation quality concept and thin operational process, reconstructed in v1.5.0. It is not a Council participant and not a runtime service. The current system consists of: the Documentation Worker skill as the sole writer of `docs/`, `docs-manifest.yaml`, and `CHANGELOGS/`; deterministic tools under `tools/` (including `check_all.py` as the read-only advisory audit engine); in-chat operator approval (**Instant operator approval**); single-commit bundling; and git revert as the primary recovery path (**Commit audit as primary error control**). Audit findings are informational and never gating. Specification: `documenter-service/index.md`.
 
 **Documentation Worker** A reusable skill providing mechanical and structural operations on project documentation artifacts. NOT part of the Council framework itself — it is an operational instrument invoked via the skill tool by the primary agent.
 
@@ -224,4 +246,4 @@ The terms below describe the superseded v0.x Documenter design (trust tiers, pol
 
 ---
 
-*Aligned with project documents as of 2026-11-21 — Glossary v0.20.0: Documenter definition synchronized with v1.5.0 (OP-1/OP-2/OP-3 thin concept, no v0.x runtime machinery as current); v0.x Documenter terms moved to an explicit historical subsection; Selector term added; RU mirror synchronized.*
+*Aligned with project documents as of 2026-11-25 — Glossary v0.25.0: Framework Principles subsection added (six Core Principles of `project-concept` and three operator principles of `documenter-service`, name-only canonical citation per `documentation-rules` §7.7, consensus `sess-principle-identifiers`); operator-principle acronym entries re-keyed to bold name form (consensus `sess-glossary-update` merged); Documenter and Scenario Preview definitions updated to name-only citations; RU mirror synchronized.*

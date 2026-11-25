@@ -37,7 +37,7 @@ States: `1` task submission, `2` individual review, `3` discussion, `4` consensu
 
 | From | To | Guard |
 |------|----|-------|
-| 1 | 2 | Task validated; scenario loaded; excluded_core_roles resolved against operator_approval per `service-contract/index.md` §Session Manifest |
+| 1 | 2 | Task validated; scenario loaded; `excluded_core_roles` resolved against `operator_approval` per `service-contract/index.md` §Session Manifest |
 | 2 | 3 | Every active role has `RoleStatus` with `extraction = parsed` |
 | 2 | awaiting-operator | Any `invalid-format` status or missing Core role |
 | 3 | 4 | Round limit reached, or no new `blocked-in-scope` |

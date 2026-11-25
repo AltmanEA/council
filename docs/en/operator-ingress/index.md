@@ -1,7 +1,7 @@
 # Operator Ingress & Escalation
 
 id: operator-ingress
-Version: 1.3.0
+Version: 1.3.1
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/operator-ingress/index-RU.md
@@ -118,7 +118,7 @@ The `pre_check` gate is a protocol-integrity control at phase boundaries. It run
 | CA-2 locked-core invariant fails | `fail` | Block transition; fall back to full Core; emit `precheck.failed` event (escalation reason `invalid-scenario-preview`) |
 | Gating predicate cannot execute (implementation fault) | `unavailable` | Reserved stub verdict — no live producer under the two-check model; see `error-management.md` `PROT.008` |
 
-Documentation-audit (`check_all.py`) findings are advisory and never set this verdict; they are surfaced separately via `audit.*` observability events (OP-2/OP-3).
+Documentation-audit (`check_all.py`) findings are advisory and never set this verdict; they are surfaced separately via `audit.*` observability events (**Maximum simplicity**, **Commit audit as primary error control**).
 
 The gate timeout is a boot-time constant: default 5 seconds, overridable once at startup via the `PRE_CHECK_TIMEOUT` environment variable; it is immutable for the process lifetime. Exceeding the timeout produces the `unavailable` verdict. A `precheck.running` event is emitted when the gate starts, so observers can distinguish an in-progress check from a stalled surface. (Operator Ingress MVP plan p3, ADR-015.)
 

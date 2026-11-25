@@ -1,6 +1,6 @@
 # Documentation Rules
 id: documentation-rules
-Version: 0.7.0
+Version: 0.8.0
 Status: active
 Abstraction: protocol
 has_translation: docs/ru/documentation-rules/index-RU.md
@@ -158,6 +158,10 @@ Bump patch (X.Y.**Z**) for typos/formatting, minor (X.**Y**.Z) for content addit
 ### 7.6 Changelog Storage
 
 Document version history in the changelog file using format `<!-- CHANGES vX.Y.Z: description of change. -->`. Changelog entries live separately from document bodies — each document references its changelog via `changelog-path:` in metadata.
+
+### 7.7 Principle Citation Form
+
+Principles defined in project documents (Core Principles in `project-concept` §Core Principles; operator principles in `documenter-service` §Principles) MUST be cited by their canonical bold name form as defined in the governing document. Acronyms (`OP-1`, `CP-1`, …), positional references ("Principle 5", "principles 5/6", `#core-principles) 6`, `П1.6`), and decorative parenthetical numbers ("Code over instruction (principle 5)") are prohibited in `docs/`, `draft/`, `WIP.md`, and new session briefs. Principle names are controlled domain terms and carry glossary entries (per §4, audit rule 3). Historical artifacts (`docs/**/archive/`, `sessions/`, prior changelog entries) retain original nomenclature as observational records (consensus `sess-principle-identifiers`, 2026-11-25).
 
 ---
 

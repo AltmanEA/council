@@ -1,7 +1,7 @@
 # Documenter
 
 id: documenter-service
-Version: 1.5.0
+Version: 1.6.0
 Status: active
 Abstraction: conceptual
 has_translation: docs/ru/documenter-service/index-RU.md
@@ -16,9 +16,11 @@ This specification replaces the v0.x Documenter suite from scratch. The previous
 
 ## Principles (normative)
 
-- **OP-1 — Instant operator approval.** A single operator may approve any documentation edit at any moment. No waiting, no gating: no tiers, policy gates, interlocks, readiness sentinels, out-of-band approval flows, or blocking pre-checks. The approval act is one conversation turn: the operator answers `approve` to a proposed changeset.
-- **OP-2 — Maximum simplicity.** Every retained mechanism must justify its existence; the default is deletion. There is no fixed numeric ceiling on tooling: the operator judges complexity at approval time under OP-1.
-- **OP-3 — Commit audit as primary error control.** Errors are controlled after the fact: commits are audited against the documentation rules, and a bad commit is reverted with git. Audit never blocks any action.
+- **Instant operator approval.** A single operator may approve any documentation edit at any moment. No waiting, no gating: no tiers, policy gates, interlocks, readiness sentinels, out-of-band approval flows, or blocking pre-checks. The approval act is one conversation turn: the operator answers `approve` to a proposed changeset.
+- **Maximum simplicity.** Every retained mechanism must justify its existence; the default is deletion. There is no fixed numeric ceiling on tooling: the operator judges complexity at approval time under **Instant operator approval**.
+- **Commit audit as primary error control.** Errors are controlled after the fact: commits are audited against the documentation rules, and a bad commit is reverted with git. Audit never blocks any action.
+
+Historical note: before consensus `sess-principle-identifiers` (2026-11-25) the three operator principles were abbreviated OP-1/OP-2/OP-3; archives, session records, and changelogs retain that nomenclature as observational history. Citations of principles now use the canonical bold name form only (`documentation-rules` §7.7).
 - **Evolution stance.** Deterministic actions (fully specified by inputs and rules, no judgment involved) should eventually be delegated to scripts under `tools/`, dispatched by the skill under an operator-approved changeset; scripts never hold independent write authority. Prefer displacement — replacing, not adding — when promoting a script; this is a recommendation, not a requirement, and the operator judges each case at approval. This stance does not authorize new approval gates, new tools, or new state files. Deferred items are recorded in the producing session's consensus document; the detailed design is deferred to a future separate session.
 
 ## Operating model
@@ -41,9 +43,9 @@ For complex updates spanning multiple steps, the skill may perform intermediate 
 
 An archive is a folder holding superseded documents that no longer carry authority but are kept readable so the reasoning behind past decisions stays available. The convention is `docs/en/archive/<id>/` with Russian mirrors at `docs/ru/archive/<id>/`; a root guard file `docs/en/archive/index.md` states the convention (history only, never authority; never delete — git history is the recovery path).
 
-Archived documents keep `Status: archive` in their frontmatter and remain manifest-tracked, so agents discover them through the manifest (per `documentation-rules` §2.2) rather than by blind scanning. Recognition is dual-layer: the frontmatter `Status: archive` field is the truth the manifest prints, while the `docs/en/archive/` (and `docs/ru/archive/`) path prefix is the marker the audit engine keys on. The two layers serve different purposes — discoverability and exclusion — and no consistency checker binds them (OP-2); a divergence between them is caught informally, never gated.
+Archived documents keep `Status: archive` in their frontmatter and remain manifest-tracked, so agents discover them through the manifest (per `documentation-rules` §2.2) rather than by blind scanning. Recognition is dual-layer: the frontmatter `Status: archive` field is the truth the manifest prints, while the `docs/en/archive/` (and `docs/ru/archive/`) path prefix is the marker the audit engine keys on. The two layers serve different purposes — discoverability and exclusion — and no consistency checker binds them (**Maximum simplicity**); a divergence between them is caught informally, never gated.
 
-Archived documents are read-only by discipline, not by gate (OP-1): the Documentation Worker skill treats an archive target as a non-edit and surfaces any write that would enter the archive on the Approval Card's `Archive:` line at the approve moment, while `git revert` (OP-3) recovers a mistake. Scheduled translation duty does not apply to archives; a stale RU mirror inside an archive is expected, not a defect.
+Archived documents are read-only by discipline, not by gate (**Instant operator approval**): the Documentation Worker skill treats an archive target as a non-edit and surfaces any write that would enter the archive on the Approval Card's `Archive:` line at the approve moment, while `git revert` (**Commit audit as primary error control**) recovers a mistake. Scheduled translation duty does not apply to archives; a stale RU mirror inside an archive is expected, not a defect.
 
 ## Error control
 
@@ -70,7 +72,7 @@ Documents under the archive path prefix (`docs/en/archive/`, `docs/ru/archive/`)
 
 ### Accepted risks
 
-These risks are knowingly accepted under OP-3:
+These risks are knowingly accepted under **Commit audit as primary error control**:
 
 1. **Semantic blindness.** Mechanical audit checks structure, not meaning; a wrong-but-well-formed edit passes audit. Defense: the operator's judgment at the approval moment (naming approvals for semantic changes).
 2. **Manual commit splits.** Bypassing skill bundling degrades revert reliability; mitigated only by audit warnings.
@@ -78,7 +80,7 @@ These risks are knowingly accepted under OP-3:
 4. **Audit latency at scale.** Full-tree checks cost a few seconds; correctness outranks speed.
 5. **RU staleness.** Translation runs when the operator triggers it; delays accumulate drift without automated enforcement.
 6. **Abandoned intermediate work.** If an agent is interrupted during staged work, intermediate files may persist in git-ignored workspace areas. Nothing is committed; the committed state is unchanged. Cleanup is the operator's per the session workspace lifecycle. No recovery is needed.
-7. **Archive blind spot.** Placing a live document under the archive path makes it audit-invisible (smuggling). Defense: the Approval Card `Archive:` line at the approve moment catches entries into the archive — the highest-risk instant — and `git revert` recovers. This is judgment-based control, not a gate (OP-1).
+7. **Archive blind spot.** Placing a live document under the archive path makes it audit-invisible (smuggling). Defense: the Approval Card `Archive:` line at the approve moment catches entries into the archive — the highest-risk instant — and `git revert` recovers. This is judgment-based control, not a gate (**Instant operator approval**).
 
 ## Surviving tooling
 

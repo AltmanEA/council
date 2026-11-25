@@ -37,7 +37,7 @@ changelog-path: CHANGELOGS/execution-runtime.changes.md
 
 | Откуда | Куда | Охрана |
 |------|----|-------|
-| 1 | 2 | Задача проверена; сценарий загружен; excluded_core_roles согласованы с operator_approval согласно `service-contract/index.md` §Сессия Манифест |
+| 1 | 2 | Задача проверена; сценарий загружен; `excluded_core_roles` согласованы с `operator_approval` согласно `service-contract/index.md` §Сессия Манифест |
 | 2 | 3 | Каждая активная роль имеет `RoleStatus` с `extraction = parsed` |
 | 2 | awaiting-operator | Любой статус `invalid-format` или отсутствие роли Core |
 | 3 | 4 | Достигнут лимит раундов, или нет новых `blocked-in-scope` |

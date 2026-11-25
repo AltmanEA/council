@@ -1,3 +1,4 @@
+<!-- CHANGES v1.6.0: De-acronymization: operator principles cited by canonical bold name form; historical nomenclature note added (consensus sess-principle-identifiers 2026-11-25) -->
 <!-- CHANGES v1.5.0: Clarify single-commit ownership: skill assembles the bundle, primary agent executes the one git commit -->
 <!-- CHANGES v1.4.0: Remove the OP-2 hard ceiling: no fixed numeric ceiling, operator judges complexity at approval; displacement becomes a recommendation (operator-approved) -->
 <!-- CHANGES v1.3.2: Promotion to active status per operator request 2026-11-20 (readiness review; -draft suffix dropped) -->

@@ -1,6 +1,6 @@
 # Council Reference (Draft)
 id: project-reference
-Version: 0.5.0-draft
+Version: 0.5.1-draft
 Status: draft
 Abstraction: reference
 has_translation: docs/ru/project-reference/index-RU.md
@@ -12,7 +12,7 @@ changelog-path: CHANGELOGS/project-reference.changes.md
 
 **Principle:** whatever is not hard to implement in code is done in code; everything else is delegated to AI. Code provides protocol predictability; AI provides the content of decisions.
 
-**Stack:** Python + LangChain. LangChain provides abstractions over LLM calls, chains, agents, and memory — what is needed to orchestrate a multi-agent system. The Moderator (deterministic consensus/validation) operates independently of LLM layers; agent orchestration uses LangGraph while the core protocol remains pure code. Under Principle 5 (Code over Instruction, project-concept), verified capabilities migrate from prompt-contracts to deterministic implementations.
+**Stack:** Python + LangChain. LangChain provides abstractions over LLM calls, chains, agents, and memory — what is needed to orchestrate a multi-agent system. The Moderator (deterministic consensus/validation) operates independently of LLM layers; agent orchestration uses LangGraph while the core protocol remains pure code. Under **Code over instruction** (`project-concept` §Core Principles), verified capabilities migrate from prompt-contracts to deterministic implementations.
 
 **Architectural decisions:**
 
@@ -68,4 +68,4 @@ Council evolves through staged capabilities. Current readiness status for each c
 - Artifact schemas → service-contract (#session-manifest)
 - Escalation reasons → protocol-core (#escalation-protocol)
 - Capability lifecycle → protocol-core (#capability-lifecycle)
-- Dynamic scenarios → project-concept (#core-principles) 6, protocol-core (#scenario-driven-assignment)
+- Dynamic scenarios → **Dynamic scenario formation** (`project-concept` §Core Principles), protocol-core (#scenario-driven-assignment)

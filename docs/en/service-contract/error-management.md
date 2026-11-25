@@ -1,7 +1,7 @@
 # Error Management & Policy
 
 id: service-contract-error-management
-Version: 0.5.0
+Version: 0.5.1
 Status: draft
 Abstraction: format
 has_translation: docs/ru/service-contract/error-management-RU.md
@@ -82,7 +82,7 @@ Golden fixtures live in `tests/fixtures/contracts/golden_test_cases.yaml`. Each 
 
 #### Documenter Error Category → Registry Mapping (DEPRECATED — superseded by Documenter v1.5)
 
-> **Deprecated:** the Documenter service and its `error_category` field were deleted in the 2026-11-19 v1.5 reconstruction (OP-2). No live producer emits these categories. The table is retained only as the historical Layer 0 mapping target for the `documenter_error_category_mapping` golden fixture; the deterministic registry codes above and `tools/check_all.py` are authoritative.
+> **Deprecated:** the Documenter service and its `error_category` field were deleted in the 2026-11-19 v1.5 reconstruction (**Maximum simplicity**). No live producer emits these categories. The table is retained only as the historical Layer 0 mapping target for the `documenter_error_category_mapping` golden fixture; the deterministic registry codes above and `tools/check_all.py` are authoritative.
 
 | error_category | Registry code | Description |
 |---------------|--------------|-------------|
@@ -111,7 +111,7 @@ One row per remediation action. Causes that share the same operator action colla
 
 Until Layer 0 is coded, the pre-check is enforced by instruction-level contract under the "everything first via AI instructions" principle. These pins are mandatory; when Layer 0 is coded they become assert/check calls verbatim (tracked obligation — see consensus `sess-service-contract-review`).
 
-**Canonical two-check model.** The pre-check consists of two independent checks. (1) The **CA-2 locked-core invariant** (pins 1–4): a deterministic, machine-readable predicate on role IDs — it is the only gating check; failure falls back to full Core and escalates with `invalid-scenario-preview`. (2) The **documentation audit** (`tools/check_all.py`): advisory and observability-only — it never gates a phase transition (OP-2/OP-3: audit findings are informational; revert, not gating, is the error-control path). Both checks feed observability events; only check 1 gates transitions. There is no "Documenter" gate entity.
+**Canonical two-check model.** The pre-check consists of two independent checks. (1) The **CA-2 locked-core invariant** (pins 1–4): a deterministic, machine-readable predicate on role IDs — it is the only gating check; failure falls back to full Core and escalates with `invalid-scenario-preview`. (2) The **documentation audit** (`tools/check_all.py`): advisory and observability-only — it never gates a phase transition (**Maximum simplicity**, **Commit audit as primary error control**: audit findings are informational; revert, not gating, is the error-control path). Both checks feed observability events; only check 1 gates transitions. There is no "Documenter" gate entity.
 
 1. **Input.** Check 1 operates on the CA-2 output artifact: presence of `core_locked` and the three locked Core role identifiers.
 2. **Deterministic predicate.** Every element of `role_catalog.core_locked` appears in the CA-2 locked set, and no unauthorized role (outside the registry) appears. The predicate is a machine-readable list of role IDs, not free text.

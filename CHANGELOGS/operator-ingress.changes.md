@@ -1,3 +1,4 @@
+<!-- CHANGES v1.3.1: Citations rewritten to canonical bold name form (consensus sess-principle-identifiers 2026-11-25) -->
 <!-- CHANGES v1.3.0: Consistency remediation per sess-doc-consistency-review: pre_check gate rewritten to two-check model, notice vestiges purged, verdict logic aligned to CA-2 invariant -->
 <!-- CHANGES v1.2.0: retarget 4 verb-table §4 references to archive/documenter-service/mvp-contract.md after legacy migration (low audit cleanup) -->
 <!-- CHANGES v1.1.1: cross-reference paths retargeted to archive/documenter-service after legacy migration (sess-archive-design-2026-11-19) -->

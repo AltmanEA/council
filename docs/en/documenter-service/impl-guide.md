@@ -1,7 +1,7 @@
 # Documenter Implementation Guide
 
 id: documenter-service-impl-guide
-Version: 0.6.0
+Version: 0.6.1
 Status: active
 Abstraction: reference
 has_translation: docs/ru/documenter-service/impl-guide-RU.md
@@ -45,7 +45,7 @@ hybrid.
 | Translation mode (c) drift-audit | script only | `check_drift.py`, read-only report |
 | Translation provenance | script | `tools/translation_status.py` + `documenter/artifacts/translation/STATUS.md` |
 | Mechanical/semantic classification | prompt | agent judgment; labeled card line; operator override; no machine classifier |
-| Approval grammar (`approve` / `approve: <object>`) | prompt | operator act (OP-1), card-bound |
+| Approval grammar (`approve` / `approve: <object>`) | prompt | operator act (**Instant operator approval**), card-bound |
 | Pre-commit hook | script (warn-only) | `tools/hooks/pre-commit` |
 | Staging for complex edits | prompt procedure + gitignored area | `sessions/<id>/staging/` |
 
@@ -65,7 +65,7 @@ step of `index.md` §Operating model:
 ## Deterministic core (scripts)
 
 - **Audit engine `check_all.py`** — frozen contract (`index.md` §Audit tool):
-  exit `0` clean / `1` findings / `2` critical; findings never gate (OP-3).
+  exit `0` clean / `1` findings / `2` critical; findings never gate (**Commit audit as primary error control**).
   Rendering: clean is silent; otherwise `⚠ findings: N` or `🚨 critical: N`
   plus one-line fix hints, grouped and severity-sorted. `--severity` flag
   keeps filter semantics (minimum reported severity; default `low` per the
@@ -134,7 +134,7 @@ buried in prose; the operator may override.
 
 ## Simplicity and displacement (guidance)
 
-There is no fixed numeric ceiling on tooling. Under OP-1 the operator judges
+There is no fixed numeric ceiling on tooling. Under **Instant operator approval** the operator judges
 each addition on its merits at approval time; complexity is a decision, not a
 threshold. Displacement — replacing rather than adding — remains a recommended
 default when a capability can be folded into an existing tool, but it is not a
@@ -197,7 +197,7 @@ Staging lives in the gitignored `sessions/<id>/staging/` area outside the
 
 ## References
 
-- `docs/en/documenter-service/index.md` — concept spec (OP-1/OP-2/OP-3, loop, audit contract)
+- `docs/en/documenter-service/index.md` — concept spec (operator principles, loop, audit contract)
 - `docs/en/documentation-rules/index.md` — audited rules (§2–§8)
 - `.agents/skills/documentation/SKILL.md` — skill (sole writer; behavioral authority)
 - `tools/README.md` — tool inventory and prose-contract registry
