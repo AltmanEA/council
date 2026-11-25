@@ -1,7 +1,7 @@
 # Уровень 0 — Обеспечение протокола
 
 id: planned-architecture-layer-0
-Version: 0.2.5
+Version: 0.2.6
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/planned-architecture/layer-0-RU.md
@@ -54,7 +54,7 @@ def extract_role_status(review_text: str) -> RoleStatus | InvalidFormat
 
 | Инвариант | Описание |
 |-----------|-------------|
-| Наличие основной роли | Все роли основного уровня активны по умолчанию; исключение требует наличия `locked_roles` + `operator_approval: true` в SessionManifest (service-contract §SessionManifest). Отсутствие основной роли без одобрения является блокирующей ошибкой (PROT.001). |
+| Наличие основной роли | Все роли основного уровня активны по умолчанию; исключение требует наличия `excluded_core_roles` + `operator_approval: true` в SessionManifest (service-contract §SessionManifest). Отсутствие основной роли без одобрения является блокирующей ошибкой (PROT.001). |
 | Целостность эскалации | Пути эскалации не могут быть удалены или ослаблены любым параметром |
 | Неизменность консенсуса | Логика вычисления консенсуса не может быть переопределена конфигурацией сценария |
 | Обязательность обоснования | Проверка обоснования критического вывода всегда выполняется независимо от сложности задачи |

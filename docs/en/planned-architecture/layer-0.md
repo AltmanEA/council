@@ -1,7 +1,7 @@
 # Layer 0 — Protocol Enforcement
 
 id: planned-architecture-layer-0
-Version: 0.2.5
+Version: 0.2.6
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/planned-architecture/layer-0-RU.md
@@ -54,7 +54,7 @@ All enforced via explicit `assert` statements and Hypothesis property tests. No 
 
 | Invariant | Description |
 |-----------|-------------|
-| Core role presence | All Core-tier roles are active by default; exclusion requires `locked_roles` + `operator_approval: true` in SessionManifest (service-contract §SessionManifest). Missing Core role without approval is a blocking error (PROT.001). |
+| Core role presence | All Core-tier roles are active by default; exclusion requires `excluded_core_roles` + `operator_approval: true` in SessionManifest (service-contract §SessionManifest). Missing Core role without approval is a blocking error (PROT.001). |
 | Escalation integrity | Escalation paths cannot be removed or weakened by any parameter |
 | Consensus immutability | Consensus computation logic cannot be overridden by scenario configuration |
 | Justification enforcement | Critical finding justification validation always runs regardless of task complexity |

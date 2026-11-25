@@ -1,7 +1,7 @@
 # Operator Ingress & Escalation
 
 id: operator-ingress
-Version: 1.2.0
+Version: 1.3.0
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/operator-ingress/index-RU.md
@@ -74,7 +74,7 @@ This table is the single transport-level permission registry owned by this docum
 - **No write path.** The Tier 2+ write branch is unreachable from the surface (ADR-013 dual interlock). `documenter.delegate` is preview-only; `documenter.override_gate` records the override event without invoking the Documenter port.
 - **Sentinel is not activation.** `documenter/.operator_ingress_ready` is a code consequence of a successful READY handshake; activation remains exclusively a policy-file state act (ADR-016). Sentinel presence grants nothing. With the overlay mechanism, policy readiness is determined by the overlay file's content (scope, `active_tier`, `briefing_ref`) merged into the effective policy at read-time while the sentinel remains the second interlock condition (ADR-013/ADR-016); the base policy file stays at Tier 1 baseline.
 - **Volatile state.** Escalation and approval registries are in-memory; they are lost on restart. The surface reports this through the advisory `notice.fallback-deferred` notice.
-- **Degradation.** When `documenter_service` is unimportable the surface still starts; `documenter.*` verbs return an honest IO.004 envelope naming `council.status` as the fallback action; the pre_check gate returns `unavailable` and submit auto-proceeds with a `precheck.unavailable` event (ADR-015).
+- **Degradation.** The pre_check gate evaluates the CA-2 locked-core invariant (gating) and surfaces audit observability; the removed Documenter service is not invoked. If the gating predicate cannot execute, the `unavailable` verdict is reserved-stub behavior (see §Verdict Logic and `error-management.md` `PROT.008`); `documenter.*` verbs return an honest IO.004 envelope naming `council.status` as the fallback action.
 - **Crash integrity.** The session store silently skips malformed trailing lines on cold start and ignores stale intent records; roll-forward recovery is deferred (OD-3).
 - **Out of MVP scope (threats accepted):** shared-secret rotation/revocation, replay protection, and state-root tamper resistance are deferred (see §Deferred).
 
@@ -103,9 +103,9 @@ This table is the single transport-level permission registry owned by this docum
 
 ### Scope and Enforcement Point
 
-The `pre_check` gate is an integrity check on documentation artifacts before protocol state transitions are committed. It runs in Layer 2 (operator ingress) as a synchronous call to Documenter's `audit(pre_check=true)` and returns a verdict to the caller within the same invocation.
+The `pre_check` gate is a protocol-integrity control at phase boundaries. It runs the CA-2 locked-core invariant predicate (deterministic, gating) and surfaces documentation-audit results (advisory, observability-only) — see `service-contract/error-management.md` §Pre-Check Gate Specification for the canonical two-check model. The gate returns a verdict to the caller within the same invocation; no "Documenter" service entity is involved.
 
-- **Target scope:** all manifest documents relevant to the current session (identified by `target_id` from the active scenario).
+- **Target scope:** the CA-2 locked-role set for the current session (`target_id` from the active scenario); audit observability covers all manifest documents relevant to the session.
 - **Enforcement point:** invoked at every phase boundary transition (`2 → 3`, `3 → 4`, `4 → 5`) before committing the new phase state in Layer 1.
 - **Gated transitions:** `2 → 3` (discussion start), `3 → 4` (consensus check), `4 → 5` (resolution). Transition is permitted only when the verdict is `pass`.
 - **Verdict handoff to Layer 1:** the surface writes the verdict result (pass/fail/reason) into the manifest field `pre_check_override` on override or emits a `precheck.failed` event; the runtime reads this field/event at the next boundary evaluation and either proceeds or blocks accordingly.
@@ -114,21 +114,22 @@ The `pre_check` gate is an integrity check on documentation artifacts before pro
 
 | Condition | Verdict | Action |
 |-----------|---------|--------|
-| No `high`/`critical` findings for target scope | `pass` | Proceed with transition |
-| Any `high` or `critical` finding present | `fail` | Block transition; emit `precheck.failed` event |
-| Documenter is unavailable (timeout, service down) | `unavailable` | Timeout-and-continue: proceed with the transition, emit `precheck.unavailable` warning event synchronously (roadmap decision 3); the action applies to timeout-induced unavailability only, not to registry-integrity `fail` |
-| Documenter audit registry is absent/corrupted/unreadable | `fail` | Block transition (fail-closed per C-03) |
+| CA-2 locked-core invariant passes (all `core_locked` roles present, no unauthorized roles) | `pass` | Proceed with transition |
+| CA-2 locked-core invariant fails | `fail` | Block transition; fall back to full Core; emit `precheck.failed` event (escalation reason `invalid-scenario-preview`) |
+| Gating predicate cannot execute (implementation fault) | `unavailable` | Reserved stub verdict — no live producer under the two-check model; see `error-management.md` `PROT.008` |
+
+Documentation-audit (`check_all.py`) findings are advisory and never set this verdict; they are surfaced separately via `audit.*` observability events (OP-2/OP-3).
 
 The gate timeout is a boot-time constant: default 5 seconds, overridable once at startup via the `PRE_CHECK_TIMEOUT` environment variable; it is immutable for the process lifetime. Exceeding the timeout produces the `unavailable` verdict. A `precheck.running` event is emitted when the gate starts, so observers can distinguish an in-progress check from a stalled surface. (Operator Ingress MVP plan p3, ADR-015.)
 
-### Documenter Unavailable — Override Mode
+### Pre-Check Failure — Override Mode
 
-When Documenter cannot be reached (`unavailable` verdict), the moderator MVP MUST NOT block indefinitely. An authenticated `council.override_precheck(reason, operator_id)` may proceed despite the failure:
+When the pre-check fails (`fail` verdict) or cannot complete (`unavailable` timeout verdict), the moderator MVP MUST NOT block indefinitely. An authenticated `council.override_precheck(reason, operator_id)` may proceed despite the failure:
 
 - The override records `reason` (free text explaining why the gate was bypassed).
 - The override is written to the manifest via the `pre_check_override` field.
 - A `precheck.overridden` event is emitted synchronously during the override invocation.
-- The override permits exactly one subsequent phase transition without a fresh audit. After that transition, the next boundary requires another pass or a new override.
+- The override permits exactly one subsequent phase transition without a fresh pre-check. After that transition, the next boundary requires another pass or a new override.
 - An override never bypasses Core-role presence, consensus rules, or escalation integrity gates.
 
 ## Escalation Model
@@ -180,22 +181,15 @@ The surface MUST show operator-visible notices when any of the following occurs:
 
 - A simplification was applied to the protocol parameters.
 - A fallback was deferred or is advisory only.
-- The quick-review path is disabled and the full path is forced.
-- Documenter Tier 2+ is interlocked.
 - A `pre_check` override was recorded.
-- Activation overlay state changed — see below for `notice.activation_active` and `notice.activation_invalid`.
 
-Notices map to the following event types in the canonical envelope: `notice.simplification-applied`, `notice.fallback-deferred`, `notice.quick_review_disabled`, `notice.documenter_tier2_interlock`, `notice.activation_active`, `notice.activation_invalid`. Pre-check events use `precheck.passed`, `precheck.failed`, `precheck.overridden`, and `precheck.unavailable`. All appear in `council.status` and are persisted as append-only events. The complete notice-to-event mapping:
+Notices map to the following event types in the canonical envelope: `notice.simplification-applied`, `notice.fallback-deferred`. Pre-check events use `precheck.running`, `precheck.passed`, `precheck.failed`, and `precheck.overridden` (`precheck.unavailable` is a reserved stub with no live producer). All appear in `council.status` and are persisted as append-only events. The complete notice-to-event mapping:
 
 | Notice Condition | Event Type |
 |------------------|------------|
 | Simplification applied to protocol parameters | `notice.simplification-applied` |
 | Fallback deferred or advisory only | `notice.fallback-deferred` |
-| Quick-review path disabled, full path forced | `notice.quick_review_disabled` |
-| Documenter Tier 2+ interlocked | `notice.documenter_tier2_interlock` |
 | `pre_check` override recorded | `precheck.overridden` |
-| Activation overlay present, valid, and effective (state `active`) | `notice.activation_active` |
-| Activation overlay present but invalid, fail-closed (state `invalid`) | `notice.activation_invalid` |
 
 ## Documenter Integration
 

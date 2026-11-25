@@ -1,7 +1,7 @@
 # Execution Runtime & Session Lifecycle
 
 id: execution-runtime
-Version: 0.4.0
+Version: 0.5.0
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/execution-runtime/index-RU.md
@@ -37,7 +37,7 @@ States: `1` task submission, `2` individual review, `3` discussion, `4` consensu
 
 | From | To | Guard |
 |------|----|-------|
-| 1 | 2 | Task validated; scenario loaded; locked_roles resolved against operator_approval per `service-contract/index.md` §Session Manifest |
+| 1 | 2 | Task validated; scenario loaded; excluded_core_roles resolved against operator_approval per `service-contract/index.md` §Session Manifest |
 | 2 | 3 | Every active role has `RoleStatus` with `extraction = parsed` |
 | 2 | awaiting-operator | Any `invalid-format` status or missing Core role |
 | 3 | 4 | Round limit reached, or no new `blocked-in-scope` |
@@ -47,7 +47,7 @@ States: `1` task submission, `2` individual review, `3` discussion, `4` consensu
 | 4 | awaiting-operator | Per protocol-core §Outcome-to-Transition table: `blocked-escalation`; OR `no-consensus` with exhausted budget (`no_consensus_budget` reaches zero → `blocked-escalation` with `escalation_reason = information-gap`) → `awaiting-operator` |
 | 5 | resolved | Final artifact persisted; manifest updated last |
 | awaiting-operator | `resume_phase` | Operator resolution bound to `escalation_id` |
-| N → N+1 | Mandatory at phase boundaries per layer definition. Fails fast on high/critical Documenter finding (percheck failed). Precheck unavailable → override permitted via council.override_precheck (precheck.overridden event). Override recorded in manifest as pre_check_override; permits exactly one transition after which another pass or new override required. |
+| N → N+1 | Mandatory at phase boundaries per layer definition. Fails fast when the CA-2 locked-core invariant pre-check fails (`precheck.failed`). Predicate unable to execute → override permitted via council.override_precheck (`precheck.overridden` event). Override recorded in manifest as pre_check_override; permits exactly one transition after which another pass or new override required. |
 | any | failed | Unrecoverable IO or protocol violation |
 
 Only `orchestrator/` advances a phase. The operator never edits phase state directly; resolution arrives through the Operator Ingress (formerly Operator Surface). The `SUBJ-007` quick-review upgrade hook is reserved but not implemented at MVP.

@@ -1,7 +1,7 @@
 # Среда исполнения и жизненный цикл сессии
 
 id: execution-runtime
-Version: 0.4.0
+Version: 0.5.0
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/execution-runtime/index-RU.md
@@ -37,7 +37,7 @@ changelog-path: CHANGELOGS/execution-runtime.changes.md
 
 | Откуда | Куда | Охрана |
 |------|----|-------|
-| 1 | 2 | Задача проверена; сценарий загружен; locked_roles согласованы с operator_approval согласно `service-contract/index.md` §Сессия Манифест |
+| 1 | 2 | Задача проверена; сценарий загружен; excluded_core_roles согласованы с operator_approval согласно `service-contract/index.md` §Сессия Манифест |
 | 2 | 3 | Каждая активная роль имеет `RoleStatus` с `extraction = parsed` |
 | 2 | awaiting-operator | Любой статус `invalid-format` или отсутствие роли Core |
 | 3 | 4 | Достигнут лимит раундов, или нет новых `blocked-in-scope` |
@@ -47,7 +47,7 @@ changelog-path: CHANGELOGS/execution-runtime.changes.md
 | 4 | awaiting-operator | Согласно таблице протокола-core §Outcome-to-Transition: `blocked-escalation`; ИЛИ `no-consensus` при исчерпанном бюджете (`no_consensus_budget` достигает нуля → `blocked-escalation` с `escalation_reason = information-gap`) → `awaiting-operator` |
 | 5 | resolved | Финальный артефакт сохранён; манифест обновлён последним |
 | awaiting-operator | `resume_phase` | Резолюция оператора привязана к `escalation_id` |
-| N → N+1 | Обязательно на границах фаз согласно определению слоя. Быстрый отказ при высоком/критическом выводе Документатора (не прошёл precheck). Если precheck недоступен → разрешение на обход через council.override_precheck (событие precheck.overridden). Обход записывается в манифест как pre_check_override; разрешает ровно один переход, после чего требуется ещё один проход или новый обход. |
+| N → N+1 | Обязательно на границах фаз согласно определению слоя. Быстрый отказ, если проверка инварианта заблокированного ядра CA-2 не пройдена (`precheck.failed`). Если предикат не может выполниться → разрешение на обход через council.override_precheck (событие `precheck.overridden`). Обход записывается в манифест как pre_check_override; разрешает ровно один переход, после чего требуется ещё один проход или новый обход. |
 | any | failed | Невосстановимая ошибка ввода-вывода или нарушение протокола |
 
 Только `orchestrator/` продвигает фазу. Оператор никогда не редактирует состояние фазы напрямую; резолюция поступает через Точку входа оператора (ранее Поверхность оператора). Хук быстрого обновления `SUBJ-007` зарезервирован, но не реализован на этапе MVP.

@@ -1,7 +1,7 @@
 # Error Management & Policy
 
 id: service-contract-error-management
-Version: 0.4.0
+Version: 0.5.0
 Status: draft
 Abstraction: format
 has_translation: docs/ru/service-contract/error-management-RU.md
@@ -20,7 +20,7 @@ changelog-path: CHANGELOGS/service-contract.changes.md
 | `VAL.004` | Trust floor mismatch | Retry at or above the derived floor |
 | `VAL.005` | Audit token missing, stale, or out of scope | Re-run `audit()` |
 | `VAL.006` | `excluded_core_roles` entry not a defined Core tier role ID | Fix configuration |
-| `PROT.001` | Missing Core role | Escalate |
+| `PROT.001` | Missing Core role (detected by CA-2 invariant check, manifest validation, or direct inspection) | Escalate |
 | `PROT.002` | Invalid role status format | Escalate |
 | `PROT.003` | Consensus rule violation | Escalate |
 | `PROT.004` | Invalid phase transition | Retry; escalate if persistent |
@@ -41,8 +41,10 @@ changelog-path: CHANGELOGS/service-contract.changes.md
 | `AUTH.003` | Unrecognized caller class | Fix MCP or integration config |
 | `AUTH.004` | Revoked credential | Re-authenticate |
 | `PROT.GATE.001` | Pre-check or pre-audit gate failure requiring override | Record override via `council.override_precheck(reason, operator_id)` and re-attempt |
-| `PROT.008` | Pre-check integrity gate unavailable (Documenter unreachable) | Block transition; request `council.override_precheck` |
+| `PROT.008` | Pre-check deterministc-predicate implementation fault (check could not execute) | Block transition; request `council.override_precheck` |
 | `IO.999` | Unhandled exception during delegate() execution | Capture post-mortem trace (the trace procedure lived in the superseded v0.x Safety Protocol, now in the archive), escalate |
+
+Note: `PROT.008` formerly read "Pre-check integrity gate unavailable (Documenter unreachable)". After the Documenter v1.5 reconstruction the Documenter-audit leg of the gate no longer gates (see §Pre-Check Gate Specification); the code is retained for registry continuity and redefined for implementation-level predicate faults.
 
 Documenter mapping: `hash_mismatch` → `IO.002`; `trust_mismatch` → `VAL.004`; `audit_mismatch` → `VAL.005`; `blocking_finding` → `PROT.005`; `skill_failure` → `IO.004`; `operator_timeout` → `PROT.006`; `gate_failure` → `PROT.GATE.001`; `unknown` → `IO.999`.
 
@@ -102,21 +104,23 @@ One row per remediation action. Causes that share the same operator action colla
 | Cause | Escalation Reason | Error Code | Operator Action |
 |-------|-------------------|------------|-----------------|
 | Review text cannot be parsed by `extract_role_status()` | `information-gap` | `PROT.002` | Supply interpretation or re-run the role |
-| Missing Core role in `active_roles` | `risk-threshold-breach` | `PROT.001` | Assign the required role, or set `excluded_core_roles` + `operator_approval: true` |
+| Missing Core role in `active_roles` (applies universally, regardless of detection mechanism) | `risk-threshold-breach` | `PROT.001` | Assign the required role, or set `excluded_core_roles` + `operator_approval: true` |
 | CA-2 deterministic invariant check fails on scenario preview | `invalid-scenario-preview` | `PROT.GATE.001` | Review the scenario preview, reject it, resubmit; system falls back to full Core |
 
 ## Pre-Check Gate Specification (AI-instruction contract)
 
-Until Layer 0 is coded, the pre-check gate is enforced by instruction-level contract under the "everything first via AI instructions" principle. These pins are mandatory; when Layer 0 is coded they become assert/check calls verbatim (tracked obligation — see consensus `sess-service-contract-review`).
+Until Layer 0 is coded, the pre-check is enforced by instruction-level contract under the "everything first via AI instructions" principle. These pins are mandatory; when Layer 0 is coded they become assert/check calls verbatim (tracked obligation — see consensus `sess-service-contract-review`).
 
-1. **Input.** The gate operates on the CA-2 output artifact: presence of `core_locked` and the three locked Core role identifiers.
+**Canonical two-check model.** The pre-check consists of two independent checks. (1) The **CA-2 locked-core invariant** (pins 1–4): a deterministic, machine-readable predicate on role IDs — it is the only gating check; failure falls back to full Core and escalates with `invalid-scenario-preview`. (2) The **documentation audit** (`tools/check_all.py`): advisory and observability-only — it never gates a phase transition (OP-2/OP-3: audit findings are informational; revert, not gating, is the error-control path). Both checks feed observability events; only check 1 gates transitions. There is no "Documenter" gate entity.
+
+1. **Input.** Check 1 operates on the CA-2 output artifact: presence of `core_locked` and the three locked Core role identifiers.
 2. **Deterministic predicate.** Every element of `role_catalog.core_locked` appears in the CA-2 locked set, and no unauthorized role (outside the registry) appears. The predicate is a machine-readable list of role IDs, not free text.
 3. **Failure disposition.** On fail: fall back to full Core, reject the analyzer output, and escalate with `escalation_reason = invalid-scenario-preview`.
 4. **Trace.** Record the full CA-2 input/output hash, the operator-override flag, and which path was taken.
-5. **Trigger causality.** High/critical finding → `precheck.failed`; no high/critical finding → `precheck.passed`; Documenter unreachable → `precheck.unavailable`; operator invokes `council.override_precheck` → `precheck.overridden` with payload `{reason: string, override_count: integer}`.
-6. **Event ordering.** `precheck.passed` or `precheck.unavailable` MUST precede `session.phase-changed` for any transition into phase ≥ 2; `precheck.failed` blocks until `precheck.overridden` or a retry succeeds.
+5. **Trigger causality.** Check 1 passes → `precheck.passed`; check 1 fails → `precheck.failed`; check 1 cannot execute (implementation fault) → `precheck.unavailable` reserved stub (no live producer under the current model; see `PROT.008`); operator invokes `council.override_precheck` → `precheck.overridden` with payload `{reason: string, override_count: integer}`. Check 2 (audit) results are recorded as `audit.*` observability events and emit no `precheck.*` events.
+6. **Event ordering.** `precheck.passed` MUST precede `session.phase-changed` for any transition into phase ≥ 2; `precheck.failed` blocks until `precheck.overridden` or a retry succeeds. Audit (check 2) results never impose ordering.
 7. **Override cap.** `max_overrides_per_session` (numeric, default `1`): once exceeded, the next transition requires a fresh `precheck.passed`.
-8. **Operator narrative.** Each `precheck.*` event carries a one-line human-readable summary (e.g. "Documentation integrity check passed: 23 files scanned, 0 high/critical findings"), rendered by Operator Ingress.
+8. **Operator narrative.** Each `precheck.*` event carries a one-line human-readable summary naming the actual checker (e.g. "CA-2 role composition validated: 3/3 core roles present, 0 unauthorized roles detected"), rendered by Operator Ingress.
 
 ## Content Precedence (schema-level only)
 

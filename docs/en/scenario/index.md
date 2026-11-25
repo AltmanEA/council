@@ -1,7 +1,7 @@
 # Scenarios
 
 id: scenario
-Version: 0.3.0
+Version: 0.4.0
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/scenario/index-RU.md
@@ -13,7 +13,7 @@ changelog-path: CHANGELOGS/scenario.changes.md
 
 A **Scenario** defines a set of active Roles and a parameterization of the base five-phase interaction protocol (see `protocol-core/index.md` §Interaction Protocol) for solving problems of a particular kind. It is a declarative recipe, not an execution instance: a Scenario is what gets selected; a Session is what gets created when a Scenario runs against a Task.
 
-Scenarios do not replace or extend the core protocol structure. They select roles, tune parameters, and do not add preparatory pre-phases: Pre-Phase 0 is provided exclusively by the protocol via CA-1 and CA-2 service agents (see `protocol-core/index.md` §Service Agents). Protocol-level modifications (different phase sequences, different consensus logic) are handled by separate protocol variants, not by scenarios.
+Scenarios do not replace or extend the core protocol structure. They select roles, tune parameters, and do not add preparatory pre-phases: Pre-Phase 0 is provided exclusively by the protocol via CA-1 and CA-2 service agents (see `protocol-core/index.md` §Service Agents). Scenarios may reference pre-phases declared by the protocol but do not define new ones. Protocol-level modifications (different phase sequences, different consensus logic) are handled by separate protocol variants, not by scenarios.
 
 The scenario artifact is both a template and a runtime product: CA-2 service agents populate it from task brief fields at Pre-Phase 0, producing a scenario preview that the operator reviews. The catalog serves as the fallback/default; the authoritative scenario for each session is the approved CA-2 output.
 
@@ -25,7 +25,7 @@ The conceptual layering is:
 
 | Layer | Concept | Role |
 |-------|---------|------|
-| Recipe | **Scenario** | Declares roles (Core/Extended), parameters, and pre-phases |
+| Recipe | **Scenario** | Declares roles and parameters; inherits pre-phases from protocol-core (see §Scenario vs Protocol Core) |
 | Input | **Task** | User-submitted problem description |
 | Execution | **Session** | Concrete run combining a Scenario with a Task |
 | Participants | **Roles** | Perspective-driven capacities activated by the Scenario |
@@ -63,7 +63,7 @@ Each Scenario declaration carries the following fields:
 
 ### Safety Guardrails
 
-4. **Core tier inclusion.** All Core-tier roles (Architect, Reliability & Security Specialist, Human-Centric Designer) must be active by default. Omitting any Core role requires `locked_roles` + `operator_approval: true` in SessionManifest. Additional Extended-tier roles may be included only when justified by the task scope.
+4. **Core tier inclusion.** All Core-tier roles (Architect, Reliability & Security Specialist, Human-Centric Designer) must be active by default. Omitting any Core role requires `excluded_core_roles` + `operator_approval: true` in SessionManifest. Additional Extended-tier roles may be included only when justified by the task scope.
 
 5. **Fixed catalog at launch.** The catalog provides static fallback declarations for the CA-2 analyzer pipeline. Scenario templates are authored by framework maintainers; dynamic runtime assignment is handled by CA-2 service agents from task brief fields (`protocol-core/index.md` §Service Agents). Operator-authored templates are deferred until a governance model exists.
 

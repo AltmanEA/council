@@ -1,6 +1,6 @@
 # Справочник Консилиума (Проект)
 id: project-reference
-Version: 0.4.0-draft
+Version: 0.5.0-draft
 Status: draft
 Abstraction: reference
 has_translation: docs/ru/project-reference/index-RU.md

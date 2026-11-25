@@ -1,6 +1,6 @@
 # Glossary
 id: glossary
-Version: 0.23.0
+Version: 0.24.0
 Status: active
 Abstraction: reference
 has_translation: docs/ru/glossary/index-RU.md
@@ -23,6 +23,16 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 **Primary agent** (Основной агент) The orchestrating entity responsible for strategic decisions, ambiguity resolution, scope approval, and change-plan confirmation. Distinct from the human operator (who approves changes) and from subagents (which execute delegated protocol tasks). In fallback mode before the code-based Moderator exists, named subagents serve as the primary agent's operational substitute.
 
 **Subagent** (Подагент) A named LLM-backed agent that executes delegated tasks within a session or workflow. Subagents operate under the direction of a primary agent or moderator, each assigned a specific role (e.g., Role Agent, Auxiliary Agent). They are distinct from auxiliary agents: subagents participate in structured multi-agent protocols with explicit task delegation and output aggregation.
+
+**Service Agent** (Сервисный агент) An agent that operates at Pre-Phase 0, before the base protocol phases, to populate the Scenario artifact from task brief fields. Two types exist at MVP: Context Collector (CA-1) and Task Analyzer (CA-2). Service Agents are distinct from Role Agents (consensus participants) and Auxiliary Agents (non-role supporting workers inside the runtime); they never participate in consensus. See also: `protocol-core/index.md`, §Service Agents and §Capability Lifecycle.
+
+**Context Collector** (Сборщик контекста, CA-1) A Service Agent performing read-only source collection before Phase 1. Output: `ca1-context.jsonl` plus a one-page summary table. See also: **Service Agent**.
+
+**Task Analyzer** (Анализатор задач, CA-2, Role Analyzer) A Service Agent that selects and locks participant roles from task brief fields at Pre-Phase 0. Its output IS the **Scenario Preview**. See also: **Service Agent**.
+
+**Scenario Preview** (Предварительный просмотр сценария) The artifact produced by Task Analyzer (CA-2) at Pre-Phase 0: locked role recommendations watermarked `generated_by: advisory-analyzer`. Reviewed and approved by the operator via OP-1 before Phase 1 begins. A failed **Locked-Core Invariant** check raises the `invalid scenario preview` escalation. See also: **Task Analyzer**.
+
+**Locked-Core Invariant** (Инвариант заблокированного ядра) The deterministic pre-check predicate run on CA-2 output before Phase 1: presence of `core_locked`, all three Core tier roles present, no excluded locked roles, no unauthorized roles. Failure falls back to full Core and escalates with `invalid scenario preview`. See also: **Scenario Preview**.
 
 **Architect** (Архитектор) Evaluates how a design decision fits into overall system structure — component boundaries, integration points, data flows, coupling, and structural scalability.
 

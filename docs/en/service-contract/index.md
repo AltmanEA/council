@@ -1,7 +1,7 @@
 # Cross-Service Artifact & Event Contract
 
 id: service-contract
-Version: 0.4.0
+Version: 0.5.0
 Status: draft
 Abstraction: format
 has_translation: docs/ru/service-contract/index-RU.md
@@ -170,7 +170,7 @@ One envelope for all services. Documenter's `documenter.issue` and `documenter.a
 |-------|------|----------|------|
 | `schema_version` | integer | yes | `1` |
 | `event_id` | string | yes | Unique; idempotency key |
-| `event_type` | enum | yes | `session.phase-changed`, `role.review-completed`, `consensus.computed`, `escalation.opened`, `escalation.resolved`, `documenter.issue`, `documenter.approval`, `documenter.override_gate`, `notice.simplification-applied`, `notice.fallback-deferred`, `precheck.passed`, `precheck.failed`, `precheck.overridden`, `precheck.unavailable`, `notice.quick_review_disabled`, `notice.documenter_tier2_interlock` |
+| `event_type` | enum | yes | `session.phase-changed`, `role.review-completed`, `consensus.computed`, `escalation.opened`, `escalation.resolved`, `documenter.issue`, `documenter.approval`, `documenter.override_gate`, `notice.simplification-applied`, `notice.fallback-deferred`, `precheck.running`, `precheck.passed`, `precheck.failed`, `precheck.overridden`, `precheck.unavailable` |
 | `emitted_at` | timestamp | yes | |
 | `session_id` | string \| null | yes | Mandatory for session-specific events; nullable (`null`) only for corpus-wide Documenter audits that scan across all sessions. |
 | `phase_id` | integer \| null | yes | |
@@ -181,6 +181,8 @@ One envelope for all services. Documenter's `documenter.issue` and `documenter.a
 | `caller_class` | string \| null | no | When present, echoes the auth layer's caller class resolution (`operator`, `agent`, or `service`). Set by Layer 2 ingress before events flow to Layer 1; omitted when auth is not applicable to this event source (e.g., internal Layer 1 transitions). |
 
 Actor carries two distinct fields: `actor.kind` is the caller class (`operator`, `agent`, or `service`); `actor.id` is the principal identifier (e.g. `op-...` for operators, UUID for agents). The envelope also implicitly records the auth layer's validation result via `severity` when an auth-related event is emitted (see AUTH.* error codes below).
+
+Stub note (D7): `documenter.override_gate` is retained as a dormant stub only — the Documenter service was deleted in the v1.5 reconstruction and no live producer emits this event; the operational path is `council.override_precheck` with `precheck.overridden`. The entry persists solely for replay compatibility with archived session event logs. `precheck.unavailable` likewise has no live producer under the current two-check pre-check model (see `error-management.md` §Pre-Check Gate Specification); it is retained as a reserved stub for a future readiness probe.
 
 Redaction rule: manifests and events MUST NOT contain secrets, full prompts, or document text. Hashes, identifiers, counts, and short summaries are allowed.
 

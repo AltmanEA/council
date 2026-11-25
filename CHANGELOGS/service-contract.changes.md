@@ -1,3 +1,5 @@
+<!-- CHANGES v0.5.0: Consistency remediation per sess-doc-consistency-review: canonical two-check pre-check model, pins 5-8 rewrite, PROT.001 universality, PROT.008 redefinition -->
+<!-- CHANGES v0.5.0: Consistency remediation per sess-doc-consistency-review: D-b purge of v0.x event vestiges, precheck.running added, D7 stub note for documenter.override_gate -->
 <!-- CHANGES v0.4.0: SUBJ-004 Blocking Event Remediation Map; SUBJ-006 pre-check gate spec-pins; SUBJ-007 remove documenter_policy.yml precedence + fix override verb to council.override_precheck + deprecate Documenter error-category mapping; add VAL.006 -->
 <!-- CHANGES v0.4.0: SUBJ-001 add invalid-scenario-preview escalation_reason + glossary label; SUBJ-002 phase_id 0 infra-only; SUBJ-003 rename locked_roles to excluded_core_roles always-present; SUBJ-008 raised_by_system + sys-* namespace; D9 redefine configuration_source -->
 <!-- CHANGES v0.3.1: bind ambiguous §Artifact Schemas reference to service-contract/index.md (low audit cleanup) -->

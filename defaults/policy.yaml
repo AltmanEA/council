@@ -19,6 +19,11 @@ defaults:
   # reconstruction (AGENTS.md §1.5). Documenter never loaded this file; its policy
   # lived in documenter_policy.yml (removed). Do not re-add without a live consumer.
 
+  # Protocol defaults (referenced by protocol-core §Protocol Defaults and
+  # scenario §Schema round_timeout_minutes expression)
+  protocol:
+    max_discussion_rounds: 3          # default discussion-round budget
+
   # Execution runtime parameters
   execution_runtime:
     max_session_duration_minutes: 120  # hard timeout for entire session

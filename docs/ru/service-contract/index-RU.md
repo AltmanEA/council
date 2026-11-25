@@ -1,7 +1,7 @@
 # Кросс-сервисный контракт на Артефакты и события
 
 id: service-contract
-Version: 0.4.0
+Version: 0.5.0
 Status: draft
 Abstraction: format
 has_translation: docs/ru/service-contract/index-RU.md
@@ -170,7 +170,7 @@ changelog-path: CHANGELOGS/service-contract.changes.md
 |-------|------|----------|------|
 | `schema_version` | integer | да | `1` |
 | `event_id` | string | да | Уникальный; ключ идемпотентности |
-| `event_type` | enum | да | `session.phase-changed`, `role.review-completed`, `consensus.computed`, `escalation.opened`, `escalation.resolved`, `documenter.issue`, `documenter.approval`, `documenter.override_gate`, `notice.simplification-applied`, `notice.fallback-deferred`, `precheck.passed`, `precheck.failed`, `precheck.overridden`, `precheck.unavailable`, `notice.quick_review_disabled`, `notice.documenter_tier2_interlock` |
+| `event_type` | enum | да | `session.phase-changed`, `role.review-completed`, `consensus.computed`, `escalation.opened`, `escalation.resolved`, `documenter.issue`, `documenter.approval`, `documenter.override_gate`, `notice.simplification-applied`, `notice.fallback-deferred`, `precheck.running`, `precheck.passed`, `precheck.failed`, `precheck.overridden`, `precheck.unavailable` |
 | `emitted_at` | timestamp | да | |
 | `session_id` | string \| null | да | Обязательно для событий, специфичных для сессии; может быть пустым (`null`) только для всеобъемлющих проверок Документатора, сканирующих все сессии. |
 | `phase_id` | integer \| null | да | |
@@ -181,6 +181,8 @@ changelog-path: CHANGELOGS/service-contract.changes.md
 | `caller_class` | string \| null | нет | При наличии дублирует разрешение класса вызывающего объекта из слоя аутентификации (`operator`, `agent` или `service`). Устанавливается входным шлюзом уровня 2 до того, как события поступят на уровень 1; опускается, когда аутентификация неприменима к данному источнику событий (например, внутренние переходы уровня 1). |
 
 Актер содержит два отдельных поля: `actor.kind` — это класс вызывающего объекта (`operator`, `agent` или `service`); `actor.id` — это идентификатор субъекта (например, `op-...` для операторов, UUID для агентов). Конверт также неявно фиксирует результат валидации на уровне аутентификации через `severity` при возникновении события, связанного с аутентификацией (см. коды ошибок AUTH.* ниже).
+
+Примечание к заглушке (D7): `documenter.override_gate` сохранена только как спящая заглушка — сервис Documenter был удалён при реконструкции v1.5, и ни один живой продюсер не генерирует это событие; операционный путь — `council.override_precheck` с `precheck.overridden`. Запись сохраняется исключительно для совместимости воспроизведения журналов событий архивных сессий. `precheck.unavailable` также не имеет живого продюсера в текущей двухпроверочной модели предварительной проверки (см. `error-management.md` §Спецификация шлюза предварительной проверки); сохранена как зарезервированная заглушка под будущую проверку готовности (readiness probe).
 
 Правило редактирования: манифесты и события НЕ ДОЛЖНЫ содержать секреты, полные промпты или текст документа. Хэши, идентификаторы, количества и краткие резюме разрешены.
 
