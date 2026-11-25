@@ -108,7 +108,7 @@ JSON schema:
 
 **Audit trail:** the full trace (input task brief, JSON output, human readability justification, operator decision) is preserved in session workspace (`review-analyzer.md` / `review-analyzer.json`). Schema validation via `tools/check_all.py`.
 
-### Operator Decision (OP-1)
+### Operator Decision — Instant operator approval
 
 The operator may accept, reject, or augment the analyzer's recommendation. The operator's decision is final and recorded in the analyzer artifact for audit purposes.
 

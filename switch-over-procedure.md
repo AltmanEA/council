@@ -2,7 +2,7 @@
 
 Status: active (pre-switch-over) · Owner: dev workspace (`council-dev/`, branch `v2-dev`)
 Origin: consensus `sessions/sess-branch-version-strategy/consensus-doc.md`, 7-step procedure (Operations) + operator decisions №1–№4, 2026-11-23.
-Advisory per OP-1: every check informs; the operator makes every go/stop/rollback decision in chat. No automated gating.
+Advisory per **Instant operator approval**: every check informs; the operator makes every go/stop/rollback decision in chat. No automated gating.
 
 Executant legend: **[O]** — operator, **[A]** — agent, **[AO]** — agent executes, operator confirms result.
 
@@ -41,7 +41,7 @@ cd /home/ea/council && python3 tools/check_forward_port.py --base v1-stable --so
 
 - **Пустой вывод = проход** (exit 0). Вывод = список нарушений (`MISSING-TRAILER` / `MISSING-CONTENT` / `BAD-PREMISE-SHIFT`) ⇒ стоп: доделать парные forward-port коммиты в `v2-dev` (трейлеры `backport-of: <sha>`, `premise-shift: none|affects=<session-id>`), повторить шаг.
 - Аудит по содержимому, не только по трейлерам (консенсус R3/Reliability): добавленные строки фикса `fallback/` ищутся в `draft/` ветки `v2-dev`.
-- Скрипт advisory (OP-1): non-zero смысла не имеет, всегда exit 0, кроме usage-error exit 2.
+- Скрипт advisory (**Мгновенное утверждение оператором**): non-zero смысла не имеет, всегда exit 0, кроме usage-error exit 2.
 
 ## Шаг 3 — Сверка engine-пинов [A]
 
@@ -84,7 +84,7 @@ git branch v1-maintenance v1-stable
 2. Root `AGENTS.md`: §1.8 переписывается из dev-роутера в операционный (master = единственный операционный источник v2; dev-worktree для v3-разработки в будущем — по той же схеме, v2-dev замораживается).
 3. Якорь отката фиксируется ДО контрольной сессии: `git rev-parse HEAD` (после шага 5) записывается в consensus-файл процедуры.
 4. **Контрольная сессия:** одна реальная операционная сессия на v2 из root, пины `engine: v2.0.0@<sha>`.
-5. Провал контрольной сессии ⇒ **решение [O]** (OP-1): либо фикс точечным коммитом и повтор, либо откат (Appendix A). Автоматического revert нет.
+5. Провал контрольной сессии ⇒ **решение [O]** (**Мгновенное утверждение оператором**): либо фикс точечным коммитом и повтор, либо откат (Appendix A). Автоматического revert нет.
 
 ## Appendix A — Rollback
 
