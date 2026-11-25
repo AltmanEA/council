@@ -1,7 +1,7 @@
 # Error Management & Policy
 
 id: service-contract-error-management
-Version: 0.3.1
+Version: 0.4.0
 Status: draft
 Abstraction: format
 has_translation: docs/ru/service-contract/error-management-RU.md
@@ -19,6 +19,7 @@ changelog-path: CHANGELOGS/service-contract.changes.md
 | `VAL.003` | Missing required field | Fix request |
 | `VAL.004` | Trust floor mismatch | Retry at or above the derived floor |
 | `VAL.005` | Audit token missing, stale, or out of scope | Re-run `audit()` |
+| `VAL.006` | `excluded_core_roles` entry not a defined Core tier role ID | Fix configuration |
 | `PROT.001` | Missing Core role | Escalate |
 | `PROT.002` | Invalid role status format | Escalate |
 | `PROT.003` | Consensus rule violation | Escalate |
@@ -39,7 +40,7 @@ changelog-path: CHANGELOGS/service-contract.changes.md
 | `AUTH.002` | Invalid signature / tampered token | Fix credential |
 | `AUTH.003` | Unrecognized caller class | Fix MCP or integration config |
 | `AUTH.004` | Revoked credential | Re-authenticate |
-| `PROT.GATE.001` | Pre-check or pre-audit gate failure requiring override | Record override via `documenter.override_gate(reason, operator_id)` and re-attempt |
+| `PROT.GATE.001` | Pre-check or pre-audit gate failure requiring override | Record override via `council.override_precheck(reason, operator_id)` and re-attempt |
 | `PROT.008` | Pre-check integrity gate unavailable (Documenter unreachable) | Block transition; request `council.override_precheck` |
 | `IO.999` | Unhandled exception during delegate() execution | Capture post-mortem trace (the trace procedure lived in the superseded v0.x Safety Protocol, now in the archive), escalate |
 
@@ -47,7 +48,7 @@ Documenter mapping: `hash_mismatch` → `IO.002`; `trust_mismatch` → `VAL.004`
 
 ## Configuration Precedence
 
-Highest to lowest: (1) explicit MCP request value; (2) scenario file; (3) `documenter_policy.yml` for Documenter operations; (4) `defaults/policy.yaml`; (5) built-in safe defaults. No external schema-mapper file is shipped at MVP — `schema_versions.json` mentioned in prior drafts is explicitly reserved but non-runtime per ADR-005 (§Schema Versioning). A conflict between scenario and policy on a safety parameter is `CONFIG.002`, never a silent winner.
+Highest to lowest: (1) explicit MCP request value; (2) scenario file (including service-agent parameters); (3) `defaults/policy.yaml`; (4) built-in safe defaults. The former `documenter_policy.yml` precedence level was removed with the Documenter v1.5 reconstruction (no Documenter policy file exists). No external schema-mapper file is shipped at MVP — `schema_versions.json` mentioned in prior drafts is explicitly reserved but non-runtime per ADR-005 (§Schema Versioning). A conflict between scenario and policy on a safety parameter is `CONFIG.002`, never a silent winner.
 
 ## Schema Versioning
 
@@ -77,7 +78,9 @@ Golden fixtures live in `tests/fixtures/contracts/golden_test_cases.yaml`. Each 
 | `manifest_hash_break` | Hash chain integrity check fails | `[IO.002]` |
 | `documenter_error_category_mapping` | Every Documenter error_category maps deterministically to one registry code | See mapping table below |
 
-#### Documenter Error Category → Registry Mapping (pre-populated for Layer 0)
+#### Documenter Error Category → Registry Mapping (DEPRECATED — superseded by Documenter v1.5)
+
+> **Deprecated:** the Documenter service and its `error_category` field were deleted in the 2026-11-19 v1.5 reconstruction (OP-2). No live producer emits these categories. The table is retained only as the historical Layer 0 mapping target for the `documenter_error_category_mapping` golden fixture; the deterministic registry codes above and `tools/check_all.py` are authoritative.
 
 | error_category | Registry code | Description |
 |---------------|--------------|-------------|
@@ -91,6 +94,29 @@ Golden fixtures live in `tests/fixtures/contracts/golden_test_cases.yaml`. Each 
 | `unknown` | `IO.999` | Unhandled exception during delegate() execution |
 
 Each entry must be validated by injecting the corresponding error_category into a documenter event and verifying the emitted registry code matches exactly. Duplicate mappings are prohibited.
+
+## Blocking Event Remediation Map
+
+One row per remediation action. Causes that share the same operator action collapse into one row; split a row when two codes require different actions.
+
+| Cause | Escalation Reason | Error Code | Operator Action |
+|-------|-------------------|------------|-----------------|
+| Review text cannot be parsed by `extract_role_status()` | `information-gap` | `PROT.002` | Supply interpretation or re-run the role |
+| Missing Core role in `active_roles` | `risk-threshold-breach` | `PROT.001` | Assign the required role, or set `excluded_core_roles` + `operator_approval: true` |
+| CA-2 deterministic invariant check fails on scenario preview | `invalid-scenario-preview` | `PROT.GATE.001` | Review the scenario preview, reject it, resubmit; system falls back to full Core |
+
+## Pre-Check Gate Specification (AI-instruction contract)
+
+Until Layer 0 is coded, the pre-check gate is enforced by instruction-level contract under the "everything first via AI instructions" principle. These pins are mandatory; when Layer 0 is coded they become assert/check calls verbatim (tracked obligation — see consensus `sess-service-contract-review`).
+
+1. **Input.** The gate operates on the CA-2 output artifact: presence of `core_locked` and the three locked Core role identifiers.
+2. **Deterministic predicate.** Every element of `role_catalog.core_locked` appears in the CA-2 locked set, and no unauthorized role (outside the registry) appears. The predicate is a machine-readable list of role IDs, not free text.
+3. **Failure disposition.** On fail: fall back to full Core, reject the analyzer output, and escalate with `escalation_reason = invalid-scenario-preview`.
+4. **Trace.** Record the full CA-2 input/output hash, the operator-override flag, and which path was taken.
+5. **Trigger causality.** High/critical finding → `precheck.failed`; no high/critical finding → `precheck.passed`; Documenter unreachable → `precheck.unavailable`; operator invokes `council.override_precheck` → `precheck.overridden` with payload `{reason: string, override_count: integer}`.
+6. **Event ordering.** `precheck.passed` or `precheck.unavailable` MUST precede `session.phase-changed` for any transition into phase ≥ 2; `precheck.failed` blocks until `precheck.overridden` or a retry succeeds.
+7. **Override cap.** `max_overrides_per_session` (numeric, default `1`): once exceeded, the next transition requires a fresh `precheck.passed`.
+8. **Operator narrative.** Each `precheck.*` event carries a one-line human-readable summary (e.g. "Documentation integrity check passed: 23 files scanned, 0 high/critical findings"), rendered by Operator Ingress.
 
 ## Content Precedence (schema-level only)
 

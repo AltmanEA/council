@@ -1,6 +1,6 @@
 # Protocol Core
 id: protocol-core
-Version: 0.6.0
+Version: 0.7.0
 Status: active
 Abstraction: protocol
 has_translation: docs/ru/protocol-core/index-RU.md
@@ -131,10 +131,10 @@ Not all assigned roles participate in every session. As the role set grows, univ
 | Extended | Core + one or more additional roles | Activate only when the task explicitly involves the relevant domain (e.g., operations-heavy systems → include Operations Engineer) |
 
 **Rules:**
-- The Core tier is always active unless explicitly overridden by the operator via `locked_roles` and `operator_approval` fields in `SessionManifest`.
+- The Core tier is always active unless explicitly overridden by the operator via `excluded_core_roles` and `operator_approval` fields in `SessionManifest`.
 - Additional roles activate only when justified by the task's scope. Justification must be stated in Phase 1 (Task Submission).
 - Maximum role count under the current sequential protocol is **five**. Beyond that, the parallel review mode (Roadmap Phase 2) must be implemented before adding more participants.
-- Omitting any Core role requires both `locked_roles` (array of omitted role IDs) and `operator_approval: true` in the session manifest; otherwise the session is invalid and MUST NOT start.
+- Omitting any Core role requires both `excluded_core_roles` (array of omitted role IDs) and `operator_approval: true` in the session manifest; otherwise the session is invalid and MUST NOT start.
 
 **Scenario-driven assignment.** A dynamically populated Scenario artifact declares which roles activate, overrides parameters of the base five-phase protocol, and optionally defines pre-phases. Population is performed by service agents from task brief fields; the resulting Scenario remains the canonical declarative artifact (§Service Agents). When no analyzer output exists, activation falls back to the tier-based defaults (§Role Activation Rules). Until a full scenario catalog exists, the tier model serves as the default overlay mechanism.
 
@@ -210,7 +210,7 @@ The following table maps each `ConsensusVerdict.outcome` value to its next state
 | `consensus` | Phase 5 (Resolution Formation) | — | All participants agreed. Proceed to artifact production. |
 | `conditional` | Phase 5 (Resolution Formation) | — | Concerns present but nothing blocks. Record reservations and proceed. |
 | `no-consensus` | Phase 3 (re-enter discussion round) | — | Budget has not been exhausted; additional discussion rounds may resolve the issue. |
-| `blocked-escalation` | `awaiting-operator` | `information-gap` \| `irresolvable-conflict` \| `risk-threshold-breach` | Escalation protocol triggered. See §Escalation Protocol below. |
+| `blocked-escalation` | `awaiting-operator` | `information-gap` \| `irresolvable-conflict` \| `risk-threshold-breach` \| `invalid-scenario-preview` | Escalation protocol triggered. See §Escalation Protocol below. |
 
 Where:
 - `no-consensus` applies when `no_consensus` budget remains (phase_state transitions 4→3 per runtime contract).

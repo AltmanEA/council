@@ -1,3 +1,5 @@
+<!-- CHANGES v0.4.0: SUBJ-004 Blocking Event Remediation Map; SUBJ-006 pre-check gate spec-pins; SUBJ-007 remove documenter_policy.yml precedence + fix override verb to council.override_precheck + deprecate Documenter error-category mapping; add VAL.006 -->
+<!-- CHANGES v0.4.0: SUBJ-001 add invalid-scenario-preview escalation_reason + glossary label; SUBJ-002 phase_id 0 infra-only; SUBJ-003 rename locked_roles to excluded_core_roles always-present; SUBJ-008 raised_by_system + sys-* namespace; D9 redefine configuration_source -->
 <!-- CHANGES v0.3.1: bind ambiguous §Artifact Schemas reference to service-contract/index.md (low audit cleanup) -->
 <!-- CHANGES v0.3.0: Reduce Content Precedence to schema-level scope; documentation precedence moved to documentation-rules §2.7 (archive guards left as accepted risk) -->
 <!-- CHANGES v0.3.2: Fix stale error-management/index.md path to error-management.md in prose and cross-references -->

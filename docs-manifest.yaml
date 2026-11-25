@@ -259,7 +259,7 @@ documents:
   - id: protocol-core
     path: docs/en/protocol-core/index.md
     title: Protocol Core
-    version: 0.6.0
+    version: 0.7.0
     status: active
     abstraction: protocol
     has_translation: docs/ru/protocol-core/index-RU.md
@@ -286,7 +286,7 @@ documents:
   - id: service-contract
     path: docs/en/service-contract/index.md
     title: Cross-Service Artifact & Event Contract
-    version: 0.3.2
+    version: 0.4.0
     status: draft
     abstraction: format
     has_translation: docs/ru/service-contract/index-RU.md
@@ -298,7 +298,7 @@ documents:
   - id: service-contract-error-management
     path: docs/en/service-contract/error-management.md
     title: Error Management & Policy
-    version: 0.3.1
+    version: 0.4.0
     status: draft
     abstraction: format
     has_translation: docs/ru/service-contract/error-management-RU.md

@@ -1,7 +1,7 @@
 # Cross-Service Artifact & Event Contract
 
 id: service-contract
-Version: 0.3.2
+Version: 0.4.0
 Status: draft
 Abstraction: format
 has_translation: docs/ru/service-contract/index-RU.md
@@ -25,6 +25,7 @@ Non-goals: full JSON Schema for every artifact, a schema migration chain, and pr
 - Unknown fields: producers MUST NOT emit them; consumers MUST reject them (`VAL.001`).
 - `null` means "explicitly no value". An absent required field is invalid, not null. Mandatory for `stance`.
 - Identifiers: `session_id` `^sess-[a-z0-9][a-z0-9-]{2,63}$`; `subject_id` `^SUBJ-[0-9]{3}$`; `escalation_id` `^esc-[a-z0-9][a-z0-9-]{2,63}$`; `event_id` `^evt-[a-z0-9][a-z0-9-]{2,63}$`; `review_id` `^rev-[a-z0-9][a-z0-9-]{2,63}$`; `audit_id` UUIDv4; `operator_id` `^op-[a-z0-9][a-z0-9-]{2,63}$`.
+- Escalation origin: human escalations name a role catalog ID in `raised_by_role`; automated escalations set `raised_by_system` to a `sys-*` identifier (`^sys-[a-z0-9][a-z0-9-]{2,63}$`, e.g. `sys-ca2-invariant-check`). Exactly one of the two is present.
 
 ## Frozen Enumerations
 
@@ -35,11 +36,11 @@ Wire values are lowercase kebab-case; display strings are localized by the Opera
 | `severity` | `low`, `medium`, `high`, `critical` |
 | `stance` | `support`, `oppose`, `null` |
 | `role_status` | `agree`, `concerns`, `blocked-in-scope`, `blocked-escalation` |
-| `escalation_reason` | `information-gap`, `irresolvable-conflict`, `risk-threshold-breach` |
-| `phase_id` | `1` submission, `2` individual review, `3` discussion, `4` consensus check, `5` resolution |
+| `escalation_reason` | `information-gap`, `irresolvable-conflict`, `risk-threshold-breach`, `invalid-scenario-preview` |
+| `phase_id` | `0` pre-task-analysis (infrastructure-only), `1` submission, `2` individual review, `3` discussion, `4` consensus check, `5` resolution |
 | `session_mode` | `fallback`, `moderator` |
 
-Glossary labels map to wire values: `information gap` → `information-gap`, `irresolvable conflict` → `irresolvable-conflict`, `risk threshold breach` → `risk-threshold-breach`.
+Glossary labels map to wire values: `information gap` → `information-gap`, `irresolvable conflict` → `irresolvable-conflict`, `risk threshold breach` → `risk-threshold-breach`, `invalid scenario preview` → `invalid-scenario-preview`.
 
 ## Artifact Schemas
 
@@ -71,7 +72,7 @@ Produced by Layer 0 `extract_role_status()` when the review text cannot be parse
 
 | Field | Type | Required | Rule |
 |-------|------|----------|------|
-| `escalation_reason` | enum \| null | no | Required when status = `blocked-escalation`; one of: information-gap, irresolvable-conflict, risk-threshold-breach. Otherwise null. Extracted structurally from the review text via Layer 0 `extract_role_status()`. |
+| `escalation_reason` | enum \| null | no | Required when status = `blocked-escalation`; one of: information-gap, irresolvable-conflict, risk-threshold-breach, invalid-scenario-preview. Otherwise null. Extracted structurally from the review text via Layer 0 `extract_role_status()`. |
 | `review_id` | string | yes | Identifier format |
 | `session_id` | string | yes | |
 | `role_id` | string | yes | Must exist in the role catalog |
@@ -93,7 +94,7 @@ Produced by Layer 0 `extract_role_status()`; the review's declared status is not
 | `status` | enum | yes | `role_status` (`agree`, `concerns`, `blocked-in-scope`, `blocked-escalation`) |
 | `phase_id` | integer | yes | Phase producing this status |
 | `source_review_id` | string | yes | Identifier of the review this status derives from |
-| `escalation_reason` | enum \| null | conditional | Required when status = `blocked-escalation`; one of `information-gap`, `irresolvable-conflict`, `risk-threshold-breach`. Null otherwise. Extracted structurally from the review, never inferred from free text. |
+| `escalation_reason` | enum \| null | conditional | Required when status = `blocked-escalation`; one of `information-gap`, `irresolvable-conflict`, `risk-threshold-breach`, `invalid-scenario-preview`. Null otherwise. Extracted structurally from the review, never inferred from free text. |
 | `extraction` | enum | yes | `parsed` or `invalid-format` |
 
 ### ConsensusVerdict
@@ -119,7 +120,8 @@ Produced by Layer 0 `extract_role_status()`; the review's declared status is not
 |-------|------|----------|------|
 | `escalation_id` | string | yes | Identifier format |
 | `session_id` | string | yes | |
-| `raised_by_role` | string | yes | |
+| `raised_by_role` | string \| null | conditional | Required when `raised_by_system` is absent/null; a role catalog ID. Null when `raised_by_system` is set. |
+| `raised_by_system` | string \| null | no | `sys-*` identifier of the automated origin when the escalation was raised by a deterministic check rather than a human role. |
 | `reason` | enum | yes | `escalation_reason` |
 | `severity` | enum | yes | |
 | `blocker` | string | yes | 1–2000 chars |
@@ -139,14 +141,14 @@ Produced by Layer 0 `extract_role_status()`; the review's declared status is not
 | `mode` | enum | yes | `session_mode` |
 | `scenario_id` | string | yes | |
 | `task_ref` | string | yes | Relative path to the task brief |
-| `current_phase` | integer | yes | `1`–`5` |
-| `locked_roles` | string[] | no | Explicitly excluded Core role identifiers. Empty or absent when all Core roles are active. Each entry must refer to a defined Core tier role ID. Used only when `operator_approval` is present. |
-| `operator_approval` | boolean | no | `true` when Core role exclusions are deliberate and approved by the operator. Must be `false` or absent when `locked_roles` is empty. If `true`, `locked_roles` MUST not be empty. |
+| `current_phase` | integer | yes | `0`–`5` (`0` = Pre-Phase 0, infrastructure-only; never presented to the operator) |
+| `excluded_core_roles` | string[] | yes | Always present; empty array when all Core roles are active. Explicitly excluded Core role identifiers. Each entry must refer to a defined Core tier role ID (`VAL.006`). Used only when `operator_approval` is present. |
+| `operator_approval` | boolean | no | `true` when Core role exclusions are deliberate and approved by the operator. Must be `false` or absent when `excluded_core_roles` is empty. If `true`, `excluded_core_roles` MUST not be empty. |
 | `no_consensus_budget` | integer | yes | Maximum discussion rounds before budget exhaustion transitions 4→`awaiting-operator`. See protocol-core §Outcome-to-Transition table for semantics. Budget decrements per Phase 3 round; zero exhausts it and forces `blocked-escalation` on next Phase 4 evaluation. |
 | `phase_state` | enum | yes | `active`, `awaiting-operator`, `resolved`, `failed` |
-| `active_roles` | string[] | yes | Core roles unless listed in `locked_roles` with `operator_approval: true`; see §InvalidFormat Policy for the full rule. |
+| `active_roles` | string[] | yes | Core roles unless listed in `excluded_core_roles` with `operator_approval: true`; see §InvalidFormat Policy for the full rule. |
 | `pending_operator_action` | string \| null | yes | `null` when none |
-| `configuration_source` | enum | yes | `scenario_defaults`, `operator_explicit`, `mixed` |
+| `configuration_source` | enum | yes | `auto_generated` (formed by service agents from the task brief), `operator_edited` (operator set or amended the configuration), `mixed` (both). Pairs with `ca-run.jsonl` traces: traces record what happened during agent execution; this field records who authorized the final config shape. |
 | `role_agent_config` | object | yes | Per-role parameters actually used |
 | `artifacts` | object | yes | Paths to phase files and final artifacts |
 | `created_at` / `updated_at` | timestamp | yes | |
