@@ -1,5 +1,5 @@
 # Documentation Agent Instructions (AGENTS.md)
-Version: 3.1.0
+Version: 3.2.0
 Status: active
 changelog-path: CHANGELOGS/agents.changes.md
 
@@ -16,6 +16,8 @@ This file is the **context router** for AI agents working in this repository. It
 ## 2. The Write Rule (All Changes Go Through the Documentation Worker)
 
 **All changes to documentation artifacts — files under `docs/`, the manifest `docs-manifest.yaml`, and `CHANGELOGS/` — are made exclusively through the Documentation Worker skill** (`/.agents/skills/documentation/SKILL.md`, invoked via `skill("documentation")`), and only after the human operator's step (5) Approve of the proposed changeset (§5.1–§5.2 in `documentation-rules`). No exceptions — even typo fixes require explicit go-ahead after the propose step. Agents MUST NOT edit these files directly, hand-edit the manifest, or dispatch `tools/` write-scripts on their own authority; scripts provide atomicity, not authority.
+
+Exemption: `WIP.md` (§1.9) is an implementation file, not subject to this rule; its updates are not documentation changes.
 
 **The approval carrier is in-chat (OP-1, per sess-documenter-concept-revision 2026-11-19).** Step (5) Approve is the operator's text reply in the same conversation turn — there is no out-of-band consent tool, no approval queue, no gating service. The agent presents a summary card (affected files, change category, line delta, mechanical/semantic classification) with the advisory audit verdict merged in (silent when clean); the operator replies `approve`, and for a **semantic** change must name its object (e.g. `approve: rewrite of the Safety section`). After approval the primary agent lands each logical update as exactly one atomic commit (single-commit invariant); the Documentation Worker assembles the bundle but never commits on its own; errors are recovered by `git revert` after audit, not prevented by gates. The authoritative specification is `docs/en/documenter-service/index.md`.
 
@@ -48,7 +50,7 @@ Documentation artifacts are divided into two categories based on their role in t
 
 **Project documents** — specifications and protocols that describe the developing project (Council framework). Stored under `docs/`, tracked by the manifest. Examples: `docs/protocol-core/`, `docs/project-concept/`, `docs/glossary/`.
 
-**Implementation files** — files for the current temporary operation of the Council system. Stored at repository root, excluded from Documenter control. Examples: `AGENTS.md`, `fallback/`, `documenter-service/`, `.agents/skills/documentation/`, `CHANGELOGS/`, `.opencode/`, `defaults/`, `archive/`, `tests/`, `tools/`, `notes.md`. External repositories owned by the project (e.g. the Translation Project `techdoc-translator`, ADR-014) are likewise implementation artifacts outside Documenter scope; their pinned checkout is recorded in a lock file under `defaults/`, and their internal documentation is governed by their own repository rules.
+**Implementation files** — files for the current temporary operation of the Council system. Stored at repository root, excluded from Documenter control. Examples: `AGENTS.md`, `fallback/`, `documenter-service/`, `.agents/skills/documentation/`, `CHANGELOGS/`, `.opencode/`, `defaults/`, `archive/`, `tests/`, `tools/`, `WIP.md`. External repositories owned by the project (e.g. the Translation Project `techdoc-translator`, ADR-014) are likewise implementation artifacts outside Documenter scope; their pinned checkout is recorded in a lock file under `defaults/`, and their internal documentation is governed by their own repository rules.
 
 This separation is documented in the consensus document from session `sess-documentation-separation` (2026-11-09). The manifest (`docs-manifest.yaml`) tracks only project documents under `docs/`. Implementation files are explicitly excluded from Documenter scope.
 
@@ -94,6 +96,17 @@ Draft lifecycle: substantive `draft/` edits shift the engine pin — the previou
 - **v1 hotfix flow (forward-port):** hotfixes land in `../council/` (master), get tag `v1.0.x`, move `v1-latest`; each requires a paired commit in this branch with trailers `backport-of: <sha>` and `premise-shift: none|affects=<session-id>` (consensus `sess-branch-version-strategy`, 2026-11-23). Before each dev session verify: all `fallback/` commits in master since the last engine pin are reflected in `.engine/` or `draft/`, or marked `backport-deferred`.
 - Switch-over (v2 becomes operational) happens only via the documented 7-step procedure of that consensus; until then `master` equals v1.
 
+### 1.9 Work-in-Progress Tracker
+
+The current work state lives in `WIP.md` (repository root, implementation file, outside Documenter). Read `WIP.md` before starting a tracked task so you don't duplicate work already underway.
+
+- `WIP.md` holds one or more **tasks**. Each task block carries a title, an optional `depends-on: <task>` line, and a **plan** — a numbered checklist with nothing else. Tasks whose dependencies are satisfied may be batched into one session; "parallel" is planning notation, not concurrent execution — sessions themselves run one at a time.
+- Plan item state is marked in place: `[ ]` pending, `[x]` done. Permitted content: task titles, `depends-on` lines, plan items, and `BLOCKER:` lines. A task with a `BLOCKER:` line is blocked: the reason is stated inline on the line and re-evaluated at the next session.
+- Scope: `WIP.md` records *operational* work state (what remains, what is done). It never restates requirements, designs, or specifications — those live in `docs/` (or `draft/` per §1.8). Plan items are tracking entries that reference paths, not directives.
+- After each Council session, the orchestrating agent updates `WIP.md` (mark completed items, add discovered ones) as part of the same atomic commit (§2) that records the session's changes; if the session produced no commit, the update stands alone. Subagents do not write to `WIP.md` directly.
+- Completed tasks move to a trailing `## Archived` section as one-line entries (`YYYY-MM-DD: <task title>`); the operator prunes periodically (target: quarterly or when the main body exceeds ~50 entries); agents never prune automatically.
+- `WIP.md` is an implementation file: edited directly by the orchestrating agent, never routed through the Documentation Worker (§2 Write Rule exemption). Routine item updates need no approval; changes to the §1.9 rules themselves do (OP-1).
+
 ---
 
 ## Cross-References
@@ -103,3 +116,4 @@ Draft lifecycle: substantive `draft/` edits shift the engine pin — the previou
 - `.agents/skills/documentation/SKILL.md` — Documentation Worker skill (sole write executor)
 - `docs/en/documenter-service/index.md` — Documenter specification (OP-1/OP-2/OP-3, operating loop, audit contract)
 - `fallback/index.md` — fallback-mode Council procedure
+- `WIP.md` — current work state and task plan (see §1.9)
