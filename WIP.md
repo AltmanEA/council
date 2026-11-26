@@ -21,6 +21,14 @@ only — requirements and specifications live in `docs/`.
     - [x] Glossary term `Clarification Round` added (v0.27.0, operator-approved 2026-11-26), distinguished from Task Clarifier (CA-3).
 
 
+- [ ] Implementation of Out-of-Scope Findings Channel (consensus sess-out-of-scope-findings-channel):
+    - [ ] `service-contract`: Action Item `scope: enum(task,project)` (default task) + provenance fields (`origin_session`, `origin_role`, `origin_review_id`, `justification_hash`); two-zone findings sections; footer backlog-mention line. NO Finding schema change.
+    - [ ] `protocol-core`: Phase 5 promotion-gate semantics — prose marking convention, ≤3/session severity-first cap, APPROVE/DISMISS/DEFER batch verbs, dismissed-excess footer logging, one-line visibility mention.
+    - [ ] `draft/index.md` + consolidation prompt + task-brief template: fallback procedure (two-zone layout, verb block example, orchestrator write path steps 1–5, backlog governance note, `backlog_id:` header field for raised briefs).
+    - [ ] `tools/extract_project_findings.py` (new): parse → validate → dedup → patch per C-7/C-8; exit 0 clean patch, 1 candidates awaiting operator.
+    - [ ] `tools/check_all.py`: advisory `backlog-schema` rule group (ID regex, uniqueness, required fields, hash format, status enum).
+    - [ ] `backlog/project-backlog.md` seed file (git-tracked, manifest-excluded, sole-writer rule in header).
+
 ## Archived
 
 2026-11-25: Bring docs in line with project-concept v0.4.0 (items 1–10 complete)
