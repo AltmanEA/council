@@ -1,3 +1,5 @@
+<!-- CHANGES v0.6.0: Register VAL.amendment_contradiction and VAL.supplement_scope_widened for the Clarification Round (consensus sess-post-council-questionnaire-v2) -->
+<!-- CHANGES v0.7.0: Add post_consensus_questions, QuestionItem, consensus_hash; supplement_rounds/learning_complete/questionnaire_version manifest fields; clarification events (consensus sess-post-council-questionnaire-v2) -->
 <!-- CHANGES v0.6.0: внедрение CA-3 Task Clarifier (Pre-Council Grill, Hybrid A+) -->
 <!-- CHANGES v0.5.1: Citations rewritten to canonical bold name form (consensus sess-principle-identifiers 2026-11-25) -->
 <!-- CHANGES v0.5.0: Consistency remediation per sess-doc-consistency-review: canonical two-check pre-check model, pins 5-8 rewrite, PROT.001 universality, PROT.008 redefinition -->

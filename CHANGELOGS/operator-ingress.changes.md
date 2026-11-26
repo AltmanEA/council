@@ -1,3 +1,4 @@
+<!-- CHANGES v1.5.0: Add council.resolve_clarifications verb and Clarification Presentation non-escalation view (consensus sess-post-council-questionnaire-v2) -->
 <!-- CHANGES v1.4.0: извлечение спящего Tier 2+ контента из operator-ingress в архив с консолидацией таблицы глаголов (consensus sess-operator-ingress-reconciliation) -->
 <!-- CHANGES v1.3.2: fix stale trust-tiers cross-reference to post-reconstruction documenter-service spec (consensus sess-planned-architecture-alignment) -->
 <!-- CHANGES v1.3.1: Citations rewritten to canonical bold name form (consensus sess-principle-identifiers 2026-11-25) -->

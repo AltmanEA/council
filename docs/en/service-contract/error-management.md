@@ -1,7 +1,7 @@
 # Error Management & Policy
 
 id: service-contract-error-management
-Version: 0.5.1
+Version: 0.6.0
 Status: draft
 Abstraction: format
 has_translation: docs/ru/service-contract/error-management-RU.md
@@ -42,6 +42,8 @@ changelog-path: CHANGELOGS/service-contract.changes.md
 | `AUTH.004` | Revoked credential | Re-authenticate |
 | `PROT.GATE.001` | Pre-check or pre-audit gate failure requiring override | Record override via `council.override_precheck(reason, operator_id)` and re-attempt |
 | `PROT.008` | Pre-check deterministc-predicate implementation fault (check could not execute) | Block transition; request `council.override_precheck` |
+| `VAL.amendment_contradiction` | Clarification Round: a role flags that an authoritative operator answer contradicts the verdict on a named subject (`protocol-core` §Phase 5 Extension step 5) | Targeted learning-round retry on that subject; if unresolved, archived as `notice.contradiction_unresolved` |
+| `VAL.supplement_scope_widened` | Clarification Round: an operator answer introduced subjects outside the session scope — informational flag, never a block | None required; learning round escalates to all active roles and the footer logs the added/removed subjects |
 | `IO.999` | Unhandled exception during delegate() execution | Capture post-mortem trace (the trace procedure lived in the superseded v0.x Safety Protocol, now in the archive), escalate |
 
 Note: `PROT.008` formerly read "Pre-check integrity gate unavailable (Documenter unreachable)". After the Documenter v1.5 reconstruction the Documenter-audit leg of the gate no longer gates (see §Pre-Check Gate Specification); the code is retained for registry continuity and redefined for implementation-level predicate faults.

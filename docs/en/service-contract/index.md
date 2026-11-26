@@ -1,7 +1,7 @@
 # Cross-Service Artifact & Event Contract
 
 id: service-contract
-Version: 0.6.0
+Version: 0.7.0
 Status: draft
 Abstraction: format
 has_translation: docs/ru/service-contract/index-RU.md
@@ -82,7 +82,7 @@ Produced by Layer 0 `extract_role_status()` when the review text cannot be parse
 | `findings` | Finding[] | yes | May be empty |
 | `status` | enum | yes | `role_status` |
 
-The review also carries `recommended_actions` and `open_questions` (string arrays, possibly empty).
+The review also carries `recommended_actions` and `open_questions` (string arrays, possibly empty), and `material_questions` (integer array, possibly empty): 0-based indices into `open_questions` whose answer could change the role's position. Materiality is promoted by the role, never assumed (default empty). Consumed by the Clarification Round (`protocol-core` §Phase 5 Extension).
 
 ### RoleStatus
 
@@ -109,6 +109,21 @@ Produced by Layer 0 `extract_role_status()`; the review's declared status is not
 | `disagreement_subjects` | string[] | yes | Subjects with both `support` and `oppose` in the final round |
 | `escalation_reason` | enum \| null | conditional | Required when `outcome = blocked-escalation` |
 | `computed_at` | timestamp | yes | |
+| `post_consensus_questions` | QuestionItem[] | yes | Empty array when none. Populated at resolution formation for `consensus`/`conditional` outcomes: deduplicated union of the roles' `material_questions`, `maxItems: 5`, operational cap 3. Rendered as the `## Post-Council Clarifications` checklist (`protocol-core` §Phase 5 Extension). |
+| `consensus_hash` | string | yes | `sha256` of the canonical Consensus Document body; a consumer cross-checks the document's embedded `brief_version` against the manifest's current value — a mismatch marks the document superseded. |
+
+### QuestionItem
+
+| Field | Type | Required | Rule |
+|-------|------|----------|------|
+| `question_id` | string | yes | Unique within the verdict |
+| `text` | string | yes | ≤200 chars; one concrete question |
+| `origin_role` | string \| null | yes | Role catalog ID of the raising role; null when raised by system |
+| `why` | string | yes | Non-empty one-line decision driver, ≤100 chars; bans pros/cons prose. Mandatory at schema level so an answer is always answerable-in-context |
+| `options` | string[] \| null | no | Suggested answer alternatives, when enumerable |
+| `state` | enum | yes | `pending` \| `answered` \| `dismissed` |
+
+Answers are recorded in a hash-chained supplement artifact (`answers.md` in fallback mode) with `operator_id` per answer batch and a per-round `questionnaire_version` (monotonic per session), linked from `SessionManifest.artifacts`.
 
 ### ValidationResult
 
@@ -141,7 +156,11 @@ Produced by Layer 0 `extract_role_status()`; the review's declared status is not
 | `mode` | enum | yes | `session_mode` |
 | `scenario_id` | string | yes | |
 | `task_ref` | string | yes | Relative path to the task brief |
-| `brief_version` | integer | no | Version of the task brief currently bound to the session. Starts at `1`. Incremented when the **Task Clarifier** (CA-3) clarification pass merges operator answers into the brief (see `protocol-core` §Service Agents, §Pre-Phase 0 step 5). Present whenever a clarification pass has run; `1` or absent means the brief is unchanged since submission. Roles at Phase 1 MUST be presented the current-version brief and may flag contradictions against prior versions. |
+| `brief_version` | integer | no | Version of the task brief currently bound to the session. Starts at `1`. Incremented when the **Task Clarifier** (CA-3) clarification pass merges operator answers into the brief (see `protocol-core` §Service Agents, §Pre-Phase 0 step 5) **and when the Clarification Round merges operator post-consensus answers into the brief** (`protocol-core` §Phase 5 Extension). Present whenever a clarification pass has run; `1` or absent means the brief is unchanged since submission. Roles at Phase 1 MUST be presented the current-version brief and may flag contradictions against prior versions. |
+| `supplement_rounds_used` | integer | no | Clarification Rounds executed post-resolution (see `protocol-core` §Phase 5 Extension). Absent/`0` before the first round. |
+| `supplement_rounds_max` | integer | no | Hard bound on Clarification Rounds. Default **2** (one general learning round + one targeted contradiction retry). Enforced at tool/fallback level. |
+| `learning_complete` | boolean | no | `true` once the Clarification Round cycle has closed (amendments applied or exhaustion reached). Absent/`false` while questions are open. Together with `supplement_rounds_used` this expresses the clarification lifecycle; no new `phase_state` value is introduced. |
+| `questionnaire_version` | integer | no | Monotonic per-session counter of supplement answer batches. Starts at `1` on the first supplement write. Independent of `brief_version`; hash-chained alongside it. |
 | `current_phase` | integer | yes | `0`–`5` (`0` = Pre-Phase 0, infrastructure-only; never presented to the operator) |
 | `excluded_core_roles` | string[] | yes | Always present; empty array when all Core roles are active. Explicitly excluded Core role identifiers. Each entry must refer to a defined Core tier role ID (`VAL.006`). Used only when `operator_approval` is present. |
 | `operator_approval` | boolean | no | `true` when Core role exclusions are deliberate and approved by the operator. Must be `false` or absent when `excluded_core_roles` is empty. If `true`, `excluded_core_roles` MUST not be empty. |
@@ -151,7 +170,7 @@ Produced by Layer 0 `extract_role_status()`; the review's declared status is not
 | `pending_operator_action` | string \| null | yes | `null` when none |
 | `configuration_source` | enum | yes | `auto_generated` (formed by service agents from the task brief), `operator_edited` (operator set or amended the configuration), `mixed` (both). Pairs with `ca-run.jsonl` traces: traces record what happened during agent execution; this field records who authorized the final config shape. |
 | `role_agent_config` | object | yes | Per-role parameters actually used |
-| `artifacts` | object | yes | Paths to phase files and final artifacts |
+| `artifacts` | object | yes | Paths to phase files and final artifacts. In fallback mode the Clarification Round layout lives here: `answers.md` (hash-chained supplement), `task-brief-amended.md` (brief v2), `learning-round-<role>.md` per re-reviewed role, under `sessions/<session_id>/` (`protocol-core` §Phase 5 Extension) |
 | `created_at` / `updated_at` | timestamp | yes | |
 | `manifest_hash` | string | yes | Hash of canonical JSON without this field |
 | `previous_manifest_hash` | string \| null | yes | Hash chain; `null` on first write |
@@ -171,7 +190,7 @@ One envelope for all services. Documenter's `documenter.issue` and `documenter.a
 |-------|------|----------|------|
 | `schema_version` | integer | yes | `1` |
 | `event_id` | string | yes | Unique; idempotency key |
-| `event_type` | enum | yes | `session.phase-changed`, `role.review-completed`, `consensus.computed`, `escalation.opened`, `escalation.resolved`, `documenter.issue`, `documenter.approval`, `documenter.override_gate`, `notice.simplification-applied`, `notice.fallback-deferred`, `precheck.running`, `precheck.passed`, `precheck.failed`, `precheck.overridden`, `precheck.unavailable` |
+| `event_type` | enum | yes | `session.phase-changed`, `role.review-completed`, `consensus.computed`, `escalation.opened`, `escalation.resolved`, `documenter.issue`, `documenter.approval`, `documenter.override_gate`, `notice.simplification-applied`, `notice.fallback-deferred`, `notice.contradiction_unresolved`, `questionnaire.answers-received`, `questionnaire.clarification-complete`, `precheck.running`, `precheck.passed`, `precheck.failed`, `precheck.overridden`, `precheck.unavailable` |
 | `emitted_at` | timestamp | yes | |
 | `session_id` | string \| null | yes | Mandatory for session-specific events; nullable (`null`) only for corpus-wide Documenter audits that scan across all sessions. |
 | `phase_id` | integer \| null | yes | |

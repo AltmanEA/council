@@ -89,8 +89,24 @@ Structure:
 ## Open Questions
 [From all roles' open questions, deduplicated.]
 
+## Material Questions (per role)
+[From each role review: 0-based indices into that role's open questions whose answer would
+change the role's position. Union these for the questionnaire below. — None — if empty.]
+
 ## Action Items
 [Derived from recommendations across all roles. Each item: action + responsible role hint + priority.]
+
+## Post-Council Clarifications
+[Questionnaire for the operator, built from the union of the roles' material questions, deduped,
+capped at 3 (hard max 5). One line per question, no pros/cons justification:
+`- [ ] Q1 (Architect): <question ≤200 chars> · why: <decision driver ≤100 chars> · Options: [A/B]`
+Operator answers once, numbered; `DISMISS: <n>` is authoritative. After answers: append
+`## Clarification Supplement Log` — answers / dismissals / unresolved-archived, and the one-page
+delta table (role | subject | pre | post | delta). See `draft/index.md` §Phase 5 Extension.
+Exhaustion note (round cap reached, verbatim copy):
+`Post-Council Clarification · <session-id> — <k> of 2 rounds completed. Unresolved:` one bullet
+per open subject with the raising role and its position; `Dismissed: <Q-ids>`; `Consensus Document
+effective version: v<n>.`]
 
 ## Escalation References
 [If any blocked-in-scope escalated to blocked-escalation, explain why and what the escalation reason is.]

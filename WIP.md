@@ -11,11 +11,12 @@ only — requirements and specifications live in `docs/`.
     - [ ] Define brief versioning mechanism for the manifest (`v1` $\to$ `v2`).
     - [ ] Update `fallback/index.md` to include the Hybrid Grill procedure.
 
-- [ ] Implementation of Post-Council Clarifications (Clarification Round, consensus sess-post-council-questionnaire-v2; supersedes v1 B-hybrid):
-    - [ ] `protocol-core`: Clarification Round as Phase 5 extension (materiality, flow steps 1–6, contradiction rule, DISMISS).
-    - [ ] `service-contract`: `material_questions` (RoleReview); `post_consensus_questions` + `consensus_hash` (ConsensusVerdict); `supplement_rounds_used/max` (≤2), `learning_complete`, `questionnaire_version` (SessionManifest); codes `VAL.supplement_scope_widened`, `VAL.amendment_contradiction`, `notice.contradiction_unresolved`.
-    - [ ] `operator-ingress`: clarification delivery/resolution path (non-escalation).
-    - [ ] `draft/` templates: fallback layout (task-brief-amended.md, answers.md, learning-round-<role>.md), checklist format, status lines, delta one-pager, exhaustion note copy.
+- [x] Implementation of Post-Council Clarifications (Clarification Round, consensus sess-post-council-questionnaire-v2; supersedes v1 B-hybrid):
+    - [x] `protocol-core`: Clarification Round as Phase 5 extension (materiality, flow steps 1–6, contradiction rule, DISMISS).
+    - [x] `service-contract`: `material_questions` (RoleReview); `post_consensus_questions` + `consensus_hash` (ConsensusVerdict); `supplement_rounds_used/max` (≤2), `learning_complete`, `questionnaire_version` (SessionManifest); codes `VAL.supplement_scope_widened`, `VAL.amendment_contradiction`, `notice.contradiction_unresolved`.
+    - [x] `operator-ingress`: clarification delivery/resolution path (non-escalation).
+    - [x] `draft/` templates: fallback layout (task-brief-amended.md, answers.md, learning-round-<role>.md), checklist format, status lines, delta one-pager, exhaustion note copy.
+    - [ ] BLOCKER: glossary term `Clarification Round` not yet added to `docs/en/glossary/index.md` — semantic addition outside approved п.1–5 of sess-post-council-questionnaire-v2; separate Approval Card required.
 
 
 ## Archived

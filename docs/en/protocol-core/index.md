@@ -1,6 +1,6 @@
 # Protocol Core
 id: protocol-core
-Version: 0.9.0
+Version: 0.10.0
 Status: active
 Abstraction: protocol
 has_translation: docs/ru/protocol-core/index-RU.md
@@ -184,6 +184,7 @@ Each assigned role independently examines the task and produces its review. The 
   - a justification — mandatory for severity=critical. It must name a concrete failure mode or attack scenario and the affected subject identifier(s). A critical finding without a format-valid justification is downgraded to high severity for protocol purposes; the original rating and text are kept in the record and reported to the operator with the resolution document.
 - Recommended actions
 - Open questions requiring clarification
+- Material questions — a structured subset of open questions: 0-based indices into the role's `open_questions` list whose answer could change that role's position (default: none material; materiality is actively promoted by the role, never assumed). Consumed by the Clarification Round (§Phase 5 Extension); see `service-contract` §RoleReview.
 
 Upon completing the review, each role declares its status: agree (no material issues found), concerns (observations exist but do not block the decision), blocked-in-scope (a fundamental issue the agent group can potentially resolve itself), or blocked-escalation (a fundamental issue matching an escalation reason: information gap, irresolvable conflict, or risk threshold breach). Only findings of severity medium or above may block.
 
@@ -228,6 +229,21 @@ Where:
 ### Phase 5 — Resolution Formation
 
 When consensus is reached, a final document is produced containing the decision taken, the rationale for the chosen approaches, a list of open questions, and a list of action items raised during the discussion. This document is written in technical English.
+
+### Phase 5 Extension — Clarification Round
+
+Status `[draft]` per §Capability Lifecycle (consensus `sess-post-council-questionnaire-v2`). The Clarification Round is a **bounded post-resolution overlay of Phase 5**, not a sixth numbered protocol phase: it closes residual information gaps after `consensus`/`conditional` without a full council re-run. The operator is the source of truth for the task statement; clarification answers are **authoritative task-statement data**, never advisory notes.
+
+Flow (all steps bounded; manifest fields per `service-contract` §SessionManifest):
+
+1. **Question qualification.** At resolution formation the moderator unions the roles' `material_questions` indices (deduplicated), caps the list at **3 questions** (schema maximum 5, see `service-contract` §ConsensusVerdict `post_consensus_questions`), and appends it to the Consensus Document as a `## Post-Council Clarifications` checklist. Each entry: origin role, question text (≤200 chars), one-line `why` (≤100 chars; a decision driver, not pros/cons argumentation), optional answer options. Only material questions qualify — surviving non-material open questions remain ordinary document text.
+2. **Delivery.** The operator receives ONE batched block and replies once with numbered answers; `DISMISS: <n>` is an authoritative "not relevant, proceed as decided" (recorded, triggers no re-review).
+3. **Amendment.** Non-dismissed answers are recorded in the hash-chained supplement and merged into the task brief as a new brief version (`brief_version++`, same authority as the CA-3 clarification pass; operator input is authoritative and exempt from CA-1 quarantine).
+4. **Learning round 1 (single pass).** Only roles whose material questions received answers re-review, each capped (~8K tokens: amended brief + own prior review + answers), each producing a one-line position delta per affected subject. The operator receives a one-page delta view (brief diff, per-role deltas, amended-document confirmation) — never a transcript.
+5. **Contradiction rule.** An operator answer amends any decision it explicitly names, by operator authority. A role that finds the answer contradicts the verdict on a named subject flags `VAL.amendment_contradiction`; that subject alone gets **learning round 2 — a targeted retry** (same role, same subject). Still unresolved after round 2 → the item is archived as `notice.contradiction_unresolved` in the document footer. Roles may record dissent as a reservation but cannot force re-review of subjects not named by an answer (`reopened_subjects ⊆ subjects mentioned in answers`).
+6. **Close.** The Consensus Document is amended in place with an inline per-subject diff; the footer logs answered / dismissed / unresolved-archived items.
+
+Lifecycle is carried by manifest counters, not by new states: `phase_state` remains `resolved` throughout; `supplement_rounds_used`/`supplement_rounds_max` (default maximum **2** = one general round + one targeted retry), `learning_complete`, and `consensus_hash` track the cycle. An answer introducing subjects outside the session scope sets `scope_diverged: true`, emits the informational `VAL.supplement_scope_widened` event, and escalates the learning round to **all** active roles — a flag, never a block (the operator may legitimately re-scope). Operator-facing status labels: `Resolved (clarifications pending)` while questions are open; `Resolved` or `Resolved (clarifications exhausted)` after close. In fallback mode the orchestrating agent performs the round with the file layout in `service-contract` §SessionManifest `artifacts` notes.
 
 ---
 

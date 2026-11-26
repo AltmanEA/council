@@ -1,7 +1,7 @@
 # Operator Ingress & Escalation
 
 id: operator-ingress
-Version: 1.4.0
+Version: 1.5.0
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/operator-ingress/index-RU.md
@@ -60,6 +60,7 @@ Error codes for auth failures:
 | `council.list_sessions` | operator; agent and service read-only | `operator-surface` | active — lists sessions filtered by `phase_state` or `mode` |
 | `council.get_artifacts` | deferred (CONFIG.001 envelope to every caller class) | `operator-surface` | deferred (roadmap KD-1) — retrieves phase files, consensus document, or escalation record |
 | `council.resolve_escalation` | operator only | `operator-surface` | active — binds an authenticated decision to an `escalation_id` |
+| `council.resolve_clarifications` | operator only | `operator-surface` | `[draft]` — records an authenticated batch of Clarification Round answers or dismissals for a session's `post_consensus_questions` (non-blocking; see §Clarification Presentation). Contract status per `protocol-core` §Capability Lifecycle |
 | `council.override_precheck` | operator only, reason required | `operator-surface` | active — records an authenticated `pre_check` override with a reason |
 
 This table is the single transport-level permission and verb registry owned by this document. Legacy `documenter.*` verbs (`audit`, `delegate`, `approve`, `override_gate`) were served by the Documenter service deleted on 2026-11-19; they are archived in `archive/documenter-service/tier2-workflow.md` (SUPERSEDED) and carry no live transport behavior.
@@ -152,6 +153,10 @@ Every transition records `operator_id`, `resolved_at`, and an optional note. A r
 - `resume_phase` defaults to the record's value. An explicit override requires a reason and is recorded.
 - `resume_context` carries `{phase_id, subject_ids, artifacts, operator_note}` for partial continuation; absent fields mean "resume with existing artifacts".
 - On success, the runtime applies the decision, updates the record, emits `escalation.resolved`, and continues from `resume_phase`.
+
+## Clarification Presentation
+
+The Clarification Round (`protocol-core` §Phase 5 Extension) is **not an escalation**: it does not park the session (`phase_state` stays `resolved`), does not carry `timeout_at` or `fallback_strategy`, and is NOT rendered through the §Escalation Presentation view. `council.resolve_clarifications` requires `{session_id, answers: [{question_id, answer | DISMISS}], operator_id}`; the surface verifies the caller is an operator and that each `question_id` belongs to the session's `post_consensus_questions`. The view renders the checklist (question text, one-line `why`, origin role, options) with the status label `Resolved (clarifications pending)`; answers are written to the hash-chained supplement and the brief is amended (`brief_version++`). Learning-phase output is rendered as the one-page delta view only. `questionnaire.*` events and the footer log are the audit trail.
 
 ## Notices
 

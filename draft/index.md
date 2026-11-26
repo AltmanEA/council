@@ -173,6 +173,38 @@ Produce a Consensus Document containing:
 - References to escalations (if any resolved en route).
 - List of critical findings downgraded for invalid justification (transparency).
 
+#### Phase 5 Extension — Clarification Round
+
+Per consensus `sess-post-council-questionnaire-v2` (contract status `[draft]`). A bounded
+post-resolution overlay that closes residual information gaps after `consensus`/`conditional`
+without a full re-run. The operator is the source of truth for the task statement; answers are
+**authoritative brief amendments**, never advisory. Not an escalation — the session stays
+`resolved`; lifecycle is tracked by manifest counters (`supplement_rounds_used`/`_max` ≤2,
+`learning_complete`, `questionnaire_version`), not by a new phase state.
+
+1. **Qualification.** Union the roles' `material_questions` (open-question indices whose answer
+   would change that role's position), dedup, cap 3 (schema max 5). Append to the Consensus
+   Document as a `## Post-Council Clarifications` checklist: `- [ ] Qn (<origin_role>): <text ≤200> · why: <≤100, decision driver, no pros/cons> · Options: …`.
+2. **Delivery.** One batched block; operator replies once with numbered answers, or `DISMISS: <n>`
+   (= authoritative "not relevant, proceed as decided"; no re-review).
+3. **Amendment.** Non-dismissed answers → `answers.md` (hash-chained supplement) and merged into
+   the brief as `task-brief-amended.md` with `brief_version++` (CA-3 authority).
+4. **Learning round 1 (single pass).** Only roles whose material questions were answered re-review
+   (~8K-token input: amended brief + own review + answers); each emits a one-line position delta.
+   Operator sees a one-page delta view (brief diff + per-role deltas + confirmation), never a
+   transcript.
+5. **Contradiction.** An answer amends any decision it names, by operator authority. A role that
+   finds a contradiction flags `VAL.amendment_contradiction` on that subject → learning round 2
+   (targeted retry, that role/subject only). Still unresolved → archived as
+   `notice.contradiction_unresolved` in the footer. `reopened_subjects ⊆ subjects named in answers`.
+6. **Close.** Amend the Consensus Document in place (inline per-subject diff); footer logs
+   answered / dismissed / unresolved-archived. Labels: `Resolved (clarifications pending)` →
+   `Resolved` / `Resolved (clarifications exhausted)`.
+
+An answer adding out-of-scope subjects sets `scope_diverged: true`, emits informational
+`VAL.supplement_scope_widened`, and escalates the learning round to all active roles — flag, never
+block. Full schema: `service-contract` §ConsensusVerdict / §QuestionItem / §SessionManifest.
+
 ---
 
 ## Conflict Aggregation Rules
