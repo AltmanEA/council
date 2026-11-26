@@ -3,6 +3,11 @@
 Current work state of this workspace (see AGENTS.md §1.9). Operational state
 only — requirements and specifications live in `docs/`.
 
+## Translation duty (pending — blocked on translator update)
+
+- Lift §3.3 RU-synchronization suspension (documentation-rules 0.9.0): update `techdoc-translator` upstream (glossary-list-parser + translate.sh fixes), re-vendor via `tools/sync_translator.sh`, remove `# patched:` annotations + patch artifacts, restore ADR-012 conditional-lift regime (docs §3.3 + SKILL.md block), then schedule RU resync: operator-ingress (RU 1.3.1 vs EN 1.4.0), decisions mirror (RU 0.3.1 vs EN 0.17.1), full corpus drift sweep in auto mode.
+BLOCKER: upstream `techdoc-translator` release with the recorded fixes (see documenter/artifacts/translation/patches/README.md).
+
 ## Archived
 
 2026-11-25: Bring docs in line with project-concept v0.4.0 (items 1–10 complete)

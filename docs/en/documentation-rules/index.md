@@ -1,6 +1,6 @@
 # Documentation Rules
 id: documentation-rules
-Version: 0.8.0
+Version: 0.9.0
 Status: active
 Abstraction: protocol
 has_translation: docs/ru/documentation-rules/index-RU.md
@@ -75,7 +75,7 @@ When modifying an English document: apply the change to `docs/en/<id>/index.md` 
 
 Translation does not apply to code, configuration, or non-document artifacts.
 
-**Current phase exception — RU synchronization conditionally lifted (ADR-012).** Automatic Russian synchronization is permitted only as a **post-Approve action**: after step (5) Approve of §5.2 confirms a changeset covering the English edit, the Documentation Worker may translate and write `index-RU.md` at the manifest `has_translation` path automatically, provided every Phase 4 write-gate passes (translation completeness, line parity, EN-identity scan, glossary compliance). Any gate failure blocks the write and escalates to operator review of the full translation. A document may opt out via `no_auto_translation: true` in its frontmatter; opted-out documents fall back to report-only drift audit. When the local translation backend is unavailable, cloud fallback requires the operator's per-run explicit consent (ADR-012). This rule replaces the previous full suspension of 2026-11-12.
+**Current phase — RU synchronization suspended pending translator update (operator decision 2026-11-26).** Automatic Russian synchronization is **suspended**: the vendored Translation Project engine carries unmerged local deviations (recorded patches under `documenter/artifacts/translation/patches/`, annotated `# patched:` in `defaults/translation.lock`), so translation output is not yet trustworthy for autonomous writes. During the suspension the Documentation Worker runs the §3.3 drift audit in **report-only** mode: record drift where an RU file exists, do not write RU. Manual translation on explicit operator request remains possible under the full Phase 4 write-gates (translation completeness, line parity, EN-identity scan, glossary compliance). The per-document `no_auto_translation: true` opt-out remains available. **Lift condition:** an upstream `techdoc-translator` release containing the recorded fixes, vendored via `tools/sync_translator.sh`, after which the `# patched:` annotations and their patch artifacts are removed; the operator then restores the conditionally-lifted regime (ADR-012). This rule replaces the ADR-012 conditionally-lifted exception and is the second suspension following the full suspension of 2026-11-12.
 
 ---
 
