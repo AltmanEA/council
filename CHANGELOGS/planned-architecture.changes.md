@@ -1,3 +1,4 @@
+<!-- CHANGES v0.2.6: Service Agents note propagation: CA-1, CA-2 -> CA-1, CA-2, CA-3 (consensus sess-pre-council-grill-impl, SUBJ-005) -->
 <!-- CHANGES v0.17.1: add supersession note for ADR-011..020 Documenter machinery rows (consensus sess-planned-architecture-alignment) -->
 <!-- CHANGES v0.5.1: align with post-2026-11-19 reconstruction: remove deleted Operator Ingress Documenter tools and Layer 1 execution port claims (consensus sess-planned-architecture-alignment) -->
 <!-- CHANGES v0.2.5: align with project-concept v0.4.0: ScenarioLoader CA-2 wording, Auxiliary Agents note distinguishing Service Agents (consensus sess-planned-architecture-alignment) -->

@@ -1,7 +1,7 @@
 # Layer 1 — Execution Runtime
 
 id: planned-architecture-layer-1
-Version: 0.2.5
+Version: 0.2.6
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/planned-architecture/layer-1-RU.md
@@ -69,7 +69,7 @@ Factory injects scenario-specific context (task scope, scenario name, pre-phase 
 
 Auxiliary Agents are non-role LLM workers invoked by the runtime for supporting tasks. The Documentation Worker is the first such instance: it is a reusable harness skill, not an instantiated Layer 1 worker, and Documenter's audit engine runs deterministically under `tools/`. Auxiliary Agents never participate in consensus, never vote, and never advance a phase.
 
-Note: Service Agents (CA-1, CA-2) operate at Pre-Phase 0, outside the Layer 1 phase execution pipeline. They produce the **Scenario Preview** artifact that Layer 1 receives as validated input; they are distinct from Auxiliary Agents. See `protocol-core` §Service Agents.
+Note: Service Agents (CA-1, CA-2, CA-3) operate at Pre-Phase 0, outside the Layer 1 phase execution pipeline. They produce the **Scenario Preview** artifact that Layer 1 receives as validated input; they are distinct from Auxiliary Agents. See `protocol-core` §Service Agents.
 
 ## ScenarioLoader
 

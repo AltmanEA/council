@@ -118,6 +118,43 @@ The operator may accept, reject, or augment the analyzer's recommendation. The o
 - Scenario artifacts expressed as "live scenario" fields within the task brief — no separate file needed unless explicitly required.
 - If no extended roles apply (see §Complexity Threshold below), skip analyzer entirely; proceed with base set.
 
+### Clarification Pass — Hybrid Grill (CA-3)
+
+Per consensus `sess-pre-council-grill-v2` (Hybrid A+) with implementation design from
+`sess-pre-council-grill-impl` (contract status `[draft]`). Runs **after** the operator approves
+the scenario preview and **before** Phase 1, only when the bound scenario (or task brief field)
+sets `enable_clarification_pass: true` (default `false`). **Skip guard:** Simple (all D1–D4 green)
+and meta tasks skip the entire pass unconditionally (session economy, `protocol-core` §Service
+Agents). The orchestrating agent acts as CA-3 under the `[draft]` prompt-contract (one short LLM
+pass); no separate persona.
+
+1. **Signal gathering (single-pass).** Launch one short subagent per activated role: from the
+   task brief alone, emit ≤2 bullet concerns. No role sees another role's output; no discussion.
+   Announce the pass to the operator with the framing line `[SIGNAL GATHERING — single-pass, not
+   a re-review]`. Each signal is appended as a `signal_input` record to
+   `ca3-clarify.jsonl` before synthesis (crash-resume: signals present → never re-collect).
+2. **Synthesis (CA-3).** The orchestrator deduplicates and prioritizes signals into ≤5
+   questions (full format and schema: `protocol-core` §Service Agents; `service-contract`
+   §Ca3ClarifyRecord). Persist `synthesized_question` records **before** presenting; on resume
+   re-present the persisted set verbatim.
+3. **Delivery.** One batched block to the operator, Phase 5 Extension checklist format with
+   full role names: `- [ ] Q<n> [<Full Role Name(s)>]: <text> · why: <one-line decision
+   driver>`, plus `DISMISS: <n>` (pre-council sense: omit question `n` from the merge; nothing
+   is amended).
+4. **Amendment.** Operator answers merge into the brief as a new brief version: copy the current
+   `task-brief.md` to `service-agents/brief-archive/v<N>.md` (fsync), then atomically overwrite
+   `task-brief.md`, then record `brief_version++` and `pre_phase_0: {state: complete, ...}`.
+   Emit the one-line merge confirmation: `Brief v2: <k> answers merged, <m> dismissed → Phase 1`.
+   Answers are trusted at brief level (operator input is authoritative).
+5. **Failure branch.** If synthesis fails (LLM outage/timeout/prompt violation), present the raw
+   signals once under a labeled fallback section with a one-time `ACCEPT` (signals kept as
+   informational context, brief unchanged, `clari_pass_skipped: true` + `skip_reason`) / `ABORT`
+   choice. Never proceed silently.
+6. **Trace.** Every invocation (per-role signal + synthesis) appends a record to
+   `sessions/<id>/service-agents/ca-run.jsonl` (append-only, monotonic `sequence_id`); the
+   whole pass is prohibited from becoming multi-round: one solicitation, one synthesis, one
+   delivery, one amendment.
+
 ---
 
 ## Operational Flow

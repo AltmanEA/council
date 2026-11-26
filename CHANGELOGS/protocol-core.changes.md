@@ -1,3 +1,4 @@
+<!-- CHANGES v0.11.0: CA-3 Task Clarifier implementation detail: ca3-clarify.jsonl record schema, brief_snapshot_hash chain, failure ACCEPT/ABORT gate, solicitation framing, Pre-Phase 0 step 5 batched format (consensus sess-pre-council-grill-impl) -->
 <!-- CHANGES v0.10.0: Add Phase 5 Extension — Clarification Round and material_questions (consensus sess-post-council-questionnaire-v2) -->
 <!-- CHANGES v0.9.0: внедрение CA-3 Task Clarifier (Pre-Council Grill, Hybrid A+) -->
 <!-- CHANGES v0.8.1: Citations rewritten to canonical bold name form, P1.6 ad-hoc notation removed (consensus sess-principle-identifiers 2026-11-25) -->

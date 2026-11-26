@@ -1,3 +1,4 @@
+<!-- CHANGES v0.28.0: Add term Role Signal, distinguished from Phase 2 findings (consensus sess-pre-council-grill-impl) -->
 <!-- CHANGES v0.27.0: Add term Clarification Round with Task Clarifier distinction (consensus sess-post-council-questionnaire-v2; operator-approved glossary addition 2026-11-26) -->
 <!-- CHANGES v0.26.0: внедрение CA-3 Task Clarifier (Pre-Council Grill, Hybrid A+) -->
 <!-- CHANGES v0.25.0: Added Framework Principles subsection: six Core Principles and three operator principles as name-only controlled terms; OP-citation entries re-keyed; footer aligned (consensus sess-principle-identifiers merged with sess-glossary-update) -->

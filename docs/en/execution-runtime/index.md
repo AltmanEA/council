@@ -1,7 +1,7 @@
 # Execution Runtime & Session Lifecycle
 
 id: execution-runtime
-Version: 0.5.1
+Version: 0.6.0
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/execution-runtime/index-RU.md
@@ -38,6 +38,8 @@ States: `1` task submission, `2` individual review, `3` discussion, `4` consensu
 | From | To | Guard |
 |------|----|-------|
 | 1 | 2 | Task validated; scenario loaded; `excluded_core_roles` resolved against `operator_approval` per `service-contract/index.md` §Session Manifest |
+| 0 → awaiting-operator | Pre-Phase 0 step 4 approved and the bound scenario sets `enable_clarification_pass: true` (and the session is not Simple/meta — session economy skips the pass) | The CA-3 clarification gate opens: role signals collected, `ca3-clarify.jsonl` persisted, ≤5 questions presented; `pending_operator_action = "CA-3 clarification questions"` disambiguates this context from escalation. On synthesis failure the same state carries `pending_operator_action = "CA-3 unavailable — ACCEPT raw signals / ABORT pass"` |
+| awaiting-operator | 1 | Clarification gate: operator answers received → answers merged into the brief (`brief_version++`, brief archive write, one-line merge confirmation) → `resume_phase: 1`; or `ACCEPT`/`ABORT` decision on a failed pass recorded (`clari_pass_skipped`). Shares the `awaiting-operator` value with escalation; no new state |
 | 2 | 3 | Every active role has `RoleStatus` with `extraction = parsed` |
 | 2 | awaiting-operator | Any `invalid-format` status or missing Core role |
 | 3 | 4 | Round limit reached, or no new `blocked-in-scope` |
@@ -58,12 +60,13 @@ Only `orchestrator/` advances a phase. The operator never edits phase state dire
 
 ## Artifact Assembly Order
 
-1. Phase 2: persist one `RoleReview` per active role.
-2. Phase 3: persist one `RoleReview` per active role per round.
-3. Phase 4: persist `ConsensusVerdict`.
-4. Phase 5: persist the consensus document or `EscalationRecord`.
-5. Update `manifest.json` last.
-6. Emit events only after the durable write succeeds.
+1. Pre-Phase 0 (clarification pass only, when active): persist `ca3-clarify.jsonl` role signals (`signal_input` records) before invoking CA-3 synthesis; persist synthesized questions (`synthesized_question` records) before operator presentation; on answer merge write the brief archive copy first (fsync), then atomically overwrite `task-brief.md`, then update the manifest (`brief_version++`, `pre_phase_0.state = complete`).
+2. Phase 2: persist one `RoleReview` per active role.
+3. Phase 3: persist one `RoleReview` per active role per round.
+4. Phase 4: persist `ConsensusVerdict`.
+5. Phase 5: persist the consensus document or `EscalationRecord`.
+6. Update `manifest.json` last.
+7. Emit events only after the durable write succeeds.
 
 A failed step aborts the remaining steps. The session remains at the last complete phase boundary.
 
@@ -117,6 +120,12 @@ MVP provides resume at phase boundaries, not mid-phase checkpoint (ADR-004 defer
 5. If the manifest is invalid, mark the session `failed`; the operator must start a new session.
 
 Re-running a phase invokes the LLM again and may produce different findings. The event log records the new attempt; the prior complete artifacts remain the evidence of record until the re-run commits.
+
+Pre-Phase 0 clarification gate adds three resume rules, driven by `SessionManifest.pre_phase_0` (`service-contract` §SessionManifest) and the durable write order (§Artifact Assembly Order):
+
+1. `pre_phase_0.state == complete` → skip the whole pre-phase block (no CA-2/CA-3 replay).
+2. Role signals present but `ca3-clarify.jsonl` synthesized records missing or corrupt → re-collect nothing; re-run synthesis only.
+3. Synthesized records present (already presented) → re-present the persisted questions verbatim; never regenerate (LLM non-determinism must not change a question set already shown to the operator). If the brief archive copy `brief-archive/v<N>.md` exists while `task-brief.md` still hashes to the pre-amend `brief_snapshot_hash`, the overwrite was interrupted — re-apply it deterministically.
 
 ## Namespace Rule
 

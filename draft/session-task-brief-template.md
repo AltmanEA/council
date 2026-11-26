@@ -65,6 +65,11 @@ Per `draft/index.md` §Pre-Phase 0 — Role Analyzer: fixed Core roles are alway
   - `true` = force launch even for simple tasks.
   - `false` = skip; Core-only roster is used regardless of complexity.
 
+- **enable_clarification_pass:** `[true | false]` (default `false`)
+  - `true` = run the Pre-Council Grill clarification pass (CA-3, see `draft/index.md`
+    §Clarification Pass — Hybrid Grill) after scenario preview approval and before Phase 1.
+  - Skipped automatically on Simple (all D1–D4 green) and meta tasks (session economy).
+
 ### Task Complexity Assessment
 
 - [ ] D1: Files ≤ 3 → YES / NO

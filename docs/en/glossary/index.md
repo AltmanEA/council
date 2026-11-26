@@ -1,6 +1,6 @@
 # Glossary
 id: glossary
-Version: 0.27.0
+Version: 0.28.0
 Status: active
 Abstraction: reference
 has_translation: docs/ru/glossary/index-RU.md
@@ -31,6 +31,8 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 **Task Analyzer** (Анализатор задач, CA-2, Role Analyzer) A Service Agent that selects and locks participant roles from task brief fields at Pre-Phase 0. Its output IS the **Scenario Preview**. See also: **Service Agent**.
 
 **Task Clarifier** (Прояснитель задач, CA-3) A Service Agent that runs at Pre-Phase 0 after the **Scenario Preview** is approved and before Phase 1, when the bound Scenario sets `enable_clarification_pass: true`. Each active Role contributes up to `clarification_concern_max` single-pass concerns from the task brief (no cross-role deliberation); CA-3 deduplicates and synthesizes at most `clarification_question_max` prioritized questions, each tagged with its origin role. Operator answers are merged into the task brief as a new brief version and carry the same trust level as the original brief. Skipped on Simple/meta tasks. Output watermarked `generated_by: advisory-clarifier`. See also: **Service Agent**, `protocol-core/index.md` §Service Agents.
+
+**Role Signal** (Сигнал роли) A single-pass, read-only concern contributed by one active Role to **CA-3 Task Clarifier** during the pre-council clarification pass, capped by `clarification_concern_max` per role. Signals are inputs to synthesis, not position statements: no cross-role deliberation occurs on them, and they are distinct from Phase 2 findings (they carry no severity and no subject binding). Recorded as `signal_input` records in `ca3-clarify.jsonl`; each synthesized question carries its originating signals' role(s) as `origin_role`. See also: **Task Clarifier**, `protocol-core/index.md` §Service Agents.
 
 **Scenario Preview** (Предварительный просмотр сценария) The artifact produced by Task Analyzer (CA-2) at Pre-Phase 0: locked role recommendations watermarked `generated_by: advisory-analyzer`. Reviewed and approved by the operator under **Instant operator approval** before Phase 1 begins. A failed **Locked-Core Invariant** check raises the `invalid scenario preview` escalation. See also: **Task Analyzer**.
 

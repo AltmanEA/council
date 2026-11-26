@@ -5,11 +5,13 @@ only — requirements and specifications live in `docs/`.
 
 ## v2 Implementation Tasks
 
-- [ ] Implementation of Pre-Council Grill (Hybrid A+):
-    - [ ] Define CA-3 Task Clarifier contract (prompt, trace, constraints) in `protocol-core`.
-    - [ ] Design v2 Moderator orchestration flow for `CA-2` $\to$ `Role Signal` $\to$ `CA-3` $\to$ `Human`.
-    - [ ] Define brief versioning mechanism for the manifest (`v1` $\to$ `v2`).
-    - [ ] Update `fallback/index.md` to include the Hybrid Grill procedure.
+- [x] Implementation of Pre-Council Grill (Hybrid A+) (consensus sess-pre-council-grill-impl):
+    - [x] `protocol-core`: CA-3 contract detail (ca3-clarify.jsonl records, brief_snapshot_hash, ACCEPT/ABORT failure gate, framing).
+    - [x] `service-contract`: Ca3ClarifyRecord; manifest `pre_phase_0`, `clari_pass_skipped`, `skip_reason`, brief archive layout.
+    - [x] `execution-runtime`: pre-1 clarification gate, artifact assembly order, crash-resume rules.
+    - [x] `draft/index.md` + `draft/session-task-brief-template.md`: fallback Hybrid Grill procedure + `enable_clarification_pass` field.
+    - [x] `planned-architecture/layer-1.md` CA-3 propagation; glossary term `Role Signal` (0.28.0).
+    - BLOCKER: none; deferred — `preceding_consensus_sha256` session-lineage binding (candidate dedicated session).
 
 - [x] Implementation of Post-Council Clarifications (Clarification Round, consensus sess-post-council-questionnaire-v2; supersedes v1 B-hybrid):
     - [x] `protocol-core`: Clarification Round as Phase 5 extension (materiality, flow steps 1–6, contradiction rule, DISMISS).

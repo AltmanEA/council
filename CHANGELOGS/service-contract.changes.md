@@ -1,3 +1,4 @@
+<!-- CHANGES v0.8.0: Add Ca3ClarifyRecord schema; SessionManifest pre_phase_0, clari_pass_skipped, skip_reason; brief archive layout in artifacts (consensus sess-pre-council-grill-impl) -->
 <!-- CHANGES v0.6.0: Register VAL.amendment_contradiction and VAL.supplement_scope_widened for the Clarification Round (consensus sess-post-council-questionnaire-v2) -->
 <!-- CHANGES v0.7.0: Add post_consensus_questions, QuestionItem, consensus_hash; supplement_rounds/learning_complete/questionnaire_version manifest fields; clarification events (consensus sess-post-council-questionnaire-v2) -->
 <!-- CHANGES v0.6.0: внедрение CA-3 Task Clarifier (Pre-Council Grill, Hybrid A+) -->

@@ -1,7 +1,7 @@
 # Cross-Service Artifact & Event Contract
 
 id: service-contract
-Version: 0.7.0
+Version: 0.8.0
 Status: draft
 Abstraction: format
 has_translation: docs/ru/service-contract/index-RU.md
@@ -125,6 +125,21 @@ Produced by Layer 0 `extract_role_status()`; the review's declared status is not
 
 Answers are recorded in a hash-chained supplement artifact (`answers.md` in fallback mode) with `operator_id` per answer batch and a per-round `questionnaire_version` (monotonic per session), linked from `SessionManifest.artifacts`.
 
+### Ca3ClarifyRecord
+
+Typed records appended to the single CA-3 artifact `sessions/<session-id>/service-agents/ca3-clarify.jsonl` (`protocol-core` §Service Agents). Write-once append semantics; `sequence_id` is a monotonically increasing per-session integer starting at `1`, gap-validated by `check_all.py` (advisory). One artifact per CA-3 run; role signals and synthesized questions share it.
+
+| Field | Type | Required | Rule |
+|-------|------|----------|------|
+| `type` | enum | yes | `signal_input` \| `synthesized_question` \| `answer_merge` |
+| `sequence_id` | integer | yes | Monotonic per session, starts at `1`; no gaps or reversals |
+| `timestamp` | timestamp | yes | ISO 8601 UTC |
+| `origin_role` | string \| string[] | conditional | Role catalog ID(s). Single ID on `signal_input`; all contributing role IDs (array) on `synthesized_question`; absent on `answer_merge` |
+| `text` | string | conditional | Required on `signal_input` (≤500 chars) and `synthesized_question` (≤200 chars, same cap as §QuestionItem) |
+| `question_id` | string | conditional | Required on `synthesized_question`; format `Q<n>` |
+| `priority` | enum | conditional | `high` \| `medium` \| `low`; required on `synthesized_question` |
+| `brief_snapshot_hash` | string | conditional | Required on `answer_merge`: `sha256` of the task brief body at merge time; re-validated at each Phase 1 role invocation, mismatch is a `PROT.003` brief-chain failure |
+
 ### ValidationResult
 
 `{check: subject-reference|justification-format|status-extraction, subject_id: string|null, valid: boolean, code: VAL.*|PROT.*, message: string (redacted), severity: severity|null}` — `subject_id` and `severity` optional; the rest required.
@@ -157,6 +172,9 @@ Answers are recorded in a hash-chained supplement artifact (`answers.md` in fall
 | `scenario_id` | string | yes | |
 | `task_ref` | string | yes | Relative path to the task brief |
 | `brief_version` | integer | no | Version of the task brief currently bound to the session. Starts at `1`. Incremented when the **Task Clarifier** (CA-3) clarification pass merges operator answers into the brief (see `protocol-core` §Service Agents, §Pre-Phase 0 step 5) **and when the Clarification Round merges operator post-consensus answers into the brief** (`protocol-core` §Phase 5 Extension). Present whenever a clarification pass has run; `1` or absent means the brief is unchanged since submission. Roles at Phase 1 MUST be presented the current-version brief and may flag contradictions against prior versions. |
+| `pre_phase_0` | object | no | Crash-resume progress marker for the Pre-Phase 0 block: `{state: pending\|complete, completed_at: timestamp, brief_version_before: integer}` (`execution-runtime` §Crash Semantics). `complete` means CA-2 through the CA-3 brief amendment (or its skip) finished; on resume the whole pre-phase block is skipped. Absent means the block has not run. |
+| `clari_pass_skipped` | boolean | no | `true` when the CA-3 pass ran no synthesis (LLM failure with the operator choosing `ACCEPT` on raw signals; `protocol-core` §Service Agents). Paired with `skip_reason`. |
+| `skip_reason` | string | conditional | Required when `clari_pass_skipped` is `true`; precise cause (`synthesis_failed` \| `llm_timeout` \| `prompt_violation`). |
 | `supplement_rounds_used` | integer | no | Clarification Rounds executed post-resolution (see `protocol-core` §Phase 5 Extension). Absent/`0` before the first round. |
 | `supplement_rounds_max` | integer | no | Hard bound on Clarification Rounds. Default **2** (one general learning round + one targeted contradiction retry). Enforced at tool/fallback level. |
 | `learning_complete` | boolean | no | `true` once the Clarification Round cycle has closed (amendments applied or exhaustion reached). Absent/`false` while questions are open. Together with `supplement_rounds_used` this expresses the clarification lifecycle; no new `phase_state` value is introduced. |
@@ -170,7 +188,7 @@ Answers are recorded in a hash-chained supplement artifact (`answers.md` in fall
 | `pending_operator_action` | string \| null | yes | `null` when none |
 | `configuration_source` | enum | yes | `auto_generated` (formed by service agents from the task brief), `operator_edited` (operator set or amended the configuration), `mixed` (both). Pairs with `ca-run.jsonl` traces: traces record what happened during agent execution; this field records who authorized the final config shape. |
 | `role_agent_config` | object | yes | Per-role parameters actually used |
-| `artifacts` | object | yes | Paths to phase files and final artifacts. In fallback mode the Clarification Round layout lives here: `answers.md` (hash-chained supplement), `task-brief-amended.md` (brief v2), `learning-round-<role>.md` per re-reviewed role, under `sessions/<session_id>/` (`protocol-core` §Phase 5 Extension) |
+| `artifacts` | object | yes | Paths to phase files and final artifacts. The canonical current brief is always `task-brief.md`; prior versions are archived under `service-agents/brief-archive/v<N>.md` (audit/reconstruction only; chain integrity is carried by `brief_snapshot_hash`). In fallback mode the Clarification Round layout lives here: `answers.md` (hash-chained supplement), `task-brief-amended.md` (brief v2), `learning-round-<role>.md` per re-reviewed role, under `sessions/<session_id>/` (`protocol-core` §Phase 5 Extension) |
 | `created_at` / `updated_at` | timestamp | yes | |
 | `manifest_hash` | string | yes | Hash of canonical JSON without this field |
 | `previous_manifest_hash` | string \| null | yes | Hash chain; `null` on first write |
