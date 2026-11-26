@@ -1,7 +1,7 @@
 # Cross-Service Artifact & Event Contract
 
 id: service-contract
-Version: 0.8.0
+Version: 0.9.0
 Status: draft
 Abstraction: format
 has_translation: docs/ru/service-contract/index-RU.md
@@ -112,6 +112,14 @@ Produced by Layer 0 `extract_role_status()`; the review's declared status is not
 | `post_consensus_questions` | QuestionItem[] | yes | Empty array when none. Populated at resolution formation for `consensus`/`conditional` outcomes: deduplicated union of the roles' `material_questions`, `maxItems: 5`, operational cap 3. Rendered as the `## Post-Council Clarifications` checklist (`protocol-core` §Phase 5 Extension). |
 | `consensus_hash` | string | yes | `sha256` of the canonical Consensus Document body; a consumer cross-checks the document's embedded `brief_version` against the manifest's current value — a mismatch marks the document superseded. |
 
+### Consensus Document Structure
+
+Two-zone findings layout: `## Task Findings` (primary zone) and `## Project-Wide
+Findings` (secondary zone; line format `BLG-… · [severity] · <summary ≤80> · why: <≤60>`);
+hash/provenance fields never appear in the operator-facing block. Every Consensus
+Document footer carries the one-line backlog mention (active `BLG-…` IDs +
+resolved-since-last, or `— No cross-session findings.`).
+
 ### QuestionItem
 
 | Field | Type | Required | Rule |
@@ -139,6 +147,23 @@ Typed records appended to the single CA-3 artifact `sessions/<session-id>/servic
 | `question_id` | string | conditional | Required on `synthesized_question`; format `Q<n>` |
 | `priority` | enum | conditional | `high` \| `medium` \| `low`; required on `synthesized_question` |
 | `brief_snapshot_hash` | string | conditional | Required on `answer_merge`: `sha256` of the task brief body at merge time; re-validated at each Phase 1 role invocation, mismatch is a `PROT.003` brief-chain failure |
+
+### Action Item
+
+Rows of the Consensus Document `## Action Items` section — the sole cross-session
+carrier of project-wide concerns (consensus `sess-out-of-scope-findings-channel`):
+`scope: project` items pass the Phase 5 promotion gate (`protocol-core` §Phase 5
+Extension), appending to `backlog/project-backlog.md` via `tools/extract_project_findings.py`.
+The Finding schema carries no project-wide field; roles mark concerns by prose only.
+
+| Field | Type | Required | Rule |
+|-------|------|----------|------|
+| `text` | string | yes | The action; one item per line |
+| `scope` | enum | no | `task` \| `project`; default `task` |
+| `origin_session` | string \| null | conditional | Required when `scope = project`; session whose review produced the finding |
+| `origin_role` | string \| null | conditional | Required when `scope = project`; originating role catalog ID |
+| `origin_review_id` | string \| null | conditional | Required when `scope = project`; closes the traceability chain |
+| `justification_hash` | string \| null | conditional | Required when `scope = project`; `sha256` over the originating summary+justification at capture time (no backdating); audit-only, never rendered in the operator-facing Phase 5 block |
 
 ### ValidationResult
 

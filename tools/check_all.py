@@ -151,6 +151,10 @@ RULE_GROUPS = {
         "frontmatter", "required-field", "version-format",
         "last-modified-deprecated", "unknown-key", "references-non-index",
     },
+    "backlog-schema": {"backlog-id-format","backlog-id-duplicate",
+                       "backlog-missing-field","backlog-hash-format",
+                       "backlog-status-enum","backlog-severity-enum",
+                       "backlog-subjects","backlog-field-length"},
 }
 
 _KEBAB_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -1407,6 +1411,182 @@ def _patch_body(text: str, vendor_prefix: str):
     return "\n".join(body)
 
 
+# ---------------------------------------------------------------------------
+# backlog-schema (advisory, medium) — operates on <root>/backlog/, not corpus
+# ---------------------------------------------------------------------------
+
+_BACKLOG_SCHEMA_RE = re.compile(r"^## (\S+)\s*$", re.MULTILINE)
+_BACKLOG_BULLET_RE = re.compile(r"^- (\w+): (.*)$")
+_REQUIRED_FIELDS = frozenset({
+    "summary", "origin", "related_subjects", "severity",
+    "impact", "status", "justification_hash",
+})
+_VALID_STATUSES = {"open", "deferred", "resolved", "superseded"}
+_VALID_SEVERITIES_BLG = {"low", "medium", "high", "critical"}
+_BLG_ID_RE = re.compile(r"^BLG-[a-z0-9-]{8}-[0-9]+$")
+_HASH_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+_SUBJ_ID_RE = re.compile(r"^SUBJ-[0-9]{3}$")
+
+
+def check_backlog_schema(root: str) -> list:
+    """Validate the project backlog file at ``backlog/project-backlog.md``.
+
+    All findings are severity *medium* (informational).  When the backlog
+    file is absent or empty, returns [].  Parses entries via ATX heading
+    ``## BLG-…`` + bullet fields ``- key: value``.
+    """
+    bp = os.path.join(root, "backlog", "project-backlog.md")
+    if not os.path.isfile(bp):
+        return []
+    try:
+        with open(bp, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        return []
+    if not text.strip():
+        return []
+
+    block_start_re = re.compile(r"^## ")
+    lines_list = text.splitlines()
+    start_indices: list[int] = [i for i, l in enumerate(lines_list)
+                                if block_start_re.match(l)]
+    if not start_indices:
+        return []
+
+    findings: list[dict] = []
+    seen_ids: dict[str, int] = {}
+
+    for idx_pos, start in enumerate(start_indices):
+        end = start_indices[idx_pos + 1] if idx_pos + 1 < len(start_indices) else len(lines_list)
+
+        heading_line = lines_list[start]
+        heading_match = _BACKLOG_SCHEMA_RE.match(heading_line)
+        bid = heading_match.group(1) if heading_match else heading_line.lstrip("# ").strip()
+
+        # Parse bullets within this block
+        block_lines = lines_list[start:end]
+        fields: dict[str, str] = {}
+        first_bullet = None
+        for li, bl in enumerate(block_lines):
+            bm = _BACKLOG_BULLET_RE.match(bl)
+            if bm:
+                k, v = bm.group(1), bm.group(2)
+                if first_bullet is None:
+                    first_bullet = start + li
+                fields[k] = v
+
+        line_offset = first_bullet if first_bullet is not None else start
+
+        # 1. ID format
+        if not _BLG_ID_RE.match(bid):
+            findings.append(_finding("backlog-id-format", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-id-format severity=medium "
+                                     f"file=backlog/project-backlog.md id={bid!r} "
+                                     f"on line {line_offset + 1} does not match "
+                                     f"^BLG-[a-z0-9-]{{8}}-[0-9]+$"))
+
+        # 2. ID duplicate
+        if bid in seen_ids:
+            findings.append(_finding("backlog-id-duplicate", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-id-duplicate severity=medium "
+                                     f"file=backlog/project-backlog.md id={bid!r} "
+                                     f"on line {line_offset + 1} duplicates line "
+                                     f"{seen_ids[bid]}"))
+        else:
+            seen_ids[bid] = line_offset + 1
+
+        # 3. Missing required field(s)
+        missing = []
+        for rf in _REQUIRED_FIELDS:
+            if rf not in fields or not fields[rf].strip():
+                missing.append(rf)
+        if missing:
+            findings.append(_finding("backlog-missing-field", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-missing-field severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: missing required "
+                                     f"fields: {', '.join(missing)}"))
+
+        # 4. Hash format
+        jh = fields.get("justification_hash", "")
+        if jh and not _HASH_RE.match(jh):
+            findings.append(_finding("backlog-hash-format", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-hash-format severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: justification_hash="
+                                     f"{jh!r} does not match sha256:<64hex>"))
+
+        # 5. Status enum
+        status = fields.get("status", "")
+        if status and status not in _VALID_STATUSES:
+            findings.append(_finding("backlog-status-enum", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-status-enum severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: status={status!r} not "
+                                     f"in {_VALID_STATUSES}"))
+
+        # 6. Severity enum
+        sev = fields.get("severity", "")
+        if sev and sev not in _VALID_SEVERITIES_BLG:
+            findings.append(_finding("backlog-severity-enum", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-severity-enum severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: severity={sev!r} not "
+                                     f"in {_VALID_SEVERITIES_BLG}"))
+
+        # 7. Subjects
+        subj_raw = fields.get("related_subjects", "")
+        if subj_raw:
+            subjs = [s.strip() for s in subj_raw.split(",") if s.strip()]
+            if len(subjs) < 1 or len(subjs) > 3:
+                findings.append(_finding("backlog-subjects", "medium",
+                                         "backlog/project-backlog.md",
+                                         f"rule=backlog-subjects severity=medium "
+                                         f"file=backlog/project-backlog.md on line "
+                                         f"{line_offset + 1}: {len(subjs)} "
+                                         f"subjects (expected 1..3)"))
+            elif any(not _SUBJ_ID_RE.match(s) for s in subjs):
+                bad = [s for s in subjs if not _SUBJ_ID_RE.match(s)]
+                findings.append(_finding("backlog-subjects", "medium",
+                                         "backlog/project-backlog.md",
+                                         f"rule=backlog-subjects severity=medium "
+                                         f"file=backlog/project-backlog.md on "
+                                         f"line {line_offset + 1}: invalid "
+                                         f"subject id(s): {bad}"))
+        else:
+            findings.append(_finding("backlog-subjects", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-subjects severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: no subjects specified"))
+
+        # 8. Field length
+        summary_val = fields.get("summary", "")
+        impact_val = fields.get("impact", "")
+        if len(summary_val) > 80:
+            findings.append(_finding("backlog-field-length", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-field-length severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: summary is "
+                                     f"{len(summary_val)} chars (>80)"))
+        if len(impact_val) > 60:
+            findings.append(_finding("backlog-field-length", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-field-length severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: impact is "
+                                     f"{len(impact_val)} chars (>60)"))
+
+    return findings
+
+
 RULE_DISPATCH = [
     ("line-count", check_rule1_line_count),
     ("changelog", check_rule2_changelog),
@@ -1416,6 +1596,7 @@ RULE_DISPATCH = [
     ("schema", check_schema),
     ("link-integrity", check_link_integrity),
     ("vendor-integrity", check_vendor_integrity),
+    ("backlog-schema", None),  # special-cased in scan() — takes root, not corpus
 ]
 
 
@@ -1428,8 +1609,7 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
     (consensus sess-operator-surface-split O-3, clean pre-merge mode).
     `core_root` is an optional second read-only resolution space; when set,
     reference tokens that fail within the host corpus fall back to
-    ``<core_root>/docs/en/`` (dual-root cross-resolution).
-    """
+    ``<core_root>/docs/en/`` (dual-root cross-resolution)."""
     if rules is None:
         enabled = {name for name, _ in RULE_DISPATCH}
     else:
@@ -1443,10 +1623,22 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
             else:
                 raise ValueError(f"unknown --rule {r!r}; valid: "
                                  + ", ".join(sorted(RULE_GROUPS)) + ", all")
-    corpus = _Corpus(root, core_root=core_root)
+
+    # backlog-schema doesn't need a corpus — it operates on <root>/backlog/
+    has_backlog = "backlog-schema" in enabled
+
+    # Only build _Corpus if there's a group that needs it
+    docs_needing_corps = enabled - {"backlog-schema"}
+    corpus = None
+    if docs_needing_corps:
+        corpus = _Corpus(root, core_root=core_root)
+
     findings = []
     for name, fn in RULE_DISPATCH:
-        if name in enabled:
+        if name == "backlog-schema":
+            if name in enabled:
+                findings.extend(check_backlog_schema(root))
+        elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
             else:

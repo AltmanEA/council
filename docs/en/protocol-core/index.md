@@ -1,6 +1,6 @@
 # Protocol Core
 id: protocol-core
-Version: 0.11.0
+Version: 0.12.0
 Status: active
 Abstraction: protocol
 has_translation: docs/ru/protocol-core/index-RU.md
@@ -230,6 +230,8 @@ Where:
 
 When consensus is reached, a final document is produced containing the decision taken, the rationale for the chosen approaches, a list of open questions, and a list of action items raised during the discussion. This document is written in technical English.
 
+The Consensus Document renders findings in two zones: `## Task Findings` (primary — findings that decide the task now) and `## Project-Wide Findings` (secondary — operator-approved cross-session promotions). Approved secondary-zone items are Action Items with `scope: project` (`service-contract` §Action Item). Every document footer carries the one-line backlog mention: active `BLG-…` IDs with status and IDs resolved since the previous session, or `— No cross-session findings.` (statelessness — the session never reads the backlog to decide anything).
+
 ### Phase 5 Extension — Clarification Round
 
 Status `[draft]` per §Capability Lifecycle (consensus `sess-post-council-questionnaire-v2`). The Clarification Round is a **bounded post-resolution overlay of Phase 5**, not a sixth numbered protocol phase: it closes residual information gaps after `consensus`/`conditional` without a full council re-run. The operator is the source of truth for the task statement; clarification answers are **authoritative task-statement data**, never advisory notes.
@@ -244,6 +246,18 @@ Flow (all steps bounded; manifest fields per `service-contract` §SessionManifes
 6. **Close.** The Consensus Document is amended in place with an inline per-subject diff; the footer logs answered / dismissed / unresolved-archived items.
 
 Lifecycle is carried by manifest counters, not by new states: `phase_state` remains `resolved` throughout; `supplement_rounds_used`/`supplement_rounds_max` (default maximum **2** = one general round + one targeted retry), `learning_complete`, and `consensus_hash` track the cycle. An answer introducing subjects outside the session scope sets `scope_diverged: true`, emits the informational `VAL.supplement_scope_widened` event, and escalates the learning round to **all** active roles — a flag, never a block (the operator may legitimately re-scope). Operator-facing status labels: `Resolved (clarifications pending)` while questions are open; `Resolved` or `Resolved (clarifications exhausted)` after close. In fallback mode the orchestrating agent performs the round with the file layout in `service-contract` §SessionManifest `artifacts` notes.
+
+### Phase 5 Extension — Project-Wide Promotion Gate
+
+Status `[draft]` per §Capability Lifecycle (consensus `sess-out-of-scope-findings-channel`). A single operator-curated gate inside Phase 5 — not a protocol phase, no new `phase_state` values.
+
+1. **Capture (Phases 2–3, free).** Roles annotate findings with a prose `Project-Wide: <text>` marker. No Finding schema field; no cap at capture — marking is signal, not decision.
+2. **Gate.** The moderator collects all marks, applies the per-session cap ≤3 total severity-first (aggregate across roles; no per-role capture caps), and responds once: `APPROVE: <n…> · DISMISS: <n…> · DEFER: <n…>`.
+3. **Outcomes.** Approved marks become `scope: project` Action Items entering the backlog (`status: open`); deferred enter `status: deferred` (visible — anti-black-hole); dismissed never enter, footer-logged ("N marks received, M retained"). Secondary-zone line: `BLG-… · [severity] · <summary ≤80> · why: <≤60>`; hash fields audit-only, never in the operator-facing block.
+4. **Append.** After consensus lock the orchestrating agent runs `tools/extract_project_findings.py`; the operator reviews the backlog diff; patch + Consensus Document commit atomically (sole-writer, C-7). Manual prose-append prohibited.
+5. **Emergence.** A backlog entry is raised as a task brief carrying `backlog_id: BLG-…` in its header; status → `resolved` on closure or `superseded` (with `superseded_by:` reference).
+
+Backlog: `backlog/project-backlog.md` — git-tracked implementation file outside the manifest (AGENTS.md §1.6); schema in `service-contract` §Action Item.
 
 ---
 

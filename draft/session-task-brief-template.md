@@ -18,6 +18,7 @@ Copy the template below into a new file (`session-task-brief.md`) and fill every
 - **worktree-path:** [actual working directory of the session, e.g. `/home/ea/council`]
 - **mode:** [operational | dev-engine | dev-dogfood]
 - **engine:** [regulation this session is conducted by: `v1.0.<x>@<sha>` for operational/engine sessions; `draft@<sha>` for dogfood sessions (draft frozen Phase 1 → consensus-doc)]
+- **backlog_id:** [optional — set ONLY when this brief is raised from a backlog entry, e.g. `BLG-abc12345-2`; cross-reference per `draft/index.md` §Phase 5 Extension — Project-Wide Promotion Gate]
 
 ### Session Goal
 [One sentence: what decision or outcome do we want by the end of this session?]

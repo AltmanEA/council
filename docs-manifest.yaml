@@ -270,7 +270,7 @@ documents:
   - id: protocol-core
     path: docs/en/protocol-core/index.md
     title: Protocol Core
-    version: 0.11.0
+    version: 0.12.0
     status: active
     abstraction: protocol
     has_translation: docs/ru/protocol-core/index-RU.md
@@ -297,7 +297,7 @@ documents:
   - id: service-contract
     path: docs/en/service-contract/index.md
     title: Cross-Service Artifact & Event Contract
-    version: 0.8.0
+    version: 0.9.0
     status: draft
     abstraction: format
     has_translation: docs/ru/service-contract/index-RU.md

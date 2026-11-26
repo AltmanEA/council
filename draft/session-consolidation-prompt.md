@@ -94,7 +94,20 @@ Structure:
 change the role's position. Union these for the questionnaire below. — None — if empty.]
 
 ## Action Items
-[Derived from recommendations across all roles. Each item: action + responsible role hint + priority.]
+[Derived from recommendations across all roles. Each item: action + responsible role hint + priority. Project-wide promotions (from the zone below, operator-approved) get `scope: project` + provenance run.]
+
+## Task Findings
+[Primary zone: findings that decide the task now — all role findings except
+project-wide marks.]
+
+## Project-Wide Findings
+[Secondary zone: prose-marked project-wide concerns (`Project-Wide: <text>` in role
+reviews), one line each: `- [ ] BLG-… · [severity] · <summary ≤80> · why: <≤60> ·
+approve/dismiss/defer?` Operator replies once: `APPROVE: 1 3 · DISMISS: 2 · DEFER: 4`
+(cap ≤3 total, severity-first). Approved/deferred → Action Items with `scope: project`;
+dismissed never enter the backlog, footer-logged (`N marks received, M retained`).
+Write path: `tools/extract_project_findings.py`. See `draft/index.md`
+§Phase 5 Extension — Project-Wide Promotion Gate. — None — if no marks.]
 
 ## Post-Council Clarifications
 [Questionnaire for the operator, built from the union of the roles' material questions, deduped,
@@ -110,6 +123,11 @@ effective version: v<n>.`]
 
 ## Escalation References
 [If any blocked-in-scope escalated to blocked-escalation, explain why and what the escalation reason is.]
+
+## Footer
+[One-line backlog mention: active BLG-… IDs with status + IDs resolved since the
+previous session, or `— No cross-session findings.` Dismissed-excess gate log:
+`N marks received, M retained`.]
 
 ## Downgraded Critical Findings
 [Transparency log: which critical findings were downgraded due to invalid justification, raised by which role.]
@@ -127,6 +145,7 @@ Before writing the final version, verify:
 - [ ] All role statuses are reflected in the final answer to Step 3
 - [ ] The document is under 300 lines (condense where needed — combine open questions, trim rationale bullets, remove empty sections entirely)
 - [ ] Subject references use stable identifiers (no free-text descriptions in place of IDs)
+- [ ] Task Findings / Project-Wide Findings zones present (or explicit `— None —`), and the footer backlog-mention line is present
 
 ---
 

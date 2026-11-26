@@ -206,9 +206,47 @@ Produce a Consensus Document containing:
 - Subjects with outcomes (agreed / conditionally agreed).
 - Role reservations tied to subjects.
 - Open questions.
-- Action items.
+- Action items (each may carry `scope: task|project`, default `task`).
 - References to escalations (if any resolved en route).
 - List of critical findings downgraded for invalid justification (transparency).
+
+#### Phase 5 Extension — Project-Wide Promotion Gate
+
+Per consensus `sess-out-of-scope-findings-channel` (contract status `[draft]`).
+The sole cross-session carrier is the Action Item with `scope: project`; the
+Finding schema has no project-wide field — marking is prose-only. Fallback flow:
+
+1. **Capture (Phase 2–3).** Roles freely annotate findings with
+   `Project-Wide: <text>`. No cap at capture — marking is signal, not decision.
+2. **Two-zone view.** The Consensus Document separates `## Task Findings` from
+   `## Project-Wide Findings`. Each secondary-zone line:
+   `- [ ] BLG-… · [severity] · <summary ≤80> · why: <≤60> · approve/dismiss/defer?`
+3. **Gate (operator, single reply).** Collect marks, apply the cap **≤3 total,
+   severity-first**, reply once with the verb block:
+   `APPROVE: 1 3 · DISMISS: 2 · DEFER: 4`.
+4. **Orchestrator write path (1–5).**
+   1. APPROVE/DEFER items become Action Items with `scope: project` plus a
+      trailing backticked provenance run: `` `scope: project · origin: <session-id>/<role> · review: <review-id> · subjects: SUBJ-…,SUBJ-… · severity: <sev> · summary: <≤80> · impact: <≤60> · hash: sha256:<64hex>` ``
+      (DEFER adds `` `· defer: true` ``). `hash` = sha256 over the originating
+      finding's summary+justification at capture time (no backdating).
+   2. Run `python3 tools/extract_project_findings.py --session-dir sessions/<id>/
+      --backlog-file backlog/project-backlog.md`.
+   3. Exit 1 → adjudicate `[DEDUP-CANDIDATE]` blocks in
+      `sessions/<id>/dedup-candidates.md` (approve/merge/dismiss; no auto-merge), rerun.
+   4. Operator reviews the backlog diff.
+   5. Orchestrator commits backlog patch + consensus-doc in ONE atomic commit.
+      Validation exit 2 → fix the consensus doc and rerun (nothing partial is ever
+      committed). Dismissed-excess footer log: `N marks received, M retained`.
+5. **Visibility loop.** Every Consensus Document footer carries the one-line
+   backlog mention: active `BLG-…` IDs with status and IDs resolved since the
+   previous session, or `— No cross-session findings.`
+6. **Emergence.** A backlog entry raised as a task brief copies its summary into a
+   new brief whose header carries `backlog_id: BLG-<…>`; entry status → `resolved`
+   on closure or `superseded` (with `superseded_by:` reference).
+
+Governance: `backlog/project-backlog.md` is a git-tracked implementation file
+(AGENTS.md §1.6), manifest-excluded; sole writer = orchestrating agent via the
+extraction tool only (manual prose-append prohibited).
 
 #### Phase 5 Extension — Clarification Round
 
@@ -288,6 +326,8 @@ All per-session artifacts created by or for the operator go into `sessions/<sess
 - `task-brief.md` — filled-out task brief
 - `review-<role>.md` — each role's final review output
 - `consensus-doc.md` — the produced Consensus Document
+- `dedup-candidates.md` — near-duplicate candidates awaiting operator adjudication
+  (written by `tools/extract_project_findings.py`, Phase 5 promotion gate)
 - Optional: `discussion-round-N.md` — transcript of round N
 
 The workspace directory is isolated from the root project directory. When a session produces approved changes to core documents (`../docs/protocol-core/index.md`, etc.), those changes are applied manually after operator review, never automatically.
