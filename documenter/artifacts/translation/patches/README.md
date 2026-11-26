@@ -27,3 +27,22 @@ the normal path: the normal path is an upstream release plus
 - Do not let `sync_translator.sh` run over the patched tree without this
   record: the script replaces `vendor/` wholesale and silently drops the
   patch; `tools/check_vendor.py` flags such drift as a finding.
+
+## translate-sh-deviation.patch
+
+- Base: `v0.1.0` / commit `0b48ad9` (the current lock pin).
+- Files touched: `translate.sh`, `SHA256SUMS` (the vendor's own checksums
+  updated to match the patch).
+- Origin: commit `6a16e8c` (fix(translator): add Authorization header to
+  preflight, auto-inject --allow-cloud) edited the wrapper directly in-tree
+  without recording the deviation, leaving SHA256SUMS stale — surfaced as
+  `check_all.py` finding `vendor-patch-missing`. This artifact legalizes the
+  committed deviation (recorded retroactively, WIP batch 4, 2026-11-26).
+- Behavior after patch: preflight API checks send
+  `Authorization: Bearer ${TRANSLATE_API_KEY}`; `--allow-cloud` is
+  auto-injected when `TRANSLATE_BACKEND=cloud`.
+- Superseded when: the Translation Project ships an upstream release
+  containing the same wrapper changes. Then run `tools/sync_translator.sh`
+  from that release, delete this patch file and the annotation in
+  `defaults/translation.lock`.
+

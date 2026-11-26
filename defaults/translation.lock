@@ -19,4 +19,9 @@ mode: external
 # upstream; diff preserved at documenter/artifacts/translation/patches/
 # glossary-list-parser.patch; verified by tools/check_vendor.py). Remove this
 # annotation when re-synced to an upstream release containing the fix.
+# patched: translate-sh-deviation (local deviation beyond v0.1.0 — preflight
+# Authorization header + auto-injected --allow-cloud, from commit 6a16e8c;
+# diff preserved at documenter/artifacts/translation/patches/
+# translate-sh-deviation.patch; verified by tools/check_vendor.py). Remove
+# this annotation when re-synced to an upstream release containing the fix.
 updated_by: operator 2026-11-16 (vendored distribution)

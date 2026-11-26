@@ -1,0 +1,46 @@
+diff --git a/vendor/techdoc-translator/SHA256SUMS b/vendor/techdoc-translator/SHA256SUMS
+index a4eeda9..6ce17fe 100644
+--- a/vendor/techdoc-translator/SHA256SUMS
++++ b/vendor/techdoc-translator/SHA256SUMS
+@@ -1,5 +1,5 @@
+ 0feff427394d7f0a50082d21ef7a944a5c44038d331dfe391b8f803be917291c  techdoc_translator.py
+-2c75ddad923f1ecb308cc2af2bd35c44efa0713a18b635c34981d4cd7f384996  translate.sh
++19c3a4fc7ad1b56ad2a09c0483f5eda657f043d3b67a09b740ed3263ca32804a  translate.sh
+ 89e5fb2865cdf7814ad020effc2f7004ff0b909ada63a973a5dd2f74582f459a  .env.example
+ fd6ca4229e5258a360a92580ea857e103d1d75c7e66af85dc85747d8d3e6efd8  README.md
+ e340ef0b271c9eb78109c4de3ce00336b1960e69b3274242360990b0051fce08  LICENSE
+diff --git a/vendor/techdoc-translator/translate.sh b/vendor/techdoc-translator/translate.sh
+index 8df4f81..cf3428f 100755
+--- a/vendor/techdoc-translator/translate.sh
++++ b/vendor/techdoc-translator/translate.sh
+@@ -70,13 +70,17 @@ _CKDW='{"enable_thinking":false}'
+ 
+ # ── Preflight: check API server availability ──
+ preflight_api() {
+-    if ! curl -sf --max-time 3 "${TRANSLATE_API_BASE}/models" > /dev/null 2>&1; then
++    if ! curl -sf --max-time 3 \
++        -H "Authorization: Bearer ${TRANSLATE_API_KEY}" \
++        "${TRANSLATE_API_BASE}/models" > /dev/null 2>&1; then
+         echo "[preflight] API server unreachable at ${TRANSLATE_API_BASE}; fix: start local model server or set TRANSLATE_API_BASE to a working endpoint" >&2
+         return 1
+     fi
+     # Verify model is listed on the server (warn-only on parse failure)
+     local model_list
+-    model_list=$(curl -sf --max-time 5 "${TRANSLATE_API_BASE}/models" 2>/dev/null) || {
++    model_list=$(curl -sf --max-time 5 \
++        -H "Authorization: Bearer ${TRANSLATE_API_KEY}" \
++        "${TRANSLATE_API_BASE}/models" 2>/dev/null) || {
+         echo "[preflight] [WARN] could not fetch /models for model check" >&2
+         return 0
+     }
+@@ -120,5 +124,9 @@ if [ "${TRANSLATE_BACKEND}" = "cloud" ]; then
+     fi
+ fi
+ 
++# ── Auto-inject --allow-cloud when TRANSLATE_BACKEND=cloud ──
++_extra_args=""
++[ "${TRANSLATE_BACKEND}" = "cloud" ] && _extra_args="--allow-cloud"
++
+ # ── Dispatch ──
+-exec python3 "${SCRIPT_DIR}/techdoc_translator.py" "$@"
++exec python3 "${SCRIPT_DIR}/techdoc_translator.py" ${_extra_args} "$@"

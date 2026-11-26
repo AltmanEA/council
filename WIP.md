@@ -18,7 +18,8 @@ Batches per consensus (doc-group = one operator approval; sub-items pluggable pe
    1. [x] `id:` policy resolved (operator decision 2026-11-26): required per §7.2 + `docmeta.REQUIRED_KEYS`; review round-1 premise "most EN docs lack id" falsified (31/31 EN compliant, also at session time per git)
    2. [x] `project-reference` Version `0.5.1-draft` → `0.5.1` (EN + RU, changelog entry, manifest regen); archive docs keep `-draft` (audit-exempt history); no tool change (operator chose minimal)
    3. [x] RU offenders normalized: `decisions/index-RU.md` gained `id: planned-architecture-decisions`, deprecated `Last Modified:` dropped (`Source:` kept — body-level note, EN counterpart carries it); `docs/ru/index.md` exempt (navigation cheat sheet, not a manifest doc or mirror); RU version resync of decisions mirror (0.3.1 vs 0.17.1) remains with RU parity work
-4. [ ] Vendor patch provenance — `python3 tools/record_vendor_patch.py translate-sh-deviation`, update lock file annotation (tooling, no doc approval)
+4. [x] Vendor patch provenance — `python3 tools/record_vendor_patch.py translate-sh-deviation`, update lock file annotation (tooling, no doc approval)
+   1. [x] Landed (2026-11-26): root cause — commit `6a16e8c` edited `translate.sh` directly in-tree (preflight Authorization header + auto-inject `--allow-cloud`) without a recorded patch and left vendor `SHA256SUMS` stale; `record_vendor_patch.py` refused (exit 2: deviation was committed, not working-tree). Legalized via the `a87641c` precedent: artifact patch `documenter/artifacts/translation/patches/translate-sh-deviation.patch` (from `git diff 6a16e8c^ 6a16e8c`), `SHA256SUMS` self-consistent, `# patched:` lock annotation, patches README entry; `vendor-integrity` clean
 5. [ ] AGENTS.md §1.7 vs `check_parity.py` absence — root-cause via git history; remove listing or schedule tool
 
 ## Archived
