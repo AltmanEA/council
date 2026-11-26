@@ -11,6 +11,12 @@ only — requirements and specifications live in `docs/`.
     - [ ] Define brief versioning mechanism for the manifest (`v1` $\to$ `v2`).
     - [ ] Update `fallback/index.md` to include the Hybrid Grill procedure.
 
+- [ ] Implementation of Post-Council Operator Questionnaire (B-hybrid, consensus sess-post-council-questionnaire):
+    - [ ] Add `post_consensus_questions: QuestionItem[]` to §ConsensusVerdict in `service-contract` (maxItems 5, `why` required ≤100).
+    - [ ] Add `QuestionnaireRecord`, `post_council_supplement_ref`, `questionnaire_version` to §SessionManifest; `VAL.supplement_scope_breach` / `VAL.supplement_contradiction` codes.
+    - [ ] Document Phase 5 questionnaire artifact (non-blocking, advisory-default) in `protocol-core`; confirm non-escalation rendering path + `council.amend_consensus` verb in `operator-ingress`.
+    - [ ] Add "Remaining Questions for Operator" section to `draft/index.md` §Phase 5 and `draft/session-consolidation-prompt.md` (fixed template, cap 3 operational / 5 hard, role-tagged, one-line why).
+
 
 ## Archived
 
