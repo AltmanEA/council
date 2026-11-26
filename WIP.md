@@ -16,7 +16,7 @@ only — requirements and specifications live in `docs/`.
     - [x] `service-contract`: `material_questions` (RoleReview); `post_consensus_questions` + `consensus_hash` (ConsensusVerdict); `supplement_rounds_used/max` (≤2), `learning_complete`, `questionnaire_version` (SessionManifest); codes `VAL.supplement_scope_widened`, `VAL.amendment_contradiction`, `notice.contradiction_unresolved`.
     - [x] `operator-ingress`: clarification delivery/resolution path (non-escalation).
     - [x] `draft/` templates: fallback layout (task-brief-amended.md, answers.md, learning-round-<role>.md), checklist format, status lines, delta one-pager, exhaustion note copy.
-    - [ ] BLOCKER: glossary term `Clarification Round` not yet added to `docs/en/glossary/index.md` — semantic addition outside approved п.1–5 of sess-post-council-questionnaire-v2; separate Approval Card required.
+    - [x] Glossary term `Clarification Round` added (v0.27.0, operator-approved 2026-11-26), distinguished from Task Clarifier (CA-3).
 
 
 ## Archived

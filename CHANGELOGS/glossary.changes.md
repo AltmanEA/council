@@ -1,3 +1,4 @@
+<!-- CHANGES v0.27.0: Add term Clarification Round with Task Clarifier distinction (consensus sess-post-council-questionnaire-v2; operator-approved glossary addition 2026-11-26) -->
 <!-- CHANGES v0.26.0: внедрение CA-3 Task Clarifier (Pre-Council Grill, Hybrid A+) -->
 <!-- CHANGES v0.25.0: Added Framework Principles subsection: six Core Principles and three operator principles as name-only controlled terms; OP-citation entries re-keyed; footer aligned (consensus sess-principle-identifiers merged with sess-glossary-update) -->
 <!-- CHANGES v0.24.0: Consistency remediation per sess-doc-consistency-review: Service Agent, Context Collector, Task Analyzer, Scenario Preview, Locked-Core Invariant added -->

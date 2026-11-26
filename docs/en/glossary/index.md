@@ -1,6 +1,6 @@
 # Glossary
 id: glossary
-Version: 0.26.0
+Version: 0.27.0
 Status: active
 Abstraction: reference
 has_translation: docs/ru/glossary/index-RU.md
@@ -67,6 +67,8 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 **Discussion Round** (Раунд обсуждения) A single iteration where agents receive all previously produced reviews and respond — reaffirming, adjusting, countering, or proposing compromises.
 
 **Targeted Resolution Round** (Целевой раунд разрешения) An extra discussion round triggered when at least one role declares `blocked-in-scope`, focused exclusively on resolving that blocker.
+
+**Clarification Round** (Раунд уточнений) A bounded post-resolution overlay of Phase 5 that closes residual information gaps after `consensus`/`conditional` without a full council re-run. The operator is the source of truth for the task statement: answers to qualified (material) questions are authoritative amendments merged into the task brief as a new brief version — never advisory notes. Bounded to two rounds (one general learning round plus one targeted contradiction retry); introduces no new phase state — the session remains `resolved` and lifecycle is tracked by manifest counters. An answer naming a decided subject amends that decision by operator authority. Distinct from **Task Clarifier** (CA-3), which runs before Phase 1 against an open brief: the Clarification Round runs after the decision against the locked brief. See also: `protocol-core/index.md` §Phase 5 Extension, **Task Clarifier**.
 
 **Moderator** (Модератор) A deterministic, code-based component (not an LLM) orchestrating the protocol by aggregating role statuses, joining findings by subject identifiers, checking consensus rules, and triggering escalation paths.
 
