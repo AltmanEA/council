@@ -20,7 +20,8 @@ Batches per consensus (doc-group = one operator approval; sub-items pluggable pe
    3. [x] RU offenders normalized: `decisions/index-RU.md` gained `id: planned-architecture-decisions`, deprecated `Last Modified:` dropped (`Source:` kept — body-level note, EN counterpart carries it); `docs/ru/index.md` exempt (navigation cheat sheet, not a manifest doc or mirror); RU version resync of decisions mirror (0.3.1 vs 0.17.1) remains with RU parity work
 4. [x] Vendor patch provenance — `python3 tools/record_vendor_patch.py translate-sh-deviation`, update lock file annotation (tooling, no doc approval)
    1. [x] Landed (2026-11-26): root cause — commit `6a16e8c` edited `translate.sh` directly in-tree (preflight Authorization header + auto-inject `--allow-cloud`) without a recorded patch and left vendor `SHA256SUMS` stale; `record_vendor_patch.py` refused (exit 2: deviation was committed, not working-tree). Legalized via the `a87641c` precedent: artifact patch `documenter/artifacts/translation/patches/translate-sh-deviation.patch` (from `git diff 6a16e8c^ 6a16e8c`), `SHA256SUMS` self-consistent, `# patched:` lock annotation, patches README entry; `vendor-integrity` clean
-5. [ ] AGENTS.md §1.7 vs `check_parity.py` absence — root-cause via git history; remove listing or schedule tool
+5. [x] AGENTS.md §1.7 vs `check_parity.py` absence — root-cause via git history; remove listing or schedule tool
+   1. [x] Landed (2026-11-26, operator approve: remove listing): root cause — commit `2de4c69` (reconstruction Commit A) re-wrote §1.7 from pre-reconstruction text, re-introducing `check_parity.py` after `19cba34` had displaced it (`phase4-parity` + `gen_manifest --check`) and `4c1ba84` had synced the `documenter-service` inventory; §1.7 missed. Inventory fixed in place (AGENTS.md 3.4.0→3.4.1, trace note); no tool scheduled — coverage complete, `tests/test_check_drift.py` forbids the file's existence
 
 ## Archived
 
