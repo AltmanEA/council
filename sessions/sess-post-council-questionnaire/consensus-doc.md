@@ -5,7 +5,15 @@ mode: dev-engine
 engine: v0.6.1@ab9ae1f
 session-id: sess-post-council-questionnaire
 date: 2026-11-26
-status: conditionally-resolved
+status: superseded
+superseded_by: sess-post-council-questionnaire-v2
+
+> **SUPERSEDED (operator correction 2026-11-26):** the advisory-only answer-trust
+> default (C-6) and passive-artifact lifecycle (C-9/C-10) of this document were
+> rejected by the operator; operator answers are authoritative brief amendments
+> processed via a bounded Clarification Round. See
+> `sessions/sess-post-council-questionnaire-v2/consensus-doc.md`. Remaining parts
+> (question format, caps, no-LLM-reformatter, hash-chained supplement) carry over.
 
 ## Decision and Rationale
 
