@@ -1,3 +1,4 @@
+<!-- CHANGES v0.5.0: внедрение CA-3 Task Clarifier (Pre-Council Grill, Hybrid A+) -->
 <!-- CHANGES v0.4.0: Consistency remediation per sess-doc-consistency-review: SUBJ-001 pre-phase inheritance (L16/L28), excluded_core_roles rename completion -->
 <!-- CHANGES v0.3.0: revision aligned with protocol-core v0.6.0 -->
 <!-- CHANGES v0.2.0: bind bare §7/§3.3 references to documentation-rules/index.md (low audit cleanup) -->

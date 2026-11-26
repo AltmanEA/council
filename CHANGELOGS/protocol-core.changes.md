@@ -1,3 +1,4 @@
+<!-- CHANGES v0.9.0: внедрение CA-3 Task Clarifier (Pre-Council Grill, Hybrid A+) -->
 <!-- CHANGES v0.8.1: Citations rewritten to canonical bold name form, P1.6 ad-hoc notation removed (consensus sess-principle-identifiers 2026-11-25) -->
 <!-- CHANGES v0.8.0: Consistency remediation per sess-doc-consistency-review: D-a option A explicit missing-Core routing rule, normative escalation narrative, Protocol Defaults (max_discussion_rounds=3), pre-phase ownership precision, CA-2 draft-ref note, capability-maturity narrative line -->
 <!-- CHANGES v0.7.0: SUBJ-001 atomic propagation: add invalid-scenario-preview to Outcome-to-Transition; rename locked_roles to excluded_core_roles in Role Activation Rules -->

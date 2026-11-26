@@ -1,7 +1,7 @@
 # Cross-Service Artifact & Event Contract
 
 id: service-contract
-Version: 0.5.0
+Version: 0.6.0
 Status: draft
 Abstraction: format
 has_translation: docs/ru/service-contract/index-RU.md
@@ -141,6 +141,7 @@ Produced by Layer 0 `extract_role_status()`; the review's declared status is not
 | `mode` | enum | yes | `session_mode` |
 | `scenario_id` | string | yes | |
 | `task_ref` | string | yes | Relative path to the task brief |
+| `brief_version` | integer | no | Version of the task brief currently bound to the session. Starts at `1`. Incremented when the **Task Clarifier** (CA-3) clarification pass merges operator answers into the brief (see `protocol-core` §Service Agents, §Pre-Phase 0 step 5). Present whenever a clarification pass has run; `1` or absent means the brief is unchanged since submission. Roles at Phase 1 MUST be presented the current-version brief and may flag contradictions against prior versions. |
 | `current_phase` | integer | yes | `0`–`5` (`0` = Pre-Phase 0, infrastructure-only; never presented to the operator) |
 | `excluded_core_roles` | string[] | yes | Always present; empty array when all Core roles are active. Explicitly excluded Core role identifiers. Each entry must refer to a defined Core tier role ID (`VAL.006`). Used only when `operator_approval` is present. |
 | `operator_approval` | boolean | no | `true` when Core role exclusions are deliberate and approved by the operator. Must be `false` or absent when `excluded_core_roles` is empty. If `true`, `excluded_core_roles` MUST not be empty. |

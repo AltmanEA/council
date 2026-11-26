@@ -1,6 +1,6 @@
 # Glossary
 id: glossary
-Version: 0.25.0
+Version: 0.26.0
 Status: active
 Abstraction: reference
 has_translation: docs/ru/glossary/index-RU.md
@@ -24,11 +24,13 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 
 **Subagent** (Подагент) A named LLM-backed agent that executes delegated tasks within a session or workflow. Subagents operate under the direction of a primary agent or moderator, each assigned a specific role (e.g., Role Agent, Auxiliary Agent). They are distinct from auxiliary agents: subagents participate in structured multi-agent protocols with explicit task delegation and output aggregation.
 
-**Service Agent** (Сервисный агент) An agent that operates at Pre-Phase 0, before the base protocol phases, to populate the Scenario artifact from task brief fields. Two types exist at MVP: Context Collector (CA-1) and Task Analyzer (CA-2). Service Agents are distinct from Role Agents (consensus participants) and Auxiliary Agents (non-role supporting workers inside the runtime); they never participate in consensus. See also: `protocol-core/index.md`, §Service Agents and §Capability Lifecycle.
+**Service Agent** (Сервисный агент) An agent that operates at Pre-Phase 0, before the base protocol phases, to populate the Scenario artifact from task brief fields. Three types exist at MVP: Context Collector (CA-1), Task Analyzer (CA-2), and Task Clarifier (CA-3). Service Agents are distinct from Role Agents (consensus participants) and Auxiliary Agents (non-role supporting workers inside the runtime); they never participate in consensus. See also: `protocol-core/index.md`, §Service Agents and §Capability Lifecycle.
 
 **Context Collector** (Сборщик контекста, CA-1) A Service Agent performing read-only source collection before Phase 1. Output: `ca1-context.jsonl` plus a one-page summary table. See also: **Service Agent**.
 
 **Task Analyzer** (Анализатор задач, CA-2, Role Analyzer) A Service Agent that selects and locks participant roles from task brief fields at Pre-Phase 0. Its output IS the **Scenario Preview**. See also: **Service Agent**.
+
+**Task Clarifier** (Прояснитель задач, CA-3) A Service Agent that runs at Pre-Phase 0 after the **Scenario Preview** is approved and before Phase 1, when the bound Scenario sets `enable_clarification_pass: true`. Each active Role contributes up to `clarification_concern_max` single-pass concerns from the task brief (no cross-role deliberation); CA-3 deduplicates and synthesizes at most `clarification_question_max` prioritized questions, each tagged with its origin role. Operator answers are merged into the task brief as a new brief version and carry the same trust level as the original brief. Skipped on Simple/meta tasks. Output watermarked `generated_by: advisory-clarifier`. See also: **Service Agent**, `protocol-core/index.md` §Service Agents.
 
 **Scenario Preview** (Предварительный просмотр сценария) The artifact produced by Task Analyzer (CA-2) at Pre-Phase 0: locked role recommendations watermarked `generated_by: advisory-analyzer`. Reviewed and approved by the operator under **Instant operator approval** before Phase 1 begins. A failed **Locked-Core Invariant** check raises the `invalid scenario preview` escalation. See also: **Task Analyzer**.
 

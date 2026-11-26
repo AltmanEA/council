@@ -1,7 +1,7 @@
 # Scenarios
 
 id: scenario
-Version: 0.4.0
+Version: 0.5.0
 Status: draft
 Abstraction: protocol
 has_translation: docs/ru/scenario/index-RU.md
@@ -13,7 +13,7 @@ changelog-path: CHANGELOGS/scenario.changes.md
 
 A **Scenario** defines a set of active Roles and a parameterization of the base five-phase interaction protocol (see `protocol-core/index.md` §Interaction Protocol) for solving problems of a particular kind. It is a declarative recipe, not an execution instance: a Scenario is what gets selected; a Session is what gets created when a Scenario runs against a Task.
 
-Scenarios do not replace or extend the core protocol structure. They select roles, tune parameters, and do not add preparatory pre-phases: Pre-Phase 0 is provided exclusively by the protocol via CA-1 and CA-2 service agents (see `protocol-core/index.md` §Service Agents). Scenarios may reference pre-phases declared by the protocol but do not define new ones. Protocol-level modifications (different phase sequences, different consensus logic) are handled by separate protocol variants, not by scenarios.
+Scenarios do not replace or extend the core protocol structure. They select roles, tune parameters, and do not add preparatory pre-phases: Pre-Phase 0 is provided exclusively by the protocol via its service agents — Context Collector (CA-1), Task Analyzer (CA-2), and Task Clarifier (CA-3) (see `protocol-core/index.md` §Service Agents). Scenarios may reference protocol-provided pre-phases and may toggle whether a pre-phase agent runs (e.g. `enable_clarification_pass`), but do not define new ones and never spawn or activate a service agent by themselves. Protocol-level modifications (different phase sequences, different consensus logic) are handled by separate protocol variants, not by scenarios.
 
 The scenario artifact is both a template and a runtime product: CA-2 service agents populate it from task brief fields at Pre-Phase 0, producing a scenario preview that the operator reviews. The catalog serves as the fallback/default; the authoritative scenario for each session is the approved CA-2 output.
 
@@ -48,6 +48,10 @@ Each Scenario declaration carries the following fields:
 | scenario_id | string | yes | Stable unique identifier for this scenario definition. REQUIRED — every scenario must provide its own identifier matching the catalog entry. Identifiers are kebab-case and must be globally unique across all scenarios. Inferred from the filename when present in the default catalog (`default-council-session.yaml` → `default-council-session`). |
 | round_timeout_minutes | integer | no | Default timeout (minutes) for each discussion round. Defaults to `protocol.max_discussion_rounds * 5` when omitted. Used by the runtime to set per-round `timeout_at`. |
 | escalation_timeout_minutes | integer | no | Default timeout (minutes) for escalated sessions awaiting operator resolution. Defaults to `defaults/policy.yaml` value (30 min) when omitted. Overrides the policy file when present. |
+| enable_clarification_pass | boolean | no | When `true`, the protocol-provided **Task Clarifier** (CA-3) runs at Pre-Phase 0 before Phase 1 (see `protocol-core` §Service Agents, §Pre-Phase 0 step 5). Default `false`. This only *toggles* a protocol pre-phase agent; it never spawns one (see §Overview). Skipped automatically on Simple/meta tasks (session economy). |
+| clarification_question_max | integer | no | Hard cap on synthesized questions presented to the operator by CA-3. Default `5`. |
+| clarification_concern_max | integer | no | Cap on single-pass concerns each active Role may feed into CA-3. Default `2`. |
+| clarification_single_pass | boolean | no | When `true` (default), Roles emit concerns independently in one pass with no cross-role deliberation, preventing the stalling/loop failure mode. |
 
 ---
 
@@ -99,7 +103,7 @@ When loaded from the filesystem, `scenario_id` is inferred from the filename (wi
 These problem-type patterns are proposed as illustrative examples of how CA-2 might classify incoming tasks and what configurations it would recommend. They are NOT part of the initial implementation — the initial implementation consists of documenting the Scenario abstraction itself. Future iterations will populate a curated catalog based on observed usage patterns.
 
 - **Brainstorming** — Multi-perspective ideation session focused on generating options without premature convergence. Likely includes extended discussion rounds.
-- **Grill** — Intense adversarial clarification mode. Multi-round questioning to surface hidden assumptions and requirements before formal review begins. May use higher pre-phase round limits and stricter critical-justification thresholds.
+- **Grill** — Intense adversarial clarification mode. Multi-round questioning to surface hidden assumptions and requirements before formal review begins. Expressed by setting `enable_clarification_pass: true` (CA-3 **Task Clarifier**, see `protocol-core` §Service Agents) alongside higher pre-phase round limits and stricter critical-justification thresholds.
 - **Specification Generation** — Transforms a detailed task description into a structured specification. Minimal pre-phases, possibly zero discussion rounds for well-defined inputs.
 - **Implementation Planning** — Converts a specification into a step-by-step execution plan. Activates Roles that cover architectural decomposition, operational concerns, and sequencing dependencies.
 

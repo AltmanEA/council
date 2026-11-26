@@ -175,7 +175,7 @@ documents:
   - id: glossary
     path: docs/en/glossary/index.md
     title: Glossary
-    version: 0.25.0
+    version: 0.26.0
     status: active
     abstraction: reference
     has_translation: docs/ru/glossary/index-RU.md
@@ -270,7 +270,7 @@ documents:
   - id: protocol-core
     path: docs/en/protocol-core/index.md
     title: Protocol Core
-    version: 0.8.1
+    version: 0.9.0
     status: active
     abstraction: protocol
     has_translation: docs/ru/protocol-core/index-RU.md
@@ -279,7 +279,7 @@ documents:
   - id: scenario
     path: docs/en/scenario/index.md
     title: Scenarios
-    version: 0.4.0
+    version: 0.5.0
     status: draft
     abstraction: protocol
     has_translation: docs/ru/scenario/index-RU.md
@@ -297,7 +297,7 @@ documents:
   - id: service-contract
     path: docs/en/service-contract/index.md
     title: Cross-Service Artifact & Event Contract
-    version: 0.5.0
+    version: 0.6.0
     status: draft
     abstraction: format
     has_translation: docs/ru/service-contract/index-RU.md

@@ -3,10 +3,14 @@
 Current work state of this workspace (see AGENTS.md §1.9). Operational state
 only — requirements and specifications live in `docs/`.
 
-## Translation duty (pending — blocked on translator update)
+## v2 Implementation Tasks
 
-- Lift §3.3 RU-synchronization suspension (documentation-rules 0.9.0): update `techdoc-translator` upstream (glossary-list-parser + translate.sh fixes), re-vendor via `tools/sync_translator.sh`, remove `# patched:` annotations + patch artifacts, restore ADR-012 conditional-lift regime (docs §3.3 + SKILL.md block), then schedule RU resync: operator-ingress (RU 1.3.1 vs EN 1.4.0), decisions mirror (RU 0.3.1 vs EN 0.17.1), full corpus drift sweep in auto mode.
-BLOCKER: upstream `techdoc-translator` release with the recorded fixes (see documenter/artifacts/translation/patches/README.md).
+- [ ] Implementation of Pre-Council Grill (Hybrid A+):
+    - [ ] Define CA-3 Task Clarifier contract (prompt, trace, constraints) in `protocol-core`.
+    - [ ] Design v2 Moderator orchestration flow for `CA-2` $\to$ `Role Signal` $\to$ `CA-3` $\to$ `Human`.
+    - [ ] Define brief versioning mechanism for the manifest (`v1` $\to$ `v2`).
+    - [ ] Update `fallback/index.md` to include the Hybrid Grill procedure.
+
 
 ## Archived
 

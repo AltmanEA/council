@@ -1,3 +1,4 @@
+<!-- CHANGES v0.6.0: внедрение CA-3 Task Clarifier (Pre-Council Grill, Hybrid A+) -->
 <!-- CHANGES v0.5.1: Citations rewritten to canonical bold name form (consensus sess-principle-identifiers 2026-11-25) -->
 <!-- CHANGES v0.5.0: Consistency remediation per sess-doc-consistency-review: canonical two-check pre-check model, pins 5-8 rewrite, PROT.001 universality, PROT.008 redefinition -->
 <!-- CHANGES v0.5.0: Consistency remediation per sess-doc-consistency-review: D-b purge of v0.x event vestiges, precheck.running added, D7 stub note for documenter.override_gate -->

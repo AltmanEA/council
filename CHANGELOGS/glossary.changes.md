@@ -1,3 +1,4 @@
+<!-- CHANGES v0.26.0: внедрение CA-3 Task Clarifier (Pre-Council Grill, Hybrid A+) -->
 <!-- CHANGES v0.25.0: Added Framework Principles subsection: six Core Principles and three operator principles as name-only controlled terms; OP-citation entries re-keyed; footer aligned (consensus sess-principle-identifiers merged with sess-glossary-update) -->
 <!-- CHANGES v0.24.0: Consistency remediation per sess-doc-consistency-review: Service Agent, Context Collector, Task Analyzer, Scenario Preview, Locked-Core Invariant added -->
 <!-- CHANGES v0.23.0: Add controlled Value/Default glossary terms (Значение / Значение по умолчанию) to prevent engine collapsing value/defaults into 'Замечания' during RU translation; supports service-contract RU sync -->
