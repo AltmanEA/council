@@ -261,7 +261,7 @@ documents:
   - id: project-reference
     path: docs/en/project-reference/index.md
     title: Council Reference (Draft)
-    version: 0.5.1-draft
+    version: 0.5.1
     status: draft
     abstraction: reference
     has_translation: docs/ru/project-reference/index-RU.md

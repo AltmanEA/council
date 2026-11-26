@@ -15,6 +15,9 @@ Batches per consensus (doc-group = one operator approval; sub-items pluggable pe
    3. [x] manifest-id resolution for doc→doc links — closed as obsolete: bare kebab-id cross-refs already resolve against `manifest_ids() | core_doc_ids()` (check_all.py rule-4 (c)); `operator-surface`-class doc→doc id drift covered by sub-item 1 + gen_manifest parity
    4. [x] `check_drift.py` usage line `ERROR:` prefix (all three usage-error paths; docstring + README contracts synced)
 3. [ ] Batch: metadata normalization — `project-reference` `Version: 0.5.1-draft` → `0.5.1`; `id:` frontmatter field policy (operator decision pending); normalize offenders after decision
+   1. [x] `id:` policy resolved (operator decision 2026-11-26): required per §7.2 + `docmeta.REQUIRED_KEYS`; review round-1 premise "most EN docs lack id" falsified (31/31 EN compliant, also at session time per git)
+   2. [x] `project-reference` Version `0.5.1-draft` → `0.5.1` (EN + RU, changelog entry, manifest regen); archive docs keep `-draft` (audit-exempt history); no tool change (operator chose minimal)
+   3. [x] RU offenders normalized: `decisions/index-RU.md` gained `id: planned-architecture-decisions`, deprecated `Last Modified:` dropped (`Source:` kept — body-level note, EN counterpart carries it); `docs/ru/index.md` exempt (navigation cheat sheet, not a manifest doc or mirror); RU version resync of decisions mirror (0.3.1 vs 0.17.1) remains with RU parity work
 4. [ ] Vendor patch provenance — `python3 tools/record_vendor_patch.py translate-sh-deviation`, update lock file annotation (tooling, no doc approval)
 5. [ ] AGENTS.md §1.7 vs `check_parity.py` absence — root-cause via git history; remove listing or schedule tool
 

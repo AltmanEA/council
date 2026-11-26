@@ -1,6 +1,6 @@
 # Council Reference (Draft)
 id: project-reference
-Version: 0.5.1-draft
+Version: 0.5.1
 Status: draft
 Abstraction: reference
 has_translation: docs/ru/project-reference/index-RU.md
