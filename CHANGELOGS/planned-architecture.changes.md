@@ -1,3 +1,5 @@
+<!-- CHANGES v0.18.0: Register ADR-021, ADR-022, ADR-023 (Pre-Council Task Clarifier, Post-Council Clarification Round, Out-of-Scope Findings Channel) -->
+<!-- CHANGES v0.18.0: Registered ADR-021 (Pre-Council Task Clarifier), ADR-022 (Post-Council Clarification Round), ADR-023 (Out-of-Scope Findings Channel) (consensus pass: ADR-registration batch 2026-11-26) -->
 <!-- CHANGES v0.2.6: Service Agents note propagation: CA-1, CA-2 -> CA-1, CA-2, CA-3 (consensus sess-pre-council-grill-impl, SUBJ-005) -->
 <!-- CHANGES v0.17.1: add supersession note for ADR-011..020 Documenter machinery rows (consensus sess-planned-architecture-alignment) -->
 <!-- CHANGES v0.5.1: align with post-2026-11-19 reconstruction: remove deleted Operator Ingress Documenter tools and Layer 1 execution port claims (consensus sess-planned-architecture-alignment) -->

@@ -212,7 +212,7 @@ documents:
   - id: planned-architecture-decisions
     path: docs/en/planned-architecture/decisions/index.md
     title: Decisions Index
-    version: 0.17.1
+    version: 0.18.0
     status: draft
     abstraction: reference
     changelog-path: CHANGELOGS/planned-architecture.changes.md
