@@ -14,6 +14,26 @@
 
 # GENERATED — DO NOT EDIT (sole writer: tools/gen_manifest.py; see documentation-rules §2.2)
 documents:
+  - id: architecture-principles
+    path: docs/guide/architecture-principles/index.md
+    title: Architecture Principles
+    version: 0.1.0
+    status: active
+    abstraction: reference
+    type: guide
+    spec_refs:
+      - id: planned-architecture
+        version: 0.6.1
+      - id: planned-architecture-layer-0
+        version: 0.2.6
+      - id: planned-architecture-layer-1
+        version: 0.2.6
+      - id: planned-architecture-layer-2
+        version: 0.5.1
+      - id: project-concept
+        version: 0.4.0
+    changelog-path: CHANGELOGS/architecture-principles.changes.md
+
   - id: archive
     path: docs/spec/archive/index.md
     title: Archive
@@ -185,8 +205,8 @@ documents:
   - id: getting-started
     path: docs/guide/getting-started/index.md
     title: Начало работы с Консилиумом
-    version: 0.1.0-draft
-    status: draft
+    version: 0.2.0
+    status: active
     abstraction: reference
     type: guide
     spec_refs:
@@ -208,8 +228,8 @@ documents:
   - id: guide-index
     path: docs/guide/index.md
     title: Guide Index
-    version: 0.1.0
-    status: draft
+    version: 0.2.0
+    status: active
     abstraction: reference
     type: guide
     changelog-path: CHANGELOGS/guide-index.changes.md
@@ -225,6 +245,22 @@ documents:
     references:
       - service-contract
       - execution-runtime
+
+  - id: operator-workflow
+    path: docs/guide/operator-workflow/index.md
+    title: Operator Workflow
+    version: 0.1.0
+    status: active
+    abstraction: reference
+    type: guide
+    spec_refs:
+      - id: protocol-core
+        version: 0.12.0
+      - id: documentation-rules
+        version: 0.10.0
+      - id: documenter-service
+        version: 2.0.0
+    changelog-path: CHANGELOGS/operator-workflow.changes.md
 
   - id: planned-architecture
     path: docs/spec/planned-architecture/index.md
@@ -350,6 +386,22 @@ documents:
     changelog-path: CHANGELOGS/service-contract.changes.md
     allow_non_index_paths: true
 
+  - id: session-scenarios
+    path: docs/guide/session-scenarios/index.md
+    title: Session Scenarios
+    version: 0.1.0
+    status: active
+    abstraction: reference
+    type: guide
+    spec_refs:
+      - id: protocol-core
+        version: 0.12.0
+      - id: scenario
+        version: 0.5.1
+      - id: project-concept
+        version: 0.4.0
+    changelog-path: CHANGELOGS/session-scenarios.changes.md
+
   - id: translation-project
     path: docs/spec/archive/translation-project/index.md
     title: Translation Project — Consumer Contract
@@ -375,3 +427,19 @@ documents:
       - glossary
       - translation-project
     allow_non_index_paths: true
+
+  - id: troubleshooting
+    path: docs/guide/troubleshooting/index.md
+    title: Troubleshooting
+    version: 0.1.0
+    status: active
+    abstraction: reference
+    type: guide
+    spec_refs:
+      - id: protocol-core
+        version: 0.12.0
+      - id: documentation-rules
+        version: 0.10.0
+      - id: planned-architecture-layer-0
+        version: 0.2.6
+    changelog-path: CHANGELOGS/troubleshooting.changes.md

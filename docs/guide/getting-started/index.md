@@ -1,7 +1,7 @@
 # Начало работы с Консилиумом
 id: getting-started
-Version: 0.1.0-draft
-Status: draft
+Version: 0.2.0
+Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/getting-started.changes.md
 spec_refs:
@@ -10,21 +10,31 @@ spec_refs:
 
 ---
 
-## Что изменилось и зачем
+## Что такое Консилиум и где читать
 
-С 27 ноября 2026 документация проекта перешла на модель **Spec + Guide** (консенсус `sess-doc-redesign-spec-guide`). Формальные спецификации живут в `docs/spec/` (английский, источник истины); человекочитаемые руководства — здесь, в `docs/guide/` (русский). Это НЕ переводы друг друга: guide опирается на spec через закреплённые версии `spec_refs` и добавляет человеческий контекст — сценарии, принципы, HOWTO. Прежние русские зеркала спецификаций (`docs/ru/`) выведены из эксплуатации и сохранены как история в `docs/archive/ru-legacy/`.
+Консилиум (**Council**) — каркас совместного принятия решений несколькими AI-
+агентами при проектировании систем: артефакт проекта разбирают независимо
+несколько ролей, а итогом становится структурированный **Документ консенсуса**.
+Формальные спецификации живут в `docs/spec/` (английский, источник истины);
+человекочитаемые руководства — здесь, в `docs/guide/` (русский). Guide НЕ
+перевод spec: он опирается на спецификации через закреплённые версии `spec_refs`
+и добавляет человеческий контекст — сценарии, принципы, HOWTO. Прежние русские
+зеркала спецификаций (`docs/ru/`) выведены из эксплуатации и сохранены как
+история в `docs/archive/ru-legacy/`.
 
-**Миграция продолжается**: дерево guide наполняется постепенно. Разделы ниже помечены `[COMING]`, пока их текст не написан.
+С чего начать: прочтите [карту руководств](#карта-руководств) ниже, затем
+[session-scenarios](../session-scenarios/index.md), чтобы увидеть сессию целиком,
+и [operator-workflow](../operator-workflow/index.md) — чтобы провести первую.
 
 ## Карта руководств
 
 | Раздел | О чём | Статус |
 |--------|-------|--------|
 | getting-started (этот документ) | Что такое Консилиум, первые шаги оператора | активен |
-| `session-scenarios` | Типовые сценарии сессий: Simple, Extended с Operations Engineer, Escalation, Clarification Round, Project-Wide Finding | `[COMING]` |
-| `architecture-principles` | Слои 0/1/2 для человека: зачем три слоя, что где живёт | `[COMING]` |
-| `operator-workflow` | Пошаговый HOWTO: от формулировки задачи до принятия консенсуса | `[COMING]` |
-| `troubleshooting` | Типовые ошибки: invalid scenario preview, blocked-escalation, drift, audit findings | `[COMING]` |
+| [session-scenarios](../session-scenarios/index.md) | Типовые сценарии сессий: Simple, Extended с Operations Engineer, Escalation, Clarification Round, Project-Wide Finding | активен |
+| [architecture-principles](../architecture-principles/index.md) | Слои 0/1/2 для человека: зачем три слоя, что где живёт | активен |
+| [operator-workflow](../operator-workflow/index.md) | Пошаговый HOWTO: от формулировки задачи до принятия консенсуса | активен |
+| [troubleshooting](../troubleshooting/index.md) | Типовые ошибки: invalid scenario preview, blocked-escalation, guide-stale, audit findings | активен |
 
 ## Где читать формальные правила
 
@@ -36,4 +46,6 @@ spec_refs:
 
 ---
 
-*Черновик-заглушка переходного периода (миграция M2); полноценное содержание — этап M3.*
+*Руководство дерева `docs/guide/` (русский), модель Spec + Guide (консенсус
+`sess-doc-redesign-spec-guide`). Не перевод спецификации; при конфликте
+приоритет за `docs/spec/`.*

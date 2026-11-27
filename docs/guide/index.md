@@ -2,8 +2,8 @@
 
 id: guide-index
 title: Guide Index
-Version: 0.1.0
-Status: draft
+Version: 0.2.0
+Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/guide-index.changes.md
 
@@ -26,11 +26,11 @@ changelog-path: CHANGELOGS/guide-index.changes.md
 
 | Guide | О чём | Статус |
 |-------|-------|--------|
-| [getting-started](getting-started/index.md) | Что такое Консилиум, первые шаги оператора | draft |
-| `session-scenarios` | Типовые сценарии сессий (Simple, Extended, Escalation, Clarification Round, Project-Wide Finding) | `[COMING]` (M3) |
-| `architecture-principles` | Слои 0/1/2 для человека: зачем три слоя, что где живёт | `[COMING]` (M3) |
-| `operator-workflow` | Пошаговый HOWTO: от формулировки задачи до принятия консенсуса | `[COMING]` (M3) |
-| `troubleshooting` | Типовые ошибки: invalid scenario preview, blocked-escalation, drift, audit findings | `[COMING]` (M3) |
+| [getting-started](getting-started/index.md) | Что такое Консилиум, первые шаги оператора | active |
+| [session-scenarios](session-scenarios/index.md) | Типовые сценарии сессий (Simple, Extended, Escalation, Clarification Round, Project-Wide Finding) | active |
+| [architecture-principles](architecture-principles/index.md) | Слои 0/1/2 для человека: зачем три слоя, что где живёт | active |
+| [operator-workflow](operator-workflow/index.md) | Пошаговый HOWTO: от формулировки задачи до принятия консенсуса | active |
+| [troubleshooting](troubleshooting/index.md) | Типовые ошибки: invalid scenario preview, blocked-escalation, guide-stale, audit findings | active |
 
 ## Где формальные правила
 
@@ -46,4 +46,6 @@ changelog-path: CHANGELOGS/guide-index.changes.md
 
 ---
 
-*Черновик переходного периода (миграция M2); наполнение guide-дерева — этап M3.*
+*Руководства дерева `docs/guide/` (русский), модель Spec + Guide (консенсус
+`sess-doc-redesign-spec-guide`). Guide не переопределяет spec; терминография —
+по русским эквивалентам глоссария.*
