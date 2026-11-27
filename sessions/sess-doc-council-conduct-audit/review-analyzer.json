@@ -1,0 +1,23 @@
+{
+  "core_locked": true,
+  "self_assessed_complexity": "complex",
+  "extended_roles": [
+    {
+      "role_name": "Documentation Governance Specialist",
+      "reason": "Audit targets cross-reference resolvability, stale migration references, template-field coherence, and workspace-convention conformance across eight document families.",
+      "perspective": "Structural integrity of the documentation ecosystem — path mappings, versioning lineage, Spec+Guide migration drift, and reference hygiene (dangling live refs vs marked-archive)."
+    },
+    {
+      "role_name": "Contract Conformance Auditor",
+      "reason": "Phase 5 Promotion Gate / Clarification Round engine prose must be checked against formal service-contract schemas (field names, artifact names, enum values, caps).",
+      "perspective": "Prose-to-schema conformance — whether natural-language protocol descriptions faithfully encode the wire-level artifact & event contract defined in service-contract."
+    },
+    {
+      "role_name": "Template Author",
+      "reason": "Task-brief template ↔ analyzer contract ↔ complexity-threshold checklist form a triad of interdependent schemas; mismatches in field names, defaults, and skip-guards propagate into every session.",
+      "perspective": "Document authoring ergonomics and schema correctness — ensuring templates are self-consistent and usable by operators without ambiguity or missing fields."
+    }
+  ],
+  "timestamp": "2026-11-27T12:00:00Z",
+  "session_id": "sess-doc-council-conduct-audit"
+}

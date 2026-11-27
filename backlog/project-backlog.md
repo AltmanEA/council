@@ -46,3 +46,23 @@ _No cross-session findings yet._
 - justification_hash: sha256:ad880eaa7ea520d24763a2bc919f23b36e2e4404b885b50fc1c0631e79d42706
 
 
+## BLG-sess-doc-4
+- summary: Dogfood gate lacks automated pre-flight cross-ref validation for engine docs
+- origin: sess-doc-council-conduct-audit/architect
+- related_subjects: SUBJ-001, SUBJ-003
+- severity: high
+- impact: path-break class fired third time after 808d5bb
+- status: open
+- justification_hash: sha256:c61be02ff89f1a9bd7ae3c95e57ef09f65c0f9da7fbeae1a28f47d0e193c9203
+
+
+## BLG-sess-doc-5
+- summary: CA-3 trace artifact schema divergence ca-run.jsonl vs ca3-clarify.jsonl
+- origin: sess-doc-council-conduct-audit/contract-conformance-auditor
+- related_subjects: SUBJ-004
+- severity: critical
+- impact: future code-Moderator adapter would mis-parse CA-3 traces
+- status: open
+- justification_hash: sha256:14f228948dfafeb7fd79f4b23d7c740a4e10bc8e36d50c3ebf54dd5246dc2e53
+
+
