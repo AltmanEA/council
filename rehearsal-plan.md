@@ -19,7 +19,7 @@ gate на таком пине дали бы формальный PASS без п�
 
 ```
 Этап R (репетиция)                          Этап G (настоящий gate)
-draft@15c5a1e                               draft@<B> (после v2-контента)
+draft@808d5bb                               draft@<B> (после v2-контента)
   │ правок в draft/ нет ──► окно 2–3 сессии  │ freeze ──► окно 3–5 сессий
   │ + gate-сессия арбитра                    │ + gate-сессия арбитра
   ▼                                          ▼
@@ -31,7 +31,7 @@ consensus-doc: purpose: rehearsal            GATE VERDICT: PASS ──► switch
 
 | Объект | Пин | Разрешение |
 |---|---|---|
-| Движок этапа R | `engine: draft@15c5a1e` | HEAD `v2-dev` на момент плана; advisory-тег `draft-rehearsal-1` |
+| Движок этапа R | `engine: draft@808d5bb` | перезапин с `15c5a1e`: с момента плана `draft/` получил содержательные коммиты (Clarification Round, Pre-Council Grill, Out-of-Scope Findings, role analyzer) + path-sync fix; тег `draft-rehearsal-1` проставлен на `808d5bb` |
 | Арбитр (оба этапа) | `arbiter: v0.6.1@3d29792` | `v1-latest`/`v1-stable` peel = `3d29792` |
 | Движок этапа G | `engine: draft@<B>` | новый коммит с содержательными правками `draft/`, тег `draft-freeze-1` |
 
@@ -55,7 +55,7 @@ consensus-doc: purpose: rehearsal            GATE VERDICT: PASS ──► switch
 ## Чеклист исполнения (для новой сессии)
 
 ### П.0 Подготовка (agent-оператор, ~5 мин)
-- [ ] `cd /home/ea/council-dev && git tag -a draft-rehearsal-1 15c5a1e -m "rehearsal pin — NOT a switch-over gate"`
+- [x] `git tag -a draft-rehearsal-1 808d5bb -m "rehearsal pin (re-pinned from 15c5a1e) — NOT a switch-over gate"` (исполнено 2026-11-27; пин сдвинут из-за содержательных правок `draft/` после составления плана)
 - [ ] Секция «Rehearsal mode» в `switch-over-procedure.md` (5–6 строк: теги,
       пометка purpose, ADVISORY-вердикт) — коммит в `v2-dev`.
 - [ ] Смоук старт-чеклиста: `cd /home/ea/council && bash tools/gen_engine.sh v1-latest`
@@ -67,7 +67,7 @@ consensus-doc: purpose: rehearsal            GATE VERDICT: PASS ──► switch
 Каждая сессия:
 - [ ] Каталог `council-dev/sessions/sess-rehearsal-<N>/` с `task-brief.md` +
       `consensus-doc.md` (трекаются; `cp -a sessions/` перед удалением worktree).
-- [ ] Шапка брифа: `MODE: dev-dogfood/rehearsal`, `engine: draft@15c5a1e`,
+- [ ] Шапка брифа: `MODE: dev-dogfood/rehearsal`, `engine: draft@808d5bb`,
       `arbiter: v0.6.1@3d29792`, `purpose: rehearsal — not a switch-over gate`.
 - [ ] Старт по чеклисту dev-режима (генерация движка из пина, sync-проверка).
 - [ ] Задача сессии — не протокол, а обкатка: формат брифа, фазы, роли,
