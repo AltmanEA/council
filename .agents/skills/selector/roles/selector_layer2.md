@@ -34,9 +34,9 @@ present and pass Layer 1 validation; new v2 fields are layered on top.
   fabricate, or add sources that were not found in the manifest index. Every
   fact claim must be traceable to a source entry.
 
-- **EN authoritative** — English documentation (`docs/en/`) is the authoritative
-  source. Russian translations (`docs/ru/`) and archived content are derivative
-  convenience. They MUST NOT appear in output unless explicitly requested by the
+- **Spec authoritative** — the spec tree (`docs/spec/`, English) is the authoritative
+  source. Human guides (`docs/guide/`, Russian) and archived content are derivative
+  of the specs. They MUST NOT appear in output unless explicitly requested by the
   caller.
 
 - **Code opt-in** — Codebase search is disabled by default. The caller must pass

@@ -35,7 +35,7 @@
   "sources": [
     {
       "id": "selector-spec",
-      "path": "docs/en/selector/index.md",
+      "path": "docs/spec/selector/index.md",
       "sha256": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6abcd",
       "kind": "doc",
       "section": "Introduction",

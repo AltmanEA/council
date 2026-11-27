@@ -5,6 +5,11 @@ is qualified: audit record always present in output; markdown file only at
 `audit_dir` when provided; project-artifact writes excluded.
 
 Does NOT modify any runtime tests or fixtures.
+
+Migration note (consensus sess-doc-redesign-spec-guide, 2026-11-27): the spec
+lives under docs/spec/ (English); the retired docs/ru mirror and its line-parity /
+version-alignment contract are no longer asserted (guides are derivative via
+spec_refs, not translations).
 """
 import os
 import re
@@ -17,8 +22,7 @@ _ROOT = pathlib.Path(__file__).resolve().parents[1]
 SKILL_PATH = str(_ROOT / ".agents" / "skills" / "selector" / "SKILL.md")
 ROLE_SELECTOR_PATH = str(_ROOT / ".agents" / "skills" / "selector" / "roles" / "selector.md")
 ROLE_LAYER2_PATH = str(_ROOT / ".agents" / "skills" / "selector" / "roles" / "selector_layer2.md")
-SPEC_EN_PATH = str(_ROOT / "docs/en/selector/index.md")
-SPEC_RU_PATH = str(_ROOT / "docs/ru/selector/index-RU.md")
+SPEC_EN_PATH = str(_ROOT / "docs/spec/selector/index.md")
 
 
 def _read(path):
@@ -39,7 +43,6 @@ class TestNoUnconditionalWritePhrases(unittest.TestCase):
         cls.role_sel = _read(ROLE_SELECTOR_PATH)
         cls.role_l2 = _read(ROLE_LAYER2_PATH)
         cls.spec_en = _read(SPEC_EN_PATH)
-        cls.spec_ru = _read(SPEC_RU_PATH)
 
     # -- forbidden exact patterns (unconditional old contract) --
     FORBIDDEN_PATTERNS = [
@@ -73,11 +76,11 @@ class TestNoUnconditionalWritePhrases(unittest.TestCase):
             )
 
     def test_spec_en_no_forbidden_patterns(self):
-        """docs/en/selector/index.md must not contain any forbidden pattern."""
+        """docs/spec/selector/index.md must not contain any forbidden pattern."""
         for pattern in self.FORBIDDEN_PATTERNS:
             self.assertNotRegex(
                 self.spec_en, pattern,
-                f"docs/en/selector/index.md matches forbidden pattern: {pattern!r}"
+                f"docs/spec/selector/index.md matches forbidden pattern: {pattern!r}"
             )
 
 
@@ -126,66 +129,11 @@ class TestEnAnchorsPresent(unittest.TestCase):
         for anchor in self.EN_ANCHORS:
             self.assertIn(
                 anchor.lower(), text,
-                f"docs/en/selector/index.md missing (case-insensitive): {anchor!r}"
+                f"docs/spec/selector/index.md missing (case-insensitive): {anchor!r}"
             )
 
 
-class TestRuAnchorsPresent(unittest.TestCase):
-    """RU mirror must contain the Russian-language equivalents (case-insensitive)."""
 
-    @classmethod
-    def setUpClass(cls):
-        cls.spec_ru = _read(SPEC_RU_PATH)
-
-    RU_ANCHORS = [
-        "аудит-запись",         # audit record
-        "audit_dir",            # kept as identifier
-        "артефактов проекта",   # project artifacts
-    ]
-
-    def test_spec_ru_has_ru_anchors(self):
-        text = self.spec_ru.lower()
-        for anchor in self.RU_ANCHORS:
-            self.assertIn(
-                anchor.lower(), text,
-                f"docs/ru/selector/index-RU.md missing (case-insensitive): {anchor!r}"
-            )
-
-
-class TestEnRuLineParity(unittest.TestCase):
-    """EN and RU spec files must have the same line count (92 lines)."""
-
-    @classmethod
-    def setUpClass(cls):
-        with open(SPEC_EN_PATH, "r", encoding="utf-8") as f:
-            cls.en_lines = len(f.readlines())
-        with open(SPEC_RU_PATH, "r", encoding="utf-8") as f:
-            cls.ru_lines = len(f.readlines())
-
-    def test_en_lines_92(self):
-        self.assertEqual(self.en_lines, 92, f"EN spec has {self.en_lines} lines, expected 92")
-
-    def test_ru_lines_92(self):
-        self.assertEqual(self.ru_lines, 92, f"RU spec has {self.ru_lines} lines, expected 92")
-
-    def test_parity(self):
-        self.assertEqual(self.en_lines, self.ru_lines,
-                         f"EN ({self.en_lines}) != RU ({self.ru_lines})")
-
-
-class TestVersionAlignment(unittest.TestCase):
-    """Version must be 0.7.0 in both EN and RU frontmatter."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.spec_en = _read(SPEC_EN_PATH)
-        cls.spec_ru = _read(SPEC_RU_PATH)
-
-    def test_en_version_070(self):
-        self.assertIn("Version: 0.7.0", self.spec_en)
-
-    def test_ru_version_070(self):
-        self.assertIn("Version: 0.7.0", self.spec_ru)
 
 
 if __name__ == "__main__":

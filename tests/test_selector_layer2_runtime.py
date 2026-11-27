@@ -177,6 +177,32 @@ class TestLanguageExclusion(unittest.TestCase):
             self.assertNotIn("docs/ru/", sp,
                              f"RU path {sp!r} must not appear in sources")
 
+    def test_guide_docs_excluded_from_sources(self):
+        """Spec+Guide model: guide docs (docs/guide/, Russian) are not EN sources.
+
+        Migration sess-doc-redesign-spec-guide replaced docs/ru mirrors with a
+        docs/guide tree; is_en_doc must exclude guides as it excluded RU.
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            manifest_path = _build_manifest_fixture([
+                {"id": "guide-test", "path": "docs/guide/getting-started/index.md",
+                 "title": "Начало работы", "version": "0.1.0", "status": "draft",
+                 "abstraction": "reference", "description": "Тест guide"},
+            ])
+            try:
+                with tempfile.TemporaryDirectory() as audit_dir:
+                    result = self.layer2.run_query(
+                        manifest_path, "selector",
+                        audit_dir=audit_dir, call_id="guide-001",
+                    )
+            finally:
+                os.unlink(manifest_path)
+        sources = result["output"].get("sources", [])
+        source_paths = [s.get("path", "") for s in sources]
+        for sp in source_paths:
+            self.assertNotIn("docs/guide/", sp,
+                             f"guide path {sp!r} must not appear in sources")
+
     def test_archive_docs_excluded_from_sources(self):
         """Sources with status=archive must not appear in output.sources by default."""
         with tempfile.TemporaryDirectory() as tmpdir:

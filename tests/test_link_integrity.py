@@ -121,39 +121,6 @@ class TestDocsToManifest(unittest.TestCase):
         self.assertIn("not registered in docs-manifest.yaml",
                       hits[0]["description"])
 
-    def test_ru_reference_requires_registration(self):
-        """docs/ru mirrors are covered: registered via has_translation in
-        the manifest (regenerated from frontmatter, sole writer
-        gen_manifest)."""
-        root = _clean_root()
-        # registered RU path: file present + alpha frontmatter has_translation
-        _write(root, "docs/ru/alpha/index-RU.md",
-               "# Документ\nid: alpha\nVersion: 1.0.0\nStatus: active\n"
-               "Abstraction: protocol\nchangelog-path: "
-               "CHANGELOGS/alpha.changes.md\n")
-        alpha = os.path.join(root, "docs/en/alpha/index.md")
-        with open(alpha, encoding="utf-8") as fh:
-            text = fh.read()
-        with open(alpha, "w", encoding="utf-8") as fh:
-            fh.write(text.replace(
-                "changelog-path: CHANGELOGS/alpha.changes.md",
-                "changelog-path: CHANGELOGS/alpha.changes.md\n"
-                "has_translation: docs/ru/alpha/index-RU.md", 1))
-        import gen_manifest
-        self.assertEqual(gen_manifest.main(["--root", root, "--write"]), 0)
-        _append_ref(root, "docs/en/alpha/index.md",
-                    "См. docs/ru/alpha/index-RU.md.")
-        rc, findings = _json_findings(root, "--rule", "link-integrity")
-        self.assertEqual(rc, 0)
-
-        # missing file → blocks (never registered anywhere)
-        _append_ref(root, "docs/en/alpha/index.md",
-                    "См. docs/ru/beta/index-RU.md.")
-        rc, findings = _json_findings(root, "--rule", "link-integrity")
-        self.assertEqual(rc, 2)
-        hits = [f for f in findings if f["rule"] == "docs-manifest-link"]
-        self.assertEqual(len(hits), 1)
-        self.assertIn("docs/ru/beta/index-RU.md", hits[0]["description"])
 
     def test_fenced_reference_is_ignored(self):
         root = _clean_root()

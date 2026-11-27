@@ -8,7 +8,7 @@ files, outside Documenter scope per `AGENTS.md` §1.6). Current phase: Stage A
 
 | Tool | Purpose | Status | Contract |
 | --- | --- | --- | --- |
-| `docmeta.py` | Parse and validate document frontmatter headers (required fields, versions, changelog refs). Library used by the tools below. | operational (Stage A) | `docs/en/translation-project/index.md` (header schema) |
+| `docmeta.py` | Parse and validate document frontmatter headers (required fields, versions, changelog refs), incl. `type`/`spec_refs` for the Spec+Guide model. Library used by the tools below. | operational (Stage A) | `docs/spec/archive/translation-project/index.md` (header schema, history) |
 | `gen_engine.sh` | Materialize the engine: extracts the source subtree of a git ref into `.engine/<version>/` (default source `fallback/`; `--path draft/` extracts the draft subtree for dogfood engines). Version = exact semver-shaped tag, else short commit sha; moving/anchor aliases `v1-latest`/`v1-stable`/`v2-pre-dev` never appear in the path — they are recorded in `DIST-SOURCE tag=` only. Prepends `ENGINE:` header to every .md file, writes `DIST-SOURCE` with tag/tree/commit/generated (commit and tree are peeled 40-hex shas — annotated tags resolve to the commit, not the tag object). Idempotent (full rebuild each run). Exit 0 success; exit 2 on missing arg, unknown ref, missing `--path` argument, or ref without the source path. Verify draft engines with `check_engine_sync.py --engine-dir .engine/<dir> --ref <pin-tag>` (default `--ref v1-latest` would falsely report MISMATCH for draft pins). | operational (Phase 0) | `tools/gen_engine.sh` (CLI contract), consensus `sess-branch-version-strategy` |
 | `check_engine_sync.py` | Advisory engine-pin consistency check. Reads `DIST-SOURCE` from engine dir, resolves expected commit from git ref (`--ref`, default `v1-latest` / fallback `v1-stable`). Emits single-line verdict: `engine-sync: OK|MISMATCH|STALE|MISSING | dir=... pin=... current=...`. STALE = generated timestamp > 14 days old AND commit differs. Always exit 0 (warn-only); exit 2 on usage error. | operational (Phase 0) | `tools/check_engine_sync.py` (CLI contract), consensus `sess-branch-version-strategy` |
 | `gen_manifest.py` | Generate `docs-manifest.yaml` from document frontmatter (`--write` / `--check`, byte-exact, atomic). Sole writer of the manifest. | operational (Stage A) | `tools/gen_manifest.py` (CLI contract) |
@@ -17,8 +17,8 @@ files, outside Documenter scope per `AGENTS.md` §1.6). Current phase: Stage A
 | `bump_version.py` | Deterministic version writer: frontmatter `Version:` → changelog entry (prepend) → manifest (regenerated last); atomic writes with rollback. Dispatched only by the Documentation Worker skill after operator Approve (documentation-rules §5.1). Exit codes: 0 success or `--dry-run`, 2 refusal/rolled back. | operational (Stage D) | `tools/bump_version.py` (CLI contract) |
 | `classify_bump.py` | Read-only diff→bump classifier ("AI proposes — algorithm records"): proposes `patch`/`minor`/`major` for a full candidate document; never writes documents, changelogs, or the manifest — only its JSONL decision log `tools/state/classify_log.jsonl`. Reuses the `check_all.py` §-reference resolver and `gen_manifest.build_entries` path resolution; ambiguous → minor with a §7.5 warning; escalations printed in documentation-rules §6 format; `--report` gate: escalation rate > 20% → `classifier requires redesign`, exit 3. Exit codes: 0 classification/identical/report-within-gate, 2 usage/refusal, 3 gate exceeded. | operational (Stage C) | `tools/classify_bump.py` (CLI contract) |
 | `hooks/pre-commit` | Versioned pre-commit hook running `check_all.py`; warn-only by default (best-effort advisory gate, never a hard block under **Commit audit as primary error control**; bypassable). Resolves `check_all.py` location-relative from the hook file itself (`../check_all.py`), falling back to `<repo-root>/tools/check_all.py` — so the same hook works both in the source repo (`tools/hooks`) and on hosts (`.council/tools/hooks`). Root selection: the audited root is the checker's parent-of-parent, except on host installs where that path (`.council/`) differs from the git root — then the hook audits the host root with `--core-root .council` (dual-root), so host documents are checked against the host manifest instead of the core one. | operational, warn-only | `tools/hooks/pre-commit` |
-| `translation_status.py` | Deterministic rebuild of translation provenance: per-document sidecar + `STATUS.md` status index from stored run reports under `documenter/artifacts/translation/runs/` (ADR-014). Idempotent; exit 0 ok, 2 nothing to do. | operational | `tools/translation_status.py` (CLI contract) |
-| `check_drift.py` | Deterministic EN↔RU structural comparison — the sole Council-side structural judge; translation itself is external (ADR-014). Drift mode: structural rules (headings, tables, fences, etc.). `--phase4` mode: four translation write-gates (`phase4-fail`, `phase4-parity`, `phase4-identity`, `phase4-glossary`). In phase4, `--glossary` flag is mandatory (no implicit default): `--glossary none` → gate 4 vacuous (exit 0); missing/invalid path → exit 2. Provenance line always printed: `glossary: path=<resolved|none> | terms=<N> | matched=<M> | status=checked|vacuous` (human: stdout tail; `--json`: stderr only). `--validate-glossary <path>` mode: deterministic glossary-format check per contract grammar (documentation-rules §4.1): flags annotations inside parentheses, empty/non-Cyrillic equivalents; provenance `terms/malformed/skipped`; exit 0 clean, 1 findings, 2 usage (stderr line prefixed `ERROR: Usage:`, check_all.py convention). | operational | `tools/check_drift.py` (CLI + phase4 gates), `.agents/skills/documentation/SKILL.md` (phase4 contract) |
+| `translation_status.py` | **RETIRED 2026-11-27** (Spec+Guide migration, consensus `sess-doc-redesign-spec-guide`): deterministic rebuild of translation provenance (ADR-014). Moved to `tools/archive/`. | archived | `tools/archive/translation_status.py` (CLI contract, history) |
+| `check_drift.py` | **RETIRED 2026-11-27** (Spec+Guide migration): EN↔RU structural comparison and the `phase4-*` translation write-gates. The Spec+Guide model has no parity machinery (guides are derivative via `spec_refs`, not translations). Moved to `tools/archive/`; former contract in `.agents/skills/documentation/SKILL.md` history. | archived | `tools/archive/check_drift.py` (CLI + phase4 gates, history) |
 | `check_forward_port.py` | Forward-port / premise-shift audit CLI: checks backport commits on a development branch (default `v2-dev`) have proper `backport-of:` and `premise-shift:` trailers and content parity with source-side fix commits. Required flags: `--base`, `--branch`, `--path`; optional: `--source` (default `HEAD`), `--against` (default = `--path`; pass `draft/` when the branch side keeps content under `draft/`), `--root` (default cwd), `--min-len` (default 10). Fix commits enumerated as `git log <base>..<source> -- <path>`. Backport trailer match via full backport-of body scan (not `--grep`). Premise-shift validation also via body scan. Content check: added lines from fix must appear verbatim in branch's `--against` tree. Markdown-only lines and lines shorter than `--min-len` are exempted. Always exit 0 for audit findings; exit 2 for usage errors. Stderr usage prefix: `check_forward_port: `. Read-only: subprocess git plumbing only. | operational | `tools/check_forward_port.py` (CLI contract) |
 | `record_vendor_patch.py` | Records the current working-tree deviation of the vendored engine (`defaults/translation.lock` → `local_path`) as a `.patch` artifact under `documenter/artifacts/translation/patches/`. Makes a local vendor patch visible to the `vendor-integrity` rule instead of a silent working-tree edit. Exit 0 written, 1 usage, 2 no deviation / git error. | operational | `tools/check_all.py` (`vendor-integrity` rule), `AGENTS.md` §1.7 |
 | `install-hooks.sh` | One-time setup per clone: sets `core.hooksPath <hooks-dir>` and self-checks. Optional first argument sets the hooks dir (default `tools/hooks`; hosts pass `.council/tools/hooks`). | operational (Stage B) | `tools/install-hooks.sh` |
@@ -35,15 +35,20 @@ transmits data.
 ## Rule coverage (check_all.py)
 
 `check_all.py` implements deterministic **rules 1, 2, 4, 6** from
-`docs/en/documentation-rules/index.md` §8 (line count, changelog
+`docs/spec/documentation-rules/index.md` §8 (line count, changelog
 existence, cross-reference anchors, manifest parity) plus the **naming and
 schema** checks and the **link-integrity** CI guard (O-3):
 
-- **docs→manifest (hard fail):** a document under `docs/en` or `docs/ru`
+- **docs→manifest (hard fail):** a document under `docs/spec` or `docs/guide`
   whose body references a `docs/...md` path that is missing or not
   registered in `docs-manifest.yaml` yields a high-severity
   `docs-manifest-link` finding (critical, exit 2). Precedent for a hard CI on a prose
   invariant: ADR-003.
+
+The **guide-stale** advisory (severity *low*) flags a guide whose pinned
+`spec_refs[].version` is below the current version of the referenced spec — the
+Spec+Guide freshness signal (`documentation-rules` §7.8); it is informational
+and never blocks (the operator decides whether to re-pin at approval time).
 
 Rules **3 (glossary terms)** and **5 (abstraction
 consistency)** remain skill/AI-reserved judgments and are NOT implemented
@@ -61,12 +66,14 @@ blocking by design).
 
 ## Archive exclusion
 
-Documents under `docs/en/archive/` and `docs/ru/archive/` are silently
+Documents under `docs/spec/archive/` and `docs/guide/archive/` are silently
 excluded from every check pass in `check_all.py` (single source:
 `_ARCHIVE_PREFIXES` constant + `is_archived()` predicate). The predicate
-uses exact prefix matching — paths like `docs/en/archive-notes/` are
+uses exact prefix matching — paths like `docs/spec/archive-notes/` are
 **not** excluded. Future members of the check battery MUST inherit this
-exclusion so archived content is never held to live-document rules.
+exclusion so archived content is never held to live-document rules. The retired
+`docs/ru/` mirror tree moved to `docs/archive/ru-legacy/` (2026-11-27), which is
+outside both audited trees and therefore excluded by construction.
 
 ## Dependencies
 
@@ -116,34 +123,18 @@ medium/low or below are printed as warnings (exit 1, never blocking — **Commit
 The hook is a best-effort gate only — `git commit
 --no-verify` bypasses it (see consensus `sess-doc-reliability-algo`).
 
-## Translation (external — ADR-014)
+## Translation (retired 2026-11-27 — history, ADR-014)
 
-The EN→RU translation engine is no longer part of `tools/`. It lives in the
-standalone **Translation Project** (`techdoc-translator`), consumed as a
-**vendored distribution** unpacked into `vendor/techdoc-translator/` from the
-project's distributable archive (built by `scripts/build_dist.sh`). The invocation
-path is read from `defaults/translation.lock` (`local_path`), which defaults to
-the vendored copy. See `docs/en/translation-project/index.md` (procedure) and
-`docs/en/translation-project/contract.md` (flags, report schema, exit codes
-0–6).
-
-To update the vendored copy from the Translation Project repository:
-
-```bash
-python3 tools/sync_translator.sh   # builds archive, verifies, unpacks, updates lock
-```
-
-Council keeps the **verification** layer:
-- `check_drift.py` — the sole deterministic EN↔RU structural judge (exit 0 clean,
-  1 findings, 2 usage error (`ERROR:`-prefixed stderr) or internal error).
-- `translation_status.py` — rebuilds provenance sidecars + `STATUS.md` from stored
-  run reports under `documenter/artifacts/translation/runs/`.
-- `tests/translate-fixtures/regression_test.sh` — Council-side integration test:
-  drives the pinned external CLI over 4 fixtures and checks metadata parity,
-  code-token preservation, and contamination traps. Runs against the local
-  OpenAI-compatible dev server (endpoint pinned to loopback; no external calls).
-
-The engine's own backend/model configuration lives in its `.env` (never read by
-Council, never committed — see `.gitignore`). Council-side translation unit/mock/live
-tests were removed with the engine; the engine ships its own test suite
-(`tests/smoke.sh`, `tests/test_unit.py` in the vendored distribution).
+The EN→RU translation machinery was retired by consensus
+`sess-doc-redesign-spec-guide` (Spec+Guide model). The external **Translation
+Project** (`techdoc-translator`), its lock (`defaults/archive/translation.lock`),
+the vendored copy (`vendor/techdoc-translator/`, retained in git as history),
+the drift judge (`tools/archive/check_drift.py`), provenance rebuilder
+(`tools/archive/translation_status.py`), and the sync script
+(`tools/archive/sync_translator.sh`) no longer participate in any workflow.
+The consumer contract is preserved at
+`docs/spec/archive/translation-project/index.md` + `contract.md` (flags, report
+schema, exit codes 0–6) as history, not authority. The `vendor-integrity` rule
+in `check_all.py` stays defined but is inert while no active lock exists at
+`defaults/translation.lock`. Provenance artifacts under
+`documenter/artifacts/translation/` remain git-tracked (observational history).

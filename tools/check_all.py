@@ -34,7 +34,7 @@ ONLY the deterministic side:
                                           last-modified-deprecated, unknown-key,
                                           references-non-index
   link-integrity (CI guard, consensus sess-operator-surface-split O-3):
-          docs→manifest        high    a docs/en (or docs/ru) document references a
+          docs→manifest        high    a docs/spec (or docs/guide) document references a
                                           docs/... path that does not exist or is
                                           not registered in docs-manifest.yaml
                                           (hard fail — ADR-003 precedent for a
@@ -129,6 +129,10 @@ LINE_LIMIT = 200
 #: Archive path prefixes: documents under these prefixes are silently
 #: excluded from every check pass (documenter-service §Archive, §Audit tool).
 _ARCHIVE_PREFIXES = ("docs/en/archive/", "docs/ru/archive/", "docs/spec/archive/", "docs/guide/archive/")
+
+#: Docs-tree roots, in canonical resolution order (spec first, then guide,
+#: then the legacy en tree; docs/ru retired 2026-11-27, spec-guide migration).
+_DOC_ROOTS = ("docs/spec/", "docs/guide/", "docs/en/")
 
 
 def is_archived(rel: str) -> bool:
@@ -257,32 +261,12 @@ def _registered_doc_paths(root: str) -> set:
 
 
 
-def _transitional_en_equiv(token: str, root: str) -> bool:
-    """Transitional window M1→M2 (spec-guide migration); removed together with
-    the en→spec rename in M2.
-
-    When a ``docs/spec/<rest>`` or ``docs/en/<rest>`` token is referenced but does
-    NOT exist on disk, allow it if the mirror path under ``docs/en/`` DOES exist.
-    Conversely, a ``docs/en/<rest>`` token is allowed when ``docs/spec/<rest>`` exists.
-
-    Neither variant has registration guarantees during the window — sufficient that
-    the corresponding on-disk file exists. Returns False when neither path exists,
-    meaning the reference truly has no backing file."""
-    if token.startswith("docs/spec/"):
-        en_mirror = "docs/en/" + token[len("docs/spec/"):]
-    elif token.startswith("docs/en/"):
-        spec_mirror = "docs/spec/" + token[len("docs/en/"):]
-    else:
-        return False
-    alt_token = spec_mirror if token.startswith("docs/en/") else en_mirror
-    return os.path.isfile(os.path.join(root, *alt_token.split("/")))
-
 
 def _link_doc_findings(root: str, rel: str, text: str, registered,
                        core_texts: dict = None) -> list:
     """link-integrity docs-side findings for one markdown document body.
 
-    A `docs/en/...md` or `docs/ru/...md` token is unresolved when the file
+    A `docs/spec/...md` or `docs/guide/...md` token is unresolved when the file
     does not exist under root OR it exists but is not registered in the
     manifest (rule-6 covers EN orphans; this closes the gap for RU files and
     frontmatter-registered paths). When *core_texts* is provided (core-root
@@ -297,12 +281,6 @@ def _link_doc_findings(root: str, rel: str, text: str, registered,
             exists_host = os.path.isfile(os.path.join(root, *token.split("/")))
             registered_ok = registered is not None and token in registered
             if exists_host and registered_ok:
-                continue
-            # transitional window M1→M2 (spec-guide migration); removed together with the ru-legacy tree in M2
-            if token.startswith("docs/ru/") and exists_host:
-                continue
-            # transitional window M1→M2 (spec-guide migration); removed together with the en→spec rename in M2
-            if _transitional_en_equiv(token, root):
                 continue
             # Core-root fallback: file missing from host but available there passes (AC-1)
             if core_texts is not None and token in core_texts:
@@ -360,11 +338,11 @@ def _code_comment_texts(abs_path: str):
 def check_link_integrity(corpus: "_Corpus", strict_links: bool = False) -> list:
     """link-integrity step (O-3, sess-operator-surface-split).
 
-    docs→manifest (high, blocking): documents under docs/en and docs/ru whose
-    body references a docs/... path missing on disk or unregistered in
-    docs-manifest.yaml. Manifest-registered paths and existing+registered
-    RU mirrors pass; when the manifest cannot be built the docs side skips
-    (medium parity-skipped) — frontmatter defects are rule-6's territory.
+    docs→manifest (high, blocking): documents under docs/spec and docs/guide
+    whose body references a docs/... path missing on disk or unregistered in
+    docs-manifest.yaml. Manifest-registered paths pass; when the manifest
+    cannot be built the docs side skips (medium parity-skipped) — frontmatter
+    defects are rule-6's territory.
 
     code→docs (warning, non-blocking unless strict_links): comments and
     docstrings under LINK_INTEGRITY_CODE_DIRS referencing docs/... paths not
@@ -388,23 +366,6 @@ def check_link_integrity(corpus: "_Corpus", strict_links: bool = False) -> list:
             findings.extend(
                 _link_doc_findings(corpus.root, rel, corpus.texts[rel], registered,
                                    core_texts=corpus._core_texts))
-        # RU mirrors are outside _Corpus (which walks docs/en only): walk them here.
-        ru_base = os.path.join(corpus.root, "docs", "ru")
-        if os.path.isdir(ru_base):
-            for dirpath, dirnames, filenames in os.walk(ru_base):
-                dirnames.sort()
-                for name in sorted(filenames):
-                    if not name.endswith(".md"):
-                        continue
-                    abs_path = os.path.join(dirpath, name)
-                    rel = os.path.relpath(abs_path, corpus.root).replace("\\", "/")
-                    if is_archived(rel):
-                        continue
-                    with open(abs_path, encoding="utf-8") as fh:  # OSError -> exit 2
-                        text = fh.read()
-                    findings.extend(
-                        _link_doc_findings(corpus.root, rel, text, registered,
-                                           core_texts=corpus._core_texts))
 
     # -- code side ---------------------------------------------------------
     # Unbuildable manifest → registration is unknown; skip instead of
@@ -682,34 +643,41 @@ class _Corpus:
                         self._impl_files.add(rel)
 
     def _docs_candidates(self, token: str, source_rel: str) -> list:
-        """Candidate docs/en paths for a file token, in order:
-        containing-file-relative first (joined against the file path, so
-        `../index.md` from `planned-architecture/layer-2.md` lands on
-        `planned-architecture/index.md`), then directory-relative (markdown
-        link semantics), then docs/en-relative (canonical identifier style),
-        then corpus-unique basename; additionally, a token ending in
-        `/<name>/index.md` collapses to `/<name>.md` (a folder-style
-        identifier for a flat same-name file, e.g.
+        """Candidate docs paths for a file token, in order: containing-file-
+        relative first (joined against the file path, so `../index.md` from
+        `planned-architecture/layer-2.md` lands on `planned-architecture/index.md`),
+        then directory-relative (markdown link semantics), then each docs-root
+        relative (canonical identifier style, tried against docs/spec/,
+        docs/guide/, docs/en/), then corpus-unique basename; additionally, a
+        token ending in `/<name>/index.md` collapses to `/<name>.md` (a
+        folder-style identifier for a flat same-name file, e.g.
         `error-management/index.md` -> `error-management.md`). Paths that
-        escape docs/en (normpath outside the tree) are rejected."""
+        escape every docs root (normpath outside the tree) are rejected."""
         token = token.strip().strip("/").removeprefix("./")
         cands = []
 
         def add(cand):
             cand = cand.replace("\\", "/")
-            if cand.startswith("docs/en/") and cand not in cands:
-                cands.append(cand)
-            flat = None
-            if cand.endswith("/index.md"):
-                flat = cand[: -len("/index.md")] + ".md"
-            elif cand.endswith("/README.md"):
-                flat = cand[: -len("/README.md")] + ".md"
-            if flat and flat.startswith("docs/en/") and flat not in cands:
-                cands.append(flat)
+            roots = [r for r in _DOC_ROOTS if cand.startswith(r)]
+            for root in roots:
+                if cand not in cands:
+                    cands.append(cand)
+                stem = cand[len(root):]
+                flat = None
+                if stem.endswith("/index.md"):
+                    flat = root + stem[: -len("/index.md")] + ".md"
+                elif stem.endswith("/README.md"):
+                    flat = root + stem[: -len("/README.md")] + ".md"
+                if flat and flat not in cands:
+                    cands.append(flat)
 
         add(os.path.normpath(os.path.join(source_rel, token)))
         add(os.path.normpath(os.path.join(os.path.dirname(source_rel), token)))
-        add(token if token.startswith("docs/en/") else "docs/en/" + token)
+        if token.startswith(_DOC_ROOTS):
+            add(token)
+        else:
+            for root in _DOC_ROOTS:
+                add(root + token)
         base = token.rsplit("/", 1)[-1]
         self._ensure_corpus_indexes()
         unique = self._basename_unique.get(base)
@@ -773,9 +741,9 @@ class _Corpus:
         (docs/en-relative, source-relative, or an implementation file such as
         `fallback/index.md` or `.agents/skills/.../SKILL.md`, AGENTS.md §1.6)."""
         token = token.strip().strip("/").removeprefix("./")
-        for cand in (token,
-                     "docs/en/" + token,
-                     os.path.normpath(os.path.join(os.path.dirname(source_rel), token))):
+        for cand in ((token,)
+                     + tuple(root + token for root in _DOC_ROOTS)
+                     + (os.path.normpath(os.path.join(os.path.dirname(source_rel), token)),)):
             abs_path = os.path.join(self.root, *cand.split("/"))
             if os.path.isfile(abs_path):
                 return True
@@ -1156,15 +1124,9 @@ def _refs_from_line(corpus: _Corpus, rel: str, idx: int, line: str) -> list:
                     f"rule-4 cross-ref-anchors: same-file anchor {fragment!r} on "
                     f"line {idx + 1} not found among ATX-heading slugs"))
 
-    # (b) docs/en/<path>.md mentions (inline code or plain path) — high if missing
+    # (b) docs/<tree>/<path>.md mentions (inline code or plain path) — high if missing
     for m in _PATH_REF_RE.finditer(line):
         token = m.group(1)
-        # transitional window M1→M2 (spec-guide migration); removed together with the ru-legacy tree in M2
-        if token.startswith("docs/ru/") and corpus.exists_anywhere(token, rel):
-            continue
-        # transitional window M1→M2 (spec-guide migration); removed together with the en→spec rename in M2
-        if _transitional_en_equiv(token, corpus.root):
-            continue
         if corpus.resolve_file(token, rel) is None:
             out.append(_finding(
                 "missing-reference", "high", rel,
