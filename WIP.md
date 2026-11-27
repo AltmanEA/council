@@ -5,6 +5,11 @@ only — requirements and specifications live in `docs/`.
 
 ## v2 Implementation Tasks
 
+- [ ] Dogfood test-run series «сбор находок» (operator decision 2026-11-27; collection mode, one engine draft@808d5bb / tag draft-rehearsal-1; no doc/tools/backlog-manual edits during series, analysis + fix plan after):
+    - [x] Run 2 — sess-doc-council-conduct-audit: council-conduct docs audit (engine + protocol-core/scenario/service-contract/execution-runtime; no service modules). Full protocol: analyzer (3 extended, roster override ≤5), CA-3 (5 answers), 6 roles, 1 round, conditionally resolved; Post-Council round (Q1: redesign complexity thresholds — line-count criterion rejected; Q2=A path policy; Q3=A base-roles table) + learning round. Backlog: BLG-sess-doc-4/5. Conflicts SUBJ-006/004 severities carried to fix plan. Procedural findings: subagents must launch with configured model (operator correction); Phase 2 prompts omitted Project-Wide capture-marking (orchestrator deviation, recorded). Artifacts in `sessions/sess-doc-council-conduct-audit/`.
+    - [ ] Fix plan (A-1..A-10 from run 1 + findings of run 2 + SUBJ-006/004 severity verdicts + complexity-threshold redesign) — **deferred until series completes** (analysis after runs).
+    - BLOCKER: none.
+
 - [ ] Dogfood council: Documenter documentation consistency & completeness (consensus sess-doc-documenter-consistency-v2; supersedes invalid v1):
     - [x] v1 invalidation + procedural findings migrated (CA-3 skip-guard trust; analyzer enforcement) → backlog.
     - [x] Pre-Phase 0 analyzer (2 extended roles accepted) + CA-3 pass (5 questions, 4 answers) — full protocol chain per engine draft@808d5bb.
