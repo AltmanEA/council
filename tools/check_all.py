@@ -128,7 +128,7 @@ LINE_LIMIT = 200
 
 #: Archive path prefixes: documents under these prefixes are silently
 #: excluded from every check pass (documenter-service §Archive, §Audit tool).
-_ARCHIVE_PREFIXES = ("docs/en/archive/", "docs/ru/archive/")
+_ARCHIVE_PREFIXES = ("docs/en/archive/", "docs/ru/archive/", "docs/spec/archive/", "docs/guide/archive/")
 
 
 def is_archived(rel: str) -> bool:
@@ -137,7 +137,7 @@ def is_archived(rel: str) -> bool:
 
 
 #: --rule group tokens -> concrete finding-rule names they enable.
-RULE_GROUPS = {
+_RULES_BY_GROUP = {
     "line-count": {"line-count"},
     "changelog": {"changelog-path-missing", "changelog-path-location"},
     "cross-ref": {"missing-reference", "broken-anchor", "unresolved-reference",
@@ -155,13 +155,30 @@ RULE_GROUPS = {
                        "backlog-missing-field","backlog-hash-format",
                        "backlog-status-enum","backlog-severity-enum",
                        "backlog-subjects","backlog-field-length"},
+    "guide-stale": {"guide-stale"},
 }
+
+#: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
+RULE_GROUPS = _RULES_BY_GROUP
+
+
+def _parse_version(v):
+    """Strip trailing ``-draft`` and parse major.minor.patch → tuple(int,int,int)|None."""
+    if not isinstance(v, str):
+        return None
+    base = v[:-6] if v.endswith("-draft") else v
+    try:
+        parts = base.split(".")
+        return tuple(int(p) for p in parts[:3])
+    except (ValueError, TypeError):
+        return None
 
 _KEBAB_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 # Reference patterns (rule-4). Names are self-descriptive.
 _MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
-_PATH_REF_RE = re.compile(r"(?<![\w/.-])(docs/en/[\w./-]+\.md)(?![\w-])")
+_PATH_REF_RE = re.compile(
+    r"(?<![\w/.-])(docs/(?:spec|guide|en|ru)/[\w./-]+\.md)(?![\w-])")
 # §Name references: leading uppercase/digit token, then further Capitalized or
 # dotted-numeric tokens; stops at lowercase prose, punctuation, brackets.
 _SECTION_TOK_RE = re.compile(r"[A-Z0-9][\w&'’/.-]*(?:[ \t]+[A-Z0-9][\w&'’/.-]*)*")
@@ -197,7 +214,8 @@ _GENERIC_MD_NAMES = {"index.md", "readme.md"}
 #: like `mvp-interfaces.md` is not mistaken for a path and `docs/en` inside
 #: longer words is not partially matched. Shared by the docs side (markdown
 #: body) and the code side (comments/docstrings).
-_LINK_DOC_PATH_RE = re.compile(r"(?<![\w/.-])(docs/(?:en|ru)/[\w./-]+\.md)(?![\w-])")
+_LINK_DOC_PATH_RE = re.compile(
+    r"(?<![\w/.-])(docs/(?:spec|guide|en|ru)/[\w./-]+\.md)(?![\w-])")
 
 #: Package directories whose Python comments/docstrings are scanned for
 #: code→docs references. The Council service packages were deleted in the
@@ -208,7 +226,7 @@ LINK_INTEGRITY_CODE_DIRS = ()
 
 def _registered_doc_paths(root: str) -> set:
     """Set of repo-relative docs paths registered in docs-manifest.yaml:
-    every entry `path` plus every entry `has_translation` (RU mirrors).
+    every entry `path` (and ONLY `path`).
 
     Registration truth is the ON-DISK manifest (the published index agents
     read documentation through, AGENTS.md §1): a file that exists on disk but
@@ -234,9 +252,30 @@ def _registered_doc_paths(root: str) -> set:
             continue
         if isinstance(entry.get("path"), str):
             registered.add(entry["path"])
-        if isinstance(entry.get("has_translation"), str):
-            registered.add(entry["has_translation"])
     return registered
+
+
+
+
+def _transitional_en_equiv(token: str, root: str) -> bool:
+    """Transitional window M1→M2 (spec-guide migration); removed together with
+    the en→spec rename in M2.
+
+    When a ``docs/spec/<rest>`` or ``docs/en/<rest>`` token is referenced but does
+    NOT exist on disk, allow it if the mirror path under ``docs/en/`` DOES exist.
+    Conversely, a ``docs/en/<rest>`` token is allowed when ``docs/spec/<rest>`` exists.
+
+    Neither variant has registration guarantees during the window — sufficient that
+    the corresponding on-disk file exists. Returns False when neither path exists,
+    meaning the reference truly has no backing file."""
+    if token.startswith("docs/spec/"):
+        en_mirror = "docs/en/" + token[len("docs/spec/"):]
+    elif token.startswith("docs/en/"):
+        spec_mirror = "docs/spec/" + token[len("docs/en/"):]
+    else:
+        return False
+    alt_token = spec_mirror if token.startswith("docs/en/") else en_mirror
+    return os.path.isfile(os.path.join(root, *alt_token.split("/")))
 
 
 def _link_doc_findings(root: str, rel: str, text: str, registered,
@@ -258,6 +297,12 @@ def _link_doc_findings(root: str, rel: str, text: str, registered,
             exists_host = os.path.isfile(os.path.join(root, *token.split("/")))
             registered_ok = registered is not None and token in registered
             if exists_host and registered_ok:
+                continue
+            # transitional window M1→M2 (spec-guide migration); removed together with the ru-legacy tree in M2
+            if token.startswith("docs/ru/") and exists_host:
+                continue
+            # transitional window M1→M2 (spec-guide migration); removed together with the en→spec rename in M2
+            if _transitional_en_equiv(token, root):
                 continue
             # Core-root fallback: file missing from host but available there passes (AC-1)
             if core_texts is not None and token in core_texts:
@@ -436,6 +481,15 @@ def _core_root_resolve(core_root: str, token: str) -> str:
     return None
 
 
+class _NoDocumentationTreeError(Exception):
+    """Raised when none of the expected documentation roots exist under --root.
+    
+    Handled by main() with a clean rc=2 exit and an error message (no traceback),
+    per the internal-error handling contract: custom exception subclasses get
+    their own stderr path that avoids traceback.print_exc.
+    """
+
+
 class _Corpus:
     """Whole-corpus scan context: files, parsed headers, heading indexes."""
 
@@ -459,22 +513,30 @@ class _Corpus:
         self._heading_unique = None  # normalized -> {rel}; lazy corpus-wide index
         self._basename_unique = None  # basename -> {rel}; lazy corpus-wide index
         self._title_unique = None    # normalized -> {rel}; lazy H1 title index
-        self._docs_roots = None      # first-segment directory names under docs/en
+        self._docs_roots = None      # first-segment directory names under docs/ trees
         self._core_doc_ids = None     # lazy-cached set of core frontmatter ids
 
-        base = os.path.join(root, "docs", "en")
-        if not os.path.isdir(base):
-            raise FileNotFoundError(
-                f"{base}: no docs/en directory under --root {root!r}")
-        for dirpath, dirnames, filenames in os.walk(base):
-            dirnames.sort()
-            for name in sorted(filenames):
-                if name.endswith(".md"):
-                    abs_path = os.path.join(dirpath, name)
-                    rel = os.path.relpath(abs_path, root).replace("\\", "/")
-                    if is_archived(rel):
-                        continue
-                    self.docs.append(rel)
+        # Walk three documentation roots (missing roots silently skipped);
+        # pattern: gen_manifest._walk — os.path.isdir guard, empty list returned.
+        found_any = False
+        for subdir in ("spec", "guide", "en"):
+            base = os.path.join(root, "docs", subdir)
+            if not os.path.isdir(base):
+                continue
+            found_any = True
+            for dirpath, dirnames, filenames in os.walk(base):
+                dirnames.sort()
+                for name in sorted(filenames):
+                    if name.endswith(".md"):
+                        abs_path = os.path.join(dirpath, name)
+                        rel = os.path.relpath(abs_path, root).replace("\\", "/")
+                        if is_archived(rel):
+                            continue
+                        self.docs.append(rel)
+        if not found_any:
+            raise _NoDocumentationTreeError(
+                f"no documentation tree found under {root!r} "
+                f"(expected docs/spec/, docs/guide/, or docs/en/)")
         self.docs.sort()
 
         for rel in self.docs:
@@ -1097,6 +1159,12 @@ def _refs_from_line(corpus: _Corpus, rel: str, idx: int, line: str) -> list:
     # (b) docs/en/<path>.md mentions (inline code or plain path) — high if missing
     for m in _PATH_REF_RE.finditer(line):
         token = m.group(1)
+        # transitional window M1→M2 (spec-guide migration); removed together with the ru-legacy tree in M2
+        if token.startswith("docs/ru/") and corpus.exists_anywhere(token, rel):
+            continue
+        # transitional window M1→M2 (spec-guide migration); removed together with the en→spec rename in M2
+        if _transitional_en_equiv(token, corpus.root):
+            continue
         if corpus.resolve_file(token, rel) is None:
             out.append(_finding(
                 "missing-reference", "high", rel,
@@ -1587,6 +1655,90 @@ def check_backlog_schema(root: str) -> list:
     return findings
 
 
+# ---------------------------------------------------------------------------
+# guide-stale (advisory low) — operates on on-disk manifest entries
+# ---------------------------------------------------------------------------
+
+def _load_manifest_entries(root: str):
+    """Load the on-disk ``docs-manifest.yaml`` and return ``(entries, ok)``.
+
+    ``ok`` is False when the file is absent or unparsable; callers should skip
+    rather than error (AC-6: do not crash the scan on missing manifest).
+    """
+    path = os.path.join(root, "docs-manifest.yaml")
+    if not os.path.isfile(path):
+        return [], False
+    import yaml  # PyYAML allowed in tools/
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = yaml.safe_load(fh)
+    except (yaml.YAMLError, OSError):
+        return [], False
+    if not isinstance(data, dict) or not isinstance(data.get("documents"), list):
+        return [], False
+    return data["documents"], True
+
+
+def check_guide_stale(root: str) -> list:
+    """Advisory LOW: for each guide entry whose ``spec_refs`` is a non-empty list,
+    compare its pinned version against the current ``Version`` of the referenced
+    spec entry (same ``id``) from the ON-DISK manifest.
+
+    If the spec's numeric version (after stripping ``-draft``) is strictly greater
+    than the guide's pinned version → finding ``guide-stale`` with severity LOW.
+
+    Unusual data (spec not found, ``spec_refs`` not a list) → silently skip.
+    This rule never produces high-severity findings, so exit-code semantics are
+    unaffected by default.
+    """
+    entries, ok = _load_manifest_entries(root)
+    if not ok:
+        return []
+
+    # Index spec entries by id for O(1) lookup.
+    specs = {}
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        if e.get("type") == "spec":
+            eid = e.get("id")
+            ver = e.get("version") or e.get("Version", "")
+            num = _parse_version(ver) if eid else None
+            if eid and num:
+                specs[eid] = num
+
+    findings = []
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        if e.get("type") != "guide":
+            continue
+        refs = e.get("spec_refs")
+        if not isinstance(refs, list) or not refs:
+            continue
+        for ref in refs:
+            if not isinstance(ref, dict):
+                continue
+            spec_id = ref.get("id")
+            pinned_v = ref.get("version")
+            if not spec_id or pinned_v is None:
+                continue
+            spec_num = specs.get(spec_id)
+            if spec_num is None:
+                continue  # spec entry missing from manifest → skip silently
+            guide_num = _parse_version(str(pinned_v))
+            if guide_num is None:
+                continue  # can't parse pinned version → skip
+            if guide_num < spec_num:
+                findings.append(_finding(
+                    "guide-stale", "low", e.get("path", ""),
+                    f"guide {e.get('id')!r} pins spec {spec_id!r} at {pinned_v}; "
+                    f"spec is now at {ver}; update spec_refs.version in "
+                    f"{e.get('path')}"
+                ))
+    return findings
+
+
 RULE_DISPATCH = [
     ("line-count", check_rule1_line_count),
     ("changelog", check_rule2_changelog),
@@ -1597,6 +1749,7 @@ RULE_DISPATCH = [
     ("link-integrity", check_link_integrity),
     ("vendor-integrity", check_vendor_integrity),
     ("backlog-schema", None),  # special-cased in scan() — takes root, not corpus
+    ("guide-stale", None),     # special-cased in scan() — operates on on-disk manifest
 ]
 
 
@@ -1638,6 +1791,9 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         if name == "backlog-schema":
             if name in enabled:
                 findings.extend(check_backlog_schema(root))
+        elif name == "guide-stale":
+            if name in enabled:
+                findings.extend(check_guide_stale(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
@@ -1733,6 +1889,10 @@ def main(argv=None) -> int:
                         core_root=core_root)
     except ValueError as exc:  # bad --rule token: usage error
         print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    except _NoDocumentationTreeError as exc:
+        # No docs/ tree at all: clean exit with informative message, no traceback.
+        print(f"check_all: INTERNAL ERROR: {exc}", file=sys.stderr)
         return 2
     except Exception:
         print("check_all: INTERNAL ERROR (fail-loud per contract). Corpus at "

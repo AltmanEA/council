@@ -30,6 +30,17 @@ only — requirements and specifications live in `docs/`.
     - [x] `backlog/project-backlog.md` seed file (git-tracked, manifest-excluded, sole-writer rule in header).
     - BLOCKER: none; deferred — deviation log: `BLG-<first-8-of-session-id>` taken literally (8 chars incl. `sess-` prefix), validator regex `[a-z0-9-]{8}`; origin-vs-dir check replaced by review-format check (candidate glossary/ADR clarification if operator wants strict sid match).
 
+- [ ] Documentation migration to Spec+Guide model (consensus sess-doc-redesign-spec-guide; operator-approved M1→M2→M3 in one window):
+    - [x] Council session: task-brief, 4 role reviews, 2 rounds + Architect targeted resolution, consensus-doc C-1…C-10 (`sessions/sess-doc-redesign-spec-guide/`).
+    - [x] Operator step-(5) approve of the full migration changeset (in-chat, 2026-11-27 — see consensus-doc; no separate approval needed per M1→M3).
+    - [x] M1 tooling (TDD cycle, 7 iterations; artifacts in `sessions/sess-doc-redesign-spec-guide/impl-run-2026-11-27T00-40-m1/`): `gen_manifest.py` dual-root + `type:`/`spec_refs` + `(type,id)` uniqueness; `docmeta.py` type/spec_refs validation; `check_all.py` 3-root corpus, `guide-stale` advisory, transitional tolerances (docs/ru live-file; docs/spec↔docs/en equivalence — both removed in M2); `classify_bump.py` `skipped-guide`. Tests: `tests/test_dual_tree.py` (42). Merged into main tree, uncommitted.
+    - [x] M1 prose: SKILL.md v3.0.0 (translation workflows removed, guide contour added); AGENTS.md Spec+Guide routing (0 stale paths); `documentation-rules` 0.9.0→0.10.0, `documenter-service` 1.6.0→2.0.0 (staging applied, bumped via bump_version.py); dangling §3.3 refs closed in `scenario` (0.10.1) and `planned-architecture/decisions`; manifest regenerated to v0.4 schema. Gate state: check_all high=0, rc=1 (low advisories only).
+    - [ ] M1 commit: single atomic commit of all current uncommitted changes (tools + tests + fixtures + docs + AGENTS.md + SKILL.md + manifest + CHANGELOGS) + this WIP.md update.
+    - [ ] M2 commit: `git mv docs/en docs/spec`; `git mv docs/ru docs/archive/ru-legacy` (+ provenance README); bridge `docs/guide/index.md` + `docs/guide/getting-started/index.md` (draft, C-10 contract, staging ready); archive `translation-project` spec, `defaults/translation.lock` → `defaults/archive/`, drift tools+tests → `tools/archive/`; remove transitional tolerances from check_all.py; cross-ref fixups; manifest regen.
+    - [ ] M3 commit(s): guide docs `session-scenarios`, `architecture-principles`, `operator-workflow`, `troubleshooting`; final `[migration] COMPLETE` marker commit.
+    - [ ] Cleanup: remove impl worktree (`~/.local/share/opencode/worktree/2c62c7/impl-run-2026-11-27T00-40-m1`); post-M3 follow-ups already in consensus (glossary RU-equivalent review SLA; staleness-signal strength re-review).
+    - BLOCKER: none.
+
 ## Archived
 
 2026-11-25: Bring docs in line with project-concept v0.4.0 (items 1–10 complete)

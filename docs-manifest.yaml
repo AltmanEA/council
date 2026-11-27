@@ -1,13 +1,16 @@
 # Documentation Manifest
 # Single source of truth for project documentation layout.
 #
-# Language layout: English originals under docs/en/, Russian translations under docs/ru/.
-# Translations use mirrored directory structure (same nesting as English).
-# has_translation field uses relative path from manifest location to the RU file.
+# Layout: specs under docs/spec/ (English), guides under docs/guide/ (Russian).
+# Legacy translations may still exist under docs/en/ during migration;
+# these are treated as spec-level documents.
+# Each entry carries a `type` field (spec / guide) derived from its tree.
 # Schema change v0.2: has_translation changed from bare filename to relative path
 # to support separated language directories (ru-restructure consensus, 2026-11-10).
 # Schema change v0.3: entries carry changelog-path when the frontmatter
 # declares it (fix plan sess-documenter-fixes, 2026-11-14, decision A).
+# Schema change v0.4: dual-tree layout (docs/spec / docs/guide) with
+# per-entry `type` field and `spec_refs` on guide entries (M1 spec-guide redesign).
 
 # GENERATED — DO NOT EDIT (sole writer: tools/gen_manifest.py; see documentation-rules §2.2)
 documents:
@@ -17,6 +20,7 @@ documents:
     version: 0.1.0
     status: archive
     abstraction: reference
+    type: spec
     changelog-path: CHANGELOGS/documenter-service.changes.md
     allow_non_index_paths: true
 
@@ -26,24 +30,25 @@ documents:
     version: 0.1.0
     status: draft
     abstraction: protocol
+    type: spec
     changelog-path: CHANGELOGS/council-distribution.changes.md
 
   - id: documentation-rules
     path: docs/en/documentation-rules/index.md
     title: Documentation Rules
-    version: 0.9.0
+    version: 0.10.0
     status: active
     abstraction: protocol
-    has_translation: docs/ru/documentation-rules/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/documentation-rules.changes.md
 
   - id: documenter-service
     path: docs/en/documenter-service/index.md
     title: Documenter
-    version: 1.6.0
+    version: 2.0.0
     status: active
     abstraction: conceptual
-    has_translation: docs/ru/documenter-service/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/documenter-service.changes.md
     allow_non_index_paths: true
 
@@ -53,7 +58,7 @@ documents:
     version: 0.2.2
     status: archive
     abstraction: protocol
-    has_translation: docs/ru/archive/documenter-service/approval-surface-RU.md
+    type: spec
     changelog-path: CHANGELOGS/approval-surface.changes.md
     references:
       - documenter-service-mvp-contract
@@ -66,7 +71,7 @@ documents:
     version: 0.19.1-draft
     status: archive
     abstraction: reference
-    has_translation: docs/ru/archive/documenter-service/configuration-guide-RU.md
+    type: spec
     changelog-path: CHANGELOGS/documenter-configuration-guide.changes.md
 
   - id: documenter-service-impl-guide
@@ -75,7 +80,7 @@ documents:
     version: 0.6.1
     status: active
     abstraction: reference
-    has_translation: docs/ru/documenter-service/impl-guide-RU.md
+    type: spec
     changelog-path: CHANGELOGS/documenter-service-impl-guide.changes.md
     references:
       - documenter-service
@@ -88,6 +93,7 @@ documents:
     version: 0.1.0
     status: archive
     abstraction: reference
+    type: spec
     changelog-path: CHANGELOGS/documenter-service.changes.md
     allow_non_index_paths: true
 
@@ -97,7 +103,7 @@ documents:
     version: 0.24.1-draft
     status: archive
     abstraction: protocol
-    has_translation: docs/ru/archive/documenter-service/spec-v0-RU.md
+    type: spec
     changelog-path: CHANGELOGS/documenter-service.changes.md
     references:
       - documenter-service-configuration-guide
@@ -110,6 +116,7 @@ documents:
     version: 0.12.1-draft
     status: archive
     abstraction: protocol
+    type: spec
     changelog-path: CHANGELOGS/documenter-service-mvp-contract.changes.md
     references:
       - documenter-service-mvp-interfaces
@@ -122,6 +129,7 @@ documents:
     version: 0.6.1-draft
     status: archive
     abstraction: reference
+    type: spec
     changelog-path: CHANGELOGS/documenter-service-mvp-data-models.changes.md
     references:
       - documenter-service-mvp-interfaces
@@ -134,6 +142,7 @@ documents:
     version: 0.10.1-draft
     status: archive
     abstraction: format
+    type: spec
     changelog-path: CHANGELOGS/documenter-service-mvp-interfaces.changes.md
     references:
       - documenter-service-mvp-data-models
@@ -145,7 +154,7 @@ documents:
     version: 0.9.1-draft
     status: archive
     abstraction: reference
-    has_translation: docs/ru/archive/documenter-service/policy-reference-RU.md
+    type: spec
     changelog-path: CHANGELOGS/documenter-policy-reference.changes.md
     allow_non_index_paths: true
 
@@ -155,6 +164,7 @@ documents:
     version: 0.1.0
     status: archive
     abstraction: protocol
+    type: spec
     changelog-path: CHANGELOGS/documenter-service.changes.md
     references:
       - operator-ingress
@@ -166,7 +176,7 @@ documents:
     version: 0.6.0
     status: draft
     abstraction: protocol
-    has_translation: docs/ru/execution-runtime/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/execution-runtime.changes.md
     references:
       - service-contract
@@ -178,7 +188,7 @@ documents:
     version: 0.28.0
     status: active
     abstraction: reference
-    has_translation: docs/ru/glossary/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/glossary.changes.md
 
   - id: operator-ingress
@@ -187,7 +197,7 @@ documents:
     version: 1.5.0
     status: draft
     abstraction: protocol
-    has_translation: docs/ru/operator-ingress/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/operator-ingress.changes.md
     references:
       - service-contract
@@ -199,7 +209,7 @@ documents:
     version: 0.6.1
     status: draft
     abstraction: conceptual
-    has_translation: docs/ru/planned-architecture/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/planned-architecture.changes.md
     references:
       - planned-architecture-layer-0
@@ -215,6 +225,7 @@ documents:
     version: 0.18.0
     status: draft
     abstraction: reference
+    type: spec
     changelog-path: CHANGELOGS/planned-architecture.changes.md
 
   - id: planned-architecture-layer-0
@@ -223,7 +234,7 @@ documents:
     version: 0.2.6
     status: draft
     abstraction: protocol
-    has_translation: docs/ru/planned-architecture/layer-0-RU.md
+    type: spec
     changelog-path: CHANGELOGS/planned-architecture.changes.md
     allow_non_index_paths: true
 
@@ -233,7 +244,7 @@ documents:
     version: 0.2.6
     status: draft
     abstraction: protocol
-    has_translation: docs/ru/planned-architecture/layer-1-RU.md
+    type: spec
     changelog-path: CHANGELOGS/planned-architecture.changes.md
     allow_non_index_paths: true
 
@@ -243,7 +254,7 @@ documents:
     version: 0.5.1
     status: draft
     abstraction: protocol
-    has_translation: docs/ru/planned-architecture/layer-2-RU.md
+    type: spec
     changelog-path: CHANGELOGS/planned-architecture.changes.md
     references:
       - documenter-service
@@ -255,7 +266,7 @@ documents:
     version: 0.4.0
     status: draft
     abstraction: conceptual
-    has_translation: docs/ru/project-concept/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/project-concept.changes.md
 
   - id: project-reference
@@ -264,7 +275,7 @@ documents:
     version: 0.5.1
     status: draft
     abstraction: reference
-    has_translation: docs/ru/project-reference/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/project-reference.changes.md
 
   - id: protocol-core
@@ -273,16 +284,16 @@ documents:
     version: 0.12.0
     status: active
     abstraction: protocol
-    has_translation: docs/ru/protocol-core/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/protocol-core.changes.md
 
   - id: scenario
     path: docs/en/scenario/index.md
     title: Scenarios
-    version: 0.5.0
+    version: 0.5.1
     status: draft
     abstraction: protocol
-    has_translation: docs/ru/scenario/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/scenario.changes.md
 
   - id: selector
@@ -291,7 +302,7 @@ documents:
     version: 0.7.0
     status: draft
     abstraction: conceptual
-    has_translation: docs/ru/selector/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/selector.changes.md
 
   - id: service-contract
@@ -300,7 +311,7 @@ documents:
     version: 0.9.0
     status: draft
     abstraction: format
-    has_translation: docs/ru/service-contract/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/service-contract.changes.md
     references:
       - service-contract-error-management
@@ -312,7 +323,7 @@ documents:
     version: 0.6.0
     status: draft
     abstraction: format
-    has_translation: docs/ru/service-contract/error-management-RU.md
+    type: spec
     changelog-path: CHANGELOGS/service-contract.changes.md
     allow_non_index_paths: true
 
@@ -322,6 +333,7 @@ documents:
     version: 0.1.0
     status: draft
     abstraction: protocol
+    type: spec
     changelog-path: CHANGELOGS/translation-project.changes.md
     references:
       - planned-architecture-decisions
@@ -333,6 +345,7 @@ documents:
     version: 0.3.0
     status: draft
     abstraction: format
+    type: spec
     changelog-path: CHANGELOGS/translation-project.changes.md
     references:
       - planned-architecture-decisions

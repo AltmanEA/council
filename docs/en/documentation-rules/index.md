@@ -1,9 +1,8 @@
 # Documentation Rules
 id: documentation-rules
-Version: 0.9.0
+Version: 0.10.0
 Status: active
 Abstraction: protocol
-has_translation: docs/ru/documentation-rules/index-RU.md
 changelog-path: CHANGELOGS/documentation-rules.changes.md
 
 This document is the normative home of all documentation rules formerly held in `AGENTS.md` §§2–8. `AGENTS.md` is a thin router that points here; agents editing documentation load this file (via the Documentation Worker skill, `/.agents/skills/documentation/SKILL.md`). It is not part of the framework itself — it governs the *documentation process* only. Do not confuse it with `docs/project-concept/index.md`, which describes Council. Section numbering is preserved from the former `AGENTS.md` §§2–8 so that existing `§x.y` references remain recognizable.
@@ -14,22 +13,25 @@ This document is the normative home of all documentation rules formerly held in 
 
 ### 2.1 On-Disk Layout
 
-Documents are stored under the `docs/` directory in a dual-language structure: English originals live under `docs/en/<id>/`, Russian translations (when present) live under `docs/ru/<id>/`, with identical directory nesting in both trees. The primary document is `index.md` inside the English folder; a Russian translation, if present, is `index-RU.md` in the mirrored path under `docs/ru/`. A changelog file `CHANGELOGS/<id>.changes.md` stores version history separately from content (changelogs remain at repository root as operational artifacts).
+Documents are stored under the `docs/` directory in a **two-type orthogonal layout** (consensus `sess-doc-redesign-spec-guide`, 2026-11-27): formal specifications under `docs/spec/<id>/` (English, machine-readable, source of truth) and human guides under `docs/guide/<id>/` (Russian, narrative, derivative of the specs). The primary document of each unit is `index.md` inside its folder. A changelog file `CHANGELOGS/<id>.changes.md` stores version history separately from content (changelogs remain at repository root as operational artifacts).
 
-Examples: `docs/en/protocol-core/index.md` (English source), `docs/ru/protocol-core/index-RU.md` (Russian translation), `docs/en/glossary/index.md`. Documents at the repository root — such as `AGENTS.md` and `docs-manifest.yaml` — serve as operational rules and the manifest index itself.
+Examples: `docs/spec/protocol-core/index.md` (formal spec), `docs/guide/<id>/index.md` (a human guide, e.g. getting-started), `docs/spec/glossary/index.md`. Documents at the repository root — such as `AGENTS.md` and `docs-manifest.yaml` — serve as operational rules and the manifest index itself.
 
-New documents are created by making a new folder under `docs/en/<id>/` and an `index.md`; the manifest must be updated simultaneously with both the English path and the RU path (if a translation exists).
+Specs and guides are **not translations of each other**: a guide is derivative of the specs it references (via `spec_refs`) plus its own human context (scenarios, HOWTOs, rationale prose). Language is determined by the tree: `docs/spec/` → English, `docs/guide/` → Russian; no `Language` frontmatter field exists.
 
-Multi-document exceptions: The following pre-existing folders contain additional documents beyond `index.md`. Their non-primary file paths are recorded in the manifest explicitly and do not set a precedent for new documents: `docs/en/documenter-service/*` (currently `impl-guide.md` in addition to `index.md`; the superseded `configuration-guide` and `policy-reference` are archived under `docs/en/archive/documenter-service/`), `docs/en/planned-architecture/*` (layer-0, layer-1, layer-2, decisions/index).
+New documents are created by making a new folder under the appropriate tree (`docs/spec/<id>/` or `docs/guide/<id>/`) with an `index.md`; the manifest is regenerated (never hand-edited) afterwards.
+
+Multi-document exceptions: The following pre-existing folders contain additional documents beyond `index.md`. Their non-primary file paths are recorded in the manifest explicitly and do not set a precedent for new documents: `docs/spec/documenter-service/*` (currently `impl-guide.md` in addition to `index.md`; the superseded `configuration-guide` and `policy-reference` are archived under `docs/spec/archive/documenter-service/`), `docs/spec/planned-architecture/*` (layer-0, layer-1, layer-2, decisions/index).
 
 ### 2.2 AI View (Manifest)
 
-The **manifest** file (`docs-manifest.yaml` or equivalent index) is a **generated index**: frontmatter is the truth; the manifest is its printout. The sole writer of the manifest is the generator (`tools/gen_manifest.py`); the Documentation Worker skill dispatches it as a post-Approve deterministic operation. Hand-editing `docs-manifest.yaml` is prohibited; fixing a wrong manifest means fixing document frontmatter and regenerating. Manifest `version` fields are derivative of document frontmatter; parity is enforced by regenerate-and-diff: regenerate and compare against the on-disk manifest. Agents MUST NOT scan the filesystem blindly. The manifest lists every document with: file path (pointing to `index.md` under `docs/en/`), title, version, status (active / draft / deprecated / archive), abstraction level, and optionally `has_translation` to indicate a Russian variant exists. The manifest does **not** include separate entries for Russian translations — they are tracked inline via the `has_translation` field, which contains the relative path from the manifest location to the Russian file (e.g., `docs/ru/glossary/index-RU.md`). Each document entry also omits the `language` field; English is implied by presence in the manifest. Field provenance is: frontmatter fields in `docs/en/<id>/index.md` are authoritative; `tools/gen_manifest.py` derives the manifest printout (including `version`, `status`, `abstraction`, `has_translation`, `changelog-path`, `references`, `allow_non_index_paths`) from those headers. For content authority when documents conflict, see §2.7 (Content Authority and Precedence) of this document.
+The **manifest** file (`docs-manifest.yaml` or equivalent index) is a **generated index**: frontmatter is the truth; the manifest is its printout. The sole writer of the manifest is the generator (`tools/gen_manifest.py`); the Documentation Worker skill dispatches it as a post-Approve deterministic operation. Hand-editing `docs-manifest.yaml` is prohibited; fixing a wrong manifest means fixing document frontmatter and regenerating. Manifest `version` fields are derivative of document frontmatter; parity is enforced by regenerate-and-diff: regenerate and compare against the on-disk manifest. Agents MUST NOT scan the filesystem blindly. The manifest lists every document with: file path (pointing to `index.md` under `docs/spec/` or `docs/guide/`), **`type` (mandatory: `spec` or `guide`)**, title, version, status (active / draft / deprecated / archive), and `changelog-path`; specs additionally carry `abstraction`; guides may carry `spec_refs` (list of `{id, version}` pairs pinning the spec versions the guide was written against). Field provenance is: frontmatter fields in the document's `index.md` are authoritative; `tools/gen_manifest.py` derives the manifest printout from those headers. The pair `(type, id)` is unique across the manifest (enforced by the generator as a hard error); the same `id` may exist once per type only as an intentional spec–guide pair. For content authority when documents conflict, see §2.7 (Content Authority and Precedence) of this document.
 
 ### 2.3 Relationship Rules
 
 - Documents reference others by canonical identifier (filename without extension).
 - Cross-references use stable anchors (headings), not line numbers.
+- Resolution is scoped by type: a reference from a guide resolves against specs (`spec_refs` targets) or against other guides; a reference from a spec resolves against specs. Spec→guide references are avoided; the only permitted form is a prose pointer (e.g. "for a human-readable introduction see guide/getting-started").
 - Creating a new document requires updating the manifest and cross-references in relevant existing documents.
 
 ### 2.4 Operational Fallback
@@ -44,13 +46,13 @@ Changelog files store version history separately from document content in `CHANG
 
 ### 2.6 Archive Layout
 
-Superseded documents that must remain readable for decision history live under `docs/en/archive/<id>/` (Russian mirrors under `docs/ru/archive/<id>/`), with `Status: archive` in their frontmatter. The archive root carries a guard file (`docs/en/archive/index.md`) stating that archived content is history only, never authority, and must not be deleted. Archived documents stay manifest-tracked and follow the naming conventions of §7.1; they are exempt from content-compliance audit (the audit engine filters the archive path prefix — see `documenter-service/index.md`, §Archive and §Audit tool) and from scheduled translation duty: a stale RU mirror inside an archive is expected, not a defect. Moving a live document into the archive is a semantic change surfaced on the Approval Card's `Archive:` line.
+Superseded documents that must remain readable for decision history live under `docs/spec/archive/<id>/` (guides: `docs/guide/archive/<id>/`), with `Status: archive` in their frontmatter. The archive root carries a guard file (`docs/spec/archive/index.md`) stating that archived content is history only, never authority, and must not be deleted. Archived documents stay manifest-tracked and follow the naming conventions of §7.1; they are exempt from content-compliance audit (the audit engine filters the archive path prefix — see `documenter-service/index.md`, §Archive and §Audit tool). Moving a live document into the archive is a semantic change surfaced on the Approval Card's `Archive:` line. A dated legacy archive of the retired `docs/ru/` mirror tree (`docs/archive/ru-legacy/`, created by the 2026-11-27 migration) carries a README stating provenance; its content is observational history, never an active translation target.
 
 ### 2.7 Content Authority and Precedence
 
 When documents conflict, resolve authority in this order; a lower tier never overrides a higher one on the same point.
 
-1. **Language.** English under `docs/en/` is authoritative; Russian under `docs/ru/` is a derivative convenience. This is a dimension, not a tier: it applies within every tier below.
+1. **Type.** Specs are authoritative; guides are derivative convenience. This is a dimension, not a tier: it applies within every tier below. A guide that contradicts its `spec_refs` target is wrong by definition and must be corrected to the spec (or the spec corrected through the normal loop, then the guide aligned).
 2. **Status.** `active` > `draft` > `archive`. An archived document is history only and never current authority, regardless of how recent its text looks.
 3. **Domain and abstraction.** Process rules (`AGENTS.md`, this document, `documenter-service/index.md`) govern process; format contracts (`service-contract/*`) govern wire schemas; protocol specs govern phases; conceptual documents govern goals and terms only.
 4. **Explicit local rules.** `documenter-service/index.md` outranks `impl-guide.md` on behavior; `impl-guide.md` outranks the skill on tool mechanics only.
@@ -61,21 +63,15 @@ When documents conflict, resolve authority in this order; a lower tier never ove
 
 ## 3. Language Policy
 
-### 3.1 Primary Language
+### 3.1 Primary Language (Specs)
 
-All project documentation is authored in **technical English**. English is the authoritative version — the source of truth.
+All formal specification documents are authored in **technical English** under `docs/spec/`. Specs are the authoritative version — the source of truth for AI agents, integrators, and codegen consumers.
 
-### 3.2 Russian Translations
+### 3.2 Guides (Russian)
 
-Russian variants live under `docs/ru/<id>/index-RU.md` (mirroring the English structure under `docs/en/`). They are provided exclusively for user convenience. They are secondary/derivative copies and **not** machine-readable sources. The manifest tracks Russian availability via the `has_translation` field, which contains the full relative path from the manifest location to the Russian file (e.g., `docs/ru/glossary/index-RU.md`). No separate manifest entry exists for a Russian file.
+Human-facing guides live under `docs/guide/<id>/index.md`, authored in **Russian**. Guides are provided for the human operator, architect, and newcomer; they are derivative of the specs they reference (`spec_refs`) and carry no independent authority (§2.7 tier 1). A guide is not a translation of a spec and is never kept in line-by-line parity with one; its freshness anchor is the pinned `spec_refs` version, checked advisory by `tools/check_all.py` (rule `guide-stale`, low severity, non-gating).
 
-### 3.3 Translation Workflow
-
-When modifying an English document: apply the change to `docs/en/<id>/index.md` first → look up the corresponding RU path from the manifest `has_translation` field → perform a fast version check (compare section counts, heading structures, paragraph positions) → if structural mismatch detected, translate the changed portions into Russian and update the Russian file at `docs/ru/<id>/index-RU.md` → append a brief log entry documenting the action taken (section updated, translation aligned, or verified consistent).
-
-Translation does not apply to code, configuration, or non-document artifacts.
-
-**Current phase — RU synchronization suspended pending translator update (operator decision 2026-11-26).** Automatic Russian synchronization is **suspended**: the vendored Translation Project engine carries unmerged local deviations (recorded patches under `documenter/artifacts/translation/patches/`, annotated `# patched:` in `defaults/translation.lock`), so translation output is not yet trustworthy for autonomous writes. During the suspension the Documentation Worker runs the §3.3 drift audit in **report-only** mode: record drift where an RU file exists, do not write RU. Manual translation on explicit operator request remains possible under the full Phase 4 write-gates (translation completeness, line parity, EN-identity scan, glossary compliance). The per-document `no_auto_translation: true` opt-out remains available. **Lift condition:** an upstream `techdoc-translator` release containing the recorded fixes, vendored via `tools/sync_translator.sh`, after which the `# patched:` annotations and their patch artifacts are removed; the operator then restores the conditionally-lifted regime (ADR-012). This rule replaces the ADR-012 conditionally-lifted exception and is the second suspension following the full suspension of 2026-11-12.
+Guide authorship is governed by the same workflow (§5) and conventions (§7) as specs, with the relaxed versioning regime of §7.8.
 
 ---
 
@@ -83,15 +79,15 @@ Translation does not apply to code, configuration, or non-document artifacts.
 
 ### 4.1 Structure
 
-The glossary lives in `docs/en/glossary/index.md`. Each term entry includes: term name (canonical form), definition (English), Russian equivalent (if applicable), and optional category tag (e.g., `[roles]`, `[protocol]`).
+The glossary lives in `glossary/index.md` (`docs/spec/glossary/index.md`) as a spec document. Each term entry includes: term name (canonical form), definition (English), Russian equivalent in parentheses (if applicable), and optional category tag (e.g., `[roles]`, `[protocol]`). The Russian equivalents in the glossary are the **sole terminology source of truth for guides**: a guide rendering a domain term uses the glossary's Russian equivalent.
 
-**Entry grammar (normative for machine-consumed glossaries).** The format in `translation-project/contract.md` §Glossary Input Format is binding for any glossary passed to the translation engine or to the Phase-4 glossary gate — including host-project glossaries:
+**Entry grammar (normative).** The format is:
 
 ```
 **English term** (Russian equivalent) — description; category; synonyms
 ```
 
-The round-bracket group holds **only** the Russian equivalent: the engine's `enforce_glossary` substitutes its full contents verbatim into RU output. Nothing but the translation may appear inside the parentheses — no `;` annotations, category tags, alternate synonyms, or «guillemet» glosses; those belong after the closing parenthesis. `- **Professor** (Профессор; человек) — …` is malformed (force-apply emits the literal `Профессор; человек`); the compliant form is `- **Professor** (Профессор) — человек, …`. Entries without a Russian equivalent (`**Term** — definition`) parse with `ru=None` and are silently skipped by the engine — they are acceptable only in human-reference glossaries, never in engine input. Format violations are detectable deterministically: `python3 tools/check_drift.py --validate-glossary <path>` (exit 1 = findings; run it before any engine invocation — mandatory pre-flight in the Documentation Worker skill's host-glossary contract).
+The round-bracket group holds **only** the Russian equivalent. Nothing but the translation may appear inside the parentheses — no `;` annotations, category tags, alternate synonyms, or «guillemet» glosses; those belong after the closing parenthesis. Entries without a Russian equivalent (`**Term** — definition`) are acceptable for terms with no established RU rendering.
 
 ### 4.2 Agent Responsibilities
 
@@ -99,7 +95,7 @@ Read before use (verbatim), create when a multi-used term is absent, update when
 
 ### 4.3 Machine-Readable Variant
 
-The English-only portion of `docs/glossary/index.md` is the primary (machine-readable) version. Russian equivalents are annotations. Agents operate on English definitions exclusively.
+The English portion of the glossary is the primary (machine-readable) version. Russian equivalents are annotations serving guide terminology coherence. Agents operate on English definitions exclusively.
 
 ---
 
@@ -107,7 +103,7 @@ The English-only portion of `docs/glossary/index.md` is the primary (machine-rea
 
 ### 5.1 Responsibility Split
 
-Document structure, formatting, content drafting, manifest updates, cross-references, and version bumping → **Documentation Worker skill** (/.agents/skills/documentation/SKILL.md). Russian translation alignment → Documentation Worker per its skill definition. Strategic decisions, ambiguity resolution, scope approval, and change-plan confirmation → **Primary agent**. All mechanical write operations go through the skill; reading files (manifest, documents, glossary, changelogs) is done directly by the primary agent. The Agent MUST NOT modify any document file, manifest, or changelog until after step (5) Approve is confirmed by the human operator. This rule has no exceptions — even typo fixes require explicit go-ahead after the propose step. All mechanical operations use the Documentation Worker skill; no other automation tools are operational at this stage. Parameterized write-scripts under `tools/` (when shipped) are dispatched exclusively by the Documentation Worker skill and only after step (5) Approve; scripts provide atomicity, not authority. Changeset write order is document content → changelog → manifest (manifest last).
+Document structure, formatting, content drafting, manifest updates, cross-references, and version bumping → **Documentation Worker skill** (/.agents/skills/documentation/SKILL.md). Strategic decisions, ambiguity resolution, scope approval, and change-plan confirmation → **Primary agent**. All mechanical write operations go through the skill; reading files (manifest, documents, glossary, changelogs) is done directly by the primary agent. The Agent MUST NOT modify any document file, manifest, or changelog until after step (5) Approve is confirmed by the human operator. This rule has no exceptions — even typo fixes require explicit go-ahead after the propose step. All mechanical operations use the Documentation Worker skill; no other automation tools are operational at this stage. Parameterized write-scripts under `tools/` (when shipped) are dispatched exclusively by the Documentation Worker skill and only after step (5) Approve; scripts provide atomicity, not authority. Changeset write order is document content → changelog → manifest (manifest last).
 
 ### 5.2 Document Processing Flow
 
@@ -125,6 +121,12 @@ Agents working on different documents must coordinate through the manifest. No t
 
 Before launching a subagent, the primary agent MUST estimate the task's expected size (rough token budget). If the estimate exceeds 40,000 tokens, the primary agent MUST consider splitting the work into smaller subtasks and delegate each separately rather than launching one oversized run. The estimate is recorded in the delegation brief. This keeps subagent outputs reviewable and prevents context exhaustion mid-task.
 
+### 5.5 Migration Protocol (structural reorganizations)
+
+*Atomicity principle.* When migrating document layout, declaration and implementation must occur atomically: at the moment of commit N+1, the filesystem must match what commit N declared.
+
+*Protocol.* When a single-commit migration is impractical (diff beyond the reviewability bound ≈1500 lines), a structural migration SHALL execute as a sequence of commits, each satisfying the atomicity principle above, within a single operator session under a frozen window: no council sessions may start between migration commits. Before each commit, the agent verifies: `tools/check_all.py` reports zero critical findings; `python3 tools/gen_manifest.py --check` builds a non-empty manifest (no structural corruption); engine regeneration is clean (`check_engine_sync.py` OK). On any failure: abort all remaining migration commits and `git revert` to the pre-migration HEAD; no retry within the same window. The window is closed by a marker commit titled `[migration] COMPLETE`.
+
 ---
 
 ## 6. Ambiguity Handling
@@ -137,11 +139,11 @@ An ambiguity exists whenever more than one reasonable approach exists with no pr
 
 ### 7.1 Naming and Layout
 
-Use kebab-case for folder names under `docs/en/` and `docs/ru/`; primary document is `index.md`; Russian translation is `index-RU.md` in the mirrored path under `docs/ru/`. Draft files carry `.draft` suffix temporarily. Changelog files use format `CHANGELOGS/<id>.changes.md`.
+Use kebab-case for folder names under `docs/spec/` and `docs/guide/`; primary document is `index.md`. Draft files carry `.draft` suffix temporarily. Changelog files use format `CHANGELOGS/<id>.changes.md`.
 
 ### 7.2 Metadata & Format Conventions
 
-Metadata headers follow YAML-style format; English is implied by presence in the manifest, no `Language` field. Required frontmatter fields: `id`, `Version`, `Status`, `Abstraction`, `changelog-path`; optional: `has_translation`, `references`, `allow_non_index_paths`. The `Last Modified` field is removed from authored document headers (derived from git at display time when needed). Documents reference others by canonical identifier (filename without extension). Cross-references use stable anchors (headings), not line numbers. Creating a new document requires updating the manifest and cross-references in relevant existing documents.
+Metadata headers follow YAML-style format; language is determined by the tree (spec → English, guide → Russian), no `Language` field. Required frontmatter fields: `id`, `Version`, `Status`, `Abstraction`, `changelog-path`; optional: `references`, `allow_non_index_paths`, and for guides `spec_refs` (list of `{id, version}`). The `Abstraction` field is spec-only in meaning (conceptual/protocol/format/reference); guides may carry `Abstraction: reference`. The `Last Modified` field is removed from authored document headers (derived from git at display time when needed). Documents reference others by canonical identifier (filename without extension). Cross-references use stable anchors (headings), not line numbers. Creating a new document requires updating the manifest and cross-references in relevant existing documents.
 
 ### 7.3 Document Size Limits
 
@@ -151,9 +153,9 @@ Each document must not exceed **200 lines** of content (excluding metadata and c
 
 Mixing broad concepts with concrete formats/signatures within one document is prohibited. Abstraction levels: `Conceptual` (principles, goals, rationale), `Protocol` (procedures, phases, decision logic), `Format` (field definitions, schemas, signatures), `Reference` (glossaries, checklists, config examples). Multi-level drafts require splitting by level. Promote `Abstraction:` field to permanent once approved.
 
-### 7.5 Versioning Convention
+### 7.5 Versioning Convention (Specs)
 
-Bump patch (X.Y.**Z**) for typos/formatting, minor (X.**Y**.Z) for content additions or structural changes, major (**X**.Y.Z) for foundational rewrites.
+Spec documents follow strict SemVer: bump patch (X.Y.**Z**) for typos/formatting, minor (X.**Y**.Z) for content additions or structural changes, major (**X**.Y.Z) for foundational rewrites. Automatic bump classification (`tools/classify_bump.py`) and the escalation-rate gate apply to spec documents.
 
 ### 7.6 Changelog Storage
 
@@ -163,11 +165,15 @@ Document version history in the changelog file using format `<!-- CHANGES vX.Y.Z
 
 Principles defined in project documents (Core Principles in `project-concept` §Core Principles; operator principles in `documenter-service` §Principles) MUST be cited by their canonical bold name form as defined in the governing document. Acronyms (`OP-1`, `CP-1`, …), positional references ("Principle 5", "principles 5/6", `#core-principles) 6`, `П1.6`), and decorative parenthetical numbers ("Code over instruction (principle 5)") are prohibited in `docs/`, `draft/`, `WIP.md`, and new session briefs. Principle names are controlled domain terms and carry glossary entries (per §4, audit rule 3). Historical artifacts (`docs/**/archive/`, `sessions/`, prior changelog entries) retain original nomenclature as observational records (consensus `sess-principle-identifiers`, 2026-11-25).
 
+### 7.8 Versioning Regimes (Guides)
+
+Guide documents follow a **relaxed regime**: patch (X.Y.**Z**) for wording/format edits, minor (X.**Y**.Z) for new scenarios, sections, or walkthroughs; major bumps are not used for guides. Guides are exempt from automatic bump classification: `tools/classify_bump.py` returns `skipped-guide` for documents whose manifest `type` is `guide`, and the operator assigns the guide version directly at approval time (manual bump). The freshness anchor of a guide is its pinned `spec_refs` versions; a guide lagging behind its referenced spec releases is surfaced as an advisory `guide-stale` finding by the audit tool, never as a gate.
+
 ---
 
 ## 8. Compliance Verification
 
-At the end of any session that modifies documentation files, perform a final compliance check: manifest up-to-date, Russian alignment checked per §3.3, all terms exist in glossary, all cross-references resolve, changelog entries appended. While the §3.3 suspension is in effect, Russian alignment is report-only: record drift when an RU file exists, but do not update it. The Documentation Worker skill runs these checks automatically per its compliance checklist (/.agents/skills/documentation/SKILL.md); the primary agent reviews the result before reporting completion. Run `tools/check_all.py` (deterministic rule suite) as part of the end-of-session compliance check. The audit rules "glossary terms" and "abstraction consistency" (documentation-rules §8 / Documentation Worker skill, AI-reserved rules 3 and 5) remain skill/AI-reserved; the tool MUST NOT claim to implement "audit rules 1–6".
+At the end of any session that modifies documentation files, perform a final compliance check: manifest up-to-date, guide `spec_refs` freshness surfaced (advisory `guide-stale`), all terms exist in glossary, all cross-references resolve, changelog entries appended. The Documentation Worker skill runs these checks automatically per its compliance checklist (/.agents/skills/documentation/SKILL.md); the primary agent reviews the result before reporting completion. Run `tools/check_all.py` (deterministic rule suite) as part of the end-of-session compliance check. The audit rules "glossary terms" and "abstraction consistency" (documentation-rules §8 / Documentation Worker skill, AI-reserved rules 3 and 5) remain skill/AI-reserved; the tool MUST NOT claim to implement "audit rules 1–6".
 
 ---
 
@@ -175,7 +181,7 @@ At the end of any session that modifies documentation files, perform a final com
 
 - `AGENTS.md` — thin router: agent context, write-rule pointer, project stage, documentation/tooling separation guards
 - `docs-manifest.yaml` — generated index, single source of truth for document layout
-- `docs/en/glossary/index.md` — canonical term definitions
+- `docs/spec/glossary/index.md` — canonical term definitions
 - `.agents/skills/documentation/SKILL.md` — Documentation Worker skill (sole write executor)
 - `fallback/index.md` — fallback-mode operator workflow
 - §2.7 — Content Authority and Precedence (this document)

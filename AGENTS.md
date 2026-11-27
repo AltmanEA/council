@@ -3,15 +3,15 @@ Version: 3.4.1
 Status: active
 changelog-path: CHANGELOGS/agents.changes.md
 
-This file is the **context router** for AI agents working in this repository. It is not part of the framework itself — it governs the *documentation process* only. The normative documentation rules were relocated to `docs/en/documentation-rules/index.md` (section numbering §2–§8 preserved); this file keeps only what every agent needs: how to *read* documentation, the single write rule, and the safety guards.
+This file is the **context router** for AI agents working in this repository. It is not part of the framework itself — it governs the *documentation process* only. The normative documentation rules were relocated to `docs/spec/documentation-rules/index.md` (section numbering §2–§8 preserved); this file keeps only what every agent needs: how to *read* documentation, the single write rule, and the safety guards. The documentation model is **Spec + Guide** (consensus `sess-doc-redesign-spec-guide`, 2026-11-27): formal specs under `docs/spec/` (English, authoritative) and human guides under `docs/guide/` (Russian, derivative via `spec_refs`); they are not translations of each other.
 
 ---
 
 ## 1. Context for All Agents (Reading Documentation)
 
-- The **manifest** (`docs-manifest.yaml`) is the generated index and single source of truth for documentation layout: every project document with path, title, version, status, abstraction, and RU translation path (`has_translation`). Read documentation **only via manifest paths**; do NOT scan the filesystem blindly. Frontmatter is the truth; the manifest is its printout (§2.2 in `documentation-rules`).
-- English under `docs/en/<id>/` is authoritative; Russian under `docs/ru/<id>/` is derivative convenience. When documents conflict, apply the Content Authority and Precedence rules in `documentation-rules` §2.7.
-- Read the glossary (`docs/en/glossary/index.md`) before using domain terms verbatim.
+- The **manifest** (`docs-manifest.yaml`) is the generated index and single source of truth for documentation layout: every project document with path, title, `type` (`spec` or `guide`), version, status, and (for specs) abstraction; guides may carry `spec_refs`. Read documentation **only via manifest paths**; do NOT scan the filesystem blindly. Frontmatter is the truth; the manifest is its printout (§2.2 in `documentation-rules`).
+- Specs under `docs/spec/<id>/` (English) are authoritative; guides under `docs/guide/<id>/` (Russian) are derivative convenience. When documents conflict, apply the Content Authority and Precedence rules in `documentation-rules` §2.7.
+- Read the glossary (`docs/spec/glossary/index.md`) before using domain terms verbatim; its Russian equivalents are the terminology source for guides.
 
 ## 2. The Write Rule (All Changes Go Through the Documentation Worker)
 
@@ -19,7 +19,7 @@ This file is the **context router** for AI agents working in this repository. It
 
 Exemption: `WIP.md` (§1.9) is an implementation file, not subject to this rule; its updates are not documentation changes.
 
-**The approval carrier is in-chat** (principle **Instant operator approval**, per sess-documenter-concept-revision 2026-11-19; formerly OP-1). Step (5) Approve is the operator's text reply in the same conversation turn — there is no out-of-band consent tool, no approval queue, no gating service. The agent presents a summary card (affected files, change category, line delta, mechanical/semantic classification) with the advisory audit verdict merged in (silent when clean); the operator replies `approve`, and for a **semantic** change must name its object (e.g. `approve: rewrite of the Safety section`). After approval the primary agent lands each logical update as exactly one atomic commit (single-commit invariant); the Documentation Worker assembles the bundle but never commits on its own; errors are recovered by `git revert` after audit, not prevented by gates. The authoritative specification is `docs/en/documenter-service/index.md`.
+**The approval carrier is in-chat** (principle **Instant operator approval**, per sess-documenter-concept-revision 2026-11-19; formerly OP-1). Step (5) Approve is the operator's text reply in the same conversation turn — there is no out-of-band consent tool, no approval queue, no gating service. The agent presents a summary card (affected files, change category, line delta, mechanical/semantic classification) with the advisory audit verdict merged in (silent when clean); the operator replies `approve`, and for a **semantic** change must name its object (e.g. `approve: rewrite of the Safety section`). After approval the primary agent lands each logical update as exactly one atomic commit (single-commit invariant); the Documentation Worker assembles the bundle but never commits on its own; errors are recovered by `git revert` after audit, not prevented by gates. The authoritative specification is `docs/spec/documenter-service/index.md`.
 
 ## 3. Working on Documenter — Required Inputs
 
@@ -27,16 +27,16 @@ Documenter is a thin concept, not a service: an approval loop plus one read-only
 
 | Input | Path | Covers |
 |-------|------|--------|
-| Documenter specification | `docs/en/documenter-service/index.md` | operator principles (Instant operator approval, Maximum simplicity, Commit audit as primary error control), operating loop, audit contract, accepted risks, tool inventory |
-| Documentation rules (audit target) | `docs/en/documentation-rules/index.md` | the rules `tools/check_all.py` audits against |
+| Documenter specification | `docs/spec/documenter-service/index.md` | operator principles (Instant operator approval, Maximum simplicity, Commit audit as primary error control), operating loop, audit contract, accepted risks, tool inventory |
+| Documentation rules (audit target) | `docs/spec/documentation-rules/index.md` | the rules `tools/check_all.py` audits against |
 
-The superseded v0.x suite (service, tiers, policy engine, approval surface, MVP contracts) is archived under `docs/en/archive/documenter-service/` — history only, not authority.
+The superseded v0.x suite (service, tiers, policy engine, approval surface, MVP contracts) is archived under `docs/spec/archive/documenter-service/` — history only, not authority.
 
 ---
 
 ## 1.5 Project Stage
 
-The Documenter design was reconstructed from scratch on 2026-11-19 (consensus `sess-documenter-concept-revision`, operator decision) under three operator principles: **Instant operator approval** (no gating), **Maximum simplicity**, and **Commit audit as primary error control** (commit audit plus revert as primary error control; formerly abbreviated OP-1/OP-2/OP-3). The previous machinery — trust tiers, `documenter_policy.yml`, the dual interlock and readiness sentinel, the Operator Ingress service, the consent terminal, the approval surface, the `documenter_service/` package — was deleted (Commits B/A of the revision). The surviving system is: the Documentation Worker skill (sole writer), the deterministic tools under `tools/`, and the read-only audit engine `tools/check_all.py` (exit codes 0/1/2 are informational, never gating; run advisory pre-commit by the agent, post-commit by the operator on demand). `documenter/` holds only translation provenance artifacts.
+The Documenter design was reconstructed from scratch on 2026-11-19 (consensus `sess-documenter-concept-revision`, operator decision) under three operator principles: **Instant operator approval** (no gating), **Maximum simplicity**, and **Commit audit as primary error control** (commit audit plus revert as primary error control; formerly abbreviated OP-1/OP-2/OP-3). The previous machinery — trust tiers, `documenter_policy.yml`, the dual interlock and readiness sentinel, the Operator Ingress service, the consent terminal, the approval surface, the `documenter_service/` package — was deleted (Commits B/A of the revision). The surviving system is: the Documentation Worker skill (sole writer), the deterministic tools under `tools/`, and the read-only audit engine `tools/check_all.py` (exit codes 0/1/2 are informational, never gating; run advisory pre-commit by the agent, post-commit by the operator on demand). `documenter/` holds archived translation provenance artifacts (retired 2026-11-27; git-tracked history, no active workflow).
 
 The code-based Moderator is not yet built. All Council sessions run in fallback mode until a Moderator adapter is available.
 
@@ -50,7 +50,7 @@ Documentation artifacts are divided into two categories based on their role in t
 
 **Project documents** — specifications and protocols that describe the developing project (Council framework). Stored under `docs/`, tracked by the manifest. Examples: `docs/protocol-core/`, `docs/project-concept/`, `docs/glossary/`.
 
-**Implementation files** — files for the current temporary operation of the Council system. Stored at repository root, excluded from Documenter control. Examples: `AGENTS.md`, `fallback/`, `documenter-service/`, `.agents/skills/documentation/`, `CHANGELOGS/`, `.opencode/`, `defaults/`, `archive/`, `tests/`, `tools/`, `WIP.md`. External repositories owned by the project (e.g. the Translation Project `techdoc-translator`, ADR-014) are likewise implementation artifacts outside Documenter scope; their pinned checkout is recorded in a lock file under `defaults/`, and their internal documentation is governed by their own repository rules.
+**Implementation files** — files for the current temporary operation of the Council system. Stored at repository root, excluded from Documenter control. Examples: `AGENTS.md`, `fallback/`, `documenter-service/`, `.agents/skills/documentation/`, `CHANGELOGS/`, `.opencode/`, `defaults/`, `archive/`, `tests/`, `tools/`, `WIP.md`. External repositories owned by the project are likewise implementation artifacts outside Documenter scope; their internal documentation is governed by their own repository rules. (The formerly pinned Translation Project `techdoc-translator` was retired with the 2026-11-27 Spec+Guide migration; its lock lives in `defaults/archive/` and its contract under `docs/spec/archive/translation-project/` — history, not authority.)
 
 This separation is documented in the consensus document from session `sess-documentation-separation` (2026-11-09). The manifest (`docs-manifest.yaml`) tracks only project documents under `docs/`. Implementation files are explicitly excluded from Documenter scope.
 
@@ -59,9 +59,7 @@ This separation is documented in the consensus document from session `sess-docum
 **Operational (available now):**
 - Documentation Worker skill (`/.agents/skills/documentation/SKILL.md`) — write and audit operations on documentation artifacts per `documentation-rules` rules; the sole write executor (see §2 Write Rule). The agent runs `tools/check_all.py` as the advisory pre-commit audit (mandatory, silent when clean, never blocking); the operator runs it post-commit on demand and reverts bad commits.
 
-- Translation Project CLI (`techdoc-translator`, external repository) — the EN→RU translation engine, extracted from `tools/` per ADR-014. Operational via its CLI contract (`docs/en/translation-project/`, exit codes 0–6, pinned by `defaults/translation.lock`). The engine knows nothing about Council; the Documentation Worker skill supplies glossary and skip-patterns and owns verification and writes. Council-side translation test suite rebuild is deferred to a dedicated session; provenance artifacts live in `documenter/artifacts/translation/` (operational, git-tracked, never manifest).
-
-- Deterministic tools (`tools/`): `check_all.py` (audit engine), `gen_manifest.py` (sole manifest writer), `check_drift.py`, `docmeta.py`, `bump_version.py`, `classify_bump.py`, `translation_status.py`, `sync_translator.sh` (`check_parity.py` displaced by `check_drift.py --phase4` + `gen_manifest.py --check`, 2026-11-19; see `documenter-service` §Tool inventory). There is no fixed numeric ceiling on tooling; the operator judges complexity at approval time under **Instant operator approval**.
+- Deterministic tools (`tools/`): `check_all.py` (audit engine — dual-tree spec/guide, `guide-stale` advisory), `gen_manifest.py` (sole manifest writer; `type:`/`spec_refs` schema), `docmeta.py`, `bump_version.py`, `classify_bump.py` (spec classification; guides `skipped-guide`), `tests_helpers.py`. Retired with the 2026-11-27 Spec+Guide migration (consensus `sess-doc-redesign-spec-guide`) and archived under `tools/archive/`: `check_drift.py`, `translation_status.py`, `sync_translator.sh` and their tests (EN↔RU drift machinery); `defaults/translation.lock` moved to `defaults/archive/`. There is no fixed numeric ceiling on tooling; the operator judges complexity at approval time under **Instant operator approval**.
 
 **Under development (not yet operational):**
 - Code-based Moderator — automated Council session execution. Not yet built (see §1.5); all sessions run in fallback mode.
@@ -111,9 +109,9 @@ The current work state lives in `WIP.md` (repository root, implementation file, 
 
 ## Cross-References
 
-- `docs/en/documentation-rules/index.md` — normative documentation rules (§2 organization/manifest, §3 language policy, §4 glossary, §5 workflow and approval, §6 ambiguity, §7 file conventions, §8 compliance)
+- `docs/spec/documentation-rules/index.md` — normative documentation rules (§2 organization/manifest, §3 language policy, §4 glossary, §5 workflow/approval/Migration Protocol, §6 ambiguity, §7 file conventions, §8 compliance)
 - `docs-manifest.yaml` — generated index, read-only entry point for all agents
 - `.agents/skills/documentation/SKILL.md` — Documentation Worker skill (sole write executor)
-- `docs/en/documenter-service/index.md` — Documenter specification (operator principles, operating loop, audit contract)
+- `docs/spec/documenter-service/index.md` — Documenter specification (operator principles, operating loop, audit contract)
 - `fallback/index.md` — fallback-mode Council procedure
 - `WIP.md` — current work state and task plan (see §1.9)
