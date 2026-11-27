@@ -1,0 +1,28 @@
+{
+  "core_locked": true,
+  "self_assessed_complexity": "complex",
+  "extended_roles": [
+    {
+      "role_name": "Information Retrieval Engineer",
+      "reason": "This task is fundamentally about measuring and optimizing agent information discovery paths — hop counts, file opens required to answer a question, metadata sufficiency for index-based selection without body reads. No standard Council role has IR training: relevance ranking, query-to-doc matching precision, index completeness assessment, and retrieval-cost modeling are the native lens through which discovery-path cost (SUBJ-001/003) and granularity waste (SUBJ-002) must be evaluated. This role maps concrete agent reading sequences to measurable IR metrics.",
+      "perspective": "Information retrieval efficiency — precision/recall of manifest-only selection, skip-rate of full-body reads, index metadata coverage gap"
+    },
+    {
+      "role_name": "Systems Analyst",
+      "reason": "The brief targets structural coupling between documentation trees (spec EN / guide RU), cross-reference graphs (glossary to spec to guide to archive), and the Selector contour as a connecting mechanism. Dependencies, duplication detection, and coupling density (SUBJ-005 dual-tree routing, SUBJ-007 task-type to read-set mapping) are systemic properties best analyzed via dependency graph tracing, transitive closure, and redundant-edge removal; identifies avoidable cycles or dead-ends that inflate hop count.",
+      "perspective": "System-level dependency topology — graph analysis of cross-references, dual-tree routing redundancy, cycle detection"
+    },
+    {
+      "role_name": "Data Modeler",
+      "reason": "Several focus areas converge on data schema adequacy: manifest metadata fields (title/version/status/abstraction/type per SUBJ-003), spec_refs as a cheap dependency map (SUBJ-005), and whether a richer schema could encode machine-checkable retrieval obligations (SUBJ-007). Evaluates whether the right abstractions exist as structured fields (sections-map, consumer-types, task-scoped fragments) versus prose interpretation, and impact on the sole-manifest-writer invariant and gen_manifest.py determinism.",
+      "perspective": "Schema design — manifest field adequacy, structuring retrieval metadata as first-class fields, backward-compatibility impact"
+    },
+    {
+      "role_name": "Accessibility & Usability Designer",
+      "reason": "Constraint compatibility (SUBJ-008) requires evaluating whether any proposed structural change remains usable for both English-dominant and Russian-dominant agents, respects the Spec+Guide separation, and does not introduce cognitive overhead. While Human-Centric Designer covers general UX, accessibility specificity matters here: multi-language navigation, skip-rules for non-authoritative trees, and whether section references resolve within the reader's expected mental model without opening targets (SUBJ-006).",
+      "perspective": "End-user accessibility — cross-language doc navigation friction, reference resolvability perception, usability of proposed restructurings"
+    }
+  ],
+  "timestamp": "2026-11-27T10:35:00Z",
+  "session_id": "sess-doc-retrieval-efficiency"
+}

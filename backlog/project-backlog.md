@@ -66,3 +66,33 @@ _No cross-session findings yet._
 - justification_hash: sha256:14f228948dfafeb7fd79f4b23d7c740a4e10bc8e36d50c3ebf54dd5246dc2e53
 
 
+## BLG-sess-doc-6
+- summary: Silent routing failure class undetected: no manifest hash check, no stale signal
+- origin: sess-doc-retrieval-efficiency/reliability-security-specialist
+- related_subjects: SUBJ-001, SUBJ-003
+- severity: critical
+- impact: agents act on stale manifest entries and ghost refs unaware
+- status: open
+- justification_hash: sha256:ee11831bbb17141c4f98b74b34347222621a44cb6e8d9026a9854ef65835355a
+
+
+## BLG-sess-doc-7
+- summary: Four-way verbatim doctrine duplication forces 4-file read on every doc-write
+- origin: sess-doc-retrieval-efficiency/systems-analyst
+- related_subjects: SUBJ-005, SUBJ-006
+- severity: high
+- impact: line-copies across AGENTS.md, spec, rules, skill files
+- status: open
+- justification_hash: sha256:836fb29fb828e52c34e4063209542ee56f50dc4782953e18ced76893fe82c3f0
+
+
+## BLG-sess-doc-8
+- summary: Manifest lacks semantic selection fields; docs unselectable without opens
+- origin: sess-doc-retrieval-efficiency/information-retrieval-engineer
+- related_subjects: SUBJ-003, SUBJ-004
+- severity: high
+- impact: Layer 1 index-only ranking is speculation, forces re-open
+- status: deferred
+- justification_hash: sha256:db23f33804265d90ce6ccc233b7cf052e541f26812eaf5a197e65940ad7c6d62
+
+
