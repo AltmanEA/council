@@ -110,7 +110,7 @@ Phase 2 positions available for the Phase 4 matrix, which compares stances acros
 Parts of the contract:
 
 1. **Role identity** (`prompts/role-<slug>.md`) — perspective and responsibilities copied from
-   `docs/en/protocol-core/index.md` §Role Definitions, plus the isolation clause below.
+   `docs/spec/protocol-core/index.md` §Role Model, plus the isolation clause below.
 2. **Task input** (`prompts/phase2-<slug>.md`) — filled task brief, canonical subject list,
    required output structure from `fallback/index.md` §Output Structure, output limits. For
    Phase 3, additionally the other roles' reviews from the previous round.
