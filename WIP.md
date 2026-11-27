@@ -10,7 +10,7 @@ only — requirements and specifications live in `docs/`.
     - [x] Pre-Phase 0 analyzer (2 extended roles accepted) + CA-3 pass (5 questions, 4 answers) — full protocol chain per engine draft@808d5bb.
     - [x] Phase 2–5: 6 roles, 1 discussion round, conditionally resolved; operator Q1=A (card canonical impl-guide), Q2=A (vendor chain DELETE), Q3=A (README canonical inventory); learning round 1 complete, no contradictions.
     - [x] Backlog patch via extract tool: BLG-sess-doc-1..3 (CA-3 validation gap, analyzer enforcement gap, claim-vs-truth checker).
-    - [ ] Execution of fix plan A-1..A-10 (Documentation Worker changeset, operator approve pending; A-1 vendor DELETE spans tools/ incl. check_all.py docstring co-deletion).
+    - [ ] Execution of fix plan A-1..A-10 — **deferred by operator** (2026-11-27): no doc edits during the multi-run series on one engine (draft@808d5bb); backlog + documentation findings are collected across runs, analysis and fixes come after the series (A-1 vendor DELETE spans tools/ incl. check_all.py docstring co-deletion).
     - BLOCKER: none.
 
 - [x] Implementation of Pre-Council Grill (Hybrid A+) (consensus sess-pre-council-grill-impl):
