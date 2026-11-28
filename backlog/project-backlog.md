@@ -97,3 +97,23 @@ _No cross-session findings yet._
 - justification_hash: sha256:db23f33804265d90ce6ccc233b7cf052e541f26812eaf5a197e65940ad7c6d62
 
 
+## BLG-sess-fix-1
+- summary: fate of generic ca-run.jsonl trace (CA-1/CA-2) deferred to code-Moderator
+- origin: sess-fix-ca3-trace-schema/architect
+- related_subjects: SUBJ-001
+- severity: medium
+- impact: orphaned trace contract may rot as claim-vs-truth case
+- status: open
+- justification_hash: sha256:136b1dcdfb98d959457c3a7d43d2d4516b416e35b385af33336b62276bda410f
+
+
+## BLG-sess-fix-2
+- summary: crash-corruption rule missing for corrupt ca3-clarify.jsonl resume
+- origin: sess-fix-ca3-trace-schema/reliability-security-specialist
+- related_subjects: SUBJ-004
+- severity: medium
+- impact: Moderator resume behavior ambiguous on artifact corruption
+- status: open
+- justification_hash: sha256:31fbcf571e42ffa9264f3e51d08c5e30f2073e84dfd953222c56ec2450a343fc
+
+

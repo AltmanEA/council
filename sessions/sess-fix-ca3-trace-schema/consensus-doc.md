@@ -70,9 +70,12 @@
 ## Action Items
 - [ ] A-1: исполнить changeset (Documentation Worker, approve оператора, один
   коммит с trailer `premise-shift: none`); закрыть BLG-sess-doc-5.
-- [ ] `scope: project · origin: sess-fix-ca3-trace-schema/reliability-security-specialist · review: review-rs · subjects: SUBJ-004 · severity: low · summary: run 2 ca3-clarify.jsonl has duplicate sequence_id 18 (two answer_merge records) · impact: evidence human fallback violates monotonicity silently; future Moderator validation must cover · hash: sha256:7a5a346f80c3aea5491917f211133437be53a6f67d88cc9e416147e8b7e6d340`
-- [ ] `scope: project · origin: sess-fix-ca3-trace-schema/architect · review: review-architect · subjects: SUBJ-001 · severity: medium · summary: fate of generic ca-run.jsonl general-agent trace (CA-1/CA-2) undecided — deferred until code-Moderator exists (consumer-gated) · impact: orphaned Observability contract may rot as next claim-vs-truth instance · hash: sha256:136b1dcdfb98d959457c3a7d43d2d4516b416e35b385af33336b62276bda410f`
-- [ ] `scope: project · origin: sess-fix-ca3-trace-schema/reliability-security-specialist · review: review-rs · subjects: SUBJ-004 · severity: medium · summary: crash-corruption rule undefined for pre_phase_0 complete + corrupt ca3-clarify.jsonl · impact: Moderator resume behavior ambiguous on artifact corruption · hash: sha256:31fbcf571e42ffa9264f3e51d08c5e30f2073e84dfd953222c56ec2450a343fc`
+- [ ] `scope: project · origin: sess-fix-ca3-trace-schema/architect · review: review-architect · subjects: SUBJ-001 · severity: medium · summary: fate of generic ca-run.jsonl trace (CA-1/CA-2) deferred to code-Moderator · impact: orphaned trace contract may rot as claim-vs-truth case · hash: sha256:136b1dcdfb98d959457c3a7d43d2d4516b416e35b385af33336b62276bda410f`
+- [ ] `scope: project · origin: sess-fix-ca3-trace-schema/reliability-security-specialist · review: review-rs · subjects: SUBJ-004 · severity: medium · summary: crash-corruption rule missing for corrupt ca3-clarify.jsonl resume · impact: Moderator resume behavior ambiguous on artifact corruption · hash: sha256:31fbcf571e42ffa9264f3e51d08c5e30f2073e84dfd953222c56ec2450a343fc`
+
+Gate (operator, 2026-11-28): `APPROVE: 1 2 · DISMISS: 3`. Footer log: 3 marks received, 2 retained.
+Dismissed: duplicate sequence_id 18 in run 2 artifact (already covered as evidence input
+for BLG-sess-doc-3 claim-vs-truth checker; no standalone task).
 
 ## Retrospective Findings (фиксация, не changeset)
 - Duplicate `sequence_id: 18` в `sessions/sess-doc-council-conduct-audit/service-agents/ca3-clarify.jsonl` (две `answer_merge`) — нарушение «no gaps or reversals», прошло unnoticed в human-фолбэке. Не правится задним числом (артефакт завершённой сессии — история); будущая валидация — BLG-sess-doc-3 / код-Модератор.
