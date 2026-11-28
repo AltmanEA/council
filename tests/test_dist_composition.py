@@ -95,7 +95,6 @@ class TestDirtyTreeGuard(BuildHelper):
             with open(os.path.join(repo, "tools", "check_all.py"), "w") as f:
                 f.write("# check_all\n")
             os.makedirs(os.path.join(repo, ".agents", "skills"))
-            os.makedirs(os.path.join(repo, "vendor", "techdoc-translator"))
             os.makedirs(os.path.join(repo, ".opencode", "agents"))
             with open(os.path.join(repo, ".opencode", "agents", "selector.md"), "w") as f:
                 f.write("# selector\n")

@@ -50,6 +50,17 @@ Execution trigger: оператор открывает исполнение по
       `fallback/`, `docs/spec/`) + build.sh + dry-run с `COUNCIL_ALLOW_DIRTY=1`
 - [ ] `dist/test-dry-run.sh` новые ассерты: нет `docs/en` на хосте; нет `vendor/`
       в core-manifest; есть `.council/docs/spec/`; нет `defaults/translation.lock`
+- [ ] РЕГИСТРАЦИЯ (consensus `sess-fix-vendor-chain-delete`, 2026-11-28: vendor-patch
+      цепочка уже удалена из рабочего дерева): удалить устаревшие ассерты
+      `dist/test-dry-run.sh` L68–69 (`defaults/translation.lock` present) и L76
+      (`.env` exclusion); ассерты наличия `defaults/translation.lock` в
+      `tests/test_dist_isolated_layout.py` (~L190–191) и
+      `tests/test_dist_composition.py` (~L277–280, ~L483–486) + seed-строку L117;
+      мёртвые `copy_core "vendor"` / `rm -f .../.env` строки в `dist/build.sh`
+      (L93–99) — graceful SKIP, убрать с удалением vendor-блока
+- [ ] РЕГИСТРАЦИЯ (там же): спека `docs/spec/planned-architecture/council-distribution.md`
+      §Core list (L43) и §7 Translation Engine (L157–166) — обновить через
+      Документатора (step-(5) approve, council-dist 0.2.0); vendor больше не shipped
 - [ ] 17 tearDown ERROR в `tests/test_install_hooks.py` — known-red, вне объёма
 
 ### Проза-контракты (C-6) — в том же коммите

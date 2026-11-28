@@ -156,20 +156,15 @@ Procedure (documented deviation from pinned mode):
 3. Land the real fix in the source repo, release a new tag, and update the
    host normally. The next update overwrites the emergency edit.
 
-## 7. Translation (EN→RU)
+## 7. Translation (EN→RU) — REMOVED
 
-The translation engine is shipped in `.council/vendor/techdoc-translator/` and
-IS used on hosts. A `.env` is never included in the distribution — always create
-it from `.env.example` on the host with your own endpoint and model. Enable it:
-
-```bash
-cd .council/vendor/techdoc-translator
-cp .env.example .env
-# edit .env: API endpoint / key (OpenAI-compatible or local Ollama)
-```
-
-Without `.env` the core framework (docs, audit, manifest) still works; only
-EN→RU translation is unavailable.
+> **Removed (2026-11-28):** the EN→RU translation engine was retired by
+> consensus `sess-doc-redesign-spec-guide` and the vendored copy
+> (`.council/vendor/techdoc-translator/`) was deleted from the working tree by
+> consensus `sess-fix-vendor-chain-delete` (fix-list L25); recovery is via git
+> history only. Distribution-side cleanup (build.sh, install.sh hint, remap
+> rules, asserts) is tracked in `dist-migration-plan.md` D2 (council-dist
+> 0.2.0). The core framework (docs, audit, manifest) does not use translation.
 
 ## 8. Telemetry (opt-in)
 
