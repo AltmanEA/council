@@ -2,7 +2,7 @@
 name: documentation
 description: When editing, creating, or deleting project documentation files (.md files within the docs/ directory).
 metadata:
-  version: "3.0.0"
+  version: "3.0.1"
 ---
 
 # Documentation Worker
@@ -44,20 +44,20 @@ Validate all required fields are present. If any field is missing or ambiguous, 
 The step-(5) **Approve** of `documentation-rules` §5.2 — the human act that authorizes any write to documentation artifacts — is the operator's text reply **in the same conversation turn** (principle **Instant operator approval**: instant approval, no waiting, no out-of-band mechanism; carrier change per sess-documenter-concept-revision, operator decision 2026-11-19). The in-chat artifact of the approve act is the **Approval Card / Карточка согласования** (never "Operator Surface"; not to be confused with Operator Ingress, Council Layer 2). The procedure:
 
 1. **Advisory pre-commit audit (mandatory).** Before asking for approval, the agent runs `python3 tools/check_all.py` on the proposed change. The verdict is merged into the Approval Card and never blocks. Clean result → no Audit line (silent when clean); findings → a short severity-sorted list with one-line fix hints, appended to the summary.
-2. **Present the Approval Card.** Fixed template, maximum 10 lines (normally 6–8), fixed order and labels; variable-format cards are prohibited:
+2. **Present the Approval Card.** Fixed template, maximum 10 lines (normally 6–8), fixed order and labels; variable-format cards are prohibited. **Canonical template (full value formats for every field): `docs/spec/documenter-service/impl-guide.md` §Approval Card** (sole owner of the template text, consensus `sess-fix-approval-card-canon`). The guarded label skeleton below is the executable rendering form; render fields in this order, omitting optional lines per their conditions:
 
    ```
-   Files: <affected files, max 8 per line>
-   Category: <create | update | delete | split | translation>
-   Delta: +<N> / −<M> / net ±<K>
-   Classification: <mechanical | semantic> [agent proposed: <original>]
-   Audit: <omitted when clean; else ⚠ findings: N / 🚨 critical: N + hints>
-   Archive: <omitted; else <N files entering archive | archived <N>>>  # only if an archive path is touched
-   Translations: <mode> · verified <N> · unverified <M>   # only if translation involved
-   State: <final | intermediate>                          # staged work only
+   Files:         (required)
+   Category:      (required)
+   Delta:         (required)
+   Classification:(required)
+   Audit:         (omitted when clean)
+   Archive:       (only if an archive path is touched)
+   Translations:  (retired — new cards never render it)
+   State:         (staged work only; final | intermediate)
    ```
 
-   - `Files`, `Category`, `Delta`, `Classification` are required; `Classification` bracket appears only on operator override (lightweight override log); the `Audit` line is absent entirely when clean (silent when clean); the `Archive` line appears only when a file is written into `docs/spec/archive/` or `docs/guide/archive/` or an archived file is targeted; the `Translations` line is retired with the 2026-11-27 Spec+Guide migration (the field remains in the machine contract for historical cards only; new cards never render it); `State: intermediate` warns the card binds to a not-yet-assembled bundle — approval binds to `final` (staged work, §Complex edits).
+   - `Files`, `Category`, `Delta`, `Classification` are required; `Classification` bracket (`[agent proposed: <original>]`) appears only on operator override (lightweight override log); the `Audit` line is absent entirely when clean (silent when clean); the `Archive` line appears only when a file is written into `docs/spec/archive/` or `docs/guide/archive/` or an archived file is targeted; the `Translations` line is retired with the 2026-11-27 Spec+Guide migration (the field remains in the machine contract for historical cards only; new cards never render it); `State: intermediate` warns the card binds to a not-yet-assembled bundle — approval binds to `final` (staged work, §Complex edits).
    - **Archive-awareness (before any write):** consult the manifest for the target and every affected file; a file under the archive path prefix (`docs/spec/archive/`, `docs/guide/archive/`, or the retired-legacy `docs/en/archive/`, `docs/ru/archive/`) or a `Status: archive` frontmatter means an archived document. Archived documents are read-only by discipline (`documenter-service/index.md` §Archive): refuse content edits to them and escalate, and render the `Archive:` line for any write that would enter the archive — the operator sees it at the approve moment (accepted risk 7, archive blind spot). Moving a live document into the archive is a **semantic** change.
    - The machine-checkable contract of this template (field order, formats, the silent-when-clean rule, the override bracket form) is verified by `tests/test_card_contract.py` against `tests/card_contract.py`; the agent renders the card, the test suite guards its shape.
 3. **Wait for the operator's reply (approve grammar).** (a) A bare `approve` approves a **mechanical** change. (b) A **semantic** change (substantive rewrite of meaning) requires `approve: <noun phrase>` naming its object (e.g. `approve: rewrite of the Safety section`). (c) Boundary rulings: version bump + changelog = mechanical; glossary term addition = semantic. (d) The agent always renders classification as a labeled card field, never buried in prose; the operator may override. Absence of approval is never consent: without an `approve` reply in the conversation, do not write.

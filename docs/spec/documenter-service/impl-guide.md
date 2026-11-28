@@ -1,7 +1,7 @@
 # Documenter Implementation Guide
 
 id: documenter-service-impl-guide
-Version: 0.7.0
+Version: 0.7.1
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/documenter-service-impl-guide.changes.md
@@ -96,6 +96,13 @@ writer of `docs/`, `docs-manifest.yaml`, `CHANGELOGS/`.
 
 ## Approval Card (in-chat artifact of the approve act)
 
+**Canonical template owner:** this section is the single normative home of the
+Approval Card template. The Documentation Worker skill delegates here — its
+§Step-(5) Approve keeps only the guarded label skeleton (per consensus
+`sess-fix-approval-card-canon`, fix-list L27 / SUBJ-001 run 1); the template
+field set is congruent with the machine contract `CARD_FIELDS` in
+`tests/card_contract.py` (verified by `TestCanonicalCongruence`).
+
 Fixed template, maximum 10 lines (normally 6–8), fixed order and labels;
 variable-format cards are prohibited:
 
@@ -105,6 +112,7 @@ Category: <create | update | delete | split | translation>
 Delta: +<N> / −<M> / net ±<K>
 Classification: <mechanical | semantic> [agent proposed: <original>]
 Audit: <omitted when clean; else ⚠ findings: N / 🚨 critical: N + hints>
+Archive: <omitted; else <N files entering archive | archived <N>>>  # only if an archive path is touched
 Translations: <mode> · verified <N> · unverified <M>   # only if translation involved
 State: <final | intermediate>                          # staged work only
 ```
@@ -113,6 +121,15 @@ State: <final | intermediate>                          # staged work only
   override log). `Audit` line is absent entirely when clean (silent-when-
   clean). `State: intermediate` warns the card binds to a not-yet-assembled
   bundle; approval binds to `final`.
+- `Archive:` line appears only when an archive path is touched. An archived
+  document is a file under an archive path prefix (`docs/spec/archive/`,
+  `docs/guide/archive/`, or the retired-legacy `docs/en/archive/`,
+  `docs/ru/archive/`) or carrying a `Status: archive` frontmatter; before any
+  write, consult the manifest for the target and every affected file. An
+  archived document is read-only by discipline — refuse content edits to it
+  and escalate (spec `index.md` §Archive; accepted risk 7, archive blind spot:
+  the `Archive:` line is the operator's visibility at the approve moment).
+  Moving a live document into the archive is a **semantic** change.
 - The `Translations:` line and the `translation` category are retired with the
   2026-11-27 Spec+Guide migration: the machine contract keeps them for
   historical cards only; new cards never render either.
