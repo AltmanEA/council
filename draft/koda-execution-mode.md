@@ -152,8 +152,8 @@ behaviour described above.
 | 1 — Task Submission | operator provides task + subjects | Orchestrator fills `task-brief.md` from `session-task-brief-template.md`, writes `subjects.md`; operator approves the brief **before** any launch |
 | 2 — Individual Review | launch one subagent per role in parallel | Spawn all role processes concurrently (`& … wait`), one `review-<slug>.md` each |
 | 3 — Discussion Round | feed every review back to every role | For each role, build `prompts/phase3-r<N>-<slug>.md` = own previous review + all other reviews; relaunch in parallel; save `discussion-round-<N>.md` |
-| 4 — Consensus Check | operator acts as Moderator | Orchestrator runs `session-consolidation-prompt.md` Steps 1–3 itself (no subagent), reports statuses to the operator |
-| 5 — Resolution Formation | produce Consensus Document | Orchestrator drafts `consensus-doc.md` per Step 4, runs Step 5 self-check, hands to the operator |
+| 4 — Consensus Check | operator acts as Moderator | Orchestrator runs `session-consolidation-prompt.md` Steps 0–3 itself (no subagent), recording checkpoint lines, reports statuses to the operator |
+| 5 — Resolution Formation | produce Consensus Document | Orchestrator drafts `consensus-doc.md` per Step 4 (sub-steps 4a/4b/4c, each closed by a checkpoint line), runs Step 5 self-check, hands to the operator |
 
 **Role-count parameterization.** `session-consolidation-prompt.md` and
 `session-task-brief-template.md` are written for a three-role roster. Under this profile, read

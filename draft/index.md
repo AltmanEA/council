@@ -58,6 +58,11 @@ Each subagent produces a single structured document containing:
 - Clarification needed on topic X.
 - ...
 
+## Stance
+support / oppose / null
+(the role's position on the task as a whole; machine-readable field consumed by
+`session-consolidation-prompt.md` Step 1 — see `service-contract` Finding stance requirement)
+
 ## Status
 agree / concerns / blocked-in-scope / blocked-escalation
 

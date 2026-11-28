@@ -8,7 +8,24 @@
 
 After Phase 3 (Discussion Round), collect all final role outputs and produce one consolidated analysis report that serves as input for Phase 4 (Consensus Check) and Phase 5 (Resolution Formation). This prompt gives you, the moderator, a step-by-step method to merge results without duplicating effort or missing conflicts.
 
-**Constraint:** You are reading output from exactly three roles (Architect, R&S Specialist, Human-Centric Designer). Each output is a markdown document following the standard Role Review structure. Produce a single output document under 300 lines total.
+**Constraint:** You are reading output from exactly three roles (Architect, R&S Specialist, Human-Centric Designer). Each output is a markdown document following the standard Role Review structure. Produce a single Consensus Document whose **main body is under 300 lines total** (appendices are outside the cap; see Step 4).
+
+**Working memory rule:** this consolidation is decomposed into checkpoints. Complete each step fully, record its checkpoint line, and only then begin the next step. Never hold more than one step's intermediate data in mind.
+
+---
+
+## Step 0 — Inventory (pre-flight, before normalization)
+
+Before touching any finding text, list the roles that actually delivered reviews:
+
+- Copy the activated-role list from the task brief.
+- Compare against the review files present (`review-<role>.md` for each role).
+- Record one line: `Inventory: expected <N> from brief, received <M> (<names>).`
+
+If `M ≠ N`, do **not** stop and do not treat the mismatch as an error: the roster may be
+parameterized (extended roles activated per session). Record the awareness line —
+`proceeding with all <M> delivered roles; extended roster is permitted by protocol` — and
+continue with every delivered role. This is a consistency control, not a role-count gate.
 
 ---
 
@@ -22,10 +39,16 @@ For each role's review, extract the following into a flat table row:
 Rules:
 - One row per unique subject-reference in a finding.
 - If a finding has no subject reference, give it a placeholder `[NO-SUBJ]`.
-- For stance: map to `support` / `oppose` / `null` (null if the finding is neutral observation).
+- For stance: take the role's declared `Stance` section (support / oppose / null). If a
+  review lacks it, infer heuristically and mark the row `(inferred)`: negative finding with
+  severity ≥ high → `oppose`; confirming observations without criticism → `support`;
+  neutral descriptions → `null`.
 - Condense the finding text to ≤2 lines; drop examples and elaborations.
 
-You should now have a normalized matrix of roughly N rows × 6 columns.
+You should now have a normalized matrix of roughly N rows × 5 columns.
+
+When Step 1 is complete, record a checkpoint line:
+`--- CONSOLIDATION CHECKPOINT --- Step 1 Normalize — <R> rows from <M> roles`
 
 ---
 
@@ -49,6 +72,9 @@ If one role raises `medium` and another independently raises `medium` on the sam
 ### Neutral overlap
 Different roles citing different aspects of the same problem: keep all as independent rows, no conflict.
 
+When Step 2 is complete, record a checkpoint line:
+`--- CONSOLIDATION CHECKPOINT --- Step 2 Dedup — <D> merged rows, <C> conflicts flagged`
+
 ---
 
 ## Step 3 — Identify Consensus Patterns
@@ -62,9 +88,42 @@ Answer these four questions:
 
 Write your answers concisely: one sentence each.
 
+When Step 3 is complete, record a checkpoint line:
+`--- CONSOLIDATION CHECKPOINT --- Step 3 Consensus — <status: resolved | conditional | blocked | disagreement>`
+
 ---
 
 ## Step 4 — Draft the Consensus Document
+
+Step 4 is split into three sub-steps. Complete them in order, one at a time; at the end
+of each sub-step append its checkpoint line and a line in the `## Consolidation Progress`
+section of the working output (created at Step 1, kept alongside the draft). On resume
+after an interruption, find the last `--- CONSOLIDATION CHECKPOINT ---` line and restart
+from the next sub-step — earlier work is already on disk, do not redo it.
+
+- **Step 4a — Consolidated Analysis:** transfer the deduplicated matrix results and
+  conflict list into the document skeleton below (Subjects with Outcomes, Conflicts,
+  Task Findings, Project-Wide Findings, Action Items).
+  Checkpoint: `--- CONSOLIDATION CHECKPOINT --- Step 4a Analysis — <rows placed>`
+- **Step 4b — Consensus Determination:** fill Decision, Rationale, Reservations, Open
+  Questions, Material Questions, Post-Council Clarifications, Escalation References,
+  Downgraded Critical Findings from your Step 3 answers.
+  Checkpoint: `--- CONSOLIDATION CHECKPOINT --- Step 4b Determination — <sections filled>`
+- **Step 4c — Draft Document:** fill Footer, run the Step 5 self-check, condense the
+  main body to under 300 lines moving overflow to appendices.
+  Checkpoint: `--- CONSOLIDATION CHECKPOINT --- Step 4c Draft — <total lines> main body`
+
+`## Consolidation Progress` format (one line per completed sub-step, in the working output):
+
+```markdown
+## Consolidation Progress
+- Step 0 Inventory: ✓ expected 4, received 4
+- Step 1 Normalize: ✓ 23 rows from 4 roles
+- Step 2 Dedup: ✓ 18 merged, 2 conflicts
+- Step 3 Consensus: ✓ conditionally resolved
+- Step 4a Analysis: ✓
+- Step 4b Determination: ⏳ in progress
+```
 
 Structure:
 
@@ -133,17 +192,35 @@ previous session, or `— No cross-session findings.` Dismissed-excess gate log:
 [Transparency log: which critical findings were downgraded due to invalid justification, raised by which role.]
 ```
 
+**Line budget and appendices (300-line cap scope):**
+
+- The 300-line cap applies to the **main body of the Consensus Document only**. The
+  normalization matrix and the Step 0–3 working artifacts (the `## Consolidation Progress`
+  working output) are not counted against it.
+- Overflow moves to an appendix section at the bottom of the document (`## Appendix A: …`,
+  `## Appendix B: …`); appendices are exempt from the cap, but every appendix must be
+  referenced in-place from the main body: `[Full … in Appendix A]`.
+- Criterion for what may move: the main body carries **decisions and actionable elements**
+  (Decision, Rationale, Subjects with Outcomes, Conflicts summary, Action Items, Task
+  Findings, Project-Wide Findings, Footer, Downgraded Critical Findings). Raw audit-trail
+  data moves to appendices (full normalization matrix, full conflicting-pair texts when
+  more than 3 pairs, verbatim reservation/post-council logs).
+- Keep the main body readable in one pass. If it does not fit, it is over-detailed for its
+  purpose — condense or move to appendix.
+
 ---
 
 ## Step 5 — Self-Check Before Finalizing
 
 Before writing the final version, verify:
 
-- [ ] Every row in the normalized matrix appears in either main body, conflicts, or downgrades section
+- [ ] Every row in the normalized matrix appears in either main body, conflicts, appendices, or downgrades section
 - [ ] No finding exists twice (deduplication complete)
 - [ ] Conflicting pairs are labeled explicitly
 - [ ] All role statuses are reflected in the final answer to Step 3
-- [ ] The document is under 300 lines (condense where needed — combine open questions, trim rationale bullets, remove empty sections entirely)
+- [ ] The **main body** is under 300 lines (condense where needed — combine open questions, trim rationale bullets, move raw data to appendices)
+- [ ] Every appendix is referenced in-place from the main body
+- [ ] A `--- CONSOLIDATION CHECKPOINT ---` line was recorded after every completed step and sub-step
 - [ ] Subject references use stable identifiers (no free-text descriptions in place of IDs)
 - [ ] Task Findings / Project-Wide Findings zones present (or explicit `— None —`), and the footer backlog-mention line is present
 
@@ -154,8 +231,9 @@ Before writing the final version, verify:
 - **Don't** repeat full role review text in the output. Summarize, don't transcribe.
 - **Don't** make judgment calls about merit of findings. Record what each role stated; flag disagreements but don't resolve them yourself (that's the operator's job in Phase 4).
 - **Don't** invent subjects that no role mentioned. Only include subjects from the task's canonical list.
-- **Don't** exceed 300 lines. Brevity is mandatory. If something doesn't fit, it belongs in an appendix referenced at the bottom of the document.
+- **Don't** exceed 300 lines in the main body. Brevity is mandatory. If something doesn't fit, move it to an appendix referenced in-place from the document body.
 - **Don't** skip empty sections. Write `— None —` instead of omitting them entirely. Empty sections must remain visible so the operator knows they were considered.
+- **Don't** begin a step before recording the checkpoint of the previous one — that is the working-memory safeguard this prompt exists for.
 
 ---
 
