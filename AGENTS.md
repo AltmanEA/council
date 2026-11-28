@@ -1,5 +1,5 @@
 # Documentation Agent Instructions (AGENTS.md)
-Version: 3.4.1
+Version: 3.4.2
 Status: active
 changelog-path: CHANGELOGS/agents.changes.md
 
@@ -59,7 +59,7 @@ This separation is documented in the consensus document from session `sess-docum
 **Operational (available now):**
 - Documentation Worker skill (`/.agents/skills/documentation/SKILL.md`) — write and audit operations on documentation artifacts per `documentation-rules` rules; the sole write executor (see §2 Write Rule). The agent runs `tools/check_all.py` as the advisory pre-commit audit (mandatory, silent when clean, never blocking); the operator runs it post-commit on demand and reverts bad commits.
 
-- Deterministic tools (`tools/`): `check_all.py` (audit engine — dual-tree spec/guide, `guide-stale` advisory), `gen_manifest.py` (sole manifest writer; `type:`/`spec_refs` schema), `docmeta.py`, `bump_version.py`, `classify_bump.py` (spec classification; guides `skipped-guide`), `tests_helpers.py`. Retired with the 2026-11-27 Spec+Guide migration (consensus `sess-doc-redesign-spec-guide`) and archived under `tools/archive/`: `check_drift.py`, `translation_status.py`, `sync_translator.sh` and their tests (EN↔RU drift machinery); `defaults/translation.lock` moved to `defaults/archive/`. There is no fixed numeric ceiling on tooling; the operator judges complexity at approval time under **Instant operator approval**.
+- Deterministic tools (`tools/`): `check_all.py` (audit engine — dual-tree spec/guide, `guide-stale` advisory, `manifest-source-drift` and `tools-inventory` advisories — medium ceiling, never gating), `gen_manifest.py` (sole manifest writer; `type:`/`spec_refs` schema), `docmeta.py`, `bump_version.py`, `classify_bump.py` (spec classification; guides `skipped-guide`), `tests_helpers.py`. This is a **non-exhaustive recall list**, not the inventory: the canonical, disk-verified tool inventory is the `tools/README.md` tool table (`tools-inventory` advisory keeps it true; consensus `sess-fix-tool-inventories`). Retired with the 2026-11-27 Spec+Guide migration (consensus `sess-doc-redesign-spec-guide`) and archived under `tools/archive/`: `check_drift.py`, `translation_status.py`, `sync_translator.sh` and their tests (EN↔RU drift machinery); `defaults/translation.lock` moved to `defaults/archive/`. There is no fixed numeric ceiling on tooling; the operator judges complexity at approval time under **Instant operator approval**.
 
 **Under development (not yet operational):**
 - Code-based Moderator — automated Council session execution. Not yet built (see §1.5); all sessions run in fallback mode.

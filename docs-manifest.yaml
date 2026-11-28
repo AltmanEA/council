@@ -65,7 +65,7 @@ documents:
   - id: documenter-service
     path: docs/spec/documenter-service/index.md
     title: Documenter
-    version: 2.0.0
+    version: 2.1.0
     status: active
     abstraction: conceptual
     type: spec
@@ -97,7 +97,7 @@ documents:
   - id: documenter-service-impl-guide
     path: docs/spec/documenter-service/impl-guide.md
     title: Documenter Implementation Guide
-    version: 0.6.1
+    version: 0.7.0
     status: active
     abstraction: reference
     type: spec

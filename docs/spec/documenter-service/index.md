@@ -1,7 +1,7 @@
 # Documenter
 
 id: documenter-service
-Version: 2.0.0
+Version: 2.1.0
 Status: active
 Abstraction: conceptual
 allow_non_index_paths: true
@@ -87,7 +87,7 @@ These risks are knowingly accepted under **Commit audit as primary error control
 
 ## Surviving tooling
 
-Retained: `tools/gen_manifest.py` (sole manifest writer; dual-tree `type:`/`spec_refs` aware), `tools/check_all.py` (audit engine, incl. `guide-stale` advisory), `tools/docmeta.py`, `tools/bump_version.py`, `tools/classify_bump.py` (spec strict classification; `skipped-guide` exemption for guides), `tools/tests_helpers.py`, the warn-only `hooks/pre-commit`. Archived with the 2026-11-27 Spec+Guide migration (consensus `sess-doc-redesign-spec-guide`): `tools/check_drift.py`, `tools/translation_status.py`, `tools/sync_translator.sh` and their tests (EN↔RU drift machinery); `defaults/translation.lock` → `defaults/archive/`. Deleted with the v0 design: the `documenter_service/` package, `documenter_policy.yml`, activation overlays, the operator-ingress readiness sentinel, consent terminals, intent records, hash stores, and audit registries.
+Retained tooling is enumerated by the canonical inventory — the `tools/README.md` tool table (sole owner of the tool list; the `tools-inventory` advisory in `check_all.py` keeps it disk-true, consensus `sess-fix-tool-inventories`). This spec does not restate the list. History of removals: archived with the 2026-11-27 Spec+Guide migration (consensus `sess-doc-redesign-spec-guide`): `tools/check_drift.py`, `tools/translation_status.py`, `tools/sync_translator.sh` and their tests (EN↔RU drift machinery); `defaults/translation.lock` → `defaults/archive/`. Deleted with the v0 design: the `documenter_service/` package, `documenter_policy.yml`, activation overlays, the operator-ingress readiness sentinel, consent terminals, intent records, hash stores, and audit registries.
 
 ## Legacy
 

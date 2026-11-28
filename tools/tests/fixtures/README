@@ -1,0 +1,9 @@
+# tools/tests/fixtures/ — dry-run fixture area
+
+Per `docs/spec/documenter-service/impl-guide.md` §Definition of done, each
+script's dry-run data gets a subdirectory here (created on demand). The
+retired `check_drift/phase4/` fixtures were removed 2026-11-28 (consensus
+`sess-fix-tool-inventories`); recover them via git history if ever needed.
+
+The active test suite lives at the repository root `tests/` — see
+`tools/README.md` §Scope and boundaries.

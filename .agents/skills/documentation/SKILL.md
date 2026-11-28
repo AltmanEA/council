@@ -240,7 +240,7 @@ Two parts: deterministic checks are obtained from `tools/`, the rest are AI/skil
 
 **Deterministic — obtained by running the tools, not by hand:**
 
-- [ ] `python3 tools/check_all.py` reports no `high` findings; every `medium`/`low` finding is either explained or fixed (covers line count ≤ 200 per §7.3, changelog existence and format, cross-reference anchors, manifest parity, naming, schema; guide-stale; and manifest-source-drift — a manifest entry diverging from its source frontmatter or pointing to a missing file is repaired by regenerating the manifest via `tools/gen_manifest.py --write`, advisory, never gating)
+- [ ] `python3 tools/check_all.py` reports no `high` findings; every `medium`/`low` finding is either explained or fixed (covers line count ≤ 200 per §7.3, changelog existence and format, cross-reference anchors, manifest parity, naming, schema; guide-stale; manifest-source-drift — a manifest entry diverging from its source frontmatter or pointing to a missing file is repaired by regenerating the manifest via `tools/gen_manifest.py --write`, advisory, never gating; and tools-inventory — a `tools/README.md` canonical-table row without a file on disk, or an on-disk `tools/` executable with no row, advisory medium, never gating)
 - [ ] Manifest reflects current on-disk state via `python3 tools/gen_manifest.py --check` (regenerate-and-diff; no hand edits)
 - [ ] Version bumped correctly per `documentation-rules` §7.5 and changelog entry written — both via `tools/bump_version.py` (type of bump matches change type; `--note` non-empty)
 

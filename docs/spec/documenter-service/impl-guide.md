@@ -1,7 +1,7 @@
 # Documenter Implementation Guide
 
 id: documenter-service-impl-guide
-Version: 0.6.1
+Version: 0.7.0
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/documenter-service-impl-guide.changes.md
@@ -27,7 +27,10 @@ this guide is corrected. Rules are referenced, never restated.
 ## Component inventory and allocation matrix
 
 Every part is labeled: **script** (deterministic, under `tools/`) or **prompt**
-(skill prose / agent judgment).
+(skill prose / agent judgment). This matrix allocates Documenter components to
+owner artifacts; it is **not** the tool inventory — the canonical,
+disk-verified inventory is the `tools/README.md` tool table (consensus
+`sess-fix-tool-inventories`).
 
 | Part | Form | Owner artifact |
 |---|---|---|
@@ -159,7 +162,11 @@ This records what happened; it does not establish a rule.
 
 ## Definition of done
 
-Per **script** part: (a) fixture dry-run under `tools/tests/fixtures/`;
+Per **script** part: (a) fixture dry-run: fixtures live under
+`tools/tests/fixtures/` (convention — each script's dry-run data has a
+subdirectory there; the directory is created on demand, the retired
+`check_drift/phase4/` fixtures were removed 2026-11-28, consensus
+`sess-fix-tool-inventories`);
 (b) at least one run against the live documentation corpus; (c) after
 Phase 0: one `check_all.py --strict` full-tree baseline recorded before hook
 soak starts; 10 clean-commit soak precedes any block-mode flip.

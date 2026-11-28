@@ -6,6 +6,9 @@ files, outside Documenter scope per `AGENTS.md` §1.6). Current phase: Stage A
 
 ## Tools
 
+> Inventory verified against disk: 2026-11-28 (see tools-inventory advisory —
+> `tools/check_all.py --rule tools-inventory`, medium ceiling, never gating).
+
 | Tool | Purpose | Status | Contract |
 | --- | --- | --- | --- |
 | `docmeta.py` | Parse and validate document frontmatter headers (required fields, versions, changelog refs), incl. `type`/`spec_refs` for the Spec+Guide model. Library used by the tools below. | operational (Stage A) | `docs/spec/archive/translation-project/index.md` (header schema, history) |
@@ -13,7 +16,7 @@ files, outside Documenter scope per `AGENTS.md` §1.6). Current phase: Stage A
 | `check_engine_sync.py` | Advisory engine-pin consistency check. Reads `DIST-SOURCE` from engine dir, resolves expected commit from git ref (`--ref`, default `v1-latest` / fallback `v1-stable`). Emits single-line verdict: `engine-sync: OK|MISMATCH|STALE|MISSING | dir=... pin=... current=...`. STALE = generated timestamp > 14 days old AND commit differs. Always exit 0 (warn-only); exit 2 on usage error. | operational (Phase 0) | `tools/check_engine_sync.py` (CLI contract), consensus `sess-branch-version-strategy` |
 | `gen_manifest.py` | Generate `docs-manifest.yaml` from document frontmatter (`--write` / `--check`, byte-exact, atomic). Sole writer of the manifest. | operational (Stage A) | `tools/gen_manifest.py` (CLI contract) |
 | `extract_project_findings.py` | Out-of-scope findings channel (consensus `sess-out-of-scope-findings-channel`): parse → validate → dedup → patch project-scope Action Items from a session's `consensus-doc.md` into `backlog/project-backlog.md` (sole-writer tool, C-7). Exact-dedup by normalized sha256; near-dup → `[DEDUP-CANDIDATE]` + `sessions/<id>/dedup-candidates.md`, no auto-merge. Assigns `BLG-<session-id[:8]>-<seq>`. Exit 0 clean (appended/exact-skip/no-op), 1 candidates await operator resolution, 2 usage/validation error (nothing written). | operational | consensus `sess-out-of-scope-findings-channel` |
-| `check_all.py` | Deterministic compliance validator CLI (see rule coverage below). Rule groups: line-count, changelog, cross-ref, manifest-parity, naming, schema, link-integrity, **backlog-schema** (advisory validation of `backlog/project-backlog.md` — ID format/uniqueness, required fields, hash format, status/severity enums, related_subjects count/format, field-length limits; missing backlog file = silent zero findings), **guide-stale** (advisory low), **manifest-source-drift** (advisory medium/low — manifest entry vs source frontmatter/file, never high, never-gating), **engine-links** (advisory warning — forbidden `../docs/…`/`draft/…` link forms in `draft/` + draft-pinned `.engine/` sources, frozen v1 engine exempt; `documentation-rules` §7.9). cross-ref cap: unresolvable reference tokens SITTING in implementation territory (AGENTS.md §1.6: root-level `*.md`, `fallback/</think>
+| `check_all.py` | Deterministic compliance validator CLI (see rule coverage below). Rule groups: line-count, changelog, cross-ref, manifest-parity, naming, schema, link-integrity, **backlog-schema** (advisory validation of `backlog/project-backlog.md` — ID format/uniqueness, required fields, hash format, status/severity enums, related_subjects count/format, field-length limits; missing backlog file = silent zero findings), **guide-stale** (advisory low), **manifest-source-drift** (advisory medium/low — manifest entry vs source frontmatter/file, never high, never-gating), **engine-links** (advisory warning — forbidden `../docs/…`/`draft/…` link forms in `draft/` + draft-pinned `.engine/` sources, frozen v1 engine exempt; `documentation-rules` §7.9), **tools-inventory** (advisory medium — canonical `tools/README.md` table vs disk listing: ghost rows / unlisted executables, never high, never-gating; consensus `sess-fix-tool-inventories`). cross-ref cap: unresolvable reference tokens SITTING in implementation territory (AGENTS.md §1.6: root-level `*.md`, `fallback/`, `.agents/`, `tools/`) are capped to LOW `exempt-reference` (consensus sess-document-state-check); real broken doc→doc links remain high
 | `bump_version.py` | Deterministic version writer: frontmatter `Version:` → changelog entry (prepend) → manifest (regenerated last); atomic writes with rollback. Dispatched only by the Documentation Worker skill after operator Approve (documentation-rules §5.1). Exit codes: 0 success or `--dry-run`, 2 refusal/rolled back. | operational (Stage D) | `tools/bump_version.py` (CLI contract) |
 | `classify_bump.py` | Read-only diff→bump classifier ("AI proposes — algorithm records"): proposes `patch`/`minor`/`major` for a full candidate document; never writes documents, changelogs, or the manifest — only its JSONL decision log `tools/state/classify_log.jsonl`. Reuses the `check_all.py` §-reference resolver and `gen_manifest.build_entries` path resolution; ambiguous → minor with a §7.5 warning; escalations printed in documentation-rules §6 format; `--report` gate: escalation rate > 20% → `classifier requires redesign`, exit 3. Exit codes: 0 classification/identical/report-within-gate, 2 usage/refusal, 3 gate exceeded. | operational (Stage C) | `tools/classify_bump.py` (CLI contract) |
 | `hooks/pre-commit` | Versioned pre-commit hook running `check_all.py`; warn-only by default (best-effort advisory gate, never a hard block under **Commit audit as primary error control**; bypassable). Resolves `check_all.py` location-relative from the hook file itself (`../check_all.py`), falling back to `<repo-root>/tools/check_all.py` — so the same hook works both in the source repo (`tools/hooks`) and on hosts (`.council/tools/hooks`). Root selection: the audited root is the checker's parent-of-parent, except on host installs where that path (`.council/`) differs from the git root — then the hook audits the host root with `--core-root .council` (dual-root), so host documents are checked against the host manifest instead of the core one. | operational, warn-only | `tools/hooks/pre-commit` |
@@ -22,8 +25,39 @@ files, outside Documenter scope per `AGENTS.md` §1.6). Current phase: Stage A
 | `check_forward_port.py` | Forward-port / premise-shift audit CLI: checks backport commits on a development branch (default `v2-dev`) have proper `backport-of:` and `premise-shift:` trailers and content parity with source-side fix commits. Required flags: `--base`, `--branch`, `--path`; optional: `--source` (default `HEAD`), `--against` (default = `--path`; pass `draft/` when the branch side keeps content under `draft/`), `--root` (default cwd), `--min-len` (default 10). Fix commits enumerated as `git log <base>..<source> -- <path>`. Backport trailer match via full backport-of body scan (not `--grep`). Premise-shift validation also via body scan. Content check: added lines from fix must appear verbatim in branch's `--against` tree. Markdown-only lines and lines shorter than `--min-len` are exempted. Always exit 0 for audit findings; exit 2 for usage errors. Stderr usage prefix: `check_forward_port: `. Read-only: subprocess git plumbing only. | operational | `tools/check_forward_port.py` (CLI contract) |
 | `install-hooks.sh` | One-time setup per clone: sets `core.hooksPath <hooks-dir>` and self-checks. Optional first argument sets the hooks dir (default `tools/hooks`; hosts pass `.council/tools/hooks`). | operational (Stage B) | `tools/install-hooks.sh` |
 | `tests_helpers.py` | Shared slugify / line-accounting rules used by `check_all.py` and its tests. | operational | `tools/tests_helpers.py` |
-| `tests/` | (empty after ADR-014; the translation test suite moved to the external project) | removed | — |
+| `tests/` | Dry-run fixture area for the tooling (`impl-guide` §Definition of done convention; created on demand). The retired `check_drift/phase4/` fixtures were removed 2026-11-28 (consensus `sess-fix-tool-inventories`; recoverable via git history). The **active test suite lives at the repository root `tests/`** (40+ files), outside this canonical inventory (see Scope and boundaries). | operational (fixture area, currently empty) | — |
 | `collect_telemetry.sh` | Local opt-in diagnostics collector: reads JSONL from stdin, redacts sensitive data, bundles to gzip-tar. Manual, no network, no daemon. | operational | `dist/RUNBOOK.md` §Telemetry |
+
+## Scope and boundaries (canonical inventory)
+
+This tool table is the **single canonical inventory** of project tooling
+(consensus `sess-fix-tool-inventories`, 2026-11-28; fix-list L26 / run 1
+SUBJ-003). `AGENTS.md` §1.7 carries only a non-exhaustive recall list with a
+pointer here, and the Documenter specs reference this table as the inventory
+authority. Boundary rules — what is in the inventory and what is not:
+
+- **In:** operational `tools/*.py` / `tools/*.sh` executables — one table row
+  each (12 as of 2026-11-28).
+- **Row, not executable:** `hooks/pre-commit` (warn-only hook) has a table row;
+  the `tools/hooks/` directory itself is not a separate inventory item.
+- **Not in:** `tools/archive/` — retired tools, history rows in the table are
+  exempt from disk parity; the advisory does not require them on disk.
+- **Not in:** `tools/tests/` — fixture area (operational convention, own row,
+  not a tool); `tools/state/` — tool-written runtime state.
+- **Out of scope (project/dev tooling, not inventory):** the repository root
+  `tests/` suite (40+ files — it tests the tools above but is not itself
+  tooling), `dist/` packaging scripts, and workspace shell helpers outside
+  `tools/`. Note that Council-workflow tools (`gen_engine.sh`,
+  `check_engine_sync.py`, `check_forward_port.py`, `extract_project_findings.py`,
+  `collect_telemetry.sh`) are deterministic tools shipped in `tools/` and keep
+  inventory rows. The finer Documenter-core vs project/dev split (open question
+  of the dogfood series) beyond this boundary stays with the operator; the
+  inventory claim of this section is exhausted by the rules above.
+
+The `tools-inventory` advisory group in `check_all.py` mechanically verifies
+table↔disk parity (ghost rows, unlisted executables) at a medium severity
+ceiling — verify-and-signal, never gating (**Commit audit as primary error
+control**); the freshness date above records the last human verification.
 
 <!-- check_parity.py displaced by check_drift.py phase4 rules — 2026-11-19, impl-guide Phase 1 -->
 

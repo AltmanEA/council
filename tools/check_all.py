@@ -160,6 +160,7 @@ _RULES_BY_GROUP = {
     "guide-stale": {"guide-stale"},
     "manifest-source-drift": {"manifest-source-drift"},
     "engine-links": {"engine-link-forbidden-form"},
+    "tools-inventory": {"tools-inventory-drift"},
 }
 
 #: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
@@ -1748,6 +1749,83 @@ def check_engine_links(root: str) -> list:
     return findings
 
 
+#: Top-level tools/ entries that are not inventory rows (consensus
+#: sess-fix-tool-inventories): the canonical README itself, test fixtures,
+#: the retired-tool archive, and the state dir written by classify_bump.
+_INVENTORY_EXEMPT_DIRS = {"archive", "tests", "state"}
+
+
+def _inventory_readme_rows(readme_text):
+    """Yield backticked first-column entries of the README tool table."""
+    for line in readme_text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [c.strip() for c in stripped.strip("|").split("|")]
+        if not cells:
+            continue
+        first = cells[0]
+        if first in ("Tool", "---") or set(first) <= set("-: "):
+            continue
+        if first.startswith("`") and first.endswith("`") and len(first) > 2:
+            name = first[1:-1]
+            status = cells[2].lower() if len(cells) > 2 else ""
+            yield name, status
+
+
+def check_tools_inventory(root: str) -> list:
+    """Advisory: tools/README.md canonical inventory vs disk listing.
+
+    Canonical tool inventory is the README tool table (consensus
+    sess-fix-tool-inventories, fix-list L26 / run 1 SUBJ-003; the false
+    ``tests/ removed`` row was a realized BLG-sess-doc-3 instance). Verifies
+    both directions: a non-archived table row whose file no longer exists on
+    disk (ghost row) and an executable (``*.py``/``*.sh``) top-level file
+    under ``tools/`` that no row mentions (unlisted tool). Exempt: README.md,
+    ``tests/``, ``archive/``, ``state/``. Rows with an archived status are
+    history rows and need not exist at tools/ top level. Medium severity
+    ceiling, never high → never gates the pre-commit hook (never-gating,
+    same class as manifest-source-drift). Missing/unreadable files are
+    skipped (never crash the scan).
+    """
+    readme_path = os.path.join(root, "tools", "README.md")
+    tools_dir = os.path.join(root, "tools")
+    try:
+        with open(readme_path, encoding="utf-8") as fh:
+            text = fh.read()
+        disk = set(os.listdir(tools_dir))
+    except (OSError, UnicodeDecodeError):
+        return []
+    rows = list(_inventory_readme_rows(text))
+    row_names = {name for name, _ in rows}
+    findings = []
+    for name, status in rows:
+        if "archived" in status:
+            continue  # history row (tools/archive/…); top-level parity n/a
+        if name in disk:
+            continue
+        rel = os.path.join(tools_dir, *name.split("/"))
+        if not os.path.exists(rel):
+            findings.append(_finding(
+                "tools-inventory-drift", "medium", "tools/README.md",
+                f'inventory row {name!r} has no file on disk under tools/ — '
+                f'ghost row; update the canonical table or restore the file '
+                f'(consensus sess-fix-tool-inventories)'))
+    for entry in sorted(disk):
+        if entry in _INVENTORY_EXEMPT_DIRS or entry == "README.md":
+            continue
+        if not entry.endswith((".py", ".sh")):
+            continue  # hooks/ dir and other non-file entries are not rows
+        if entry in row_names:
+            continue
+        findings.append(_finding(
+            "tools-inventory-drift", "medium", "tools/README.md",
+            f'tool {entry!r} exists on disk under tools/ but no README table '
+            f'row mentions it — unlisted tool; add a canonical row '
+            f'(consensus sess-fix-tool-inventories)'))
+    return findings
+
+
 RULE_DISPATCH = [
     ("line-count", check_rule1_line_count),
     ("changelog", check_rule2_changelog),
@@ -1760,6 +1838,7 @@ RULE_DISPATCH = [
     ("guide-stale", None),     # special-cased in scan() — operates on on-disk manifest
     ("manifest-source-drift", None),  # special-cased in scan() — on-disk manifest + sources
     ("engine-links", None),    # special-cased in scan() — draft/ + draft-pinned engines, no corpus
+    ("tools-inventory", None), # special-cased in scan() — tools/README.md vs disk, no corpus
 ]
 
 
@@ -1792,7 +1871,7 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
 
     # Only build _Corpus if there's a group that needs it
     docs_needing_corps = enabled - {"backlog-schema", "manifest-source-drift",
-                                    "engine-links"}
+                                    "engine-links", "tools-inventory"}
     corpus = None
     if docs_needing_corps:
         corpus = _Corpus(root, core_root=core_root)
@@ -1811,6 +1890,9 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         elif name == "engine-links":
             if name in enabled:
                 findings.extend(check_engine_links(root))
+        elif name == "tools-inventory":
+            if name in enabled:
+                findings.extend(check_tools_inventory(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
@@ -1836,7 +1918,9 @@ Rule coverage (mvp-interfaces.md §Compliance rules scanned):
   sess-fix-silent-routing / BLG-sess-doc-6), and engine-links (advisory warning:
   forbidden ../docs/ and draft/ link forms in draft/ + draft-pinned .engine/
   sources; frozen v1 engine exempt; consensus sess-fix-engine-links /
-  documentation-rules §7.9).
+  documentation-rules §7.9), and tools-inventory (advisory medium: tools/README.md
+  canonical table vs disk listing — ghost rows, unlisted executables; never high
+  — never-gating; consensus sess-fix-tool-inventories).
   NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
   consistency) are skill/AI-reserved judgments; this tool makes no claim to
   cover "rules 1-6".
