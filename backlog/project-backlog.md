@@ -62,8 +62,9 @@ _No cross-session findings yet._
 - related_subjects: SUBJ-004
 - severity: critical
 - impact: future code-Moderator adapter would mis-parse CA-3 traces
-- status: open
+- status: resolved
 - justification_hash: sha256:14f228948dfafeb7fd79f4b23d7c740a4e10bc8e36d50c3ebf54dd5246dc2e53
+- resolution: closed by sess-fix-ca3-trace-schema (consensus, 4/4 agree) — single-file CA-3 model, step 6 rewritten, claim-vs-truth de-clams; specs protocol-core 0.13.0, service-contract 0.10.0
 
 
 ## BLG-sess-doc-6

@@ -150,9 +150,12 @@ pass); no separate persona.
    signals once under a labeled fallback section with a one-time `ACCEPT` (signals kept as
    informational context, brief unchanged, `clari_pass_skipped: true` + `skip_reason`) / `ABORT`
    choice. Never proceed silently.
-6. **Trace.** Every invocation (per-role signal + synthesis) appends a record to
-   `sessions/<id>/service-agents/ca-run.jsonl` (append-only, monotonic `sequence_id`); the
-   whole pass is prohibited from becoming multi-round: one solicitation, one synthesis, one
+6. **Trace.** Every invocation (per-role signal + synthesis) appends its typed
+   `Ca3ClarifyRecord` to `sessions/<id>/service-agents/ca3-clarify.jsonl`
+   (append-only, monotonic `sequence_id`; schema: `service-contract`
+   §Ca3ClarifyRecord). CA-3 does not write to `ca-run.jsonl` — the generic
+   service-agent trace is out of scope for the clarification pass; the whole pass
+   is prohibited from becoming multi-round: one solicitation, one synthesis, one
    delivery, one amendment.
 
 ---

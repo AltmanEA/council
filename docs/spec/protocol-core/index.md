@@ -1,6 +1,6 @@
 # Protocol Core
 id: protocol-core
-Version: 0.12.0
+Version: 0.13.0
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/protocol-core.changes.md
@@ -113,7 +113,7 @@ Service agents operate before the base protocol phases. They dynamically populat
 
 **Pre-Phase 0 invariant:** a deterministic pre-check runs on CA-2 output before Phase 1: presence of `core_locked`, all three locked Core roles present, no excluded locked roles, no unauthorized roles. Validation failure → full Core (fail-safe), recommendation rejected. See §Escalation Reasons below.
 
-**Observability (principle: Commit audit as primary error control):** every service agent invocation writes a trace record to `ca-run.jsonl`: `{timestamp, agent, input_hash, output_hash, decision, operator_overridden}`. Validated by `check_all.py` (advisory).
+**Observability (principle: Commit audit as primary error control):** every service agent invocation writes a trace record to `ca-run.jsonl`: `{timestamp, agent, input_hash, output_hash, decision, operator_overridden}`. Exception: CA-3 does not write to `ca-run.jsonl`; its run records are preserved in the content artifact `ca3-clarify.jsonl` per §Ca3ClarifyRecord (`service-contract`). Trace validation is deferred to the code-Moderator (advisory): `check_all.py` performs no `ca-run.jsonl` checks.
 
 **Session economy:** Simple tasks (all D1–D4 green) and meta-tasks skip CA-1, CA-2, and CA-3 (switches are the existing `analyzer_enabled` + classification; no new flags added).
 

@@ -1,7 +1,7 @@
 # Cross-Service Artifact & Event Contract
 
 id: service-contract
-Version: 0.9.0
+Version: 0.10.0
 Status: draft
 Abstraction: format
 references: [service-contract-error-management]
@@ -134,7 +134,7 @@ Answers are recorded in a hash-chained supplement artifact (`answers.md` in fall
 
 ### Ca3ClarifyRecord
 
-Typed records appended to the single CA-3 artifact `sessions/<session-id>/service-agents/ca3-clarify.jsonl` (`protocol-core` §Service Agents). Write-once append semantics; `sequence_id` is a monotonically increasing per-session integer starting at `1`, gap-validated by `check_all.py` (advisory). One artifact per CA-3 run; role signals and synthesized questions share it.
+Typed records appended to the single CA-3 artifact `sessions/<session-id>/service-agents/ca3-clarify.jsonl` (`protocol-core` §Service Agents). Write-once append semantics; `sequence_id` is a monotonically increasing per-session integer starting at `1`; monotonicity is manually auditable in fallback mode, gap-validation deferred to the code-Moderator (advisory — `check_all.py` performs no `sequence_id` checks). One artifact per CA-3 run; role signals and synthesized questions share it.
 
 | Field | Type | Required | Rule |
 |-------|------|----------|------|
@@ -210,7 +210,7 @@ The Finding schema carries no project-wide field; roles mark concerns by prose o
 | `phase_state` | enum | yes | `active`, `awaiting-operator`, `resolved`, `failed` |
 | `active_roles` | string[] | yes | Core roles unless listed in `excluded_core_roles` with `operator_approval: true`; see §InvalidFormat Policy for the full rule. |
 | `pending_operator_action` | string \| null | yes | `null` when none |
-| `configuration_source` | enum | yes | `auto_generated` (formed by service agents from the task brief), `operator_edited` (operator set or amended the configuration), `mixed` (both). Pairs with `ca-run.jsonl` traces: traces record what happened during agent execution; this field records who authorized the final config shape. |
+| `configuration_source` | enum | yes | `auto_generated` (formed by service agents from the task brief), `operator_edited` (operator set or amended the configuration), `mixed` (both). Records who authorized the final config shape; independent of execution traces. |
 | `role_agent_config` | object | yes | Per-role parameters actually used |
 | `artifacts` | object | yes | Paths to phase files and final artifacts. The canonical current brief is always `task-brief.md`; prior versions are archived under `service-agents/brief-archive/v<N>.md` (audit/reconstruction only; chain integrity is carried by `brief_snapshot_hash`). In fallback mode the Clarification Round layout lives here: `answers.md` (hash-chained supplement), `task-brief-amended.md` (brief v2), `learning-round-<role>.md` per re-reviewed role, under `sessions/<session_id>/` (`protocol-core` §Phase 5 Extension) |
 | `created_at` / `updated_at` | timestamp | yes | |

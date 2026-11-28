@@ -7,7 +7,7 @@ Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/operator-workflow.changes.md
 spec_refs:
-  - {id: "protocol-core", version: "0.12.0"}
+  - {id: "protocol-core", version: "0.13.0"}
   - {id: "documentation-rules", version: "0.10.0"}
   - {id: "documenter-service", version: "2.0.0"}
 

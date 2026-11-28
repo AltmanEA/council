@@ -5,7 +5,7 @@ Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/getting-started.changes.md
 spec_refs:
-  - {id: "protocol-core", version: "0.12.0"}
+  - {id: "protocol-core", version: "0.13.0"}
   - {id: "project-concept", version: "0.4.0"}
 
 ---
