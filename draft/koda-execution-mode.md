@@ -155,13 +155,6 @@ behaviour described above.
 | 4 — Consensus Check | operator acts as Moderator | Orchestrator runs `session-consolidation-prompt.md` Steps 0–3 itself (no subagent), recording checkpoint lines, reports statuses to the operator |
 | 5 — Resolution Formation | produce Consensus Document | Orchestrator drafts `consensus-doc.md` per Step 4 (sub-steps 4a/4b/4c, each closed by a checkpoint line), runs Step 5 self-check, hands to the operator |
 
-**Role-count parameterization.** `session-consolidation-prompt.md` and
-`session-task-brief-template.md` are written for a three-role roster. Under this profile, read
-"three roles" as "the activated roles" (§Base Roles / §Extended Roles of `fallback/index.md`): the
-normalization matrix gains one `From Role` value per activated role, and the questionnaire section
-is filled only for roles present in the session. This is a reading instruction for this profile
-only — the two helper files are not modified and the OpenCode profile keeps its original wording.
-
 The orchestrator never votes. It may aggregate and normalise, but stance assignment belongs to
 roles and the final decision to the operator.
 

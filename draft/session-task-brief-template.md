@@ -8,7 +8,7 @@
 
 Fill this template **before** launching subagents. It ensures each role receives a focused task with clear expectations, preventing verbose or off-topic output.
 
-Copy the template below into a new file (`session-task-brief.md`) and fill every `[...]` field. Pass the completed file as context to all three subagents in Phase 2.
+Copy the template below into a new file (`session-task-brief.md`) and fill every `[...]` field. Pass the completed file as context to all activated subagents in Phase 2.
 
 ---
 

@@ -8,7 +8,7 @@
 
 After Phase 3 (Discussion Round), collect all final role outputs and produce one consolidated analysis report that serves as input for Phase 4 (Consensus Check) and Phase 5 (Resolution Formation). This prompt gives you, the moderator, a step-by-step method to merge results without duplicating effort or missing conflicts.
 
-**Constraint:** You are reading output from exactly three roles (Architect, R&S Specialist, Human-Centric Designer). Each output is a markdown document following the standard Role Review structure. Produce a single Consensus Document whose **main body is under 300 lines total** (appendices are outside the cap; see Step 4).
+**Constraint:** You are reading output from the activated roles listed in the task brief (Core roles plus any Extended roles activated for this session). Each output is a markdown document following the standard Role Review structure. Produce a single Consensus Document whose **main body is under 300 lines total** (appendices are outside the cap; see Step 4).
 
 **Working memory rule:** this consolidation is decomposed into checkpoints. Complete each step fully, record its checkpoint line, and only then begin the next step. Never hold more than one step's intermediate data in mind.
 
