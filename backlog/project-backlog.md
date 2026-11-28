@@ -73,8 +73,9 @@ _No cross-session findings yet._
 - related_subjects: SUBJ-001, SUBJ-003
 - severity: critical
 - impact: agents act on stale manifest entries and ghost refs unaware
-- status: open
+- status: resolved
 - justification_hash: sha256:ee11831bbb17141c4f98b74b34347222621a44cb6e8d9026a9854ef65835355a
+- resolution: closed by sess-fix-silent-routing (consensus, 4/4 agree) — manifest-source-drift advisory rule in check_all.py (on-the-fly entry↔source verify-and-signal, never-gating, medium ceiling); documentation-rules §2.2 0.10.1
 
 
 ## BLG-sess-doc-7

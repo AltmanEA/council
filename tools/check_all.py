@@ -160,6 +160,7 @@ _RULES_BY_GROUP = {
                        "backlog-status-enum","backlog-severity-enum",
                        "backlog-subjects","backlog-field-length"},
     "guide-stale": {"guide-stale"},
+    "manifest-source-drift": {"manifest-source-drift"},
 }
 
 #: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
@@ -1701,6 +1702,114 @@ def check_guide_stale(root: str) -> list:
     return findings
 
 
+# ---------------------------------------------------------------------------
+# manifest-source-drift (advisory low/medium) — manifest entry ↔ source frontmatter
+# ---------------------------------------------------------------------------
+
+#: Manifest field → source frontmatter key it is derived from, and the
+#: severity assigned when that field diverges. `type` is intentionally absent:
+#: it is derived from the tree location (gen_manifest), not the document's
+#: frontmatter, so it is not checkable against the source. version/status are
+#: routing-relevant (freshness / authority) → MEDIUM; title/abstraction are
+#: cosmetic / semantic-classification → LOW. NEVER high: the pre-commit hook
+#: greps the literal `severity=high` in block mode, so a high finding from this
+#: advisory check would gate commits — violating commit-audit-as-error-control
+#: (consensus sess-fix-silent-routing, CA-3 Q1/Q3).
+_SOURCE_DRIFT_FIELDS = (
+    # (manifest_key == src-key, severity)
+    ("version", "medium"),
+    ("status", "medium"),
+    ("abstraction", "low"),
+    # title is special-cased: source = frontmatter `title` or H1 fallback.
+)
+
+
+def check_manifest_source_drift(root: str) -> list:
+    """Advisory: detect manifest entries that diverge from their source file.
+
+    For each on-disk manifest entry, resolve its ``path``:
+
+    * path does not exist → ``manifest-source-drift`` finding (severity MEDIUM)
+      reporting the ghost path (a dead routing pointer; operator CA-3 Q1=A).
+    * path exists but its frontmatter fails to parse → MEDIUM finding (the
+      generator would refuse this file; the manifest record is untrustworthy).
+    * path exists and parses → compare manifest ``version``, ``status``,
+      ``abstraction``, ``title`` against the source-derived values (title falls
+      back to the H1 heading, mirroring gen_manifest). One aggregated finding
+      per entry listing every divergent field (manifest vs source value);
+      severity is the maximum over the divergent fields (MEDIUM for
+      version/status, LOW for title/abstraction).
+
+    Nothing is computed from or written to the manifest schema — values are
+    recomputed on the fly from the source each scan (operator CA-3 Q2=A; DEFER
+    F3 / BLG-sess-doc-8 preserved). Missing/unparsable manifest → skip (never
+    crash the scan). This rule NEVER emits a high-severity finding, so it never
+    affects the block-mode hook (never-gating).
+    """
+    entries, ok = _load_manifest_entries(root)
+    if not ok:
+        return []
+
+    findings = []
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        rel = e.get("path")
+        ident = e.get("id", "?")
+        if not isinstance(rel, str) or not rel:
+            continue
+        abs_path = os.path.join(root, rel)
+        if not os.path.isfile(abs_path):
+            findings.append(_finding(
+                "manifest-source-drift", "medium", rel,
+                f'ghost path — entry "{ident}" references {rel} which does not '
+                f"exist on disk → regenerate manifest or remove entry "
+                f"(tools/gen_manifest.py --write)"
+            ))
+            continue
+        try:
+            with open(abs_path, encoding="utf-8") as fh:
+                text = fh.read()
+            header = docmeta.parse_header(text, filename=rel)
+        except (DocMetaError, OSError, UnicodeDecodeError) as exc:
+            reason = getattr(exc, "reason", None) or str(exc)
+            findings.append(_finding(
+                "manifest-source-drift", "medium", rel,
+                f'source header unreadable for entry "{ident}": {reason} — '
+                f"manifest record unverifiable"
+            ))
+            continue
+        f = header.fields
+        # source-derived values, mirroring gen_manifest.build_entries.
+        src = {
+            "version": str(f["Version"]),
+            "status": str(f["Status"]),
+            "abstraction": str(f["Abstraction"]),
+            "title": str(f.get("title") or header.h1_title),
+        }
+        drifts = []  # (label, manifest_val, source_val, severity)
+        for manifest_key, sev in _SOURCE_DRIFT_FIELDS:
+            man_val = str(e.get(manifest_key, ""))
+            if man_val != src[manifest_key]:
+                drifts.append((manifest_key, man_val, src[manifest_key], sev))
+        man_title = str(e.get("title", ""))
+        if man_title != src["title"]:
+            drifts.append(("title", man_title, src["title"], "low"))
+
+        if drifts:
+            worst = "medium" if any(d[3] == "medium" for d in drifts) else "low"
+            detail = "; ".join(
+                f"{label}: manifest={man!r} vs source={srcv!r}"
+                for label, man, srcv, _ in drifts
+            )
+            findings.append(_finding(
+                "manifest-source-drift", worst, rel,
+                f'{len(drifts)} field(s) differ in entry "{ident}": {detail} '
+                f"→ regenerate manifest (tools/gen_manifest.py --write)"
+            ))
+    return findings
+
+
 RULE_DISPATCH = [
     ("line-count", check_rule1_line_count),
     ("changelog", check_rule2_changelog),
@@ -1712,6 +1821,7 @@ RULE_DISPATCH = [
     ("vendor-integrity", check_vendor_integrity),
     ("backlog-schema", None),  # special-cased in scan() — takes root, not corpus
     ("guide-stale", None),     # special-cased in scan() — operates on on-disk manifest
+    ("manifest-source-drift", None),  # special-cased in scan() — on-disk manifest + sources
 ]
 
 
@@ -1743,7 +1853,7 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
     has_backlog = "backlog-schema" in enabled
 
     # Only build _Corpus if there's a group that needs it
-    docs_needing_corps = enabled - {"backlog-schema"}
+    docs_needing_corps = enabled - {"backlog-schema", "manifest-source-drift"}
     corpus = None
     if docs_needing_corps:
         corpus = _Corpus(root, core_root=core_root)
@@ -1756,6 +1866,9 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         elif name == "guide-stale":
             if name in enabled:
                 findings.extend(check_guide_stale(root))
+        elif name == "manifest-source-drift":
+            if name in enabled:
+                findings.extend(check_manifest_source_drift(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
@@ -1775,7 +1888,10 @@ Rule coverage (mvp-interfaces.md §Compliance rules scanned):
   implemented (deterministic): rule-1 line-count, rule-2 changelog-existence,
   rule-4 cross-ref-anchors, rule-6 manifest-parity, naming/schema,
   link-integrity (docs→manifest hard fail; code→docs warn-only, --strict-links
-  promotes; consensus sess-operator-surface-split O-3).
+  promotes; consensus sess-operator-surface-split O-3), guide-stale and
+  manifest-source-drift (advisory verify-and-signal: manifest entry vs source
+  frontmatter/file, never high — never-gating; consensus
+  sess-fix-silent-routing / BLG-sess-doc-6).
   NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
   consistency) are skill/AI-reserved judgments; this tool makes no claim to
   cover "rules 1-6".
