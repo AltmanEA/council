@@ -118,3 +118,23 @@ _No cross-session findings yet._
 - justification_hash: sha256:31fbcf571e42ffa9264f3e51d08c5e30f2073e84dfd953222c56ec2450a343fc
 
 
+## BLG-sess-fix-3
+- summary: Fix-list literal wording can contradict artifact at pin; verify before council
+- origin: sess-fix-brief-provenance/orchestrator
+- related_subjects: SUBJ-001
+- severity: low
+- impact: councils re-litigate false-positive premises
+- status: open
+- justification_hash: sha256:3afd4f2ffd0a166707844343d75d8e27714a09e55e3e4ded2da32ed07f973019
+
+
+## BLG-sess-fix-4
+- summary: No mechanical brief-header sanity check for Provenance fields
+- origin: sess-fix-brief-provenance/operations-engineer
+- related_subjects: SUBJ-003
+- severity: medium
+- impact: omissions caught late at arbiter verdict; convention drift
+- status: open
+- justification_hash: sha256:3138c1e96d8ce010a8d0f4482f28ca85cae0bfa3af602efafd96e223da097c07
+
+

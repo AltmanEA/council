@@ -77,12 +77,19 @@ SUBJ-005 run 2) **реструктурирована**: буквальная ф�
   как machine-readable.
 
 ## Action Items
-- [ ] (operator) step-(5) approve changeset → Documentation Worker → один атомарный
-      коммит (draft/ template + fix-list annotation).
-- [ ] (after approve) обновить `dogfood-findings-fix-list.md` L19 статус `[x]` +
-      аннотация реструктуризации + `WIP.md` (item #4 fix-плана).
-- [ ] (BLG candidate) `brief-header-sanity` advisory rule в `check_all.py`.
-- [ ] (operator decision Q1) поле `pin`: включить в этот changeset или BLG/defer.
+- [x] (operator) step-(5) approve changeset → Documentation Worker → один атомарный
+      коммит (draft/ template + fix-list annotation). Executed 2026-11-28, `5ca3580`.
+- [x] (after approve) обновить `dogfood-findings-fix-list.md` L19 статус `[x]` +
+      аннотация реструктуризации + `WIP.md` (item #4 fix-плана). Executed `5ca3580`.
+- [x] (operator decision Q1) поле `pin`: включено в шаблон (operator decision
+      2026-11-28: «включи») — follow-up commit после approve.
+- [ ] (BLG candidate) `brief-header-sanity` advisory rule в `check_all.py` —
+      registered via extract tool below.
+- [ ] `scope: project · origin: sess-fix-brief-provenance/orchestrator · review: review-hcd · subjects: SUBJ-001 · severity: low · summary: Fix-list literal wording can contradict artifact at pin; verify before council · impact: councils re-litigate false-positive premises · hash: sha256:3afd4f2ffd0a166707844343d75d8e27714a09e55e3e4ded2da32ed07f973019`
+- [ ] `scope: project · origin: sess-fix-brief-provenance/operations-engineer · review: review-ops · subjects: SUBJ-003 · severity: medium · summary: No mechanical brief-header sanity check for Provenance fields · impact: omissions caught late at arbiter verdict; convention drift · hash: sha256:3138c1e96d8ce010a8d0f4482f28ca85cae0bfa3af602efafd96e223da097c07`
+
+Gate (operator, 2026-11-28): `APPROVE: F1` (Project-Wide), Q1 `включи` (pin),
+регистрация brief-header-sanity — «регистрируй». 2 marks received, 2 retained, 0 dismissed.
 
 ## Task Findings
 Primary zone — findings deciding this council (full detail in reviews/):
