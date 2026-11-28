@@ -14,11 +14,12 @@ Copy the template below into a new file (`session-task-brief.md`) and fill every
 
 ## Task Brief
 
-### Provenance (mandatory, copied to consensus-doc header)
+## Provenance (mandatory, copied to consensus-doc header)
 - **worktree-path:** [actual working directory of the session, e.g. `/home/ea/council`]
 - **mode:** [operational | dev-engine | dev-dogfood]
 - **engine:** [regulation this session is conducted by: `v1.0.<x>@<sha>` for operational/engine sessions; `draft@<sha>` for dogfood sessions (draft frozen Phase 1 → consensus-doc)]
-- **backlog_id:** [optional — set ONLY when this brief is raised from a backlog entry, e.g. `BLG-abc12345-2`; cross-reference per `index.md` §Phase 5 Extension — Project-Wide Promotion Gate]
+- **arbiter:** [semver@sha for gate windows | n/a (reason) otherwise] <!-- required field; value and criteria owned by arbiter-gate-rules.md L9–10 (gate sessions: two pins, engine + arbiter) -->
+- **backlog_id:** [set ONLY when this brief is raised from a backlog entry, e.g. `BLG-abc12345-2`; omit the line entirely otherwise; cross-reference per `index.md` §Phase 5 Extension — Project-Wide Promotion Gate]
 
 ### Session Goal
 [One sentence: what decision or outcome do we want by the end of this session?]
