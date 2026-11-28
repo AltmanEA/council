@@ -20,7 +20,11 @@ Exit codes:
     0  verdict emitted (always, warn-only per OP-1)
     2  usage error (bad flags)
 
-Always single-line stdout.  Never writes, never modifies.
+Output: engine-sync line first; then an advisory engine-links line
+(OK | BROKEN <n> | <files…> | SKIPPED <reason>) — second-pass link check of
+the materialized engine tree and the draft/ working copy per
+documentation-rules §7.9 (consensus sess-fix-engine-links). Exit code is
+never affected (never-gating). Never writes, never modifies.
 
 Ref resolution:
     --ref  default v1-latest (falls back to v1-stable if v1-latest missing).
@@ -187,6 +191,89 @@ def check_engine_sync(engine_dir, ref, root):
     )
 
 
+#: Engine-source markdown link token: a backticked path ending .md, capturing
+#: an optional draft/ or ../docs/ prefix (documentation-rules §7.9 forbidden
+#: forms). Conservative by design (advisory, never-gating): only backticked
+#: .md tokens are inspected, so prose mentions and bare filenames are untouched.
+_ENGINE_LINK_RE = re.compile(r"`((?:\.\./docs/|draft/)[A-Za-z0-9._/-]+\.md)`")
+
+#: Bare sibling-form engine link (backticked bare filename ending .md —
+#: no directory separator). Checked only against the known-engine-name set.
+_BARE_LINK_RE = re.compile(r"`([A-Za-z0-9._-]+\.md)`")
+
+#: Repo-root-absolute spec reference (canonical §7.9 form), checked resolvable.
+_SPEC_REF_RE = re.compile(r"`(docs/spec/[A-Za-z0-9._/-]+\.md)`")
+
+
+def _scan_link_file(path, root, siblings, engine_names):
+    """Broken-link tokens in one engine file (documentation-rules §7.9).
+
+    A backticked `draft/…md` or `../docs/…md` token is always forbidden.
+    A `docs/spec/…md` token is broken when it does not exist under the repo
+    root.  A bare sibling token is broken only when it names an engine file
+    (known engine-name set) absent from this space — session-artifact names
+    (task-brief.md, consensus-doc.md, …) are runtime files, not engine links.
+    Returns list of "file: token" strings."""
+    findings = []
+    try:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    except (OSError, UnicodeDecodeError):
+        return findings
+    rel = os.path.relpath(path, root)
+    for m in _ENGINE_LINK_RE.finditer(text):
+        findings.append(f"{rel}: {m.group(1)}")
+    for m in _SPEC_REF_RE.finditer(text):
+        if not os.path.isfile(os.path.join(root, *m.group(1).split("/"))):
+            findings.append(f"{rel}: {m.group(1)} (missing under repo root)")
+    for m in _BARE_LINK_RE.finditer(text):
+        name = m.group(1)
+        if name in engine_names and name not in siblings:
+            findings.append(f"{rel}: {name} (engine sibling missing here)")
+    return findings
+
+
+def check_engine_links(engine_dir, root):
+    """Advisory two-pass engine-link check (consensus sess-fix-engine-links C-4).
+
+    Pass 1: materialized engine tree (if dir given/present); pass 2: the draft/
+    working copy (if present). Both spaces share the sibling-resolution model of
+    gen_engine.sh (source prefix stripped, files materialize as siblings), so
+    forbidden prefix forms, unresolvable repo-root spec references and missing
+    engine siblings surface identically in either. Returns a list of
+    human-readable "file: token" broken-link strings; empty when all engine
+    links resolve. Never raises, never writes, never gates."""
+    spaces = []
+    if engine_dir and os.path.isdir(engine_dir):
+        spaces.append(engine_dir)
+    draft = os.path.join(root, "draft")
+    if os.path.isdir(draft):
+        spaces.append(draft)
+    # Known engine-name set: engine files that exist in ANY scanned space.
+    engine_names = set()
+    space_names = {}
+    for space in spaces:
+        try:
+            names = {n for n in os.listdir(space) if n.endswith(".md")}
+        except OSError:
+            names = set()
+        space_names[space] = names
+        engine_names |= names
+    broken = []
+    for space in spaces:
+        for n in sorted(space_names.get(space, ())):
+            broken.extend(_scan_link_file(os.path.join(space, n), root,
+                                          space_names[space], engine_names))
+    # dedup preserve order
+    seen = set()
+    out = []
+    for b in broken:
+        if b not in seen:
+            seen.add(b)
+            out.append(b)
+    return out
+
+
 def main():
     args = parse_args()
 
@@ -198,6 +285,20 @@ def main():
 
     line = f"engine-sync: {verdict} | {details}"
     print(line, flush=True)
+
+    # Advisory engine-link check (consensus sess-fix-engine-links, C-4):
+    # pass-1 the materialized engine tree (when present), pass-2 the draft/
+    # working copy. Second output line; exit code stays 0 (never-gating).
+    if args.engine_dir and not os.path.isdir(args.engine_dir):
+        print(f"engine-links: SKIPPED | engine dir absent: {args.engine_dir}",
+              flush=True)
+    else:
+        broken = check_engine_links(args.engine_dir, root or os.getcwd())
+        if broken:
+            print(f"engine-links: BROKEN {len(broken)} | " +
+                  "; ".join(broken[:5]), flush=True)
+        else:
+            print("engine-links: OK", flush=True)
     sys.exit(exit_code)
 
 

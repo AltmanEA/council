@@ -56,7 +56,7 @@ documents:
   - id: documentation-rules
     path: docs/spec/documentation-rules/index.md
     title: Documentation Rules
-    version: 0.10.1
+    version: 0.11.0
     status: active
     abstraction: protocol
     type: spec
@@ -257,7 +257,7 @@ documents:
       - id: protocol-core
         version: 0.13.0
       - id: documentation-rules
-        version: 0.10.1
+        version: 0.11.0
       - id: documenter-service
         version: 2.0.0
     changelog-path: CHANGELOGS/operator-workflow.changes.md
@@ -439,7 +439,7 @@ documents:
       - id: protocol-core
         version: 0.13.0
       - id: documentation-rules
-        version: 0.10.1
+        version: 0.11.0
       - id: planned-architecture-layer-0
         version: 0.2.6
     changelog-path: CHANGELOGS/troubleshooting.changes.md

@@ -1,6 +1,6 @@
 # Documentation Rules
 id: documentation-rules
-Version: 0.10.1
+Version: 0.11.0
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/documentation-rules.changes.md
@@ -168,6 +168,17 @@ Principles defined in project documents (Core Principles in `project-concept` §
 ### 7.8 Versioning Regimes (Guides)
 
 Guide documents follow a **relaxed regime**: patch (X.Y.**Z**) for wording/format edits, minor (X.**Y**.Z) for new scenarios, sections, or walkthroughs; major bumps are not used for guides. Guides are exempt from automatic bump classification: `tools/classify_bump.py` returns `skipped-guide` for documents whose manifest `type` is `guide`, and the operator assigns the guide version directly at approval time (manual bump). The freshness anchor of a guide is its pinned `spec_refs` versions; a guide lagging behind its referenced spec releases is surfaced as an advisory `guide-stale` finding by the audit tool, never as a gate.
+
+### 7.9 Engine Artifact Link Conventions
+
+Engine artifacts (the council regulation files materialized by `tools/gen_engine.sh` from a source tree such as `draft/` into `.engine/<pin>/`) are consumed from two locations — the source directory and the materialized engine directory — so every cross-reference inside them MUST use one of exactly two canonical forms:
+
+1. **Intra-engine references** (to another engine artifact) use the **sibling form** — bare file name (`index.md`, `session-complexity-threshold.md`). The generator strips the source-path prefix, so engine files always materialize as siblings; the sibling form resolves identically from both consumption contexts.
+2. **Project-specification references** use repo-root-absolute paths (`docs/spec/<id>/index.md`). The repository root is the implicit base-URI: repo-root-absolute paths are their own base, and every consumer (agent, tool) knows the root; no per-artifact `base-uri` declaration is introduced.
+
+Forbidden forms in engine sources: `../docs/…` (resolves outside both contexts) and source-prefixed links (`draft/…`) to sibling artifacts (double prefix from the source directory; absent directory from the materialized tree). External workspace anchors (e.g. `../council/…` operational pointers in MODE annotations) are intentional cross-workspace references, not engine-internal links, and are exempt. The frozen v1 tree (`fallback/`, per `AGENTS.md` §1.5) is likewise exempt from scanning: legacy forms there are accepted operational history.
+
+Each engine source file carries a one-line pointer to this section beneath its MODE annotation (discoverability for agents editing sources; the pointer flows into materialized copies automatically). Compliance is surfaced advisories only, never gates: `tools/check_engine_sync.py` link-check pass (draft-pinned materialized engine tree + `draft/` working copy) and the `check_all.py` engine-link advisory pattern (engine sources: `draft/*.md` plus materialized trees of draft-pinned engines — see `tools/README.md`); blocking pre-gate validation, if ever built, belongs to the gate workflow, not to this audit (consensus `sess-fix-engine-links`, 2026-11-28).
 
 ---
 

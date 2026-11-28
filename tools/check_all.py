@@ -161,6 +161,7 @@ _RULES_BY_GROUP = {
                        "backlog-subjects","backlog-field-length"},
     "guide-stale": {"guide-stale"},
     "manifest-source-drift": {"manifest-source-drift"},
+    "engine-links": {"engine-link-forbidden-form"},
 }
 
 #: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
@@ -1810,6 +1811,100 @@ def check_manifest_source_drift(root: str) -> list:
     return findings
 
 
+# ---------------------------------------------------------------------------
+# engine-links (advisory warning) — engine-source forbidden link forms
+# ---------------------------------------------------------------------------
+
+#: Forbidden engine-source markdown link token (documentation-rules §7.9):
+#: a backticked .md path carrying a ../docs/ or draft/ prefix. These resolve
+#: in NEITHER consumption context (source dir nor materialized .engine/ tree)
+#: and caused the third-time class (consensus sess-fix-engine-links). Warning
+#: severity: the pre-commit block hook greps severity=high, so a high finding
+#: from an advisory check would gate — violating never-gating.
+_ENGINE_FORBIDDEN_LINK_RE = re.compile(
+    r"`((?:\.\./docs/|draft/)[A-Za-z0-9._/-]+\.md)`"
+)
+
+
+def _engine_link_source_spaces(root: str) -> list:
+    """Engine-source markdown files to inspect (documentation-rules §7.9).
+
+    The ``draft/`` working copy plus every materialized ``.engine/<dir>/`` whose
+    DIST-SOURCE ``tag=`` is a draft pin (NOT an ``origin/…`` / v1 anchor: the
+    frozen v1 tree is exempt per AGENTS.md §1.5 / operator decision Q3). Returns
+    a list of file paths (relative to root)."""
+    paths = []
+
+    def _md_files(abs_dir):
+        try:
+            return sorted(
+                os.path.join(abs_dir, n)
+                for n in os.listdir(abs_dir)
+                if n.endswith(".md")
+            )
+        except OSError:
+            return []
+
+    draft = os.path.join(root, "draft")
+    if os.path.isdir(draft):
+        paths.extend(os.path.relpath(p, root) for p in _md_files(draft))
+
+    engine_root = os.path.join(root, ".engine")
+    if os.path.isdir(engine_root):
+        for d in sorted(os.listdir(engine_root)):
+            ed = os.path.join(engine_root, d)
+            if not os.path.isdir(ed):
+                continue
+            ds = os.path.join(ed, "DIST-SOURCE")
+            tag = ""
+            if os.path.isfile(ds):
+                try:
+                    with open(ds, encoding="utf-8") as fh:
+                        for line in fh:
+                            if line.startswith("tag="):
+                                tag = line.split("=", 1)[1].strip()
+                                break
+                except OSError:
+                    tag = ""
+            # v1 / anchor-pinned engines (origin/…, v1-*/v2-pre-dev) are frozen
+            # operational history — exempt (§1.5, Q3).
+            if tag.startswith("origin/") or tag in (
+                "v1-latest", "v1-stable", "v2-pre-dev"
+            ):
+                continue
+            paths.extend(os.path.relpath(p, root) for p in _md_files(ed))
+    return paths
+
+
+def check_engine_links(root: str) -> list:
+    """Advisory: forbidden engine-link forms in engine sources.
+
+    Flags backticked ``../docs/…md`` and ``draft/…md`` tokens (which resolve in
+    neither the source dir nor the materialized engine tree — the fix #3 defect
+    class, documentation-rules §7.9) inside ``draft/`` and draft-pinned
+    ``.engine/<dir>/`` files. The frozen v1 engine (origin/-pinned) is exempt.
+    Warning severity, never high → never gates the pre-commit hook
+    (never-gating). Missing/unreadable files are skipped (never crash the scan).
+    """
+    findings = []
+    for rel in _engine_link_source_spaces(root):
+        abs_path = os.path.join(root, rel)
+        try:
+            with open(abs_path, encoding="utf-8") as fh:
+                text = fh.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for idx, line in _visible_lines(text.splitlines()):
+            for m in _ENGINE_FORBIDDEN_LINK_RE.finditer(line):
+                findings.append(_finding(
+                    "engine-link-forbidden-form", "warning", rel,
+                    f'engine-link §7.9 forbidden form {m.group(1)!r} on line '
+                    f'{idx + 1} — resolves in neither source nor materialized '
+                    f'context; use a sibling name or `docs/spec/…` from repo root '
+                    f'(documentation-rules §7.9)'))
+    return findings
+
+
 RULE_DISPATCH = [
     ("line-count", check_rule1_line_count),
     ("changelog", check_rule2_changelog),
@@ -1822,6 +1917,7 @@ RULE_DISPATCH = [
     ("backlog-schema", None),  # special-cased in scan() — takes root, not corpus
     ("guide-stale", None),     # special-cased in scan() — operates on on-disk manifest
     ("manifest-source-drift", None),  # special-cased in scan() — on-disk manifest + sources
+    ("engine-links", None),    # special-cased in scan() — draft/ + draft-pinned engines, no corpus
 ]
 
 
@@ -1853,7 +1949,8 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
     has_backlog = "backlog-schema" in enabled
 
     # Only build _Corpus if there's a group that needs it
-    docs_needing_corps = enabled - {"backlog-schema", "manifest-source-drift"}
+    docs_needing_corps = enabled - {"backlog-schema", "manifest-source-drift",
+                                    "engine-links"}
     corpus = None
     if docs_needing_corps:
         corpus = _Corpus(root, core_root=core_root)
@@ -1869,6 +1966,9 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         elif name == "manifest-source-drift":
             if name in enabled:
                 findings.extend(check_manifest_source_drift(root))
+        elif name == "engine-links":
+            if name in enabled:
+                findings.extend(check_engine_links(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
@@ -1891,7 +1991,10 @@ Rule coverage (mvp-interfaces.md §Compliance rules scanned):
   promotes; consensus sess-operator-surface-split O-3), guide-stale and
   manifest-source-drift (advisory verify-and-signal: manifest entry vs source
   frontmatter/file, never high — never-gating; consensus
-  sess-fix-silent-routing / BLG-sess-doc-6).
+  sess-fix-silent-routing / BLG-sess-doc-6), and engine-links (advisory warning:
+  forbidden ../docs/ and draft/ link forms in draft/ + draft-pinned .engine/
+  sources; frozen v1 engine exempt; consensus sess-fix-engine-links /
+  documentation-rules §7.9).
   NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
   consistency) are skill/AI-reserved judgments; this tool makes no claim to
   cover "rules 1-6".

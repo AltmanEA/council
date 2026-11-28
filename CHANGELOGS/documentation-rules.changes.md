@@ -1,3 +1,4 @@
+<!-- CHANGES v0.11.0: Add §7.9 Engine Artifact Link Conventions (sibling form + repo-root-absolute spec refs, forbidden ../docs/ and draft/ forms, advisory engine-links coverage) per consensus sess-fix-engine-links -->
 <!-- CHANGES v0.10.1: sess-fix-silent-routing: §2.2 capability note — manifest-source-drift advisory verify-and-signal (BLG-sess-doc-6) -->
 <!-- CHANGES v0.10.0: Spec+Guide model adoption: §2 two-tree layout, §3 language policy, §4 glossary RU-source, §5.5 Migration Protocol, §7.8 guide regime (consensus sess-doc-redesign-spec-guide) -->
 <!-- CHANGES v0.9.0: §3.3 RU synchronization suspended pending translator update (operator decision 2026-11-26): report-only drift audit during suspension; lift condition = upstream techdoc-translator release via sync_translator.sh + removal of # patched: annotations; RU mirror synced in same changeset -->

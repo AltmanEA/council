@@ -1,6 +1,6 @@
 # Session Task Brief Template
 
-> `MODE: dev-dogfood/v2@<pin>` — ЧЕРНОВИК v2, объект обсуждения, НЕ регламент. Операционный шаблон — `../council/fallback/session-task-brief-template.md`.
+> `MODE: dev-dogfood/v2@<pin>` — ЧЕРНОВИК v2, объект обсуждения, НЕ регламент. Операционный шаблон — `../council/fallback/session-task-brief-template.md`. Ссылочная конвенция файлов движка: `documentation-rules` §7.9.
 
 ---
 
@@ -18,7 +18,7 @@ Copy the template below into a new file (`session-task-brief.md`) and fill every
 - **worktree-path:** [actual working directory of the session, e.g. `/home/ea/council`]
 - **mode:** [operational | dev-engine | dev-dogfood]
 - **engine:** [regulation this session is conducted by: `v1.0.<x>@<sha>` for operational/engine sessions; `draft@<sha>` for dogfood sessions (draft frozen Phase 1 → consensus-doc)]
-- **backlog_id:** [optional — set ONLY when this brief is raised from a backlog entry, e.g. `BLG-abc12345-2`; cross-reference per `draft/index.md` §Phase 5 Extension — Project-Wide Promotion Gate]
+- **backlog_id:** [optional — set ONLY when this brief is raised from a backlog entry, e.g. `BLG-abc12345-2`; cross-reference per `index.md` §Phase 5 Extension — Project-Wide Promotion Gate]
 
 ### Session Goal
 [One sentence: what decision or outcome do we want by the end of this session?]
@@ -57,7 +57,7 @@ Copy the template below into a new file (`session-task-brief.md`) and fill every
 
 ## Scenario-driven Role Assignment (Pre-Phase 0)
 
-Per `draft/index.md` §Pre-Phase 0 — Role Analyzer: fixed Core roles are always active. Advisory Extended roles may be recommended by the AI role analyzer before Phase 1 starts.
+Per `index.md` §Pre-Phase 0 — Role Analyzer: fixed Core roles are always active. Advisory Extended roles may be recommended by the AI role analyzer before Phase 1 starts.
 
 ### Analyzer Settings
 
@@ -67,7 +67,7 @@ Per `draft/index.md` §Pre-Phase 0 — Role Analyzer: fixed Core roles are alway
   - `false` = skip; Core-only roster is used regardless of complexity.
 
 - **enable_clarification_pass:** `[true | false]` (default `false`)
-  - `true` = run the Pre-Council Grill clarification pass (CA-3, see `draft/index.md`
+  - `true` = run the Pre-Council Grill clarification pass (CA-3, see `index.md`
     §Clarification Pass — Hybrid Grill) after scenario preview approval and before Phase 1.
   - Skipped automatically on Simple (all D1–D4 green) and meta tasks (session economy).
 
@@ -78,7 +78,7 @@ Per `draft/index.md` §Pre-Phase 0 — Role Analyzer: fixed Core roles are alway
 - [ ] D3: Directories ≤ 2 → YES / NO
 - [ ] D4: Roles ≤ 3 → YES / NO
 
-Classification: **Simple / Moderate / Complex** (see `draft/session-complexity-threshold.md`)
+Classification: **Simple / Moderate / Complex** (see `session-complexity-threshold.md`)
 
 ### Analyzer Artifacts
 

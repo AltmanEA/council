@@ -1,6 +1,6 @@
 # Session Consolidation Prompt
 
-> `MODE: dev-dogfood/v2@<pin>` — ЧЕРНОВИК v2, объект обсуждения, НЕ регламент. Операционный шаблон — `../council/fallback/session-consolidation-prompt.md`.
+> `MODE: dev-dogfood/v2@<pin>` — ЧЕРНОВИК v2, объект обсуждения, НЕ регламент. Операционный шаблон — `../council/fallback/session-consolidation-prompt.md`. Ссылочная конвенция файлов движка: `documentation-rules` §7.9.
 
 ---
 
@@ -106,7 +106,7 @@ reviews), one line each: `- [ ] BLG-… · [severity] · <summary ≤80> · why:
 approve/dismiss/defer?` Operator replies once: `APPROVE: 1 3 · DISMISS: 2 · DEFER: 4`
 (cap ≤3 total, severity-first). Approved/deferred → Action Items with `scope: project`;
 dismissed never enter the backlog, footer-logged (`N marks received, M retained`).
-Write path: `tools/extract_project_findings.py`. See `draft/index.md`
+Write path: `tools/extract_project_findings.py`. See `index.md`
 §Phase 5 Extension — Project-Wide Promotion Gate. — None — if no marks.]
 
 ## Post-Council Clarifications
@@ -115,7 +115,7 @@ capped at 3 (hard max 5). One line per question, no pros/cons justification:
 `- [ ] Q1 (Architect): <question ≤200 chars> · why: <decision driver ≤100 chars> · Options: [A/B]`
 Operator answers once, numbered; `DISMISS: <n>` is authoritative. After answers: append
 `## Clarification Supplement Log` — answers / dismissals / unresolved-archived, and the one-page
-delta table (role | subject | pre | post | delta). See `draft/index.md` §Phase 5 Extension.
+delta table (role | subject | pre | post | delta). See `index.md` §Phase 5 Extension.
 Exhaustion note (round cap reached, verbatim copy):
 `Post-Council Clarification · <session-id> — <k> of 2 rounds completed. Unresolved:` one bullet
 per open subject with the raising role and its position; `Dismissed: <Q-ids>`; `Consensus Document

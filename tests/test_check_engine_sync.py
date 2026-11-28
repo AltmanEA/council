@@ -4,7 +4,8 @@
 Tests pin the advisory engine-pin check behavior (Acceptance Criteria 5):
   Verdicts: OK / MISMATCH / STALE / MISSING.
   Exit codes: 0 for all verdicts, 2 for usage errors.
-  Always single-line stdout output.
+  stdout: engine-sync verdict line first; advisory engine-links line second
+  (contract v2, consensus sess-fix-engine-links C-4).
 
 Every test creates a throwaway git repo in a TemporaryDirectory.
 No network, no council-repo tags, no writes outside the tmpdir.
@@ -229,6 +230,9 @@ class TestCheckEngineSyncOutputFormat(unittest.TestCase):
     """Output is always a single line starting with engine-sync:"""
 
     def test_single_line_output(self):
+        """Contract v2 (sess-fix-engine-links C-4): engine-sync stays the first
+        line; the advisory engine-links line is appended — pinning that the
+        pin verdict line itself remains single-line and parseable."""
         with tempfile.TemporaryDirectory() as tmpdir:
             repo = _setup_repo(tmpdir, "index.md")
             engine_dir = os.path.join(repo, ".engine", "fmt")
@@ -238,7 +242,9 @@ class TestCheckEngineSyncOutputFormat(unittest.TestCase):
             result = _run(["python3", CHECK_ENGINE, "--engine-dir", engine_dir])
             self.assertEqual(result.returncode, 0)
             lines = [l for l in result.stdout.strip().split("\n") if l]
-            self.assertEqual(len(lines), 1, f"Output must be a single line, got: {lines}")
+            self.assertEqual(len(lines), 2, f"Output must be two lines, got: {lines}")
+            self.assertTrue(lines[0].startswith("engine-sync:"),
+                            f"first line must be the pin verdict, got: {lines[0]}")
 
     def test_output_starts_with_engine_sync(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -305,6 +311,57 @@ class TestCheckEngineSyncGenEngineIntegration(unittest.TestCase):
                 result.stdout,
                 f"alias-pinned engine must be OK, got: {result.stdout.strip()}",
             )
+
+
+class TestEngineLinksLine(unittest.TestCase):
+    """Second-pass advisory engine-links line (consensus sess-fix-engine-links C-4):
+    forbidden forms in the engine tree / draft/ working copy surface as
+    `engine-links: BROKEN n` while exit stays 0 (never-gating)."""
+
+    def test_broken_draft_pin_engine_reported(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = _setup_repo(tmpdir, "index.md")
+            _run(["git", "tag", "draft-pin-9"], cwd=repo)
+            gen = os.path.join(WORKTREE, "tools", "gen_engine.sh")
+            _run(["bash", gen, "draft-pin-9"], cwd=repo)
+            engine_dir = os.path.join(repo, ".engine", "draft-pin-9")
+            # inject a forbidden form into the materialized engine file
+            with open(os.path.join(engine_dir, "index.md"), "a") as fh:
+                fh.write("\nSee `../docs/protocol-core/index.md`.\n")
+            result = _run([
+                "python3", CHECK_ENGINE,
+                "--engine-dir", engine_dir, "--ref", "draft-pin-9",
+                "--root", repo,
+            ])
+            self.assertEqual(result.returncode, 0,
+                             "engine-links must never change the exit code")
+            lines = [l for l in result.stdout.strip().split("\n") if l]
+            self.assertEqual(len(lines), 2)
+            self.assertIn("engine-links: BROKEN", lines[1])
+            self.assertIn("../docs/protocol-core/index.md", lines[1])
+
+    def test_clean_engine_reports_ok(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = _setup_repo(tmpdir, "index.md")
+            _run(["git", "tag", "draft-pin-8"], cwd=repo)
+            gen = os.path.join(WORKTREE, "tools", "gen_engine.sh")
+            _run(["bash", gen, "draft-pin-8"], cwd=repo)
+            engine_dir = os.path.join(repo, ".engine", "draft-pin-8")
+            result = _run([
+                "python3", CHECK_ENGINE,
+                "--engine-dir", engine_dir, "--ref", "draft-pin-8",
+                "--root", repo,
+            ])
+            self.assertEqual(result.returncode, 0)
+            self.assertIn("engine-links: OK", result.stdout)
+
+    def test_absent_engine_dir_skips_link_pass(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = _setup_repo(tmpdir, "index.md")
+            missing = os.path.join(repo, ".engine", "ghost")
+            result = _run(["python3", CHECK_ENGINE, "--engine-dir", missing])
+            self.assertEqual(result.returncode, 0)
+            self.assertIn("engine-links: SKIPPED", result.stdout)
 
 
 if __name__ == "__main__":

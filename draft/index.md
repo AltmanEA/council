@@ -10,12 +10,14 @@ changelog-path: CHANGELOGS/fallback-mode.changes.md
 > (`../council/`, branch `master`). Сессии v2-разработки проводятся движком
 > `.engine/<version>/` (см. `tools/gen_engine.sh`), а не этим черновиком.
 > `MODE: dev-dogfood/v2@<pin>` (заполняется в task-brief)
+> Ссылочная конвенция файлов движка (sibling-имена + `docs/spec/…` от корня репо):
+> `documentation-rules` §7.9.
 
 ---
 
 ## Overview
 
-This document defines how to run the Council interaction protocol using named subagents when the Moderator (code-based orchestrator) is not yet implemented. It is a manual approximation of the same protocol defined in `../docs/protocol-core/index.md`; all artifacts and role status semantics remain identical. Use this mode until a dedicated tool layer replaces it.
+This document defines how to run the Council interaction protocol using named subagents when the Moderator (code-based orchestrator) is not yet implemented. It is a manual approximation of the same protocol defined in `docs/spec/protocol-core/index.md`; all artifacts and role status semantics remain identical. Use this mode until a dedicated tool layer replaces it.
 
 ### Base Roles
 
@@ -104,7 +106,7 @@ JSON schema:
 }
 ```
 
-**Fallback behavior (analyzer failure):** if JSON validation fails or the analyzer cannot produce output → full Core roster only (no extended roles). Documented in `draft/session-task-brief-template.md` as explicit field.
+**Fallback behavior (analyzer failure):** if JSON validation fails or the analyzer cannot produce output → full Core roster only (no extended roles). Documented in `session-task-brief-template.md` as explicit field.
 
 **Audit trail:** the full trace (input task brief, JSON output, human readability justification, operator decision) is preserved in session workspace (`review-analyzer.md` / `review-analyzer.json`). Schema validation via `tools/check_all.py`.
 
@@ -304,7 +306,7 @@ The following auxiliary documents live in the same directory and are referenced 
 
 Fill out before launching subagents. Defines session goal, focus areas, questionnaires, output limits, and constraints. Pass as context to every activated subagent in Phase 2.
 
-See also: `../docs/protocol-core/index.md` §1.x (task submission requirements).
+See also: `docs/spec/protocol-core/index.md` §1.x (task submission requirements).
 
 ### Execution Profile (`koda-execution-mode.md`)
 
@@ -314,7 +316,7 @@ Binds the phases above to the concrete primitives of a given harness. The defaul
 
 Step-by-step instructions for the operator acting as Moderator during the Phase 4 → Phase 5 transition. Covers matrix normalization, deduplication, conflict identification, consensus determination, and Consensus Document drafting under 300 lines.
 
-See also: `../docs/protocol-core/index.md` §4–5 (consensus check and resolution formation).
+See also: `docs/spec/protocol-core/index.md` §4–5 (consensus check and resolution formation).
 
 ### Session workspace convention
 
@@ -333,12 +335,12 @@ All per-session artifacts created by or for the operator go into `sessions/<sess
   (written by `tools/extract_project_findings.py`, Phase 5 promotion gate)
 - Optional: `discussion-round-N.md` — transcript of round N
 
-The workspace directory is isolated from the root project directory. When a session produces approved changes to core documents (`../docs/protocol-core/index.md`, etc.), those changes are applied manually after operator review, never automatically.
+The workspace directory is isolated from the root project directory. When a session produces approved changes to core documents (`docs/spec/protocol-core/index.md`, etc.), those changes are applied manually after operator review, never automatically.
 
 ---
 
 ## Compliance Notes
 
-This fallback mode implements the same five-phase interaction protocol as `../docs/protocol-core/index.md` with operator-in-the-loop substitution for the code-based Moderator. All terminology inherits from `../docs/glossary/index.md`. Role prompts are derived from the role definitions in `../docs/protocol-core/index.md` (§1).
+This fallback mode implements the same five-phase interaction protocol as `docs/spec/protocol-core/index.md` with operator-in-the-loop substitution for the code-based Moderator. All terminology inherits from `docs/spec/glossary/index.md`. Role prompts are derived from the role definitions in `docs/spec/protocol-core/index.md` (§1).
 
 *Aligned with planned architecture v0.4.0 and project reference 0.3.1.*
