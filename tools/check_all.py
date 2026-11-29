@@ -49,9 +49,10 @@ ONLY the deterministic side:
                                           these to blocking for clean pre-merge
                                           runs
 
-  core-root resolution (--core-root C): when a docs/en reference token fails to
+  core-root resolution (--core-root C): when a docs reference token fails to
                                           resolve within the audited host corpus,
-                                          the tool falls back to <C>/docs/en/
+                                          the tool falls back to <C>/docs/spec/
+                                          (Spec+Guide) or <C>/docs/en/ (legacy)
                                           as a second, read-only resolution space.
                                           Core files are never merged into the
                                           host corpus (no parity/orphan checks
@@ -422,26 +423,41 @@ def _finding(rule: str, severity: str, file: str, description: str) -> dict:
 
 
 def _core_root_resolve(core_root: str, token: str) -> str:
-    """Resolve a docs/en reference *token* against core_root/docs/en/.
+    """Resolve a docs reference *token* against the core root's documentation
+    trees (``docs/spec/`` — Spec+Guide model — and legacy ``docs/en/``).
 
-    Returns the relative path (e.g. ``docs/en/foo/index.md``) if the file
+    Returns the relative path (e.g. ``docs/spec/foo/index.md``) if the file
     exists there, else ``None``.  Core lookups use only a direct relative path
-    under ``docs/en/`` — no markdown-relative resolution, because core is
-    read-only context (AC-3).
+    under a documentation root — no markdown-relative resolution, because core
+    is read-only context (AC-3).
     """
-    # If the token already starts with docs/en/, use it as-is.
-    cand = token if token.startswith("docs/en/") else "docs/en/" + token
-    cand = cand.strip("/").removeprefix("./")
-    abs_path = os.path.join(core_root, *cand.split("/"))
-    if os.path.isfile(abs_path):
-        return cand
-    # Try index.md collapse: dir/index.md for a directory-style token
-    if not cand.endswith("/index.md"):
-        alt = cand + "/index.md"
-        alt_path = os.path.join(core_root, *alt.split("/"))
-        if os.path.isfile(alt_path):
-            return alt
+    if token.startswith("docs/"):
+        cands = [token]
+    else:
+        cands = ["docs/spec/" + token, "docs/en/" + token]
+    for cand in cands:
+        cand = cand.strip("/").removeprefix("./")
+        abs_path = os.path.join(core_root, *cand.split("/"))
+        if os.path.isfile(abs_path):
+            return cand
+        # Try index.md collapse: dir/index.md for a directory-style token
+        if not cand.endswith("/index.md"):
+            alt = cand + "/index.md"
+            alt_path = os.path.join(core_root, *alt.split("/"))
+            if os.path.isfile(alt_path):
+                return alt
     return None
+
+
+def _core_root_doc_bases(core_root: str) -> list:
+    """Existing documentation bases under *core_root* (spec-first, then
+    legacy en).  Empty list when neither exists."""
+    bases = []
+    for sub in ("spec", "en"):
+        base = os.path.join(core_root, "docs", sub)
+        if os.path.isdir(base):
+            bases.append(base)
+    return bases
 
 
 class _NoDocumentationTreeError(Exception):
@@ -515,27 +531,32 @@ class _Corpus:
                 self.parse_errors[rel] = exc.reason
 
         # -- core root: read-only resolution space (not merged into self.docs)
+        # Spec+Guide model: the core corpus may live under docs/spec/ (dist
+        # 0.2.0 hosts) or legacy docs/en/ (pre-migration hosts); both bases
+        # are loaded when present.
         if core_root:
-            core_base = os.path.join(core_root, "docs", "en")
-            if not os.path.isdir(core_base):
+            bases = _core_root_doc_bases(core_root)
+            if not bases:
                 raise FileNotFoundError(
-                    f"{core_base}: no docs/en directory under --core-root {core_root!r}")
-            for dirpath, dirnames, filenames in os.walk(core_base):
-                dirnames.sort()
-                for name in sorted(filenames):
-                    if name.endswith(".md"):
-                        abs_path_c = os.path.join(dirpath, name)
-                        rel_c = os.path.relpath(abs_path_c, core_root).replace("\\", "/")
-                        if is_archived(rel_c):
-                            continue
-                        with open(abs_path_c, encoding="utf-8") as fh:  # OSError -> exit 2
-                            ct = fh.read()
-                        self._core_texts[rel_c] = ct
-                        try:
-                            self._core_headers[rel_c] = docmeta.parse_header(
-                                ct, filename=rel_c)
-                        except DocMetaError:
-                            pass  # core parse errors ignored
+                    f"{os.path.join(core_root, 'docs')}: no docs/spec or docs/en "
+                    f"directory under --core-root {core_root!r}")
+            for core_base in bases:
+                for dirpath, dirnames, filenames in os.walk(core_base):
+                    dirnames.sort()
+                    for name in sorted(filenames):
+                        if name.endswith(".md"):
+                            abs_path_c = os.path.join(dirpath, name)
+                            rel_c = os.path.relpath(abs_path_c, core_root).replace("\\", "/")
+                            if is_archived(rel_c):
+                                continue
+                            with open(abs_path_c, encoding="utf-8") as fh:  # OSError -> exit 2
+                                ct = fh.read()
+                            self._core_texts[rel_c] = ct
+                            try:
+                                self._core_headers[rel_c] = docmeta.parse_header(
+                                    ct, filename=rel_c)
+                            except DocMetaError:
+                                pass  # core parse errors ignored
 
     # -- heading/anchor indexes ------------------------------------------------
 
@@ -760,7 +781,8 @@ class _Corpus:
 
     def core_doc_ids(self) -> set:
         """ids from the core corpus (read-only resolution space), derived from
-        front-matter ``id`` fields of every document under <core_root>/docs/en.
+        front-matter ``id`` fields of every document under <core_root>/docs/spec/
+        or <core_root>/docs/en/.
 
         Cached on first call so repeated queries are O(1). Returns an empty
         set when ``core_root`` was not provided."""
@@ -1977,7 +1999,8 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
     (consensus sess-operator-surface-split O-3, clean pre-merge mode).
     `core_root` is an optional second read-only resolution space; when set,
     reference tokens that fail within the host corpus fall back to
-    ``<core_root>/docs/en/`` (dual-root cross-resolution)."""
+    ``<core_root>/docs/spec/`` (Spec+Guide) or ``<core_root>/docs/en/``
+    (legacy) — dual-root cross-resolution."""
     if rules is None:
         enabled = {name for name, _ in RULE_DISPATCH}
     else:
@@ -2117,12 +2140,14 @@ def main(argv=None) -> int:
 
     root = args.root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-    # Validate core_root early — must contain docs/en directory (AC-5).
+    # Validate core_root early — must contain a docs/spec or docs/en directory
+    # (AC-5; Spec+Guide: dist 0.2.0 hosts ship docs/spec/, pre-migration hosts
+    # docs/en/).
     core_root = args.core_root
     if core_root is not None:
-        core_base = os.path.join(core_root, "docs", "en")
-        if not os.path.isdir(core_base):
-            print(f"ERROR: {core_base}: no docs/en directory under --core-root "
+        if not _core_root_doc_bases(core_root):
+            print(f"ERROR: {os.path.join(core_root, 'docs')}: no docs/spec or docs/en "
+                  f"directory under --core-root "
                   f"{core_root!r}", file=sys.stderr)
             return 2
 

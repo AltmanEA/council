@@ -11,6 +11,9 @@ changelog-path: CHANGELOGS/project-concept.changes.md
   Council framework. Council sessions read it as the anchor for every review.
   Replace every TODO below, then record the change in
   CHANGELOGS/project-concept.changes.md.
+  Framework reference docs live under .council/docs/spec/ — start with the
+  glossary (.council/docs/spec/glossary/index.md). Russian guides follow
+  post-upgrade (not yet shipped).
   If your project does not use the Council documentation workflow, you may
   delete this file and regenerate the host manifest:
     python3 .council/tools/gen_manifest.py --root . --write

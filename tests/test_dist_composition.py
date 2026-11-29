@@ -10,6 +10,7 @@ Run from repo root:
 """
 
 import os
+import re
 import shutil
 import subprocess
 import tarfile
@@ -22,6 +23,24 @@ DIST = os.path.join(REPO, "dist")
 BUILD_SH = os.path.join(DIST, "build.sh")
 INSTALL_SH = os.path.join(DIST, "install.sh")
 UPDATE_SH = os.path.join(DIST, "update.sh")
+
+# Source directories a real build reads.  The dev workspace (council-dev) has
+# no fallback/ by design (AGENTS.md §1.8), so full-build tests skip there;
+# representative validation runs against a synthetic staging tree instead
+# (consensus sess-dist-spec-guide-migration C-4).
+REQUIRED_SOURCE_DIRS = (
+    "fallback",
+    os.path.join("docs", "spec", "documentation-rules"),
+    os.path.join("docs", "spec", "documenter-service"),
+    os.path.join("docs", "spec", "protocol-core"),
+    os.path.join("docs", "spec", "glossary"),
+)
+
+
+def _missing_source_dirs():
+    """Source paths absent from this checkout (dev workspace → fallback/)."""
+    return [d for d in REQUIRED_SOURCE_DIRS
+            if not os.path.isdir(os.path.join(REPO, d))]
 
 
 def _run(cmd, **kw):
@@ -44,11 +63,26 @@ def _clean_env():
 class BuildHelper(unittest.TestCase):
     """Utilities for building distribution archives in temp dirs."""
 
+    @classmethod
+    def _guard_real_build(cls):
+        """Skip heavy build tests in the dev workspace (C-4).
+
+        The council-dev workspace has no fallback/ by design (AGENTS.md §1.8),
+        so build.sh against it produces an incomplete archive.  Representative
+        validation from dev goes through the synthetic staging tree below;
+        full coverage runs in CI on the operational master workspace.
+        """
+        missing = _missing_source_dirs()
+        if missing:
+            raise unittest.SkipTest(
+                "dev workspace: no fallback/ (missing: %s)" % ", ".join(missing))
+
     def build_archive(self, version, allow_dirty=True):
         """Run build.sh and return (archive_path, build_stdout).
         allow_dirty=True (default): sets COUNCIL_ALLOW_DIRTY=1.
         allow_dirty=False: leaves env clean → dirty tree → build fails.
         """
+        self._guard_real_build()
         env = os.environ.copy()
         if allow_dirty:
             env["COUNCIL_ALLOW_DIRTY"] = "1"
@@ -251,6 +285,10 @@ class TestContentSetCore(BuildHelper):
 
     @classmethod
     def setUpClass(cls):
+        missing = _missing_source_dirs()
+        if missing:
+            raise unittest.SkipTest(
+                "dev workspace: no fallback/ (missing: %s)" % ", ".join(missing))
         cls.archive_path = None
         env = os.environ.copy()
         env["COUNCIL_ALLOW_DIRTY"] = "1"
@@ -273,10 +311,22 @@ class TestContentSetCore(BuildHelper):
             # Must contain tools (under .council/ prefix)
             self.assertTrue(any(".council/tools/" in e for e in entries))
 
-            # defaults/translation.lock must be present (with .council/ prefix)
-            self.assertTrue(
+            # Spec+Guide (C-1): shipped framework corpus is docs/spec/
+            for doc_id in ("documentation-rules", "documenter-service",
+                           "protocol-core", "glossary"):
+                self.assertTrue(
+                    any(f".council/docs/spec/{doc_id}/" in e for e in entries),
+                    f".council/docs/spec/{doc_id}/ must be in core manifest",
+                )
+
+            # C-3: translation machinery is NOT shipped
+            self.assertFalse(
                 any(".council/defaults/translation.lock" in e for e in entries),
-                "defaults/translation.lock must be in core manifest",
+                "defaults/translation.lock must NOT be in core manifest (C-3)",
+            )
+            self.assertFalse(
+                any(".council/vendor/" in e for e in entries),
+                "vendor/ must NOT be in core manifest (C-3)",
             )
 
             # defaults/policy.yaml must NOT be present (with .council/ prefix check)
@@ -285,23 +335,25 @@ class TestContentSetCore(BuildHelper):
                 "defaults/policy.yaml must NOT be in core manifest",
             )
 
-            # docs/en/archive/index.md must be present (exactly 1 archive doc,
+            # docs/spec/archive/index.md must be present (exactly 1 archive doc,
             # with .council/ prefix)
             self.assertTrue(
-                any(".council/docs/en/archive/index.md" in e for e in entries),
-                "docs/en/archive/index.md must be in core manifest",
+                any(".council/docs/spec/archive/index.md" in e for e in entries),
+                "docs/spec/archive/index.md must be in core manifest",
             )
 
             # No other archive files (only .council/ entries in core manifest)
-            archive_entries = [e for e in entries if ".council/docs/en/archive/" in e]
+            archive_entries = [e for e in entries if ".council/docs/spec/archive/" in e]
             self.assertEqual(
-                archive_entries, [".council/docs/en/archive/index.md"],
+                archive_entries, [".council/docs/spec/archive/index.md"],
                 f"Archive subtree must have only index.md, got: {archive_entries}",
             )
 
-            # NO docs/ru entries (in manifest)
+            # NO docs/ru or legacy docs/en entries (in manifest)
             ru_entries = [e for e in entries if ".council/docs/ru/" in e]
             self.assertEqual(ru_entries, [], f"docs/ru entries found: {ru_entries}")
+            en_entries = [e for e in entries if ".council/docs/en/" in e]
+            self.assertEqual(en_entries, [], f"docs/en entries found: {en_entries}")
 
             # Check selector agent (with .council/ prefix)
             self.assertTrue(
@@ -340,9 +392,9 @@ class TestContentSetTemplates(BuildHelper):
 
             tpl = os.path.join(tmpdir, "council-dist", "templates")
 
-            # Must have: docs/en/project-concept/
+            # Must have: docs/spec/project-concept/
             self.assertTrue(
-                os.path.isdir(os.path.join(tpl, "docs", "en", "project-concept")),
+                os.path.isdir(os.path.join(tpl, "docs", "spec", "project-concept")),
                 "project-concept template must exist",
             )
 
@@ -364,7 +416,7 @@ class TestContentSetTemplates(BuildHelper):
             # placeholder and TODO markers, and must NOT carry Council's own
             # concept text or council CHANGELOG history.
             with open(
-                os.path.join(tpl, "docs", "en", "project-concept", "index.md")
+                os.path.join(tpl, "docs", "spec", "project-concept", "index.md")
             ) as f:
                 stub = f.read()
             self.assertIn(
@@ -390,14 +442,14 @@ class TestContentSetTemplates(BuildHelper):
 
             # Must NOT have: v0.x docs that are purged
             for purge_path in [
-                "docs/en/execution-runtime",
-                "docs/en/operator-ingress",
-                "docs/en/planned-architecture",
-                "docs/en/project-reference",
-                "docs/en/scenario",
-                "docs/en/selector",
-                "docs/en/service-contract",
-                "docs/en/archive",
+                "docs/spec/execution-runtime",
+                "docs/spec/operator-ingress",
+                "docs/spec/planned-architecture",
+                "docs/spec/project-reference",
+                "docs/spec/scenario",
+                "docs/spec/selector",
+                "docs/spec/service-contract",
+                "docs/spec/archive",
             ]:
                 self.assertFalse(
                     os.path.exists(os.path.join(tpl, purge_path)),
@@ -460,12 +512,11 @@ class TestHostInstall(BuildHelper):
                 "glossary",
                 "protocol-core",
                 "documenter-service",
-                "translation-project",
             ]
-            host_docs_en = os.path.join(host, "docs", "en")
+            host_docs_spec = os.path.join(host, "docs", "spec")
             for d in core_doc_dirs:
                 self.assertFalse(
-                    os.path.isdir(os.path.join(host_docs_en, d)),
+                    os.path.isdir(os.path.join(host_docs_spec, d)),
                     f"host root must NOT contain core docs/ ({d}/)",
                 )
 
@@ -479,10 +530,23 @@ class TestHostInstall(BuildHelper):
                 ".council/update.sh must exist on host",
             )
 
-            # defaults/translation.lock under .council/
+            # Spec+Guide (C-1): corpus under .council/docs/spec/; C-3: no
+            # translation lock, no vendor, no legacy docs/en on the host
             self.assertTrue(
+                os.path.isdir(os.path.join(host, ".council", "docs", "spec")),
+                ".council/docs/spec/ must exist on host",
+            )
+            self.assertFalse(
                 os.path.isfile(os.path.join(host, ".council", "defaults", "translation.lock")),
-                ".council/defaults/translation.lock must exist on host",
+                ".council/defaults/translation.lock must NOT exist on host (C-3)",
+            )
+            self.assertFalse(
+                os.path.isdir(os.path.join(host, ".council", "vendor")),
+                ".council/vendor/ must NOT exist on host (C-3)",
+            )
+            self.assertFalse(
+                os.path.isdir(os.path.join(host, ".council", "docs", "en")),
+                ".council/docs/en/ must NOT exist on host (Spec+Guide)",
             )
 
             # defaults/policy.yaml absent from .council/
@@ -497,8 +561,8 @@ class TestHostInstall(BuildHelper):
                 "AGENTS.md (host template) must exist at host root",
             )
             self.assertTrue(
-                os.path.isfile(os.path.join(host, "docs", "en", "project-concept", "index.md")),
-                "docs/en/project-concept/index.md (host template) must exist at host root",
+                os.path.isfile(os.path.join(host, "docs", "spec", "project-concept", "index.md")),
+                "docs/spec/project-concept/index.md (host template) must exist at host root",
             )
             self.assertTrue(
                 os.path.isfile(os.path.join(host, "CHANGELOGS", "project-concept.changes.md")),
@@ -507,11 +571,11 @@ class TestHostInstall(BuildHelper):
 
             # Templates purge
             self.assertFalse(
-                os.path.isdir(os.path.join(host, "templates", "docs", "en", "operator-ingress")),
+                os.path.isdir(os.path.join(host, "templates", "docs", "spec", "operator-ingress")),
                 "operator-ingress must NOT be in templates on host",
             )
             self.assertFalse(
-                os.path.isdir(os.path.join(host, "templates", "docs", "en", "service-contract")),
+                os.path.isdir(os.path.join(host, "templates", "docs", "spec", "service-contract")),
                 "service-contract must NOT be in templates on host",
             )
 
@@ -520,68 +584,97 @@ class TestHostInstall(BuildHelper):
 
 
 # ---------------------------------------------------------------------------
-# Test 6: has_translation sanitization in staged EN files
+# Test 6: retired translation sanitizers — corpus carries no translation tokens
 # ---------------------------------------------------------------------------
-class TestHasTranslationSanitization(BuildHelper):
-    """build.sh removes has_translation: lines from staged EN files."""
+class TestTranslationArtifactsAbsent(BuildHelper):
+    """Spec+Guide (C-3): the shipped corpus contains no has_translation: lines
+    and no concrete docs/ru/...md path tokens, which is the precondition for
+    having removed the build.sh sanitizers.  Guards against a spec silently
+    reintroducing them (the sanitizer deletion would then be a defect)."""
 
-    def test_has_translation_removed(self):
-        archive, _ = self.build_archive("ht-test")
+    def test_no_translation_tokens(self):
+        archive, _ = self.build_archive("no-translation-test")
         tmpdir = tempfile.mkdtemp()
         try:
             with tarfile.open(archive, "r:gz") as tf:
                 tf.extractall(tmpdir)
 
             core = os.path.join(tmpdir, "council-dist", "core")
+            tpl = os.path.join(tmpdir, "council-dist", "templates")
+            all_md = []
+            for base in (core, tpl):
+                for root, _dirs, files in os.walk(base):
+                    all_md += [os.path.join(root, fn) for fn in files
+                               if fn.endswith(".md")]
+            self.assertTrue(all_md, "shipped corpus must contain .md files")
 
-            # Check that has_translation: lines are absent from specific staged files
-            checked_files = [
-                "docs/en/documentation-rules/index.md",
-                "docs/en/documenter-service/index.md",
-                "docs/en/documenter-service/impl-guide.md",
-                "docs/en/protocol-core/index.md",
-                "docs/en/glossary/index.md",
-            ]
-            for rel in checked_files:
-                fpath = os.path.join(core, rel)
-                if os.path.isfile(fpath):
-                    with open(fpath) as f:
-                        content = f.read()
-                    self.assertNotIn(
-                        "has_translation:", content,
-                        f"{rel} must not contain has_translation: line",
-                    )
+            flagged_ht, flagged_ru = [], []
+            for fpath in all_md:
+                with open(fpath) as f:
+                    for i, line in enumerate(f, 1):
+                        if line.startswith("has_translation:"):
+                            flagged_ht.append(f"{os.path.relpath(fpath, tmpdir)}:{i}")
+                        if re.search(r"docs/ru/[^ ]+\.md", line) and "<" not in line:
+                            flagged_ru.append(f"{os.path.relpath(fpath, tmpdir)}:{i}")
 
-            # templates: docs/en/project-concept/index.md
-            tpl = os.path.join(tmpdir, "council-dist", "templates", "docs", "en", "project-concept")
-            self.assertTrue(os.path.isfile(os.path.join(tpl, "index.md")))
-            with open(os.path.join(tpl, "index.md")) as f:
-                content = f.read()
-            self.assertNotIn(
-                "has_translation:", content,
-                "templates docs/en/project-concept/index.md must not contain has_translation:",
-            )
+            self.assertEqual(flagged_ht, [],
+                             f"has_translation: lines found: {flagged_ht[:10]}")
+            self.assertEqual(flagged_ru, [],
+                             f"concrete docs/ru/ paths found: {flagged_ru[:10]}")
 
-            # Also check manifest: should list exactly 1 archive doc, no has_translation
+            # Manifest: exactly 1 archive doc, and no vendor/translation.lock
             manifest_path = os.path.join(tmpdir, "council-dist", "core-manifest.txt")
             with open(manifest_path) as f:
                 content = f.read()
             self.assertNotIn("has_translation", content)
             archive_entries = [l for l in content.strip().split("\n")
-                               if ".council/docs/en/archive/" in l]
+                               if ".council/docs/spec/archive/" in l]
             self.assertEqual(
-                archive_entries, [".council/docs/en/archive/index.md"],
+                archive_entries, [".council/docs/spec/archive/index.md"],
             )
+            self.assertNotIn("vendor/", content)
+            self.assertNotIn("translation.lock", content)
 
         finally:
             shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 # ---------------------------------------------------------------------------
-# Test 7: docs/ru path references sanitized in body text
+# Test 7: build.sh translation-machinery removal (C-3)
+# ---------------------------------------------------------------------------
+class TestSanitizersRemoved(unittest.TestCase):
+    """C-3: vendor/, defaults/translation.lock and the has_translation:
+    sanitizer are gone from build.sh.  The docs/ru/ body sanitizer is RETAINED
+    (C-3 conditional: the shipped seed CHANGELOGS still carry concrete
+    docs/ru/...md history tokens — convert, don't delete)."""
+
+    def test_sanitizer_blocks_gone(self):
+        with open(BUILD_SH) as f:
+            content = f.read()
+        self.assertNotIn(
+            "/^has_translation:/d", content,
+            "build.sh must not retain the has_translation: sed sanitizer")
+        self.assertNotIn('copy_core "vendor"', content,
+                         "build.sh must not copy vendor/")
+        self.assertNotIn(
+            'defaults/translation.lock"', content,
+            "build.sh must not copy defaults/translation.lock")
+        self.assertNotIn("techdoc-translator", content,
+                         "build.sh must not reference the retired translator")
+        # docs/ru sanitizer retained per the C-3 conditional
+        self.assertIn("sanitize_ru_refs", content,
+                      "docs/ru sanitizer must be retained (C-3 conditional)")
+        # (c) transform survives under the Spec+Guide path
+        self.assertIn("core/docs/spec/documentation-rules/index.md", content,
+                      "service-contract cross-ref transform must survive")
+
+
+# ---------------------------------------------------------------------------
+# Test 7b: docs/ru legacy path references in shipped corpus carry placeholders
 # ---------------------------------------------------------------------------
 class TestRUPathSanitization(BuildHelper):
-    """docs/ru/<id>/...md body references are replaced with placeholder form."""
+    """docs/ru/<id>/...md body references (if any survive in specs as retired
+    prose) must never appear in concrete form in the shipped corpus."""
 
     def test_ru_paths_replaced(self):
         archive, _ = self.build_archive("ru-san-test")
@@ -606,7 +699,7 @@ class TestRUPathSanitization(BuildHelper):
 
             import re
             link_re = re.compile(
-                r"(?<![\w/.-])(docs/(?:en|ru)/[\w./-]+\.md)(?![\w-])"
+                r"(?<![\w/.-])(docs/(?:spec|ru)/[\w./-]+\.md)(?![\w-])"
             )
 
             flagged = []
@@ -843,6 +936,191 @@ class TestUpdateOrphanRemoval(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
+# Test 10b: Spec+Guide transition notices in update.sh (C-3 host transition)
+# ---------------------------------------------------------------------------
+class TestUpdateTransitionNotices(unittest.TestCase):
+    """update.sh prints the (a) credential advisory when removing files under
+    .council/vendor/techdoc-translator/ and the (b) [action required] banner
+    when the old manifest carried docs/en/ paths the new release drops."""
+
+    def _make_host_and_update(self, old_manifest_lines, new_manifest_lines):
+        tmpdir = tempfile.mkdtemp()
+        try:
+            host = os.path.join(tmpdir, "host")
+            os.makedirs(os.path.join(host, ".council"))
+            with open(os.path.join(host, ".council", "version.lock"), "w") as f:
+                f.write("v1.0.0\n")
+            with open(os.path.join(host, ".council", "core-manifest.txt"), "w") as f:
+                for line in old_manifest_lines:
+                    f.write(line + "\n")
+            shutil.copy2(UPDATE_SH, os.path.join(host, ".council", "update.sh"))
+            # Materialize old host files named by the old manifest
+            for line in old_manifest_lines:
+                rel = line[len(".council/"):]
+                p = os.path.join(host, ".council", *rel.split("/"))
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w") as fh:
+                    fh.write("OLD " + line + "\n")
+
+            arch_dir = tempfile.mkdtemp()
+            try:
+                content = os.path.join(arch_dir, "council-dist")
+                os.makedirs(os.path.join(content, "core"))
+                for line in new_manifest_lines:
+                    rel = line[len(".council/"):]
+                    p = os.path.join(content, "core", *rel.split("/"))
+                    os.makedirs(os.path.dirname(p), exist_ok=True)
+                    with open(p, "w") as fh:
+                        fh.write("NEW " + line + "\n")
+                with open(os.path.join(content, "core-manifest.txt"), "w") as f:
+                    for line in new_manifest_lines:
+                        f.write(line + "\n")
+                with open(os.path.join(content, "version.txt"), "w") as f:
+                    f.write("v2.0.0\n")
+                shutil.copy2(UPDATE_SH, os.path.join(content, "update.sh"))
+                archive = os.path.join(arch_dir, "council-dist-notices.tar.gz")
+                with tarfile.open(archive, "w:gz") as tf:
+                    tf.add(content, arcname="council-dist")
+
+                result = _run(["bash", ".council/update.sh", archive, "--force"],
+                              cwd=host)
+                return result, host
+            finally:
+                shutil.rmtree(arch_dir, ignore_errors=True)
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+
+    def test_credential_advisory_on_vendor_removal(self):
+        result, _ = self._make_host_and_update(
+            old_manifest_lines=[
+                ".council/tools/keep.txt",
+                ".council/vendor/techdoc-translator/.env",
+            ],
+            new_manifest_lines=[".council/tools/keep.txt"],
+        )
+        self.assertEqual(result.returncode, 0,
+                         f"update.sh failed: {result.stderr[:1000]}")
+        self.assertIn("techdoc-translator", result.stdout)
+        self.assertIn("preserved", result.stdout.lower(),
+                      "credential advisory must mention .env preserved in backup")
+
+    def test_action_required_on_docs_en_drift(self):
+        result, _ = self._make_host_and_update(
+            old_manifest_lines=[
+                ".council/tools/keep.txt",
+                ".council/docs/en/glossary/index.md",
+            ],
+            new_manifest_lines=[
+                ".council/tools/keep.txt",
+                ".council/docs/spec/glossary/index.md",
+            ],
+        )
+        self.assertEqual(result.returncode, 0,
+                         f"update.sh failed: {result.stderr[:1000]}")
+        self.assertIn("[action required]", result.stdout,
+                      "docs/en drift must raise an [action required] notice")
+        self.assertIn(".council/docs/en/glossary/index.md", result.stdout,
+                      "notice must list the stale docs/en path")
+
+    def test_no_notices_when_clean(self):
+        result, _ = self._make_host_and_update(
+            old_manifest_lines=[".council/tools/keep.txt"],
+            new_manifest_lines=[".council/tools/keep.txt"],
+        )
+        self.assertEqual(result.returncode, 0,
+                         f"update.sh failed: {result.stderr[:1000]}")
+        self.assertNotIn("[action required]", result.stdout,
+                         "no docs/en drift must print no notice")
+
+
+# ---------------------------------------------------------------------------
+# Test 10c: representative build from dev via synthetic staging tree (C-4)
+# ---------------------------------------------------------------------------
+class TestStagingRepresentativeBuild(unittest.TestCase):
+    """Dev-workspace representative validation (D4): materialize a minimal
+    staging tree (placeholder fallback/, real-shape docs/spec/, tools/,
+    .agents/, AGENTS.md) in $TMPDIR, copy dist/ into it and run build.sh with
+    COUNCIL_ALLOW_DIRTY=1 — build.sh derives ROOT_DIR from its own location,
+    so the copied dist/ is self-contained.  This exercises the real build.sh
+    composition logic despite the dev workspace lacking fallback/ (AGENTS.md
+    §1.8)."""
+
+    def test_staging_build_composition(self):
+        staging = tempfile.mkdtemp()
+        try:
+            repo = os.path.join(staging, "council")
+            os.makedirs(repo)
+            # Synthetic sources
+            for d in ("fallback",
+                      "docs/spec/documentation-rules",
+                      "docs/spec/documenter-service",
+                      "docs/spec/protocol-core",
+                      "docs/spec/glossary",
+                      "docs/spec/archive",
+                      "tools", ".agents/skills",
+                      ".agents/skills/documentation", ".agents/skills/selector",
+                      ".opencode/agents"):
+                os.makedirs(os.path.join(repo, d), exist_ok=True)
+            for fpath in ("fallback/index.md",
+                          "docs/spec/documentation-rules/index.md",
+                          "docs/spec/documenter-service/index.md",
+                          "docs/spec/protocol-core/index.md",
+                          "docs/spec/glossary/index.md",
+                          "docs/spec/archive/index.md",
+                          "tools/check_all.py", ".opencode/agents/selector.md",
+                          ".agents/skills/documentation/SKILL.md",
+                          ".agents/skills/selector/SKILL.md"):
+                with open(os.path.join(repo, fpath), "w") as f:
+                    f.write("# placeholder\n")
+            with open(os.path.join(repo, "AGENTS.md"), "w") as f:
+                f.write("# AGENTS\n")
+            # Staged dist/ copy (self-contained: ROOT_DIR derives from it)
+            shutil.copytree(DIST, os.path.join(repo, "dist"),
+                            ignore=shutil.ignore_patterns("out", "__pycache__"))
+
+            env = os.environ.copy()
+            env["COUNCIL_ALLOW_DIRTY"] = "1"
+            result = _run(["bash", "dist/build.sh", "staging-test"],
+                          env=env, cwd=repo)
+            self.assertEqual(result.returncode, 0,
+                             f"staging build failed: {result.stderr[:2000]}")
+            archive = os.path.join(repo, "dist", "out",
+                                   "council-dist-staging-test.tar.gz")
+            self.assertTrue(os.path.isfile(archive), "staging archive not built")
+
+            extract = tempfile.mkdtemp()
+            try:
+                with tarfile.open(archive, "r:gz") as tf:
+                    tf.extractall(extract)
+                with open(os.path.join(extract, "council-dist",
+                                       "core-manifest.txt")) as f:
+                    entries = [l.strip() for l in f if l.strip()]
+                # Spec+Guide composition holds under a complete source tree
+                self.assertTrue(
+                    any(e == ".council/docs/spec/documentation-rules/index.md"
+                        for e in entries),
+                    "docs/spec corpus must ship")
+                self.assertTrue(
+                    any(e == ".council/docs/spec/archive/index.md" for e in entries),
+                    "archive guard must ship")
+                self.assertTrue(
+                    any(e == ".council/fallback/index.md" for e in entries),
+                    "fallback must ship when present in the source tree")
+                self.assertFalse(any(".council/docs/en/" in e for e in entries),
+                                 "no legacy docs/en entries")
+                self.assertFalse(any("vendor/" in e for e in entries),
+                                 "no vendor entries")
+                self.assertFalse(any("translation.lock" in e for e in entries),
+                                 "no translation.lock entries")
+                self.assertFalse(any(".council/docs/guide/" in e for e in entries),
+                                 "no guides (Option X)")
+            finally:
+                shutil.rmtree(extract, ignore_errors=True)
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
 # Test 11: check_all.py passes on fresh host (regression test)
 # ---------------------------------------------------------------------------
 class TestCheckAllOnHost(unittest.TestCase):
@@ -860,6 +1138,10 @@ class TestCheckAllOnHost(unittest.TestCase):
         "PyYAML not available — skipping",
     )
     def test_check_all_clean(self):
+        missing = _missing_source_dirs()
+        if missing:
+            self.skipTest(
+                "dev workspace: no fallback/ (missing: %s)" % ", ".join(missing))
         # Build and install
         tmpdir = tempfile.mkdtemp()
         try:

@@ -14,7 +14,7 @@ set -euo pipefail
 #   - Iterates over the UNION of old and new manifests:
 #     * Entry in old but not in new → rm -rf from host (orphan removal, MF-3)
 #     * Entry in new → copy from archive to host
-#   - Never touches project-specific templates (docs/en/project-concept, etc.).
+#   - Never touches project-specific templates (docs/spec/project-concept, etc.).
 
 ARCHIVE="${1:-}"
 FORCE=0
@@ -156,6 +156,25 @@ RESTORE_CMD="cp -R $BACKUP_DIR/* .council/"
 echo "$RESTORE_CMD" > "$BACKUP_DIR/restore-instructions.txt"
 
 # ---------------------------------------------------------------------------
+# Spec+Guide transition notices (consensus sess-dist-spec-guide-migration C-3):
+#  (a) credential advisory — when the update removes files under
+#      .council/vendor/techdoc-translator/ (retired translation engine), the
+#      operator's .env (if any) is preserved in the backup dir, call it out;
+#  (b) [action required] — when the OLD core manifest carried docs/en/ paths
+#      that the new release no longer ships, hand-edited host files
+#      (AGENTS.md, custom skills) may still point at them: list for manual
+#      re-check.  Notice only, never a fail-stop gate.
+# ---------------------------------------------------------------------------
+TRANSLATOR_REMOVED=0
+while IFS= read -r f; do
+  [[ "$f" == .council/vendor/techdoc-translator/* ]] && { TRANSLATOR_REMOVED=1; break; }
+done < <(grep -v '^$' "$OLD_MANIFEST" 2>/dev/null || true)
+
+OLD_EN_ORPHANS=$(comm -23 \
+  <(grep '/docs/en/\|docs/en/' "$OLD_MANIFEST" 2>/dev/null | sort -u) \
+  <(grep '/docs/en/\|docs/en/' "$NEW_MANIFEST" 2>/dev/null | sort -u) || true)
+
+# ---------------------------------------------------------------------------
 # Apply update — iterate UNION so that files present in old manifest but
 # absent from the new one are also removed (MF-3 orphan removal).
 # Manifest entries carry .council/ prefix; archive core/ uses plain layout.
@@ -217,6 +236,25 @@ echo "========================================"
 echo "  $CURRENT_VERSION → $NEW_VERSION"
 echo "  Backup: $BACKUP_DIR"
 echo ""
+if [[ "$TRANSLATOR_REMOVED" == "1" ]]; then
+  echo "NOTE: the retired translation engine (.council/vendor/techdoc-translator/)"
+  echo "      was removed from the host. Any credentials you stored in its .env"
+  echo "      are preserved in $BACKUP_DIR/vendor/techdoc-translator/ — move or"
+  echo "      destroy them there; the path is no longer part of the framework."
+  echo ""
+fi
+if [[ -n "$OLD_EN_ORPHANS" ]]; then
+  echo "[action required] The previous core shipped docs/en/ paths that the new"
+  echo "release no longer carries (Spec+Guide migration: framework docs moved to"
+  echo "docs/spec/). Re-check your hand-edited files (AGENTS.md, custom skills)"
+  echo "for stale references to these paths:"
+  while IFS= read -r f; do
+    [[ -z "$f" ]] && continue
+    echo "  - $f"
+  done <<< "$OLD_EN_ORPHANS"
+  echo "This is a notice, not an error — the update itself completed normally."
+  echo ""
+fi
 echo "If anything breaks, restore with:"
 echo "$RESTORE_CMD"
 echo ""

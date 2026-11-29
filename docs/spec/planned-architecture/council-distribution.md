@@ -1,6 +1,6 @@
 # Council Distribution System
 id: council-distribution
-Version: 0.1.0
+Version: 0.2.0
 Status: draft
 Abstraction: protocol
 changelog-path: CHANGELOGS/council-distribution.changes.md
@@ -10,8 +10,8 @@ changelog-path: CHANGELOGS/council-distribution.changes.md
 ## 1. Purpose
 
 Define a zero-registry mechanism for propagating the Council framework
-(documenter pipeline, consensus protocol, fallback orchestration, and
-translation engine) into downstream projects.
+(documenter pipeline, consensus protocol, fallback orchestration) into
+downstream projects.
 
 Design constraints:
 - No package registry (PyPI, npm, Docker Hub).
@@ -19,8 +19,6 @@ Design constraints:
 - Core framework files must be independently updatable without touching
   project-specific content.
 - Must operate in subagent-capable environments (OpenCode, Claude Code, etc.).
-
----
 
 ## 2. Architecture Overview
 
@@ -40,12 +38,20 @@ council-dist-<VERSION>.tar.gz
 
 | Category | Examples | Ownership | Updated by `update.sh` |
 |----------|----------|-----------|------------------------|
-| **Core** | `tools/`, `.agents/`, `vendor/`, `defaults/`, `docs/spec/documentation-rules/`, `docs/spec/documenter-service/`, `docs/spec/protocol-core/`, `docs/spec/glossary/`, `docs/spec/translation-project/`, `fallback/` | Council upstream | **Yes** |
-| **Templates** | `AGENTS.md`, `docs/spec/project-concept/`, `docs/spec/execution-runtime/`, `docs/spec/operator-ingress/`, `docs/spec/planned-architecture/`, `docs/spec/project-reference/`, `docs/spec/scenario/`, `docs/spec/selector/`, `docs/spec/service-contract/`, `docs/spec/archive/`, `CHANGELOGS/` | Host project | **No** |
+| **Core** | `tools/`, `.agents/`, `.opencode/agents/`, `docs/spec/documentation-rules/`, `docs/spec/documenter-service/`, `docs/spec/protocol-core/`, `docs/spec/glossary/`, `docs/spec/archive/index.md` (guard), `CHANGELOGS/` (seeds), `fallback/` | Council upstream | **Yes** |
+| **Templates** | `AGENTS.md`, `docs/spec/project-concept/`, `CHANGELOGS/project-concept.changes.md` | Host project | **No** |
 
 Rationale: normative rules, protocol definitions, and deterministic tooling
-evolve centrally. Project identity (purpose, scenarios, architecture roadmap)
-is owned by the host and must survive framework updates untouched.
+evolve centrally. Project identity (purpose, scenarios) is owned by the host
+and must survive framework updates untouched.
+
+Content policy (consensus `sess-dist-spec-guide-migration`, C-1, **Option X**):
+the core ships the framework `docs/spec/` subset only; the Russian guides
+under `docs/guide/` are not shipped to hosts. The path-prefix map used by the
+build-time remap keeps an empty `docs/guide/` branch so a later Option-Y opt-in
+(ship guides) is additive, not a rewrite. The former translation subsystem
+(`vendor/techdoc-translator/`, `defaults/translation.lock`,
+`docs/spec/translation-project/`) is no longer shipped (see §7).
 
 ---
 
@@ -61,11 +67,15 @@ Produces `dist/out/council-dist-<VERSION>.tar.gz`.
 
 The builder:
 1. Copies core paths verbatim from the working tree.
-2. Copies template paths.
+2. Copies template paths (neutral project-concept stub from `dist/stubs/`).
 3. Generates `core-manifest.txt` — a flat list of every file under `core/`,
-   relative to `core/`. This manifest is the sole authority for what `update.sh`
-   may overwrite.
-4. Embeds `install.sh` and `update.sh`.
+   relative to `core/`, with the `.council/` host prefix baked in. This
+   manifest is the sole authority for what `update.sh` may overwrite.
+4. Applies host transformations to staged copies: the service-contract
+   cross-reference removal and the build-time path remap
+   (`remap_host_paths.py`) that prefixes framework paths with `.council/` in
+   `AGENTS.md.template` and the shipped skill files.
+5. Embeds `install.sh` and `update.sh`.
 
 ---
 
@@ -83,8 +93,8 @@ bash install.sh --target ../my-project \
 
 Effects:
 - `git init` if target is not already a repository.
-- Core files copied into target root (destructive: overwrites any existing
-  file of the same name).
+- Core files copied into `<target>/.council/` (destructive: overwrites any
+  existing file of the same name).
 - Template files copied only if absent.
 - Template personalization: `{{PROJECT_NAME}}` substituted; `.template`
   extensions stripped.
@@ -102,9 +112,8 @@ bash /path/to/council-dist/install.sh --target . \
 ```
 
 Effects:
-- Core directories are **merged** into existing tree, not deleted.
-  Example: if target already has `docs/README.md`, core's `docs/spec/...`
-  is added alongside it; existing files survive.
+- Core directories are **merged** into `.council/`, not deleted.
+  Existing files survive.
 - Templates are installed only if absent.
 - All other steps identical to `init`.
 
@@ -122,12 +131,12 @@ bash .council/update.sh /path/to/council-dist-X.Y.Z.tar.gz
 Algorithm:
 1. Read `.council/version.lock` and `.council/core-manifest.txt`.
 2. Unpack the new archive to a temporary directory.
-3. Create `.council/backup-<timestamp>/` containing every file listed in
-   the old core manifest.
-4. Iterate the manifest: for each path, copy from `new/core/` to host root.
+3. Create `.council/backup-<timestamp>/` containing every file listed in the
+   union of old and new core manifests.
+4. Iterate the union: for each path, copy from `new/core/` to host.
    If a path no longer exists in the new distribution, delete it from host.
 5. Write new `version.lock`, `core-manifest.txt`, and refresh `update.sh`.
-6. Print restore instructions (`cp -R .council/backup-.../* .`).
+6. Print restore instructions (`cp -R .council/backup-.../* .council/`).
 
 Safety invariants:
 - **Never touches templates.** `AGENTS.md`, `docs/spec/project-concept/`,
@@ -135,6 +144,16 @@ Safety invariants:
 - **Atomic by backup.** Every overwritten file exists in the timestamped
   backup directory before any write.
 - **Idempotent.** Re-running the same version is a no-op (unless `--force`).
+
+Host-transition notices (Spec+Guide migration, C-3):
+- **Credential advisory:** when the update removes any path under
+  `.council/vendor/techdoc-translator/` (retired translation engine), the
+  summary prints an explicit note that a stored `.env` is preserved in the
+  backup directory for the operator to move or destroy.
+- **`[action required]` drift notice:** when the old core manifest contained
+  `docs/en/` paths absent from the new one, the summary lists those paths so
+  the operator re-checks hand-edited host files (AGENTS.md, custom skills).
+  This is a notice, never a fail-stop gate.
 
 ---
 
@@ -152,21 +171,20 @@ post-install messages and reside in `AGENTS.md`.
 
 ---
 
-## 7. Translation Engine
+## 7. Translation Engine — RETIRED
 
-`vendor/techdoc-translator/` is included in core and updated centrally.
+The EN→RU translation engine was retired by consensus
+`sess-doc-redesign-spec-guide` (2026-11-27, Spec+Guide model): specs under
+`docs/spec/` (English, authoritative) are not translated; Russian guides under
+`docs/guide/` are derivative documents, not translations. The vendored engine
+(`vendor/techdoc-translator/`), its pin (`defaults/translation.lock`), and the
+translation contract spec (`docs/spec/translation-project/`) were removed from
+the working tree (consensus `sess-fix-vendor-chain-delete`) and are no longer
+shipped by the distribution (consensus `sess-dist-spec-guide-migration`, C-3).
+Recovery of the retired artifacts is via git history only.
 
-**Opt-out behavior:** the installer always copies the engine. It is harmless
-without configuration — no API calls are made unless the operator explicitly
-creates `vendor/techdoc-translator/.env` from the provided `.env.example`.
-
-Post-install message explicitly reminds:
-```text
-Translation engine is included. To enable EN→RU translation:
-  cd vendor/techdoc-translator
-  cp .env.example .env
-  # edit .env with your API endpoint / key
-```
+Hosts migrating from a 0.1.x distribution receive the two transition notices
+described in §5 (credential advisory, `docs/en/` drift notice).
 
 ---
 
@@ -190,6 +208,7 @@ standard Documenter workflow applies: Documentation Worker skill,
 | Cookiecutter variant | User demand for customization | Medium: interactive questions, filtered roles |
 | Version pinning in `defaults/` | Multiple Council versions in use | Low: add `council.version` to `defaults/policy.yaml` |
 | Delta-update (rsync-style) | Archive size grows | Medium: manifest + checksum based patch |
+| Option Y (ship RU guides) | Switch-over decision (D3) | Medium: populate `docs/guide/` branch of the remap prefix map; build-time gate `spec_refs[].version` ≤ shipped spec version; closed guide subset or link sanitization |
 
 ---
 
@@ -203,3 +222,5 @@ standard Documenter workflow applies: Documentation Worker skill,
 - [ ] Backup directory is created before any overwrite.
 - [ ] Missing dependencies produce warnings, not fatal errors.
 - [ ] Post-install messages guide the operator through next steps.
+- [ ] Shipped archive contains no translation machinery (`vendor/`,
+      `defaults/translation.lock`) and no legacy `docs/en/` corpus.

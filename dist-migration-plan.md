@@ -1,6 +1,11 @@
 # Dist Spec+Guide Migration Plan (исполняемый)
 
-Status: approved-plan, deferred (execution after test councils)
+Status: executed 2026-11-29 (single atomic commit, D1+D2+D4 + prose contracts
++ spec council-distribution 0.2.0; operator step-(5) approve; gate results in
+WIP.md; deviation from checklist: docs/ru/ sanitizer RETAINED per its stated
+C-3 condition (shipped seed CHANGELOGS contain concrete docs/ru/...md history
+tokens → convert/don't-delete), defaults/ excluded wholesale; operator-
+approved tools/check_all.py --core-root extension to docs/spec/)
 Source consensus: `sessions/sess-dist-spec-guide-migration/consensus-doc.md`
 (council sess-dist-spec-guide-migration, 2026-11-27; C-1…C-8 — авторитетный
 текст решений, этот файл — операционная выжимка-чеклист)

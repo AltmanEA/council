@@ -9,6 +9,10 @@ set -euo pipefail
 # Output: dist/out/council-dist-<VERSION>.tar.gz  +  dist/out/SHA256SUMS
 #
 # Variant-B composition: see consensus sess-dist-content-review (2026-11-22).
+# Spec+Guide migration (consensus sess-dist-spec-guide-migration, 2026-11-27):
+# shipped corpus lives under docs/spec/ (Option X: no guides), the translation
+# engine (vendor/, defaults/translation.lock) is no longer shipped.
+# First Spec+Guide release: council-dist 0.2.0.
 #
 # Dirty-tree guard: build.sh refuses to build from a dirty checkout (uncommitted
 # changes to tracked files under dist/, staged changes, or untracked files in
@@ -90,50 +94,36 @@ copy_core "tools"
 # Agent skill contract (OpenCode / Claude Code / etc.)
 copy_core ".agents"
 
-# Translation engine (vendored, no external registry)
-copy_core "vendor"
-# Developer-local translator settings are NOT part of the framework.  Shipping
-# .env would leak the build machine's endpoint/model and suppress the installer's
-# "cp .env.example .env" reminder on the host (RUNBOOK §7).
-rm -f "$OUT_DIR/$DIST_NAME/core/vendor/techdoc-translator/.env"
-echo "  [core] excluded vendor/techdoc-translator/.env"
-
 # Model-neutral opencode agent definition.  The source repo's
 # .opencode/opencode.jsonc pins a local model and is deliberately NOT shipped:
 # hosts inherit their own model/provider configuration.
 copy_core ".opencode/agents"
 
-# Default configs — Variant-B: only defaults/translation.lock
-mkdir -p "$OUT_DIR/$DIST_NAME/core/defaults"
-if [[ -f "$ROOT_DIR/defaults/translation.lock" ]]; then
-  cp "$ROOT_DIR/defaults/translation.lock" "$OUT_DIR/$DIST_NAME/core/defaults/"
-  echo "  [core] defaults/translation.lock"
-else
-  echo "  [core] SKIP (not found): defaults/translation.lock"
-fi
-# defaults/policy.yaml is REMOVED per Variant-B (sess-dist-content-review)
-echo "  [core] excluded defaults/policy.yaml (Variant-B: policy removed)"
+# defaults/ is NOT shipped (consensus sess-dist-spec-guide-migration, C-3):
+# the only file ever shipped there was defaults/translation.lock, retired with
+# the translation engine; defaults/policy.yaml was removed earlier (Variant-B).
 
-# Normative documentation (read-only reference for host projects)
-copy_core "docs/en/documentation-rules"
-copy_core "docs/en/documenter-service"
-copy_core "docs/en/translation-project"
-copy_core "docs/en/protocol-core"
-copy_core "docs/en/glossary"
+# Normative documentation (read-only reference for host projects).
+# Spec+Guide model (C-1, Option X): only the framework spec subset ships;
+# Russian guides under docs/guide/ are not shipped to hosts.
+copy_core "docs/spec/documentation-rules"
+copy_core "docs/spec/documenter-service"
+copy_core "docs/spec/protocol-core"
+copy_core "docs/spec/glossary"
 
-# Archive: only docs/en/archive/index.md (guard file), not the full subtree
+# Archive: only docs/spec/archive/index.md (guard file), not the full subtree
 # Strip all other archived docs
-mkdir -p "$OUT_DIR/$DIST_NAME/core/docs/en/archive"
-if [[ -f "$ROOT_DIR/docs/en/archive/index.md" ]]; then
-  cp "$ROOT_DIR/docs/en/archive/index.md" "$OUT_DIR/$DIST_NAME/core/docs/en/archive/"
-  echo "  [core] docs/en/archive/index.md (guard only)"
+mkdir -p "$OUT_DIR/$DIST_NAME/core/docs/spec/archive"
+if [[ -f "$ROOT_DIR/docs/spec/archive/index.md" ]]; then
+  cp "$ROOT_DIR/docs/spec/archive/index.md" "$OUT_DIR/$DIST_NAME/core/docs/spec/archive/"
+  echo "  [core] docs/spec/archive/index.md (guard only)"
 else
-  echo "  [core] SKIP (not found): docs/en/archive/index.md"
+  echo "  [core] SKIP (not found): docs/spec/archive/index.md"
 fi
-echo "  [core] excluded docs/en/archive/ subtree (Variant-B: archive guard only)"
+echo "  [core] excluded docs/spec/archive/ subtree (Variant-B: archive guard only)"
 
-# Russian mirrors — REMOVED entirely per Variant-B
-echo "  [core] excluded docs/ru/ (Variant-B: RU mirrors not shipped)"
+# RU guides — not shipped (Option X, C-1)
+echo "  [core] excluded docs/guide/ (Option X: RU guides not shipped to hosts)"
 
 # Fallback-mode procedure
 copy_core "fallback"
@@ -145,7 +135,7 @@ copy_core "fallback"
 # ---------------------------------------------------------------------------
 mkdir -p "$OUT_DIR/$DIST_NAME/core/CHANGELOGS"
 SEED_CHANGES="<!-- CHANGES: seed --><!-- CHANGES: v0.0.0: framework seed --><!-- CHANGES: v0.0.1: initial seed -->"
-for cl in documentation-rules documenter-service documenter-service-impl-guide glossary protocol-core translation-project; do
+for cl in documentation-rules documenter-service glossary protocol-core; do
   if [[ -f "$ROOT_DIR/CHANGELOGS/${cl}.changes.md" ]]; then
     cp "$ROOT_DIR/CHANGELOGS/${cl}.changes.md" "$OUT_DIR/$DIST_NAME/core/CHANGELOGS/"
     echo "  [core] CHANGELOGS/${cl}.changes.md (seed)"
@@ -183,30 +173,30 @@ copy_template() {
   fi
 }
 
-# Variant-B: only docs/en/project-concept/.
+# Variant-B: only docs/spec/project-concept/ (Spec+Guide path).
 # Since sess-dist-isolated-install-2026-11-22 follow-up the shipped project
 # concept is a NEUTRAL stub from dist/stubs/, not council's own concept doc:
 # the host project belongs to the operator, and the stub carries
 # {{PROJECT_NAME}} placeholders + TODO markers the installer personalizes.
-if [[ -f "$SCRIPT_DIR/stubs/docs/en/project-concept/index.md" ]]; then
-  mkdir -p "$OUT_DIR/$DIST_NAME/templates/docs/en/project-concept"
-  cp "$SCRIPT_DIR/stubs/docs/en/project-concept/index.md" \
-    "$OUT_DIR/$DIST_NAME/templates/docs/en/project-concept/"
-  echo "  [template] docs/en/project-concept (neutral stub from dist/stubs)"
+if [[ -f "$SCRIPT_DIR/stubs/docs/spec/project-concept/index.md" ]]; then
+  mkdir -p "$OUT_DIR/$DIST_NAME/templates/docs/spec/project-concept"
+  cp "$SCRIPT_DIR/stubs/docs/spec/project-concept/index.md" \
+    "$OUT_DIR/$DIST_NAME/templates/docs/spec/project-concept/"
+  echo "  [template] docs/spec/project-concept (neutral stub from dist/stubs)"
 else
-  copy_template "docs/en/project-concept"
+  copy_template "docs/spec/project-concept"
   echo "  [template] WARN: stub missing, shipped council's own concept (defect)"
 fi
 
 # Templates for v0.x docs are REMOVED per Variant-B
-echo "  [template] excluded docs/en/execution-runtime (Variant-B)"
-echo "  [template] excluded docs/en/operator-ingress (Variant-B)"
-echo "  [template] excluded docs/en/planned-architecture (Variant-B)"
-echo "  [template] excluded docs/en/project-reference (Variant-B)"
-echo "  [template] excluded docs/en/scenario (Variant-B)"
-echo "  [template] excluded docs/en/selector (Variant-B)"
-echo "  [template] excluded docs/en/service-contract (Variant-B)"
-echo "  [template] excluded docs/en/archive (Variant-B: archive is core only)"
+echo "  [template] excluded docs/spec/execution-runtime (Variant-B)"
+echo "  [template] excluded docs/spec/operator-ingress (Variant-B)"
+echo "  [template] excluded docs/spec/planned-architecture (Variant-B)"
+echo "  [template] excluded docs/spec/project-reference (Variant-B)"
+echo "  [template] excluded docs/spec/scenario (Variant-B)"
+echo "  [template] excluded docs/spec/selector (Variant-B)"
+echo "  [template] excluded docs/spec/service-contract (Variant-B)"
+echo "  [template] excluded docs/spec/archive (Variant-B: archive is core only)"
 echo "  [template] excluded CHANGELOGS/ bulk (Variant-B: only project-concept.changes.md)"
 
 # Only CHANGELOGS/project-concept.changes.md ships — the seed stub from
@@ -250,22 +240,12 @@ fi
 # ---------------------------------------------------------------------------
 # Host transformations on staged files (Variant-B)
 # ---------------------------------------------------------------------------
-
-# (a) Remove every line matching ^has_translation: from staged EN files
-echo ""
-echo "Sanitizing has_translation: lines from staged EN files ..."
-for f in \
-  "$OUT_DIR/$DIST_NAME/core/docs/en/documentation-rules/index.md" \
-  "$OUT_DIR/$DIST_NAME/core/docs/en/documenter-service/index.md" \
-  "$OUT_DIR/$DIST_NAME/core/docs/en/documenter-service/impl-guide.md" \
-  "$OUT_DIR/$DIST_NAME/core/docs/en/protocol-core/index.md" \
-  "$OUT_DIR/$DIST_NAME/core/docs/en/glossary/index.md" \
-  "$OUT_DIR/$DIST_NAME/templates/docs/en/project-concept/index.md"; do
-  if [[ -f "$f" ]]; then
-    sed -i '/^has_translation:/d' "$f"
-    echo "  [transform] removed has_translation: from $(basename "$(dirname "$f")")"
-  fi
-done
+# Spec+Guide (C-3): the has_translation: sanitizer was removed — the shipped
+# docs/spec/ corpus carries no such lines (verified at migration time).
+# The docs/ru/ body sanitizer is RETAINED (transformed, not deleted) per the
+# C-3 conditional: the shipped seed CHANGELOGS/ carry historical concrete
+# docs/ru/...md references; if the corpus ever becomes fully clean, delete
+# this block then.
 
 # (b) Sanitize body-text docs/ru/...md references to placeholder form
 #     Regex from tools/check_all.py: _LINK_DOC_PATH_RE
@@ -289,11 +269,11 @@ done
 find "$OUT_DIR/$DIST_NAME/templates" -type f -name "*.md" -print0 | while IFS= read -r -d '' f; do
   sanitize_ru_refs "$f"
 done
-echo "  [transform] docs/ru/ concrete paths → docs/ru/<id>/index-RU.md placeholder"
+echo  "  [transform] docs/ru/ concrete paths → docs/ru/<id>/index-RU.md placeholder"
 
-# (c) Remove cross-reference to docs/en/service-contract/error-management.md
+# (c) Remove cross-reference to docs/spec/service-contract/error-management.md
 #     from documentation-rules/index.md (service-contract removed per Variant-B).
-for f in "$OUT_DIR/$DIST_NAME/core/docs/en/documentation-rules/index.md"; do
+for f in "$OUT_DIR/$DIST_NAME/core/docs/spec/documentation-rules/index.md"; do
   if [[ -f "$f" ]]; then
     sed -i '/service-contract\/error-management.md/d' "$f"
     echo "  [transform] removed service-contract cross-ref from documentation-rules"
@@ -301,7 +281,7 @@ for f in "$OUT_DIR/$DIST_NAME/core/docs/en/documentation-rules/index.md"; do
 done
 
 # (d) Host path remap: AGENTS.md.template and the shipped SKILL.md files are
-#     verbatim copies of the SOURCE-REPO layout (tools/, docs/en/<framework-id>/,
+#     verbatim copies of the SOURCE-REPO layout (tools/, docs/spec/<framework-id>/,
 #     .agents/skills/), which does not resolve on a host where the framework is
 #     isolated under .council/ (sess-dist-isolated-install-2026-11-22).  Without
 #     this remap host agents conclude "tools/ and documentation-rules are
@@ -309,7 +289,7 @@ done
 #     framework path with .council/, adds explicit --root flags to audit and
 #     manifest commands (tool defaults would otherwise point at .council/), and
 #     appends a layout note to AGENTS.md.template.  Host-owned paths
-#     (root docs-manifest.yaml, host docs/en/<id>/, CHANGELOGS/, documenter/)
+#     (root docs-manifest.yaml, host docs/spec/<id>/, CHANGELOGS/)
 #     are deliberately left unprefixed.
 python3 "$SCRIPT_DIR/remap_host_paths.py" \
   "$OUT_DIR/$DIST_NAME/templates/AGENTS.md.template" \
