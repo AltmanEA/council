@@ -1,5 +1,5 @@
 # Documentation Agent Instructions (AGENTS.md)
-Version: 3.4.3
+Version: 3.5.0
 Status: active
 changelog-path: CHANGELOGS/agents.changes.md
 
@@ -70,31 +70,21 @@ Prohibition: Do not invoke any `council.*` or equivalent MCP tools while the Mod
 
 **Prose-contract synchronization.** Behavioral contracts for tools (documented in prose, e.g. the Documentation Worker skill's wrapper contract and `tools/README.md`) are binding: whenever a tool's behavior changes, its prose contracts MUST be reviewed and updated in the same changeset. A prose contract diverging from implementation is a documentation defect (root cause: heading-translation contract breach, sess-translate-automation 2026-11-14; norm ratified sess-prevention-measures 2026-11-14).
 
-### 1.8 v2 Development Workspace
+### 1.8 Operational Workspace (v2 go-live)
 
-This workspace (`council-dev/`, branch `v2-dev`, anchors `v1-stable` / `v2-pre-dev`) is the **development** workspace for the second version of the council regulation. The **operational** source is the sibling workspace `../council/` (branch `master`, `fallback/index.md`). Routing for agents:
-
-**Workspace routing table:**
+Since switch-over 2026-11-29 (procedure `switch-over-procedure.md`, tag `v2.0.0`), this workspace (`council/`, branch `master`) is the **sole operational source** of the council regulation: `fallback/index.md` (`MODE: operational/v2.0.0`). The v2 development workspace `council-dev/` (branch `v2-dev`, anchors `v1-stable` / `v2-pre-dev`) is **frozen** — history and evidence of the v2 cycle only; no edits to its `draft/`, gate, or rehearsal files.
 
 | Name | Role | Rule |
 |---|---|---|
-| `.engine/<version>/` | **чем обсуждаем** — engine, generated from a pin (v1 tag or draft pin) | read-only, never edit; v1 engine: `bash tools/gen_engine.sh v1-latest`; dogfood engine: `bash tools/gen_engine.sh <draft-pin-tag> --path draft/` (see §1.7) |
-| `draft/` | **что обсуждаем** — v2 draft, object of review | edit only in approved change commits, never inside an active window or dogfood session |
-| `sessions/` | артефакты сессий этого workspace | local; only `consensus-doc.md`/`task-brief.md` tracked; never read `../council/sessions/` as relevant |
-| `arbiter-gate-rules.md` | критерии приёмки dogfood gate перед go-live | читается арбитром (сессия на движке v1, двухпиновый контракт) перед вердиктом; единственный владелец текста — этот файл |
-| `rehearsal-plan.md` | двухэтапный протокол «репетиция (R) → настоящий gate (G)» | план исполнения dogfood-окон; пины, правила пометок и чеклист — единственный владелец текста этот файл |
+| `fallback/` | операционный регламент v2 | правки только по подтверждённым дефектам (баннер v2.0.0); hotfix flow — теги `v2.0.x` |
+| `sessions/` | артефакты сессий | local; only `consensus-doc.md`/`task-brief.md` tracked |
+| `.engine/<version>/` | материализованный движок (генерируется) | read-only; `bash tools/gen_engine.sh <tag>` (источник — `fallback/`) |
+| `archive/sessions/` | архив сессий (в т.ч. dev-worktree) | дополняется при закрытии цикла; удаление — только решением оператора |
 
-**Two session modes (development of v2):**
-
-- **Mode A — `dev-engine` (default for development):** the council is conducted *by the v1 engine* (`.engine/<v1-sha>/`); `draft/` is the object of discussion, never the protocol. Safe when `draft/` is edited between sessions. Brief header: `mode: dev-engine`, `engine: <v1-pin, e.g. v0.6.1@3d29792>`.
-- **Mode B — `dev-dogfood` (test councils on v2 edits):** the council is conducted *by the draft itself* (engine materialized from a draft pin: `bash tools/gen_engine.sh <draft-pin> --path draft/`; verify with `check_engine_sync.py --engine-dir .engine/<dir> --ref <draft-pin>`). Brief header: `mode: dev-dogfood`, `engine: draft@<sha>`. A `draft/` edit during an active dogfood session (Phase 1 → consensus-doc) makes the session `invalid` (arbiter rule 4); gate windows additionally FAIL and restart (arbiter rule 3). Gate-window sessions and switch-over rehearsal windows run in this mode per `rehearsal-plan.md`.
-
-Draft lifecycle: substantive `draft/` edits shift the engine pin — the previous gate verdict remains history bound to its pin; a new switch-over requires a new freeze tag (`draft-freeze-<N>`) + a fresh gate window on the new pin.
-
-- **Never** read or modify `../council/fallback/` by absolute path; the operational regulation does not exist under this workspace (`fallback/` is intentionally absent here — it is `draft/` instead).
-- Every dev session must start with engine materialization for its mode (Mode A: `bash tools/gen_engine.sh v1-latest`; Mode B: `--path draft/` from the draft pin) and `python3 tools/check_engine_sync.py` (advisory pin check; for draft engines pass `--ref <draft-pin>`); the task-brief must carry `worktree-path: /home/ea/council-dev`, `mode: dev-engine` (or `dev-dogfood`), and `engine: <pin>`; the same header is copied into `consensus-doc.md`.
-- **v1 hotfix flow (forward-port):** hotfixes land in `../council/` (master), get tag `v1.0.x`, move `v1-latest`; each requires a paired commit in this branch with trailers `backport-of: <sha>` and `premise-shift: none|affects=<session-id>` (consensus `sess-branch-version-strategy`, 2026-11-23). Before each dev session verify: all `fallback/` commits in master since the last engine pin are reflected in `.engine/` or `draft/`, or marked `backport-deferred`.
-- Switch-over (v2 becomes operational) happens only via the documented 7-step procedure of that consensus; until then `master` equals v1.
+- Операционная сессия: `mode: operational`, `engine: v2.0.0@<sha>`; перед стартом — материализация движка (`gen_engine.sh`) и `python3 tools/check_engine_sync.py` (advisory).
+- **v1 emergency pointer:** `v1-stable` (якорь базовой линии, `ab9ae1f`) + ветка `v1-maintenance` — только экстренный фикс v1 без `reset` магистрали (consensus `sess-branch-version-strategy`). Обычное развитие — master (=v2).
+- **Rollback:** Appendix A процедуры switch-over; решение и подтверждение — только оператор в чате.
+- Следующий цикл развития (v3) открывается новым consilium по той же схеме (отдельный dev-worktree + якоря + `draft/` + gate), когда оператор его объявит.
 
 ### 1.9 Work-in-Progress Tracker
 
@@ -102,7 +92,7 @@ The current work state lives in `WIP.md` (repository root, implementation file, 
 
 - `WIP.md` holds one or more **tasks**. Each task block carries a title, an optional `depends-on: <task>` line, and a **plan** — a numbered checklist with nothing else. Tasks whose dependencies are satisfied may be batched into one session; "parallel" is planning notation, not concurrent execution — sessions themselves run one at a time.
 - Plan item state is marked in place: `[ ]` pending, `[x]` done. Permitted content: task titles, `depends-on` lines, plan items, and `BLOCKER:` lines. A task with a `BLOCKER:` line is blocked: the reason is stated inline on the line and re-evaluated at the next session.
-- Scope: `WIP.md` records *operational* work state (what remains, what is done). It never restates requirements, designs, or specifications — those live in `docs/` (or `draft/` per §1.8). Plan items are tracking entries that reference paths, not directives.
+- Scope: `WIP.md` records *operational* work state (what remains, what is done). It never restates requirements, designs, or specifications — those live in `docs/` (or `fallback/` per §1.8). Plan items are tracking entries that reference paths, not directives.
 - After each Council session, the orchestrating agent updates `WIP.md` (mark completed items, add discovered ones) as part of the same atomic commit (§2) that records the session's changes; if the session produced no commit, the update stands alone. Subagents do not write to `WIP.md` directly.
 - Completed tasks move to a trailing `## Archived` section as one-line entries (`YYYY-MM-DD: <task title>`); the operator prunes periodically (target: quarterly or when the main body exceeds ~50 entries); agents never prune automatically. When `## Archived` grows beyond ~50 entries, the operator moves it to `WIP-ARCHIVE.md` (repository root, implementation file, same §2 exemption); until that threshold the archive remains a trailing section of `WIP.md` (operator decision 2026-11-25).
 - `WIP.md` is an implementation file: edited directly by the orchestrating agent, never routed through the Documentation Worker (§2 Write Rule exemption). Routine item updates need no approval; changes to the §1.9 rules themselves do (**Instant operator approval**).
