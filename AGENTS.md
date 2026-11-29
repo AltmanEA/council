@@ -1,5 +1,5 @@
 # Documentation Agent Instructions (AGENTS.md)
-Version: 3.4.2
+Version: 3.4.3
 Status: active
 changelog-path: CHANGELOGS/agents.changes.md
 
@@ -15,11 +15,13 @@ This file is the **context router** for AI agents working in this repository. It
 
 ## 2. The Write Rule (All Changes Go Through the Documentation Worker)
 
-**All changes to documentation artifacts — files under `docs/`, the manifest `docs-manifest.yaml`, and `CHANGELOGS/` — are made exclusively through the Documentation Worker skill** (`/.agents/skills/documentation/SKILL.md`, invoked via `skill("documentation")`), and only after the human operator's step (5) Approve of the proposed changeset (§5.1–§5.2 in `documentation-rules`). No exceptions — even typo fixes require explicit go-ahead after the propose step. Agents MUST NOT edit these files directly, hand-edit the manifest, or dispatch `tools/` write-scripts on their own authority; scripts provide atomicity, not authority.
+**Binding rule:** all changes to documentation artifacts — files under `docs/`, the manifest `docs-manifest.yaml`, and `CHANGELOGS/` — are made exclusively through the Documentation Worker skill (`/.agents/skills/documentation/SKILL.md`, invoked via `skill("documentation")`), and only after the operator's step-(5) Approve of the proposed changeset. No exceptions — even typo fixes require the go-ahead after the propose step. Agents MUST NOT edit these files directly, hand-edit the manifest, or dispatch `tools/` write-scripts on their own authority.
 
 Exemption: `WIP.md` (§1.9) is an implementation file, not subject to this rule; its updates are not documentation changes.
 
-**The approval carrier is in-chat** (principle **Instant operator approval**, per sess-documenter-concept-revision 2026-11-19; formerly OP-1). Step (5) Approve is the operator's text reply in the same conversation turn — there is no out-of-band consent tool, no approval queue, no gating service. The agent presents a summary card (affected files, change category, line delta, mechanical/semantic classification) with the advisory audit verdict merged in (silent when clean); the operator replies `approve`, and for a **semantic** change must name its object (e.g. `approve: rewrite of the Safety section`). After approval the primary agent lands each logical update as exactly one atomic commit (single-commit invariant); the Documentation Worker assembles the bundle but never commits on its own; errors are recovered by `git revert` after audit, not prevented by gates. The authoritative specification is `docs/spec/documenter-service/index.md`.
+**Doctrinal recall (names only, per `documentation-rules` §7.7 — canonical bodies are NOT restated here):** **Instant operator approval** (the approval act is the operator's in-chat `approve` reply; a semantic change must name its object, e.g. `approve: rewrite of the Safety section`), **Maximum simplicity**, **Commit audit as primary error control** (one atomic commit per logical update — the single-commit invariant — plus post-commit audit and `git revert` as recovery; audit never blocks). After approval the primary agent lands the bundle as exactly one commit; the Documentation Worker assembles but never commits on its own.
+
+**Canonical sources (sole owners):** principles and the operating loop (approve grammar, single-commit invariant, never-gating) — `docs/spec/documenter-service/index.md` §Principles and §Operating model; workflow rules and the Approval Card carrier convention — `docs/spec/documentation-rules/index.md` §5; card template canon — `docs/spec/documenter-service/impl-guide.md` §Approval Card. (Consensus `sess-fix-doctrine-duplication`, BLG-sess-doc-7: this section binds by reference; consult the canonical sources for the authoritative text before proposing or executing documentation changes.)
 
 ## 3. Working on Documenter — Required Inputs
 

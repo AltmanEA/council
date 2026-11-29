@@ -1,6 +1,6 @@
 # Documentation Rules
 id: documentation-rules
-Version: 0.11.0
+Version: 0.12.0
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/documentation-rules.changes.md
@@ -103,7 +103,7 @@ The English portion of the glossary is the primary (machine-readable) version. R
 
 ### 5.1 Responsibility Split
 
-Document structure, formatting, content drafting, manifest updates, cross-references, and version bumping → **Documentation Worker skill** (/.agents/skills/documentation/SKILL.md). Strategic decisions, ambiguity resolution, scope approval, and change-plan confirmation → **Primary agent**. All mechanical write operations go through the skill; reading files (manifest, documents, glossary, changelogs) is done directly by the primary agent. The Agent MUST NOT modify any document file, manifest, or changelog until after step (5) Approve is confirmed by the human operator. This rule has no exceptions — even typo fixes require explicit go-ahead after the propose step. All mechanical operations use the Documentation Worker skill; no other automation tools are operational at this stage. Parameterized write-scripts under `tools/` (when shipped) are dispatched exclusively by the Documentation Worker skill and only after step (5) Approve; scripts provide atomicity, not authority. Changeset write order is document content → changelog → manifest (manifest last).
+Document structure, formatting, content drafting, manifest updates, cross-references, and version bumping → **Documentation Worker skill** (/.agents/skills/documentation/SKILL.md). Strategic decisions, ambiguity resolution, scope approval, and change-plan confirmation → **Primary agent**. All mechanical write operations go through the skill; reading files (manifest, documents, glossary, changelogs) is done directly by the primary agent. No document, manifest, or changelog may be modified until the operator's step-(5) `approve` is confirmed in-chat (principle **Instant operator approval**, canonical body in `documenter-service` §Principles; approve grammar in §Operating model step 3). All mechanical operations use the Documentation Worker skill; no other automation tools are operational at this stage. Parameterized write-scripts under `tools/` (when shipped) are dispatched exclusively by the Documentation Worker skill and only after step (5) Approve; scripts provide atomicity, not authority. Changeset write order is document content → changelog → manifest (manifest last).
 
 ### 5.2 Document Processing Flow
 

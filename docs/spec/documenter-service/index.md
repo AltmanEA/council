@@ -1,7 +1,7 @@
 # Documenter
 
 id: documenter-service
-Version: 2.1.0
+Version: 2.2.0
 Status: active
 Abstraction: conceptual
 allow_non_index_paths: true
@@ -14,6 +14,8 @@ changelog-path: CHANGELOGS/documenter-service.changes.md
 This version adopts the Spec + Guide documentation model (consensus `sess-doc-redesign-spec-guide`, 2026-11-27): specs under `docs/spec/` (English, authoritative), guides under `docs/guide/` (Russian, derivative). The 1:1 EN↔RU translation machinery — the external Translation Project, `has_translation` manifest fields, RU synchronization, and the Phase 4 translation write-gates — was retired with that consensus and is history; the retired contract lives under `docs/spec/archive/translation-project/`. The v0.x Documenter suite (trust tiers, policy engine, dual interlock, approval surface, consent terminal, pre-audit gate, hash store, intent records) was abolished on 2026-11-19 by consensus `sess-documenter-concept-revision` (operator decision) and archived under `docs/spec/archive/documenter-service/`. This document is the whole system; the legacy archives are history, not authority.
 
 ## Principles (normative)
+
+> **Canonical home (sole owner).** This section and §Operating model below are the single authoritative source for the three operator principles, the approval loop, the approve grammar, the single-commit invariant, and the never-gating rule. Every other document (`AGENTS.md`, `documentation-rules`, the Documentation Worker skill) references these by canonical bold name (`documentation-rules` §7.7) and a pointer — never by restating the body (consensus `sess-fix-doctrine-duplication`, BLG-sess-doc-7).
 
 - **Instant operator approval.** A single operator may approve any documentation edit at any moment. No waiting, no gating: no tiers, policy gates, interlocks, readiness sentinels, out-of-band approval flows, or blocking pre-checks. The approval act is one conversation turn: the operator answers `approve` to a proposed changeset.
 - **Maximum simplicity.** Every retained mechanism must justify its existence; the default is deletion. There is no fixed numeric ceiling on tooling: the operator judges complexity at approval time under **Instant operator approval**.

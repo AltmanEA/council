@@ -1,3 +1,4 @@
+<!-- CHANGES v2.2.0: canonical-home declaration: Principles+Operating model sole owner of doctrine (consensus sess-fix-doctrine-duplication) -->
 <!-- CHANGES v2.1.0: §Surviving tooling degraded to canonical-inventory pointer (tools/README.md) per consensus sess-fix-tool-inventories -->
 <!-- CHANGES v2.0.0: Retire Translation Project/RU-sync/Phase4 gates; Spec+Guide model, guide-stale accepted risk, updated tool inventory (consensus sess-doc-redesign-spec-guide) -->
 <!-- CHANGES v0.1.0 (tier2-workflow.md): Initial creation — Tier 2+ approval workflow (verb registry, Documenter Integration, sentinel/overlay mechanics, corpus-audit event path, Deferred gating assertions) extracted from operator-ingress v1.3.2 as SUPERSEDED tombstone (consensus sess-operator-ingress-reconciliation 2026-11-25). -->

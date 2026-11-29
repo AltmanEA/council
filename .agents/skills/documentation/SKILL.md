@@ -2,7 +2,7 @@
 name: documentation
 description: When editing, creating, or deleting project documentation files (.md files within the docs/ directory).
 metadata:
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Documentation Worker
@@ -14,6 +14,8 @@ You are a **Documentation Worker** — a reusable skill providing mechanical ope
 The project uses the **Spec + Guide model** (consensus `sess-doc-redesign-spec-guide`, 2026-11-27): formal specifications under `docs/spec/` (English, source of truth) and human guides under `docs/guide/` (Russian, derivative of specs via `spec_refs`). They are NOT translations of each other. The retired 1:1 EN↔RU translation machinery (Translation Project, `has_translation`, RU synchronization, Phase 4 translation write-gates) no longer exists — do not reintroduce it.
 
 You operate statelessly: each invocation receives its full context from the delegating agent and produces a self-contained report. No intermediate state persists between sessions.
+
+**Doctrine canonical home (dual-anchor pointer).** The three operator principles, the operating loop, and the approve grammar have a single canonical body in `docs/spec/documenter-service/index.md` (§Principles, §Operating model). This skill carries the executable subset it needs in-context (guarded skeleton, approve grammar, archive-awareness) — by the L27 precedent the agent auto-loads only this file, so the in-context text is operational necessity, not a second authority; where this file and the canonical body diverge, the canonical body wins (consensus `sess-fix-doctrine-duplication`, BLG-sess-doc-7).
 
 ---
 

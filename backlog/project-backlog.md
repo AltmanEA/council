@@ -158,3 +158,13 @@ _No cross-session findings yet._
 - impact: ritual mandate unenforced in fallback; no JSON verdict
 - status: open
 - justification_hash: sha256:5dfd9a47f6e01471b30dbdae4e5bffc9a590bd4e6b561996416a5460ea6fce00
+## BLG-sess-fix-7
+- summary: No mechanical doctrine anti-drift proxy; pointers can re-grow duplicate bodies
+- origin: sess-fix-doctrine-duplication/operations-engineer
+- related_subjects: SUBJ-006
+- severity: low
+- impact: pointer-деградация может обрасти пересказами
+- status: open
+- justification_hash: sha256:6ded458522327134e7873495123caf3d8d328d8bb2b37424f50cc73d8ad84734
+
+
