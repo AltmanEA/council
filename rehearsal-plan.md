@@ -69,14 +69,15 @@ consensus-doc: purpose: rehearsal            GATE VERDICT: PASS ──► switch
 
 ### П.1–П.3 Репетиционное окно (2–3 сессии)
 Каждая сессия:
-- [ ] Каталог `council-dev/sessions/sess-rehearsal-<N>/` с `task-brief.md` +
-      `consensus-doc.md` (трекаются; `cp -a sessions/` перед удалением worktree).
-- [ ] Шапка брифа: `MODE: dev-dogfood/rehearsal`, `engine: draft@9662fb7`,
-      `arbiter: v0.6.1@3d29792`, `purpose: rehearsal — not a switch-over gate`.
-- [ ] Старт по чеклисту dev-режима (генерация движка из пина, sync-проверка).
-- [ ] Задача сессии — не протокол, а обкатка: формат брифа, фазы, роли,
-      фиксация находок **о самой процедуре** в consensus-doc.
-- [ ] По завершении: статус `completed` (или `invalid` с причиной).
+
+#### Rehearsal #1 (`sess-rehearsal-1`) — выполнена 2026-11-29
+- [x] Каталог `council-dev/sessions/sess-rehearsal-1/` с `task-brief.md` + `consensus-doc.md`.
+- [x] Шапка брифа: `MODE: dev-dogfood/rehearsal`, `engine: draft@9662fb7`, `arbiter: v0.6.1@3d29792`, `purpose: rehearsal — not a switch-over gate`.
+- [x] Старт по чеклисту dev-режима (генерация движка из пина, sync-проверка).
+- [x] Задача сессии — не протокол, а обкатка: формат брифа, фазы, роли, фиксация находок **о самой процедуре** в consensus-doc.
+- [x] По завершении: статус `completed`, verdict `ADVISORY`, 10 находок (high×2/medium×6/low×2+positive).
+
+#### Rehearsal #2 (`sess-rehearsal-2`) — требуется [ ]
 
 ### П.4 Репетиционная gate-сессия арбитра
 - [ ] Одна сессия на движке v1 (`arbiter: v0.6.1@3d29792`), locked Core,
