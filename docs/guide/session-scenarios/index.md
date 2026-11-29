@@ -2,12 +2,12 @@
 
 title: Session Scenarios
 id: session-scenarios
-Version: 0.1.0
+Version: 0.1.1
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/session-scenarios.changes.md
 spec_refs:
-  - {id: "protocol-core", version: "0.13.0"}
+  - {id: "protocol-core", version: "0.13.1"}
   - {id: "scenario", version: "0.5.1"}
   - {id: "project-concept", version: "0.4.0"}
 
@@ -79,7 +79,8 @@ spec_refs:
 
 ### Simple (простая задача)
 
-Все порог классификации D1–D4 зелёные. Сервисные агенты CA-1/CA-2/CA-3
+Задача классифицирована как Simple по критерию сложности
+(`session-complexity-threshold.md`, артефакт черновой рабочей области). Сервисные агенты CA-1/CA-2/CA-3
 пропускаются (экономия сессии), сценарий берётся из каталога с Core-умолчаниями.
 Обычно один раунд обсуждения, вердикт `consensus`. Так проверяют небольшие
 правки документов и локальные проектные решения.

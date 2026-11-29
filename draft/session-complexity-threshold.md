@@ -1,8 +1,8 @@
 # Task Complexity Threshold
 
-Version: 0.7.0-draft
+Version: 0.8.0-draft
 Status: draft
-Origin: consensus `sess-council-role-selection` (2026-11-23), action items №2–3
+Origin: consensus `sess-council-role-selection` (2026-11-23), action items №2–3; criterion redesign per consensus `sess-fix-complexity-criteria` (2026-11-29, fix-list L32, operator mandate: complexity must not derive from line count)
 Abstraction: operational
 changelog-path: CHANGELOGS/fallback-mode.changes.md
 
@@ -12,47 +12,67 @@ Determines when to launch the advisory Role Analyzer (§Pre-Phase 0 in `index.md
 
 ---
 
-## Simple vs Complex Classification
+## Complexity Dimensions
 
-A task is classified by evaluating **all four** dimensions below. The default decision rule:
+A task's complexity is assessed across three independent dimensions.
+Evaluate each by the **presence of qualitative indicators**, not counting.
 
 | # | Dimension | Simple | Moderate | Complex |
 |---|-----------|--------|----------|---------|
-| D1 | Input size (files referenced in task brief) | ≤ 3 files | 4–8 files | > 8 files |
-| D2 | Total line count of input documents | ≤ 50 lines total | 51–200 lines total | > 200 lines total |
-| D3 | Directory diversity | ≤ 2 directories | 3–5 directories | > 5 directories |
-| D4 | Active role count (from task brief or analyzer estimate) | 1–3 roles active | 4–6 roles active | > 6 roles active |
+| C1 | Scope Type — nature of artifacts changed | Prose or fix within one document / module | Crosses boundaries: spec ↔ tooling ↔ docs; cross-worktree forward-port (revertible) | Alters protocol semantics, role definitions, or canonical rules |
+| C2 | Decision Irreversibility — can the outcome be undone? | Fully reversible (add-only, rename, reword; revert of a forward-port) | Partially irreversible (delete/move of content with cross-references) | Irreversible (remove roles, alter consensus rules, modify canonical artifacts) |
+| C3 | Branching Complexity — divergent perspectives to reconcile | Single decision path; no SUBJ-items needed | 1–2 divergent perspectives requiring reconciliation | 3+ divergent perspectives, or unresolved conflicts between perspectives |
 
 **Classification rule:**
 
-- If **all** four dimensions are Simple → class **Simple**. No analyzer needed. Skip to Phase 1.
-- If **any** dimension is Moderate (and none Complex) → class **Moderate**. Auto-launch analyzer; operator can disable via flag.
-- If **any** dimension is Complex OR two+ dimensions Moderate → class **Complex**. Mandatory analyzer with mandatory Extended roles.
+- All three Simple → class **Simple**. No analyzer needed. Skip to Phase 1.
+- Any Complex → class **Complex**. Mandatory analyzer with Extended roles.
+- Otherwise (any Moderate, none Complex) → class **Moderate**.
+  Auto-launch advisory analyzer; operator may disable via flag.
+
+**No aggregation overrides:** a single Moderate stays Moderate — complexity
+means *depth*, not *breadth* (empirical resolution of sess-g-2 F5: the former
+«2+ Moderate → Complex» produced a false Complex for a medium task).
+Escalation beyond the rule is the operator's call (OP-1), not a formula.
+
+**Simple-task predicate (the economy gateway):** a task qualifies for session
+economy when it is classified Simple under this criterion. Consumers refer to
+it as **Simple (per §Complexity Dimensions)** — the predicate is defined by
+the classification result, never by checking individual dimensions, so future
+redesigns of this table do not ripple into consumers.
+
+### Worked Examples (from real sessions)
+
+- **Simple** — `sess-rehearsal-2`: one procedural question, same pin, Core-only.
+- **Moderate** — `sess-g-2`: validating a criterion against historical sessions,
+  cross-references between draft and session artifacts.
+- **Complex** — `sess-doc-council-conduct-audit`: audit of 5+ spec documents,
+  6 roles, protocol-conformance questions.
+- **Complex** — `sess-branch-version-strategy`: two version branches,
+  switch-over semantics, multi-worktree strategy rules.
 
 ## Implementation: Tool Support
 
-The following tools may assist classification (advisory, not blocking):
+No tool computes the classification; the assessment is qualitative by design.
+The following may inform the operator's view of scope (advisory, not blocking):
 
-- `tools/classify_bump.py` — computes input size metrics (files, lines, dirs).
 - `tools/check_forward_port.py` — indirectly indicates scope cross-worktree involvement.
 
 Tool output is advisory only. Operator overrides always take precedence.
 
 ## Fallback Mode Classification
 
-In fallback mode (no Moderator, no tool automation), the operator performs classification manually using the checklist above. The checklist must appear at the top of every session workspace before any subagents are launched.
+In fallback mode (no Moderator, no tool automation), the operator performs classification manually using the rubric above. The assessment must appear at the top of every session workspace before any subagents are launched.
 
-### Manual Checklist Template
+### Manual Assessment Template
 
 ```markdown
-## Task Complexity Assessment (auto-generated or manual)
+## Task Complexity Assessment
 
-- [ ] D1: Files ≤ 3 → YES / NO
-- [ ] D2: Lines ≤ 50 → YES / NO  
-- [ ] D3: Directories ≤ 2 → YES / NO
-- [ ] D4: Roles ≤ 3 → YES / NO
+**Classification:** Simple / Moderate / Complex — per §Complexity Dimensions (C1–C3)
 
-Classification: Simple / Moderate / Complex
+Rationale: [one phrase, e.g. "single-file prose fix" / "cross-spec audit" / "meta-procedure"]
+
 Analyzer enabled: auto/yes/no (operator override)
 Operator note: ...
 ```
@@ -62,6 +82,11 @@ Operator note: ...
 Per Operations Engineer position in `sess-council-role-selection`:
 
 Meta-tasks (analyzing the procedure itself, dogfood gate sessions, process improvement reviews) should **NOT** trigger the role analyzer for Extended-roles unless explicitly required. Reasoning: recursive dependency — analyzing an analysis framework risks infinite regression in meta-evaluation loops.
+
+Indicators of a meta-task (illustrative, not an exhaustive list): a dogfood
+gate or rehearsal window session; a review of the protocol/procedure itself;
+a documentation-only consistency audit. A task that changes concrete
+protocol-level artifacts is NOT a meta-task.
 
 Operator shall set `analyzer_enabled: false` for all meta-task sessions unless they concern concrete protocol-level changes (not procedural critique).
 
@@ -75,10 +100,13 @@ Unless operator explicitly sets `analyzer_enabled: true` or `false` in the task 
 
 ## Calibration
 
-After 20–30 operational sessions, empirical calibration of thresholds is recommended:
+The former D4 axis (active role count) is kept as an empirical correlate only:
+role count is an *output* of classification, never an input.
 
-1. Collect actual role activation patterns.
+After 20–30 operational sessions, empirical calibration of the rubric is recommended:
+
+1. Collect actual role activation patterns (correlate with C1–C3 classes).
 2. Measure correlation between classifier predictions and post-session effectiveness (did extended roles help?).
-3. Adjust thresholds if false-positive rate > 20% or false-negative rate > 30%.
+3. Adjust the rubric indicators if false-positive rate > 20% or false-negative rate > 30%.
 
 Report calibration results in a dedicated session (e.g., `sess-complexity-calibration-N`).

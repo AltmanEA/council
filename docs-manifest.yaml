@@ -331,7 +331,7 @@ documents:
   - id: project-reference
     path: docs/spec/project-reference/index.md
     title: Council Reference (Draft)
-    version: 0.5.1
+    version: 0.5.2
     status: draft
     abstraction: reference
     type: spec
@@ -340,7 +340,7 @@ documents:
   - id: protocol-core
     path: docs/spec/protocol-core/index.md
     title: Protocol Core
-    version: 0.13.0
+    version: 0.13.1
     status: active
     abstraction: protocol
     type: spec
@@ -389,13 +389,13 @@ documents:
   - id: session-scenarios
     path: docs/guide/session-scenarios/index.md
     title: Session Scenarios
-    version: 0.1.0
+    version: 0.1.1
     status: active
     abstraction: reference
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.13.0
+        version: 0.13.1
       - id: scenario
         version: 0.5.1
       - id: project-concept

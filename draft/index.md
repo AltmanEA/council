@@ -130,8 +130,8 @@ The operator may accept, reject, or augment the analyzer's recommendation. The o
 Per consensus `sess-pre-council-grill-v2` (Hybrid A+) with implementation design from
 `sess-pre-council-grill-impl` (contract status `[draft]`). Runs **after** the operator approves
 the scenario preview and **before** Phase 1, only when the bound scenario (or task brief field)
-sets `enable_clarification_pass: true` (default `false`). **Skip guard:** Simple (all D1–D4
-green) and meta tasks skip the entire pass for session economy (`protocol-core` §Service Agents)
+sets `enable_clarification_pass: true` (default `false`). **Skip guard:** Simple
+(Simple per `session-complexity-threshold.md` §Complexity Dimensions) and meta tasks skip the entire pass for session economy (`protocol-core` §Service Agents)
 — but a skip is never silent: whenever the pass was intended (`enable_clarification_pass: true`)
 and does not run, the brief must carry `ca3_skipped: true` with `ca3_skip_reason: simple | meta |
 operator` (see `session-task-brief-template.md` §Analyzer Settings). A pass that ran leaves its

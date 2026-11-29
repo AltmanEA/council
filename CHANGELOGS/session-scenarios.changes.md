@@ -1,3 +1,4 @@
 # Changelog — session-scenarios
 
+<!-- CHANGES v0.1.1: Simple-scenario wording aligned with the redesigned complexity criterion (replaces broken "Все порог классификации D1–D4 зелёные"); spec_refs re-pinned protocol-core 0.13.0 -> 0.13.1 per consensus sess-fix-complexity-criteria (fix-list L32). -->
 <!-- CHANGES v0.1.0: Created guide (Spec+Guide migration M3, consensus sess-doc-redesign-spec-guide): typical session scenarios — basic model (Scenario/Task/Session), five base phases, Core/Extended activation, scenarios Simple / Extended with Operations Engineer / Escalation / Clarification Round / Project-Wide Finding, verdict table. spec_refs pinned protocol-core 0.12.0, scenario 0.5.1, project-concept 0.4.0. -->

@@ -1,3 +1,4 @@
+<!-- CHANGES v0.13.1: Terminology: complexity predicate delegates to session-complexity-threshold.md per consensus sess-fix-complexity-criteria (fix-list L32) -->
 <!-- CHANGES v0.13.0: CA-3 trace contract fix (sess-fix-ca3-trace-schema, BLG-sess-doc-5): CA-3 exception for ca-run.jsonl; de-claim check_all.py validation -->
 <!-- CHANGES v0.12.0: Phase 5 promotion gate: two-zone findings, ≤3 severity-first cap, batch verbs, backlog footer mention (consensus sess-out-of-scope-findings-channel) -->
 <!-- CHANGES v0.11.0: CA-3 Task Clarifier implementation detail: ca3-clarify.jsonl record schema, brief_snapshot_hash chain, failure ACCEPT/ABORT gate, solicitation framing, Pre-Phase 0 step 5 batched format (consensus sess-pre-council-grill-impl) -->

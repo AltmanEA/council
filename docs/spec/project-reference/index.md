@@ -1,6 +1,6 @@
 # Council Reference (Draft)
 id: project-reference
-Version: 0.5.1
+Version: 0.5.2
 Status: draft
 Abstraction: reference
 changelog-path: CHANGELOGS/project-reference.changes.md
@@ -29,7 +29,7 @@ Protocol phases → components: Moderator (the StateGraph orchestrator), Role Ag
 
 The four roles — Architect, Reliability & Security Specialist, Human-Centric Designer, Operations Engineer — participate according to an activation tier model. Core tier (first three) is active by default; Extended adds additional roles when task scope justifies. Maximum five roles under the sequential protocol; beyond that, parallel review mode must be implemented first.
 
-Pre-Phase 0 — before Phase 1 — two service agents populate the Scenario artifact: CA-1 (Context Collector) gathers authoritative repository sources; CA-2 (Task Analyzer) selects and locks participant roles. A deterministic pre-check validates role composition against the locked-core invariant. Simple tasks (complexity all-green) skip both agents. See protocol-core (#service-agents).
+Pre-Phase 0 — before Phase 1 — two service agents populate the Scenario artifact: CA-1 (Context Collector) gathers authoritative repository sources; CA-2 (Task Analyzer) selects and locks participant roles. A deterministic pre-check validates role composition against the locked-core invariant. Simple tasks (classified Simple per protocol-core (#service-agents)) skip both agents.
 
 ---
 

@@ -71,11 +71,11 @@ Per `index.md` §Pre-Phase 0 — Role Analyzer: fixed Core roles are always acti
 - **enable_clarification_pass:** `[true | false]` (default `false`)
   - `true` = run the Pre-Council Grill clarification pass (CA-3, see `index.md`
     §Clarification Pass — Hybrid Grill) after scenario preview approval and before Phase 1.
-  - Skipped automatically on Simple (all D1–D4 green) and meta tasks (session economy).
+  - Skipped automatically on Simple (per `session-complexity-threshold.md` §Complexity Dimensions) and meta tasks (session economy).
 
 - **ca3_skipped:** `[true | false]` (default `false`)
   - Set `true` ONLY when the pass was intended (`enable_clarification_pass: true`)
-    but did not run — an economy skip (Simple all D1–D4 green / meta task) or an
+    but did not run — an economy skip (Simple per `session-complexity-threshold.md` / meta task) or an
     operator-decreed lightweight-protocol skip. A pass that ran needs no line
     (its `ca3-clarify.jsonl` trace is the evidence); a pass that never was
     intended stays `false`.
@@ -85,19 +85,17 @@ Per `index.md` §Pre-Phase 0 — Role Analyzer: fixed Core roles are always acti
     (`tools/check_all.py --rule ca3-skipguard`, medium, never-gating).
 
 - **ca3_skip_reason:** `[simple | meta | operator]` (required when `ca3_skipped: true`)
-  - `simple` = all D1–D4 green; `meta` = meta-task exemption
+  - `simple` = classified Simple per `session-complexity-threshold.md`
+    §Complexity Dimensions; `meta` = meta-task exemption
     (`session-complexity-threshold.md` §Meta-task Exemption); `operator` =
     operator-decreed lightweight protocol (precedent, no per-session
     justification). Short free-text annotation may follow.
 
 ### Task Complexity Assessment
 
-- [ ] D1: Files ≤ 3 → YES / NO
-- [ ] D2: Lines ≤ 50 → YES / NO  
-- [ ] D3: Directories ≤ 2 → YES / NO
-- [ ] D4: Roles ≤ 3 → YES / NO
+**Classification:** [Simple | Moderate | Complex] — per `session-complexity-threshold.md` (C1–C3)
 
-Classification: **Simple / Moderate / Complex** (see `session-complexity-threshold.md`)
+Rationale: [one phrase, e.g. "single-file prose fix" / "cross-spec audit" / "meta-procedure"]
 
 ### Analyzer Artifacts
 
