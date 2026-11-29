@@ -5,6 +5,11 @@ mode: dev-engine
 engine: v0.6.1@ab9ae1f
 date: 2026-11-26
 session-id: sess-pre-council-grill
+status: incomplete
+archival-note: 2026-11-29 — abandoned early attempt (4 role reviews, no consensus-doc).
+  Idea-1 was adopted and implemented via sess-pre-council-grill-v2 (consensus) +
+  sess-pre-council-grill-impl (both completed, WIP [x]). Marked incomplete for the
+  switch-over pre-flight (procedure step 1); non-blocking per consensus.
 
 ## Session Goal
 
