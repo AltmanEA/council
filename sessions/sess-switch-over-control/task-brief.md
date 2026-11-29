@@ -1,6 +1,7 @@
 # Session Task Brief — Switch-Over Control Session (v2.0.0 go-live verification)
 
 ## Provenance (mandatory, copied to consensus-doc header)
+MODE: operational/v2.0.0
 - **worktree-path:** /home/pn/projects/council
 - **mode:** operational
 - **engine:** v2.0.0@0229e50

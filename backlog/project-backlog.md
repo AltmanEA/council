@@ -170,3 +170,33 @@ _No cross-session findings yet._
 - justification_hash: sha256:6ded458522327134e7873495123caf3d8d328d8bb2b37424f50cc73d8ad84734
 
 
+## BLG-sess-swi-1
+- summary: Fallback sessions lack atomic multi-phase artifact creation (crash-resume gap)
+- origin: sess-switch-over-control/reliability-security
+- related_subjects: SUBJ-001
+- severity: medium
+- impact: resume can mix stale interphase files with fresh consensus
+- status: open
+- justification_hash: sha256:b6c0764a2fa0396ca76cb6d2a794f7fbdc85353e8b7fba59959d4a64706edb69
+
+
+## BLG-sess-swi-2
+- summary: Engine-skeleton MODE/pin defect live: control session reproduced mode: bug
+- origin: sess-switch-over-control/operations
+- related_subjects: SUBJ-001
+- severity: medium
+- impact: every generated artifact re-incurs the adjudication tax
+- status: open
+- justification_hash: sha256:b4a0cd17bd28487a241e9a87c0194e86fa6aa5abfed336b515e72c9fcd98a74f
+
+
+## BLG-sess-swi-3
+- summary: Registered-not-enforced amendments carry dual-state transition risk class
+- origin: sess-switch-over-control/reliability-security
+- related_subjects: SUBJ-003
+- severity: medium
+- impact: future amendments repeat today's registered-vs-enforced gap
+- status: open
+- justification_hash: sha256:16731826c0591b161af3be667a53251facbb94b57983801baebdc3c7dc457636
+
+

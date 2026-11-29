@@ -3,7 +3,7 @@
 Version: 1.0.0
 Status: active (execution pending operator start)
 Owner: operator; исполняет agent-оператор сессии
-Anchors: consensus `sess-branch-version-strategy` (`/home/ea/council/sessions/sess-branch-version-strategy/consensus-doc.md`), `arbiter-gate-rules.md`, `switch-over-procedure.md`
+Anchors: consensus `sess-branch-version-strategy` (`/home/pn/projects/council/sessions/sess-branch-version-strategy/consensus-doc.md`), `arbiter-gate-rules.md`, `switch-over-procedure.md`
 changelog-path: none (implementation file, outside Documenter scope per AGENTS.md §1.6)
 
 ## Зачем
@@ -48,6 +48,31 @@ consensus-doc: purpose: rehearsal            GATE VERDICT: PASS ──► switch
    единый пин окна).
 7. Правка `draft/` внутри активного окна = FAIL этого окна, новое окно,
    счётчик не переносится (правило 3/6 арбитра).
+
+## Арбитр: bounded прецедент (ADJUDICATION-1)
+
+<!-- sourced from ADJUDICATION-1, arbiter-gate-rules.md ## Precedents -->
+<!-- canonical: sessions/sess-gate-arbiter-1/consensus-doc.md §Adjudications -->
+
+При оценке MODE-формы gate-сессии арбитр проверяет ВСЕ условия ниже (conjunctively;
+частичное совпадение исключения не даёт):
+
+- [ ] каноническая `MODE:` отсутствует или имеет неканоническую форму (form-gap)
+- [ ] пин `engine:` присутствует, разрешённое значение (не алиас)
+- [ ] пин `arbiter:` присутствует, разрешённое значение (не алиас)
+- [ ] пины согласованы между собой и с фактическим движком окна
+- [ ] семантическое объявление режима сессии присутствует
+- [ ] причина — документированный defect engine-skeleton (есть артефакт-доказательство:
+      diff/ссылка на дефектный исходник, не утверждение арбитра)
+
+Примечание: исключает wholly absent mode/pins/artifacts ⇒ не засчитывается по rule 2.
+Полный канонический текст: `arbiter-gate-rules.md` §Precedents (ADJUDICATION-1).
+
+## Pending-freeze amendment candidates (registered, not enforced)
+
+| # | Candidate | Target | Status | Review trigger |
+|---|-----------|--------|--------|----------------|
+| R-1 | Rule-2 canonical MODE строка: расширить канон с `dev-dogfood/...` до двух префиксов `dev-dogfood/*` ∪ `operational/v2.x.y@*`; явно зафиксировать, что санкция non-counting scoped к «Отсутствие артефакта или пина» и MODE-form predicate в санкцию не входит (remediable formatting по ADJUDICATION-1) | `arbiter-gate-rules.md` rule 2 | `pending-freeze` (register-not-apply; контрольная сессия `sess-switch-over-control`, approved 2026-11-29) | next freeze или следующий council cycle — что наступит раньше |
 
 ## Чеклист исполнения (для новой сессии)
 
