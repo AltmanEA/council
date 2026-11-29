@@ -1,6 +1,6 @@
 # Session Task Brief Template
 
-> `MODE: operational/v2.0.0` — операционный шаблон v2. Ссылочная конвенция файлов движка: `documentation-rules` §7.9.
+> `MODE: dev-dogfood/v3@<pin>` — ЧЕРНОВИК v3, объект обсуждения, НЕ регламент. Операционный шаблон — `../council/fallback/session-task-brief-template.md`. Ссылочная конвенция файлов движка: `documentation-rules` §7.9.
 
 ---
 
