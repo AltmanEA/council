@@ -73,6 +73,23 @@ Per `index.md` §Pre-Phase 0 — Role Analyzer: fixed Core roles are always acti
     §Clarification Pass — Hybrid Grill) after scenario preview approval and before Phase 1.
   - Skipped automatically on Simple (all D1–D4 green) and meta tasks (session economy).
 
+- **ca3_skipped:** `[true | false]` (default `false`)
+  - Set `true` ONLY when the pass was intended (`enable_clarification_pass: true`)
+    but did not run — an economy skip (Simple all D1–D4 green / meta task) or an
+    operator-decreed lightweight-protocol skip. A pass that ran needs no line
+    (its `ca3-clarify.jsonl` trace is the evidence); a pass that never was
+    intended stays `false`.
+  - Before Phase 1 the orchestrator checks this line is populated (presence,
+    not correctness); an intended-but-unrun pass with no trace and no skip line
+    is a silent-skip defect, flagged by the `ca3-skipguard` advisory
+    (`tools/check_all.py --rule ca3-skipguard`, medium, never-gating).
+
+- **ca3_skip_reason:** `[simple | meta | operator]` (required when `ca3_skipped: true`)
+  - `simple` = all D1–D4 green; `meta` = meta-task exemption
+    (`session-complexity-threshold.md` §Meta-task Exemption); `operator` =
+    operator-decreed lightweight protocol (precedent, no per-session
+    justification). Short free-text annotation may follow.
+
 ### Task Complexity Assessment
 
 - [ ] D1: Files ≤ 3 → YES / NO

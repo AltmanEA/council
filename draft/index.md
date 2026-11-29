@@ -130,10 +130,18 @@ The operator may accept, reject, or augment the analyzer's recommendation. The o
 Per consensus `sess-pre-council-grill-v2` (Hybrid A+) with implementation design from
 `sess-pre-council-grill-impl` (contract status `[draft]`). Runs **after** the operator approves
 the scenario preview and **before** Phase 1, only when the bound scenario (or task brief field)
-sets `enable_clarification_pass: true` (default `false`). **Skip guard:** Simple (all D1–D4 green)
-and meta tasks skip the entire pass unconditionally (session economy, `protocol-core` §Service
-Agents). The orchestrating agent acts as CA-3 under the `[draft]` prompt-contract (one short LLM
-pass); no separate persona.
+sets `enable_clarification_pass: true` (default `false`). **Skip guard:** Simple (all D1–D4
+green) and meta tasks skip the entire pass for session economy (`protocol-core` §Service Agents)
+— but a skip is never silent: whenever the pass was intended (`enable_clarification_pass: true`)
+and does not run, the brief must carry `ca3_skipped: true` with `ca3_skip_reason: simple | meta |
+operator` (see `session-task-brief-template.md` §Analyzer Settings). A pass that ran leaves its
+`ca3-clarify.jsonl` trace; a pass never intended needs nothing. Before Phase 1 the orchestrating
+agent checks that exactly one of the three holds (trace present, skip documented, or not
+intended) — presence only, not classification correctness; a silently skipped pass (intended, no
+trace, no skip line) is a defect the `ca3-skipguard` advisory surfaces
+(`tools/check_all.py --rule ca3-skipguard`, medium, never-gating; the blocking pre-flight is a
+separate concern, BLG-sess-doc-4). The orchestrating agent acts as CA-3 under the `[draft]`
+prompt-contract (one short LLM pass); no separate persona.
 
 1. **Signal gathering (single-pass).** Launch one short subagent per activated role: from the
    task brief alone, emit ≤2 bullet concerns. No role sees another role's output; no discussion.

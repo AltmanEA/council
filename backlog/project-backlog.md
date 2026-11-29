@@ -22,8 +22,9 @@ _No cross-session findings yet._
 - related_subjects: SUBJ-001
 - severity: high
 - impact: mandatory clarification pass can be silently skipped
-- status: open
+- status: resolved
 - justification_hash: sha256:34c2a47e5a838bb3a71052c3d597238d67d0cb44939b3c4e6c7a4c0a90aaf25d
+- resolution: closed by sess-fix-ca3-skipguard (consensus, 4/4 agree) — ca3_skipped/ca3_skip_reason brief fields + orchestrator presence check (draft template/index.md) + ca3-skipguard advisory in check_all.py (medium, never-gating); economy_skip enum deferred to BLG-sess-fix-5 (Moderator-time)
 
 
 ## BLG-sess-doc-2
@@ -136,5 +137,15 @@ _No cross-session findings yet._
 - impact: omissions caught late at arbiter verdict; convention drift
 - status: open
 - justification_hash: sha256:3138c1e96d8ce010a8d0f4482f28ca85cae0bfa3af602efafd96e223da097c07
+
+
+## BLG-sess-fix-5
+- summary: service-contract skip_reason enum lacks economy_skip for planned CA-3 skip
+- origin: sess-fix-ca3-skipguard/reliability-security
+- related_subjects: SUBJ-004
+- severity: low
+- impact: future code-Moderator cannot log planned economy skip
+- status: open
+- justification_hash: sha256:9d854c2689af71e055dc647faad900379dd500f476918b594e2bc19c8af0c9d0
 
 

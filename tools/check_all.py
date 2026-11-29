@@ -161,6 +161,7 @@ _RULES_BY_GROUP = {
     "manifest-source-drift": {"manifest-source-drift"},
     "engine-links": {"engine-link-forbidden-form"},
     "tools-inventory": {"tools-inventory-drift"},
+    "ca3-skipguard": {"ca3-skipguard"},
 }
 
 #: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
@@ -1826,6 +1827,130 @@ def check_tools_inventory(root: str) -> list:
     return findings
 
 
+# ---------------------------------------------------------------------------
+# ca3-skipguard (advisory): silent CA-3 clarification-pass skip detection.
+# Consensus sess-fix-ca3-skipguard (fix-list L28 / BLG-sess-doc-1). The
+# fallback orchestrator self-classifies a task Simple/meta and may silently
+# skip the mandatory CA-3 (Hybrid Grill) pass, leaving neither a trace
+# artifact nor a documented reason — indistinguishable from silent suppression
+# (the RS-AUD-002/003 audit-trail gap). The guard verifies *documentation
+# existence*, not classification correctness (the latter would recreate the
+# circular self-validation the council rejected). Ceiling medium → never
+# gates the pre-commit hook (never-gating); blocking pre-flight stays
+# BLG-sess-doc-4. Missing/unreadable files are skipped (never crash the scan).
+# ---------------------------------------------------------------------------
+
+_CA3_INTENT_KEY = "enable_clarification_pass"
+_CA3_SKIP_KEYS = ("ca3_skipped", "ca3_skip_reason")
+
+
+def _field_declaration(value_line: str, key: str):
+    """Return the normalized value token of a brief field declaration line for
+    ``key`` (e.g. ``- **enable_clarification_pass:** `true```), or None when
+    the line is not a declaration of that field. Markers (list bullets,
+    ``**`` bold, backticks), trailing inline ``<!-- … -->`` comments and
+    surrounding punctuation are stripped so only a genuine field line — with
+    the value as a bare token — matches, not an inline prose mention such as
+    ``… ``enable_clarification_pass: true`; scenarios never …``."""
+    line = value_line.strip()
+    # drop a trailing inline HTML comment before anything else
+    comment_at = line.find("<!--")
+    if comment_at != -1:
+        line = line[:comment_at]
+    line = line.lstrip("-*+ \t").strip()
+    line = line.replace("**", "").replace("`", "").strip()
+    head, sep, tail = line.partition(":")
+    if not sep:
+        head, sep, tail = line.partition("=")
+    if not sep:
+        return None
+    if head.strip().lower() != key.lower():
+        return None
+    tokens = tail.strip().split()
+    if not tokens:
+        return ""  # declared with an empty value
+    first = tokens[0].strip().strip(";,.()").lower()
+    # A genuine declaration is the boolean token followed by end-of-line or a
+    # parenthetical note; a prose mention ("… true`; scenarios never …") has a
+    # following word and must not match.
+    if len(tokens) > 1 and not tokens[1].startswith("("):
+        return None
+    return first
+
+
+def _brief_files_under_sessions(root: str) -> list:
+    """Every ``sessions/<id>/task-brief.md`` (and amended variants) as paths
+    relative to ``root``. Returns [] when ``sessions/`` is absent."""
+    sessions = os.path.join(root, "sessions")
+    out = []
+    try:
+        names = sorted(os.listdir(sessions))
+    except OSError:
+        return out
+    for sid in names:
+        sdir = os.path.join(sessions, sid)
+        if not os.path.isdir(sdir):
+            continue
+        try:
+            fnames = sorted(os.listdir(sdir))
+        except OSError:
+            continue
+        for fn in fnames:
+            if fn == "task-brief.md" or (
+                    fn.startswith("task-brief") and fn.endswith(".md")):
+                out.append(os.path.relpath(
+                    os.path.join(sdir, fn), root))
+    return out
+
+
+def _ca3_trace_exists(root: str, brief_rel: str) -> bool:
+    """True when a ``ca3-clarify*`` trace lives in the brief's session dir
+    (``sessions/<id>/`` or ``sessions/<id>/service-agents/``)."""
+    sess_dir = os.path.dirname(os.path.join(root, brief_rel))
+    for base in (sess_dir, os.path.join(sess_dir, "service-agents")):
+        try:
+            entries = os.listdir(base)
+        except OSError:
+            continue
+        if any(name.startswith("ca3-clarify") for name in entries):
+            return True
+    return False
+
+
+def check_ca3_skipguard(root: str) -> list:
+    """Advisory: a brief that opts into the CA-3 clarification pass but leaves
+    neither a trace artifact nor a documented skip reason is a silent-skip
+    (BLG-sess-doc-1). Emits at most ``medium`` — never-gating."""
+    findings = []
+    for rel in _brief_files_under_sessions(root):
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        intent = False
+        skip_documented = False
+        for line in lines:
+            val = _field_declaration(line, _CA3_INTENT_KEY)
+            if val is not None and val.startswith("true"):
+                intent = True
+            for key in _CA3_SKIP_KEYS:
+                if _field_declaration(line, key) is not None:
+                    skip_documented = True
+        if not intent or skip_documented:
+            continue  # pass not intended, or skip already documented
+        if _ca3_trace_exists(root, rel):
+            continue  # pass ran and left its trace
+        findings.append(_finding(
+            "ca3-skipguard", "medium", rel,
+            "task brief declares `enable_clarification_pass: true` but the "
+            "session dir has no `ca3-clarify.jsonl` trace and the brief "
+            "carries no `ca3_skipped`/`ca3_skip_reason` line — the CA-3 "
+            "clarification pass was silently skipped (BLG-sess-doc-1); run "
+            "the pass or document the economy/meta skip"))
+    return findings
+
+
 RULE_DISPATCH = [
     ("line-count", check_rule1_line_count),
     ("changelog", check_rule2_changelog),
@@ -1839,6 +1964,7 @@ RULE_DISPATCH = [
     ("manifest-source-drift", None),  # special-cased in scan() — on-disk manifest + sources
     ("engine-links", None),    # special-cased in scan() — draft/ + draft-pinned engines, no corpus
     ("tools-inventory", None), # special-cased in scan() — tools/README.md vs disk, no corpus
+    ("ca3-skipguard", None),   # special-cased in scan() — sessions/*/task-brief.md, no corpus
 ]
 
 
@@ -1871,7 +1997,8 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
 
     # Only build _Corpus if there's a group that needs it
     docs_needing_corps = enabled - {"backlog-schema", "manifest-source-drift",
-                                    "engine-links", "tools-inventory"}
+                                    "engine-links", "tools-inventory",
+                                    "ca3-skipguard"}
     corpus = None
     if docs_needing_corps:
         corpus = _Corpus(root, core_root=core_root)
@@ -1893,6 +2020,9 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         elif name == "tools-inventory":
             if name in enabled:
                 findings.extend(check_tools_inventory(root))
+        elif name == "ca3-skipguard":
+            if name in enabled:
+                findings.extend(check_ca3_skipguard(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
@@ -1920,7 +2050,12 @@ Rule coverage (mvp-interfaces.md §Compliance rules scanned):
   sources; frozen v1 engine exempt; consensus sess-fix-engine-links /
   documentation-rules §7.9), and tools-inventory (advisory medium: tools/README.md
   canonical table vs disk listing — ghost rows, unlisted executables; never high
-  — never-gating; consensus sess-fix-tool-inventories).
+  — never-gating; consensus sess-fix-tool-inventories), and ca3-skipguard
+  (advisory medium: a task brief declaring `enable_clarification_pass: true`
+  with no `ca3-clarify.jsonl` trace and no `ca3_skipped`/`ca3_skip_reason`
+  line is a silently-skipped CA-3 pass — verify-and-signal, presence of
+  documentation only, never high — never-gating; consensus
+  sess-fix-ca3-skipguard / BLG-sess-doc-1).
   NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
   consistency) are skill/AI-reserved judgments; this tool makes no claim to
   cover "rules 1-6".
