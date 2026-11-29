@@ -7,7 +7,7 @@ only — requirements and specifications live in `docs/`.
 
 - [ ] Gate window G — operator decision 2026-11-29: freeze `draft-freeze-1` on `9662fb7`, skip R #2 / rehearsal arbiter, open gate window directly. Engine `draft@9662fb7`, arbiter `v0.6.1@3d29792`.
     - [x] Freeze set: `git tag -a draft-freeze-1 9662fb7` (engine build, pre-flight OK, engine-sync OK)
-    - [ ] Gate session #1 — sess-gate-1: task-brief committed (8065ec9). Complex classification, analyzer enabled, CA-3 enabled. Goal: audit v2 protocol extensions consistency vs protocol-core. Status: task-brief ready, awaiting execution.
+    - [ ] Gate session #1 — sess-gate-1: task-brief (8065ec9) + session-prompt (c2df3a1) committed. Complex classification, analyzer enabled, CA-3 enabled, operator language: Russian. Goal: audit v2 protocol extensions consistency vs protocol-core. Status: ready for execution in separate session.
     - [ ] Gate sessions #2–#5 (3–5 total needed for gate pass)
     - [ ] Arbiter gate session on v1 — verdict PASS/FAIL
 
