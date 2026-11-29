@@ -31,7 +31,7 @@ consensus-doc: purpose: rehearsal            GATE VERDICT: PASS ──► switch
 
 | Объект | Пин | Разрешение |
 |---|---|---|
-| Движок этапа R | `engine: draft@808d5bb` | перезапин с `15c5a1e`: с момента плана `draft/` получил содержательные коммиты (Clarification Round, Pre-Council Grill, Out-of-Scope Findings, role analyzer) + path-sync fix; тег `draft-rehearsal-1` проставлен на `808d5bb` |
+| Движок этапа R | `engine: draft@9662fb7` | перезапин с `808d5bb` (правило 38): `draft/` получила 10 коммитов с момента `draft-rehearsal-1`; тег `draft-rehearsal-2` проставлен на `9662fb7`; pre-flight OK, engine-sync OK |
 | Арбитр (оба этапа) | `arbiter: v0.6.1@3d29792` | `v1-latest`/`v1-stable` peel = `3d29792` |
 | Движок этапа G | `engine: draft@<B>` | новый коммит с содержательными правками `draft/`, тег `draft-freeze-1` |
 
@@ -56,21 +56,22 @@ consensus-doc: purpose: rehearsal            GATE VERDICT: PASS ──► switch
 
 ### П.0 Подготовка (agent-оператор, ~5 мин)
 - [x] `git tag -a draft-rehearsal-1 808d5bb -m "rehearsal pin (re-pinned from 15c5a1e) — NOT a switch-over gate"` (исполнено 2026-11-27; пин сдвинут из-за содержательных правок `draft/` после составления плана)
-- [ ] Секция «Rehearsal mode» в `switch-over-procedure.md` (5–6 строк: теги,
-      пометка purpose, ADVISORY-вердикт) — коммит в `v2-dev`.
-- [ ] Смоук старт-чеклиста: `cd /home/ea/council && bash tools/gen_engine.sh v1-latest`
-      (для арбитр-сессии) и генерация движка из `draft`-пина;
-      `python3 tools/check_engine_sync.py …` → OK;
-      `python3 tools/check_gate_preflight.py --engine-dir .engine/<pin>` → exit 0
-      (блокирующий pre-flight ссылок, arbiter-gate-rules.md правило 8 — BROKEN/MISSING
-      закрывают окно до починки);
-      `python3 tools/check_forward_port.py --base v1-stable --source HEAD --path fallback/ --branch v2-dev --against draft/` → пустой вывод.
+- [x] `git tag -a draft-rehearsal-2 9662fb7 -m "rehearsal pin 2: draft@9662fb7 — repinned from 808d5bb; NOT a switch-over gate"` (исполнено 2026-11-29; перезапин по правилу 38: 10 коммитов в `draft/` с момента `draft-rehearsal-1`)
+- [x] Секция «Rehearsal mode» в `switch-over-procedure.md` (5–6 строк: теги,
+      пометка purpose, ADVISORY-вердикт) — фактически уже присутствует
+      (switch-over-procedure.md lines 9–12), отдельный коммит не требуется.
+- [x] Смоук старт-чеклиста: `bash tools/gen_engine.sh draft-rehearsal-2 --path draft/`
+      → engine built; `python3 tools/check_engine_sync.py --engine-dir .engine/draft-rehearsal-2
+      --ref draft-rehearsal-2` → engine-sync OK + engine-links OK;
+      `python3 tools/check_gate_preflight.py --engine-dir .engine/draft-rehearsal-2` → preflight-links OK;
+      `python3 tools/check_forward_port.py --base master --source HEAD --path fallback/
+      --branch remotes/origin/v2-dev --against draft/` (из `../council/`) → пустой вывод.
 
 ### П.1–П.3 Репетиционное окно (2–3 сессии)
 Каждая сессия:
 - [ ] Каталог `council-dev/sessions/sess-rehearsal-<N>/` с `task-brief.md` +
       `consensus-doc.md` (трекаются; `cp -a sessions/` перед удалением worktree).
-- [ ] Шапка брифа: `MODE: dev-dogfood/rehearsal`, `engine: draft@808d5bb`,
+- [ ] Шапка брифа: `MODE: dev-dogfood/rehearsal`, `engine: draft@9662fb7`,
       `arbiter: v0.6.1@3d29792`, `purpose: rehearsal — not a switch-over gate`.
 - [ ] Старт по чеклисту dev-режима (генерация движка из пина, sync-проверка).
 - [ ] Задача сессии — не протокол, а обкатка: формат брифа, фазы, роли,
