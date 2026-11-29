@@ -10,6 +10,15 @@
 - **pin:** draft-freeze-1
 - **arbiter:** v0.6.1@3d29792
 - **backlog_id:** omit
+- **brief_version:** 2 (CA-3 amendment 2026-11-29; v1 archived `service-agents/brief-archive/v1.md`)
+
+### CA-3 Operator Answers (authoritative)
+
+- **Q1 (Architect):** Аудит ведётся **на уровне draft** — исполнимость оценивается по тексту движка `draft-freeze-1`; расхождения со `docs/spec/` регистрируются как находки, но не разрешаются ссылкой на приоритет spec.
+- **Q2 (Architect):** Prose-only provenance (hash по summary+justification) **достаточен** для gate-приёмки; canonical-JSON промежуточный слой — не обязательное условие вердикта (кандидат в post-window план при необходимости).
+- **Q3 (Reliability):** Footer-лог `N marks received, M retained` **признаётся достаточным** observability-механизмом promotion gate; неразличимость exit 0 (appended vs no-items) — не gate-блокирующая находка.
+- **Q4 (Reliability, Operations):** Текущее состояние dedup threshold (hardcoded 0.7, gate #1 находка #8) **принимается** gate-окном; параметризация — в post-window fix plan.
+- **Q5 (Operations, Human-Centric):** Канон механической проверки rule 2 — **сам текст `arbiter-gate-rules.md` правило 2**, читаемый арбитром; отдельный tool-чеклист до вердикта окна не требуется.
 
 ### Session Goal
 
