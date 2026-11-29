@@ -8,7 +8,8 @@ only — requirements and specifications live in `docs/`.
 - [ ] Gate window G — operator decision 2026-11-29: freeze `draft-freeze-1` on `9662fb7`, skip R #2 / rehearsal arbiter, open gate window directly. Engine `draft@9662fb7`, arbiter `v0.6.1@3d29792`.
     - [x] Freeze set: `git tag -a draft-freeze-1 9662fb7` (engine build, pre-flight OK, engine-sync OK)
     - [x] Gate session #1 — sess-gate-1: COMPLETED (conditionally resolved, status completed). 6 roles (Core 3 + Extended Ops + Analyzer enabled), 2 rounds + targeted resolution, CA-3 ran (5 Qs/As, 0 dismissed), no Post-Council Qs (material none). 15 findings (medium×12/low×3, no critical/high), 0 project-wide marks, 0 escalations, 0 blocked. 6 action items A1–A6. Constraints: pin immutable, no draft/docs/tools/backlog edits. Verdict: v2 extensions structurally sound, no gate-blocking defect. Artifacts in `sessions/sess-gate-1/`.
-    - [ ] Gate sessions #2–#5 (3–5 total needed for gate pass)
+    - [ ] Gate session #2 — sess-gate-2: task-brief + session-prompt committed (162417d). Complex classification, analyzer enabled, CA-3 enabled, operator language: Russian. Goal: audit role-selection mechanism (analyzer contract, complexity rubric C1–C3, brief template) vs protocol-core role activation. Status: ready for execution in separate session.
+    - [ ] Gate sessions #3–#5 (3–5 total needed for gate pass)
     - [ ] Arbiter gate session on v1 — verdict PASS/FAIL
 
 - [x] Dogfood test-run series «сбор находок» (operator decision 2026-11-27; collection mode, one engine draft@9662fb7 / tag draft-rehearsal-2; no doc/tools/backlog-manual edits during series, analysis + fix plan after):
