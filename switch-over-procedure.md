@@ -1,6 +1,6 @@
 # Switch-Over Procedure (v1 → v2)
 
-Status: active (pre-switch-over) · Owner: dev workspace (`council-dev/`, branch `v2-dev`)
+Status: complete (switch-over executed 2026-11-29; control session PASS) · Owner: dev workspace (`council-dev/`, branch `v2-dev`)
 Origin: consensus `sessions/sess-branch-version-strategy/consensus-doc.md`, 7-step procedure (Operations) + operator decisions №1–№4, 2026-11-23.
 Advisory per **Instant operator approval**: every check informs; the operator makes every go/stop/rollback decision in chat. No automated gating.
 
@@ -83,7 +83,7 @@ git branch v1-maintenance v1-stable
 1. `fallback/index.md` (master, после 4a): баннер → «ОПЕРАЦИОННАЯ ВЕРСИЯ v2.0.0 — правки только по подтверждённым дефектам», `MODE: operational/v2.0.0`; Version: 2.0.0.
 2. Root `AGENTS.md`: §1.8 переписывается из dev-роутера в операционный (master = единственный операционный источник v2; dev-worktree для v3-разработки в будущем — по той же схеме, v2-dev замораживается).
 3. Якорь отката фиксируется ДО контрольной сессии: `git rev-parse HEAD` (после шага 5) записывается в consensus-файл процедуры.
-4. **Контрольная сессия:** одна реальная операционная сессия на v2 из root, пины `engine: v2.0.0@<sha>`.
+4. **Контрольная сессия:** одна реальная операционная сессия на v2 из root, пины `engine: v2.0.0@<sha>`. — **ВЫПОЛНЕНО 2026-11-29:** `sess-switch-over-control`, `engine: v2.0.0@0229e50`, критерии 1–4 PASS, вердикт [O] **PASS** (`approve: control session sess-switch-over-control PASS`).
 5. Провал контрольной сессии ⇒ **решение [O]** (**Мгновенное утверждение оператором**): либо фикс точечным коммитом и повтор, либо откат (Appendix A). Автоматического revert нет.
 
 ## Appendix A — Rollback
