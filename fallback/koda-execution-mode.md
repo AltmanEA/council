@@ -1,6 +1,6 @@
 # Koda Execution Profile (Fallback Council)
 
-> `MODE: dev-dogfood/v2@<pin>` — ЧЕРНОВИК v2, объект обсуждения, НЕ регламент. Операционная версия — `../council/fallback/koda-execution-mode.md`. Ссылочная конвенция файлов движка: `documentation-rules` §7.9.
+> `MODE: operational/v2.0.0` — операционный профиль v2. Ссылочная конвенция файлов движка: `documentation-rules` §7.9.
 
 Operational helper cross-referenced from `fallback/index.md`. It does **not** change the
 protocol: the five phases, role semantics, output structure and conflict aggregation rules are
