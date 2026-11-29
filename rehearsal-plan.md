@@ -33,10 +33,7 @@ consensus-doc: purpose: rehearsal            GATE VERDICT: PASS ──► switch
 |---|---|---|
 | Движок этапа R | `engine: draft@9662fb7` | перезапин с `808d5bb` (правило 38): `draft/` получила 10 коммитов с момента `draft-rehearsal-1`; тег `draft-rehearsal-2` проставлен на `9662fb7`; pre-flight OK, engine-sync OK |
 | Арбитр (оба этапа) | `arbiter: v0.6.1@3d29792` | `v1-latest`/`v1-stable` peel = `3d29792` |
-| Движок этапа G | `engine: draft@<B>` | новый коммит с содержательными правками `draft/`, тег `draft-freeze-1` |
-
-Если до старта R появятся новые коммиты в `v2-dev`, тронувшие `draft/`, —
-перезапинить R на новый HEAD и обновить таблицу (сдвиг между окнами свободен).
+| Движок этапа G | `engine: draft@9662fb7` | freeze на `9662fb7` (draft-freeze-1); 10 substantive commits in `draft/` since R; pre-flight OK |
 
 ## Правила (чтобы R не подменил G)
 
@@ -94,11 +91,21 @@ consensus-doc: purpose: rehearsal            GATE VERDICT: PASS ──► switch
 Порядок: консилиум-сессии (dogfood-режимом допустимо) → решение оператора →
 коммит(ы) в `draft/` вне окна.
 
-### П.6 Freeze G + настоящее окно
-- [ ] `git tag -a draft-freeze-1 <B>` (B — коммит с v2-контентом `draft/`);
-- [ ] pre-flight ссылок открытого окна: `python3 tools/check_gate_preflight.py
-      --engine-dir .engine/<B>` → exit 0 (arbiter-gate-rules.md правило 8);
-- [ ] окно 3–5 completed-сессий, единый `engine: draft@<B>`, без purpose-пометки;
+### П.4 Репетиционная gate-сессия арбитра — пропущена (операторское решение: переход к G напрямую после R #1)
+- [x]  ~~Одна сессия на движке v1~~ (не проводилась).
+
+### П.5 Контент для этапа G — выполнен (10 substantive commits в `draft/` с момента `draft-rehearsal-1`)
+- [x] Pre-Council Grill implementation
+- [x] Clarification Round implementation
+- [x] Out-of-Scope Findings channel
+- [x] Role analyzer contract
+- [x] Complexity threshold redesign
+
+### П.6 Freeze G + текущее окно
+- [x] `git tag -a draft-freeze-1 9662fb7 -m "freeze: draft-freeze-1 on 9662fb7"` (исполнено 2026-11-29).
+- [x] pre-flight ссылок: `python3 tools/check_gate_preflight.py --engine-dir .engine/draft-freeze-1` → OK.
+- [x] Engine sync: `python3 tools/check_engine_sync.py --engine-dir .engine/draft-freeze-1 --ref draft-freeze-1` → OK.
+- [ ] Окно 3–5 completed-сессий, единый `engine: draft@9662fb7` (draft-freeze-1), без purpose-пометки.
 - [ ] gate-сессия арбитра → `GATE VERDICT: PASS` ⇒ переход к
       `switch-over-procedure.md` (7 шагов; открытые решения Р1 `draft/→fallback/`
       при merge и Р2 окно сверки пинов — approve оператора при исполнении).
