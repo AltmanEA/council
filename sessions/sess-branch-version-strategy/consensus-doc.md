@@ -100,3 +100,38 @@ Q1-B отклонён (HCD critical: баннер-несущая констру�
 5. Контракт трейлеров forward-port + строка forward-port-аудита в чек-лист старта сессии.
 6. Правка consensus-doc предыдущей сессии: 5→7 шагов, новый баннер v1, diff-guard→advisory.
 7. .gitignore — по решению №2.
+
+## Switch-over record (исполнение 7-шаговой процедуры, 2026-11-29)
+
+Procedure file: `switch-over-procedure.md`; prompt: `switch-over-prompt.md` (dev-worktree).
+
+- Pre-conditions 0.1–0.5 ✓ (freeze `draft-freeze-1`=9662fb7; GATE PASS + approve;
+  одна incomplete-сессия маркирована; engine-sync OK; оба дерева чисты).
+- Шаг 1: архив `archive/sessions/council-dev-2026-11-29/` (50/50 каталогов, diff пуст).
+- Шаг 2: forward-port аудит пуст (`--base v1-stable --branch v2-dev --against draft/`).
+- Шаг 3 (Р2 = 4 post-freeze сессии): пины согласованы (engine draft@9662fb7, arbiter v0.6.1@3d29792).
+- Шаг 4: merge `50fab8a` (конфликты tools/README.md + 2 теста разрешены за v2-стороной);
+  4a rename `draft/→fallback/` = `084789b` (Р1 approved); 4b check_all: high=0
+  (rc=1 — только advisory low/medium; ожидание «exit 0» процедуры не воспроизвелось,
+  оператором принято как advisory-шум).
+- Шаг 5: тег `v2.0.0` (пересоздан на `0229e50` — первый висел на `084789b` до
+  операционных баннеров шага 7.1/7.2, dist нёс бы черновик-баннеры), build.sh OK,
+  test-dry-run GREEN, артефакты: `dist/out/council-dist-v2.0.0.tar.gz` (241874 B) +
+  SHA256SUMS; sha256 артефакта `4cf6d5ab9c34149a75432635d891afb3a9eea53d2242130bb9777579da30f36a`.
+- Шаг 6: ветка `v1-maintenance` = `v1-stable` = `ab9ae1f` (аварийный указатель).
+- Шаг 7.1: баннер fallback/index.md → «ОПЕРАЦИОННАЯ ВЕРСИЯ v2.0.0», `MODE:
+  operational/v2.0.0`, Version 2.0.0 / Status active (`c7e7940`); черновик-баннеры
+  сняты с 4 вспомогательных файлов (после 4a они ссылались сами на себя).
+- Шаг 7.2: AGENTS.md §1.8 → операционный роутер (master = единственный операционный
+  источник; v2-dev заморожен) (`0229e50`, 3.4.3→3.5.0).
+
+### Rollback anchor (зафиксирован ДО контрольной сессии, шаг 7.3)
+
+```
+git rev-parse HEAD (после шага 5) = 0229e502f38bacf5e264f76517fa43996b6641a4
+якорь отката (Appendix A)         = v1-stable = ab9ae1f317460e7558526e78b7c7a11d34ee71ef
+```
+
+Контрольная сессия: `engine: v2.0.0@0229e50` (task-brief подготовлен в dev-worktree,
+`sessions/sess-switch-over-control/task-brief.md`). Провал ⇒ решение только оператора
+(точечный фикс-и-повтор vs Appendix A).
