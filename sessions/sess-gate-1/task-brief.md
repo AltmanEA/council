@@ -96,3 +96,21 @@ _To be filled after Pre-Phase 0 analyzer output._
 - **No doc/tools/backlog-manual edits** — collection mode only.
 - **Pin immutability:** The engine pin `draft@9662fb7` / `draft-freeze-1` must not change between Phase 1 and consensus-doc.
 - **Expected verdict:** The consensus-doc should contain a `Consensus Verdict` section with stance and severity per finding; no `purpose: rehearsal` marker (this is a real gate session).
+
+---
+
+## CA-3 Operator Clarifications (brief v2 — authoritative amendments)
+
+Pre-Phase 0 role decision: operator **ACCEPTED** the analyzer's Extended role recommendation (Operations Engineer). Roster: Architect, Reliability & Security Specialist, Human-Centric Designer (locked Core) + Operations Engineer (Extended).
+
+`pre_phase_0: {state: complete, brief_version: 2}`
+
+| Q | Question (abridged) | Operator answer (authoritative) |
+|---|---------------------|---------------------------------|
+| Q1 | Engine copy vs draft source — authority for findings | **The engine is authoritative** — what is actually executed (`.engine/draft-freeze-1/*`). Findings anchor to the engine copy. |
+| Q2 | Double brief-amendment mechanism (CA-3 overwrite vs `task-brief-amended.md`) severity | **Acceptable backlog finding** — not a gate blocker. |
+| Q3 | Cap ≤3 severity-first tie-break determinism | **Operator discretion is sufficient** — spec need not fully determine tie-break order. |
+| Q4 | Missing-field findings in consolidation skeleton (e.g. pin section) | **Orchestrator operational convention (CONTEXT)** — not a protocol FIX. |
+| Q5 | Combined operator question budget (CA-3 ≤5 + Post-Council ≤3) | **Limits are independent per specification** — no combined session cap. |
+
+Merge confirmation: `Brief v2: 5 answers merged, 0 dismissed → Phase 1`.
