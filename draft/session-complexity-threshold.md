@@ -1,8 +1,8 @@
 # Task Complexity Threshold
 
-Version: 0.8.0-draft
+Version: 0.8.1-draft
 Status: draft
-Origin: consensus `sess-council-role-selection` (2026-11-23), action items №2–3; criterion redesign per consensus `sess-fix-complexity-criteria` (2026-11-29, fix-list L32, operator mandate: complexity must not derive from line count)
+Origin: consensus `sess-council-role-selection` (2026-11-23), action items №2–3; criterion redesign per consensus `sess-fix-complexity-criteria` (2026-11-29, fix-list L32, operator mandate: complexity must not derive from line count); activation-notation unification per consensus `sess-fix-analyzer-auto` (2026-11-29, fix-list L33: `auto` value removed, field-absence = classification-default trigger)
 Abstraction: operational
 changelog-path: CHANGELOGS/fallback-mode.changes.md
 
@@ -73,7 +73,7 @@ In fallback mode (no Moderator, no tool automation), the operator performs class
 
 Rationale: [one phrase, e.g. "single-file prose fix" / "cross-spec audit" / "meta-procedure"]
 
-Analyzer enabled: auto/yes/no (operator override)
+analyzer_enabled: true/false (optional — omitted invokes the Default Decision Rule; explicit value overrides classification)
 Operator note: ...
 ```
 
@@ -92,7 +92,8 @@ Operator shall set `analyzer_enabled: false` for all meta-task sessions unless t
 
 ## Default Decision Rule
 
-Unless operator explicitly sets `analyzer_enabled: true` or `false` in the task brief:
+When the task brief omits `analyzer_enabled` (the classification-default state),
+the rule below resolves it; an explicit `true` or `false` always overrides:
 
 - **Simple** → `analyzer_enabled: false` (default)
 - **Moderate** → `analyzer_enabled: true` (default, operator may reject)

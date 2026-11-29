@@ -137,6 +137,8 @@ _No cross-session findings yet._
 - severity: medium
 - impact: omissions caught late at arbiter verdict; convention drift
 - status: open
+- annotation: sess-fix-analyzer-auto (2026-11-29) — implementer MUST also carry analyzer_enabled<->Classification consistency advisory (R&S trigger spec, conceded at 4/4): medium on Classification Complex + analyzer_enabled false without documented reason; low on Moderate + false; legacy briefs (pre-L33) exempt-flagged, never counted; regex-tolerant extraction with confidence threshold, low-confidence parse → warning not advisory; ceiling medium, never-gating. Escalation: if stagnant beyond 2 operational council cycles, promote to immediate separate changeset.
+- residual-risk: analyzer_enabled<->Classification divergence unverified until this lands; commit-audit + revert is primary control per doctrine
 - justification_hash: sha256:3138c1e96d8ce010a8d0f4482f28ca85cae0bfa3af602efafd96e223da097c07
 
 

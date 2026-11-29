@@ -63,10 +63,13 @@ Per `index.md` §Pre-Phase 0 — Role Analyzer: fixed Core roles are always acti
 
 ### Analyzer Settings
 
-- **analyzer_enabled:** `[true | false | auto]`
-  - `auto` = use complexity classification (see below).
+- **analyzer_enabled:** `[true | false]` (optional — omit to follow classification)
   - `true` = force launch even for simple tasks.
   - `false` = skip; Core-only roster is used regardless of complexity.
+  - Omitted = apply §Default Decision Rule of `session-complexity-threshold.md`
+    (Simple→`false`; Moderate→`true`, operator may reject; Complex→`true`,
+    mandatory unless operator disables with documented reason). Absence is an
+    intentional state, not a defect.
 
 - **enable_clarification_pass:** `[true | false]` (default `false`)
   - `true` = run the Pre-Council Grill clarification pass (CA-3, see `index.md`
