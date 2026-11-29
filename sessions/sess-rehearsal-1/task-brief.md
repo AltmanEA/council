@@ -1,68 +1,98 @@
-# Task Brief — sess-rehearsal-1
+# Session Task Brief — Rehearsal #1
 
-## Provenance
+---
 
-- **worktree-path:** `/home/ea/council-dev`
-- **mode:** dev-dogfood / rehearsal
-- **engine:** `draft@15c5a1e`
-- **arbiter:** `v0.6.1@3d29792`
-- **purpose:** rehearsal — not a switch-over gate
-- **pin:** `draft-rehearsal-1` (= `15c5a1e`)
+## Provenance (mandatory, copied to consensus-doc header)
 
-## Session Goal
+- **worktree-path:** /home/pn/projects/council-dev
+- **mode:** dev-dogfood
+- **engine:** draft@9662fb7
+- **arbiter:** v0.6.1@3d29792
+- **backlog_id:** omit
 
-Обкатать全过程 rehearsal-окна: формат брифа, фазы консенсус-сессии, роли трёх участников (Architect, Reliability & Security, Human-Centric Designer), формирование findings/recommendations/open questions, проверка usability procedure `rehearsal-plan.md` изнутри.
+### Session Goal
 
-## Focus Areas
+Validate the dogfood procedure mechanics on the freshly repinned draft engine (`draft-rehearsal-2`) by executing a full Council session that observes the protocol itself, capturing procedural gaps, template inconsistencies, or engine materialization defects without modifying `draft/` or `docs/`.
 
-- Работа с брифом: понятность структуры, достаточность инструкций.
-- Фазы сессии (подготовка → обсуждение → consolidation → verdict): где возникают трения?
-- Ролевые вопросы: релевантны ли шаблоны вопросов при obkatе процедуры?
-- Output limits: 5–7 findings, 3–5 recommendations, 2–3 open questions per role — реально?
-- Consensus-forming: насколько результат предсказуем? Как вербализуются расхождения?
-- Механика записи артефактов: консенсус-документ, чеклисты, таймминги.
+### Focus Areas
 
-## Questionnaire per Role
+1. **Brief format correctness** — Does the `task-brief.md` template provide all fields an orchestrator needs? Are Provenance fields consistent across templates?
+2. **Phase flow on new pin** — Does the engine materialize correctly (`gen_engine.sh --path draft/`)? Does `check_gate_preflight.py` pass cleanly? Is `check_engine_sync.py` green?
+3. **Role roster execution** — Are Core roles always activated? Does the Pre-Phase 0 analyzer respect the `meta-task` exemption correctly? Is the Extended role activation boundary clear for procedural audits?
+4. **Template gaps** — Are `session-consolidation-prompt.md` steps executable without ambiguity on a fresh engine? Does the Stance heuristic from `index.md` reach the consolidation step?
+5. **Rehearsal vs gate boundary** — Is the `purpose: rehearsal — not a switch-over gate` marker sufficient to prevent an accidental gate verdict? Does the arbiter brief distinguish ADVISORY from PASS?
+
+### Questionnaire per Role
 
 **Architect:**
-- Q1: Насколько архитектура procedural document (rehearsal-plan.md, switch-over-procedure.md) поддаётся навигации от первого прочтения?
-- Q2: Где разрыв между описанием процедуры и реальной последовательностью действий агента?
-- Q3: Достаточно ли чёткие границы между этапами R и G?
+- Q1: Does the engine extraction (`gen_engine.sh`) preserve all sibling-form cross-references required by `documentation-rules` §7.9?
+- Q2: Is the `draft/` → `.engine/` mapping stable enough for reproducible sessions across worktrees?
 
 **Reliability & Security Specialist:**
-- Q1: Какие single-point-of-failure в процессе rehearsal-окна? (одна сессия ломает окно?)
-- Q2: Что произойдёт, если агент-оператор ошибётся в пине?
-- Q3: Риск подмены R на G — насколько правила 1–6 предотвращают его?
+- Q1: If the orchestrator misconfigures `engine:` or `arbiter:` pins, what failure mode emerges — silent drift, explicit error, or session invalidation?
+- Q2: Are the CA-3 skip-guard and pre-flight link checks sufficient to prevent a broken engine from entering a gate window?
 
 **Human-Centric Designer:**
-- Q1: Насколько естественно читается бриф новой сессии без предыдущего опыта?
-- Q2: В каком месте оператор теряет нить? (шаблоны, термины, форматы)
-- Q3: Достаточно ли мотивационного контекста ("зачем это") перед действиями?
+- Q1: Is the task-brief template cognitively loadable within ~5 minutes by an operator who did not author it?
+- Q2: Does the consolidation output format (`session-consolidation-prompt.md`) give the orchestrator enough scaffolding to produce a clean consensus-doc on the first attempt?
 
-## Output Limits
+### Output Limits
 
-- Findings per role: 5–7
-- Recommendations per role: 3–5
-- Open questions per role: 2–3
-- Total output: ~150 lines
-- Language: русский
+- Maximum findings per role: **5**
+- Maximum recommendations per role: **3**
+- Maximum open questions per role: **2**
+- Total output: **~120 lines** — brevity encouraged.
 
-## Expected Discussion Rounds
+### Expected Discussion Rounds
 
-2 rounds (medium complexity — rehearsal process is both the subject and the instrument).
+- **1 round** (Moderate classification): full review by all roles, then targeted resolution if contradictions arise.
+
+---
+
+## Scenario-driven Role Assignment (Pre-Phase 0)
+
+### Analyzer Settings
+
+- **analyzer_enabled:** `false`
+  - Rationale: This is a meta-task (procedural rehearsal, per `session-task-brief-template.md` §Meta-task Exemption). No concrete protocol-level changes are under discussion; we exercise the existing protocol.
+
+- **enable_clarification_pass:** `true`
+  - Rationale: exercise the full Pre-Council Grill (CA-3) chain as part of rehearsal; no economy skip.
+
+- **ca3_skipped:** `false`
+  - The clarification pass is intended and will run.
+
+### Task Complexity Assessment
+
+**Classification:** Moderate
+
+Rationale: multi-file procedural audit across `draft/`, tooling checks, and rehearsal-plan compliance; no code changes, irreversible decisions, or branching complexity.
+
+### Analyzer Artifacts
+
+Not applicable (`analyzer_enabled: false`).
+
+### Meta-task Exemption
+
+Confirmed. Core-only roster.
+
+### Extended Role List
+
+None.
+
+---
 
 ## Subject List
 
-- SUBJ-001: Format of task-brief in rehearsal mode (completeness vs brevity)
-- SUBJ-002: Phase usability — can three roles independently produce structured output from one brief?
-- SUBJ-003: Rehearsal window mechanics — 2–3 sessions, tracking, status transition
-- SUBJ-004: Gate separation clarity — rules 1–6 prevent R→G substitution
-- SUBJ-005: Tool integration — gen_engine.sh, check_engine_sync.py, check_forward_port.py in rehearsal flow
-- SUBJ-006: Operator experience — first-run friction points
+- **SUBJ-001** `draft/index.md` — Fallback mode procedure, Pre-Phase 0 analyzer contract, consolidation steps, Stance heuristic.
+- **SUBJ-002** `draft/session-task-brief-template.md` — Brief format, Provenance block, CA-3 skip fields, meta-task exemption clause.
+- **SUBJ-003** `draft/session-consolidation-prompt.md` — Consolidation sub-steps 4a/4b/4c, checkpoint markers, 300-line cap scope.
+- **SUBJ-004** `rehearsal-plan.md` — Repin rules, smoke-start checklist, rehearsal→gate boundary.
+- **SUBJ-005** `arbiter-gate-rules.md` — Pre-flight mandate (rule 8), two-pin requirement, ADVISORY vs PASS verdict distinction.
 
-## Additional Context
+## Additional Context / Constraints
 
-- Fallback mode (no Moderator built yet): operator runs three subagents sequentially or in parallel, then consolidates.
-- OP-1/OP-2/OP-3 apply (instant approval, maximum simplicity, commit audit + revert).
-- This is a DOGFOOD session running on draft@15c5a1e — the participants will be testing the procedure they are documenting.
-- REHEARSAL only: results feed into `arbiter-gate-rules.md` refinement, NOT into switch-over decisions.
+- **No edits to `draft/` or `docs/` during this session.** If a defect in the protocol itself is found, record it in the consensus-doc as a finding for a future fix session (per `out-of-scope` promotion gate).
+- **No docs/tools/backlog-manual edits** — collection mode only; fixes deferred to the post-series fix plan.
+- **Purpose marker:** This session is `rehearsal — not a switch-over gate`. The expected verdict in the consensus-doc is `ADVISORY` (findings list), not `PASS`.
+- **Pin immutability:** The engine pin `draft@9662fb7` must not change between Phase 1 and consensus-doc. If a `draft/` edit is required mid-session, the session is `invalid` (arbiter-gate-rules rule 4 analogue).
