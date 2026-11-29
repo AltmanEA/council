@@ -1,6 +1,6 @@
 # Glossary
 id: glossary
-Version: 0.28.0
+Version: 0.28.1
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/glossary.changes.md
@@ -248,7 +248,3 @@ The terms below describe the superseded v0.x Documenter design (trust tiers, pol
 **Status Index** (Индекс статусов) A generated operational table mapping each translated document to a verification status (`verified` / `unverified` / `drift` / `error-<code>`); rebuilt from stored run reports.
 
 **Translation Contract** (Контракт перевода) The versioned CLI interface (flags, report schema, exit codes 0–6) between Council's adapter and the Translation Project. Mismatch fails closed (ADR-014).
-
----
-
-*Aligned with project documents as of 2026-11-25 — Glossary v0.25.0: Framework Principles subsection added (six Core Principles of `project-concept` and three operator principles of `documenter-service`, name-only canonical citation per `documentation-rules` §7.7, consensus `sess-principle-identifiers`); operator-principle acronym entries re-keyed to bold name form (consensus `sess-glossary-update` merged); Documenter and Scenario Preview definitions updated to name-only citations; RU mirror synchronized.*

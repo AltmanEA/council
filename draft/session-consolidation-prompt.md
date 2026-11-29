@@ -234,7 +234,3 @@ Before writing the final version, verify:
 - **Don't** exceed 300 lines in the main body. Brevity is mandatory. If something doesn't fit, move it to an appendix referenced in-place from the document body.
 - **Don't** skip empty sections. Write `— None —` instead of omitting them entirely. Empty sections must remain visible so the operator knows they were considered.
 - **Don't** begin a step before recording the checkpoint of the previous one — that is the working-memory safeguard this prompt exists for.
-
----
-
-*Aligned with fallback/index.md 0.3.0 — session consolidation prompt.*

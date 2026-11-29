@@ -355,5 +355,3 @@ The workspace directory is isolated from the root project directory. When a sess
 ## Compliance Notes
 
 This fallback mode implements the same five-phase interaction protocol as `docs/spec/protocol-core/index.md` with operator-in-the-loop substitution for the code-based Moderator. All terminology inherits from `docs/spec/glossary/index.md`. Role prompts are derived from the role definitions in `docs/spec/protocol-core/index.md` (§1).
-
-*Aligned with planned architecture v0.4.0 and project reference 0.3.1.*
