@@ -233,6 +233,25 @@ def _scan_link_file(path, root, siblings, engine_names):
     return findings
 
 
+#: DIST-SOURCE tags whose engine tree is frozen operational history — the advisory
+#: engine-links pass skips scanning them so a v1-pinned run does not false-fail on
+#: known-good v1 content that legitimately carries ../docs refs (consensus
+#: sess-fix-gate-preflight-links REC-1; same exempt set as check_all.py
+#: _engine_link_source_spaces and check_gate_preflight.py).
+_V1_EXEMPT_TAGS = {"v1-latest", "v1-stable", "v2-pre-dev"}
+
+
+def engine_dir_v1_exempt(engine_dir):
+    """(exempt, tag): DIST-SOURCE ``tag=`` of engine_dir denotes a frozen
+    v1/anchor engine (origin/… or a v1/v2-pre-dev alias)."""
+    ds = find_dist_source(engine_dir)
+    if not ds:
+        return (False, None)
+    tag = ds.get("tag", "")
+    exempt = tag.startswith("origin/") or tag in _V1_EXEMPT_TAGS
+    return (exempt, tag)
+
+
 def check_engine_links(engine_dir, root):
     """Advisory two-pass engine-link check (consensus sess-fix-engine-links C-4).
 
@@ -288,10 +307,16 @@ def main():
 
     # Advisory engine-link check (consensus sess-fix-engine-links, C-4):
     # pass-1 the materialized engine tree (when present), pass-2 the draft/
-    # working copy. Second output line; exit code stays 0 (never-gating).
+    # working copy. Second output line; exit code stays 0 (never-gating). A
+    # v1/anchor-pinned engine is exempt (REC-1, consensus sess-fix-gate-preflight-links):
+    # frozen operational history legitimately carries ../docs refs, so reporting
+    # them is false-positive noise — surface SKIPPED instead.
     if args.engine_dir and not os.path.isdir(args.engine_dir):
         print(f"engine-links: SKIPPED | engine dir absent: {args.engine_dir}",
               flush=True)
+    elif args.engine_dir and engine_dir_v1_exempt(args.engine_dir)[0]:
+        tag = engine_dir_v1_exempt(args.engine_dir)[1]
+        print(f"engine-links: SKIPPED | v1 exempt (tag={tag})", flush=True)
     else:
         broken = check_engine_links(args.engine_dir, root or os.getcwd())
         if broken:

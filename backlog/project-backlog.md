@@ -53,8 +53,9 @@ _No cross-session findings yet._
 - related_subjects: SUBJ-001, SUBJ-003
 - severity: high
 - impact: path-break class fired third time after 808d5bb
-- status: open
+- status: resolved
 - justification_hash: sha256:c61be02ff89f1a9bd7ae3c95e57ef09f65c0f9da7fbeae1a28f47d0e193c9203
+- resolution: closed by sess-fix-gate-preflight-links (consensus, 4/4 agree) — blocking tools/check_gate_preflight.py (exit 0/1, materialized pin engine only, v1-exempt), mandate rule 8 in arbiter-gate-rules.md + П.0/П.6 integration; enforcement deferred to code-Moderator (BLG-sess-fix-6)
 
 
 ## BLG-sess-doc-5
@@ -149,3 +150,11 @@ _No cross-session findings yet._
 - justification_hash: sha256:9d854c2689af71e055dc647faad900379dd500f476918b594e2bc19c8af0c9d0
 
 
+## BLG-sess-fix-6
+- summary: Gate pre-flight enforcement and JSON verdict deferred to code-Moderator
+- origin: sess-fix-gate-preflight-links/reliability-security
+- related_subjects: SUBJ-002, SUBJ-005
+- severity: low
+- impact: ritual mandate unenforced in fallback; no JSON verdict
+- status: open
+- justification_hash: sha256:5dfd9a47f6e01471b30dbdae4e5bffc9a590bd4e6b561996416a5460ea6fce00

@@ -6,14 +6,15 @@ files, outside Documenter scope per `AGENTS.md` §1.6). Current phase: Stage A
 
 ## Tools
 
-> Inventory verified against disk: 2026-11-28 (see tools-inventory advisory —
+> Inventory verified against disk: 2026-11-29 (see tools-inventory advisory —
 > `tools/check_all.py --rule tools-inventory`, medium ceiling, never gating).
 
 | Tool | Purpose | Status | Contract |
 | --- | --- | --- | --- |
 | `docmeta.py` | Parse and validate document frontmatter headers (required fields, versions, changelog refs), incl. `type`/`spec_refs` for the Spec+Guide model. Library used by the tools below. | operational (Stage A) | `docs/spec/archive/translation-project/index.md` (header schema, history) |
 | `gen_engine.sh` | Materialize the engine: extracts the source subtree of a git ref into `.engine/<version>/` (default source `fallback/`; `--path draft/` extracts the draft subtree for dogfood engines). Version = exact semver-shaped tag, else short commit sha; moving/anchor aliases `v1-latest`/`v1-stable`/`v2-pre-dev` never appear in the path — they are recorded in `DIST-SOURCE tag=` only. Prepends `ENGINE:` header to every .md file, writes `DIST-SOURCE` with tag/tree/commit/generated (commit and tree are peeled 40-hex shas — annotated tags resolve to the commit, not the tag object). Idempotent (full rebuild each run). Exit 0 success; exit 2 on missing arg, unknown ref, missing `--path` argument, or ref without the source path. Verify draft engines with `check_engine_sync.py --engine-dir .engine/<dir> --ref <pin-tag>` (default `--ref v1-latest` would falsely report MISMATCH for draft pins). | operational (Phase 0) | `tools/gen_engine.sh` (CLI contract), consensus `sess-branch-version-strategy` |
-| `check_engine_sync.py` | Advisory engine-pin consistency check. Reads `DIST-SOURCE` from engine dir, resolves expected commit from git ref (`--ref`, default `v1-latest` / fallback `v1-stable`). Emits single-line verdict: `engine-sync: OK|MISMATCH|STALE|MISSING | dir=... pin=... current=...`. STALE = generated timestamp > 14 days old AND commit differs. Always exit 0 (warn-only); exit 2 on usage error. | operational (Phase 0) | `tools/check_engine_sync.py` (CLI contract), consensus `sess-branch-version-strategy` |
+| `check_engine_sync.py` | Advisory engine-pin consistency check. Reads `DIST-SOURCE` from engine dir, resolves expected commit from git ref (`--ref`, default `v1-latest` / fallback `v1-stable`). Emits single-line verdict: `engine-sync: OK|MISMATCH|STALE|MISSING | dir=... pin=... current=...`. STALE = generated timestamp > 14 days old AND commit differs. Always exit 0 (warn-only); exit 2 on usage error. Second advisory line `engine-links:` (consensus `sess-fix-engine-links`): broken §7.9 forms in the engine tree / `draft/` copy; a v1/anchor-pinned engine is exempt (`SKIPPED \| v1 exempt`, consensus `sess-fix-gate-preflight-links` REC-1). | operational (Phase 0) | `tools/check_engine_sync.py` (CLI contract), consensus `sess-branch-version-strategy` |
+| `check_gate_preflight.py` | **Blocking** gate-workflow pre-flight link check (consensus `sess-fix-gate-preflight-links` / BLG-sess-doc-4) — the realized counterpart of the engine-links advisory: scans ONLY the materialized pin engine (`--engine-dir`) for §7.9 forbidden forms and unresolvable `docs/spec/…` refs. Single-line verdict `preflight-links:`; exit 0 `OK` / `SKIPPED \| v1 exempt` (frozen v1/anchor tree), exit 1 `BROKEN` / `MISSING` (absent engine dir is never clean — bypass guard). Mandatory before opening a dogfood gate window (`arbiter-gate-rules.md` rule 8; `rehearsal-plan.md` П.0/П.6). Regex is a conscious copy of the §7.9 pattern (sole owner: `documentation-rules` §7.9; consensus 3:1 against a shared module). | operational | `tools/check_gate_preflight.py` (CLI contract + verdict table), consensus `sess-fix-gate-preflight-links` |
 | `gen_manifest.py` | Generate `docs-manifest.yaml` from document frontmatter (`--write` / `--check`, byte-exact, atomic). Sole writer of the manifest. | operational (Stage A) | `tools/gen_manifest.py` (CLI contract) |
 | `extract_project_findings.py` | Out-of-scope findings channel (consensus `sess-out-of-scope-findings-channel`): parse → validate → dedup → patch project-scope Action Items from a session's `consensus-doc.md` into `backlog/project-backlog.md` (sole-writer tool, C-7). Exact-dedup by normalized sha256; near-dup → `[DEDUP-CANDIDATE]` + `sessions/<id>/dedup-candidates.md`, no auto-merge. Assigns `BLG-<session-id[:8]>-<seq>`. Exit 0 clean (appended/exact-skip/no-op), 1 candidates await operator resolution, 2 usage/validation error (nothing written). | operational | consensus `sess-out-of-scope-findings-channel` |
 | `check_all.py` | Deterministic compliance validator CLI (see rule coverage below). Rule groups: line-count, changelog, cross-ref, manifest-parity, naming, schema, link-integrity, **backlog-schema** (advisory validation of `backlog/project-backlog.md` — ID format/uniqueness, required fields, hash format, status/severity enums, related_subjects count/format, field-length limits; missing backlog file = silent zero findings), **guide-stale** (advisory low), **manifest-source-drift** (advisory medium/low — manifest entry vs source frontmatter/file, never high, never-gating), **engine-links** (advisory warning — forbidden `../docs/…`/`draft/…` link forms in `draft/` + draft-pinned `.engine/` sources, frozen v1 engine exempt; `documentation-rules` §7.9), **tools-inventory** (advisory medium — canonical `tools/README.md` table vs disk listing: ghost rows / unlisted executables, never high, never-gating; consensus `sess-fix-tool-inventories`), **ca3-skipguard** (advisory medium — a `sessions/<id>/task-brief.md` declaring `enable_clarification_pass: true` with no `ca3-clarify.jsonl` trace and no `ca3_skipped`/`ca3_skip_reason` field is a silently-skipped CA-3 pass; presence-of-documentation only, never high, never-gating; consensus `sess-fix-ca3-skipguard` / BLG-sess-doc-1). cross-ref cap: unresolvable reference tokens SITTING in implementation territory (AGENTS.md §1.6: root-level `*.md`, `fallback/`, `.agents/`, `tools/`) are capped to LOW `exempt-reference` (consensus sess-document-state-check); real broken doc→doc links remain high
@@ -37,7 +38,7 @@ pointer here, and the Documenter specs reference this table as the inventory
 authority. Boundary rules — what is in the inventory and what is not:
 
 - **In:** operational `tools/*.py` / `tools/*.sh` executables — one table row
-  each (12 as of 2026-11-28).
+  each (13 as of 2026-11-29).
 - **Row, not executable:** `hooks/pre-commit` (warn-only hook) has a table row;
   the `tools/hooks/` directory itself is not a separate inventory item.
 - **Not in:** `tools/archive/` — retired tools, history rows in the table are
@@ -104,7 +105,9 @@ neither consumption context and caused the third-time broken-link class
 ceiling: never high, so the block-mode hook never gates on it. Repair: rewrite
 to the sibling form (``index.md``) or a repo-root-absolute ``docs/spec/…``
 path; the companion post-build pass lives in `check_engine_sync.py`
-(engine-sync + engine-links two-line advisory output).
+(engine-sync + engine-links two-line advisory output). The blocking counterpart
+for dogfood gate windows is realized in `check_gate_preflight.py` (gate workflow,
+NOT the audit — consensus `sess-fix-gate-preflight-links`, BLG-sess-doc-4).
 
 Rules **3 (glossary terms)** and **5 (abstraction
 consistency)** remain skill/AI-reserved judgments and are NOT implemented
@@ -131,8 +134,11 @@ documentation, not the correctness of the orchestrator's Simple/meta
 classification — presence-only avoids the circular self-validation rejected by
 consensus `sess-fix-ca3-skipguard`; correctness assurance stays with post-commit
 audit + revert. Prose mentions of the field inside narrative text are not
-declarations and never fire. The blocking pre-Phase-1 pre-flight remains a
-separate concern (BLG-sess-doc-4). The operational counterpart — the
+declarations and never fire. The blocking gate-workflow pre-flight tool
+(`check_gate_preflight.py`, consensus `sess-fix-gate-preflight-links`) realizes
+the BLG-sess-doc-4 link scope only; blocking (rather than advisory) validation
+of these brief fields themselves remains deferred to code-Moderator enforcement.
+The operational counterpart — the
 `ca3_skipped` / `ca3_skip_reason` fields and the orchestrator's presence check
 before Phase 1 — lives in `draft/session-task-brief-template.md` and
 `draft/index.md` §Clarification Pass (prose contract, AGENTS.md §1.7).

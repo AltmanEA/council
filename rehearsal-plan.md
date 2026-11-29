@@ -61,6 +61,9 @@ consensus-doc: purpose: rehearsal            GATE VERDICT: PASS ──► switch
 - [ ] Смоук старт-чеклиста: `cd /home/ea/council && bash tools/gen_engine.sh v1-latest`
       (для арбитр-сессии) и генерация движка из `draft`-пина;
       `python3 tools/check_engine_sync.py …` → OK;
+      `python3 tools/check_gate_preflight.py --engine-dir .engine/<pin>` → exit 0
+      (блокирующий pre-flight ссылок, arbiter-gate-rules.md правило 8 — BROKEN/MISSING
+      закрывают окно до починки);
       `python3 tools/check_forward_port.py --base v1-stable --source HEAD --path fallback/ --branch v2-dev --against draft/` → пустой вывод.
 
 ### П.1–П.3 Репетиционное окно (2–3 сессии)
@@ -91,6 +94,8 @@ consensus-doc: purpose: rehearsal            GATE VERDICT: PASS ──► switch
 
 ### П.6 Freeze G + настоящее окно
 - [ ] `git tag -a draft-freeze-1 <B>` (B — коммит с v2-контентом `draft/`);
+- [ ] pre-flight ссылок открытого окна: `python3 tools/check_gate_preflight.py
+      --engine-dir .engine/<B>` → exit 0 (arbiter-gate-rules.md правило 8);
 - [ ] окно 3–5 completed-сессий, единый `engine: draft@<B>`, без purpose-пометки;
 - [ ] gate-сессия арбитра → `GATE VERDICT: PASS` ⇒ переход к
       `switch-over-procedure.md` (7 шагов; открытые решения Р1 `draft/→fallback/`

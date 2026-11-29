@@ -363,6 +363,28 @@ class TestEngineLinksLine(unittest.TestCase):
             self.assertEqual(result.returncode, 0)
             self.assertIn("engine-links: SKIPPED", result.stdout)
 
+    def test_v1_pinned_engine_links_exempt(self):
+        """REC-1 (consensus sess-fix-gate-preflight-links): a v1/anchor-pinned
+        engine legitimately carries ../docs refs (frozen history) — the advisory
+        link pass surfaces SKIPPED | v1 exempt instead of a false-positive BROKEN."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = _setup_repo(tmpdir, "index.md")
+            engine_dir = os.path.join(repo, ".engine", "v1-pin")
+            os.makedirs(engine_dir)
+            with open(os.path.join(engine_dir, "DIST-SOURCE"), "w") as fh:
+                fh.write("tag=origin/master\ncommit=deadbeef\n")
+            with open(os.path.join(engine_dir, "index.md"), "w") as fh:
+                fh.write("See `../docs/protocol-core/index.md`.\n")
+            result = _run([
+                "python3", CHECK_ENGINE,
+                "--engine-dir", engine_dir, "--root", repo,
+            ])
+            self.assertEqual(result.returncode, 0)
+            lines = [l for l in result.stdout.strip().split("\n") if l]
+            self.assertIn("engine-links: SKIPPED", lines[-1])
+            self.assertIn("v1 exempt", lines[-1])
+            self.assertNotIn("BROKEN", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
