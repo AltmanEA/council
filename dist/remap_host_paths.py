@@ -3,18 +3,23 @@
 
 The source repo's AGENTS.md and the shipped Documentation Worker / Selector
 skills describe the SOURCE-REPO layout: tools live under ``tools/``, framework
-docs under ``docs/en/<id>/``, skills under ``.agents/skills/``.  On a host the
-whole framework is isolated under ``.council/`` (consensus
+specs under ``docs/spec/<id>/``, skills under ``.agents/skills/``.  On a host
+the whole framework is isolated under ``.council/`` (consensus
 ``sess-dist-isolated-install-2026-11-22``), so those paths do not resolve and
-agents end up "missing" ``tools/`` and ``docs/en/documentation-rules/``.
+agents end up "missing" ``tools/`` and ``docs/spec/documentation-rules/``.
 
 This script rewrites the staged copies (AGENTS.md.template and the shipped
 skill SKILL.md files) so every FRAMEWORK path carries the ``.council/``
 prefix and every audit/manifest command carries explicit dual-root flags.
 HOST-OWNED paths deliberately stay at the host root and are NOT prefixed:
-host ``docs/en/<id>/`` documents (except the shipped framework IDs), root
-``docs-manifest.yaml``, ``CHANGELOGS/``, ``documenter/`` translation
-provenance (the tools write them CWD-relative).
+host ``docs/spec/<id>/`` documents (except the shipped framework IDs), root
+``docs-manifest.yaml``, ``CHANGELOGS/``.
+
+Spec+Guide model (consensus sess-dist-spec-guide-migration, C-1): the shipped
+framework corpus lives under ``docs/spec/``; the RU guides under
+``docs/guide/`` are NOT shipped (Option X), but the bifurcated prefix map
+below keeps the ``docs/guide/`` branch present-and-empty so a later Option-Y
+opt-in is additive, not a rewrite.
 
 Usage: python3 remap_host_paths.py <file> [<file> ...] [--host-note AGENTS]
 
@@ -24,16 +29,20 @@ lookbehind on the framework-root tokens).
 import re
 import sys
 
-# Framework docs shipped into .council/docs/en/ (build.sh copy_core list).
-# Only these ids get the prefix; host-authored docs/en/<id>/ stays at root.
-FRAMEWORK_DOC_IDS = (
-    "documentation-rules",
-    "documenter-service",
-    "translation-project",
-    "protocol-core",
-    "glossary",
-    "archive",
-)
+# Framework docs shipped into .council/ (build.sh copy_core list), keyed by
+# tree prefix.  Only these ids get the prefix; host-authored docs/spec/<id>/
+# stays at root.  The docs/guide/ branch is deliberately empty under Option X
+# (no guides shipped); it is preserved so Option-Y opt-in adds ids here only.
+FRAMEWORK_DOC_PATHS = {
+    "docs/spec/": (
+        "documentation-rules",
+        "documenter-service",
+        "protocol-core",
+        "glossary",
+        "archive",
+    ),
+    "docs/guide/": (),
+}
 
 # Command forms that need explicit flags because the tools' default --root
 # is the parent of the script (= .council/ on a host), which would audit or
@@ -54,20 +63,14 @@ COMMAND_REWRITES = [
 GENERIC_REWRITES = [
     (re.compile(r"(?<![\w./-])/?\.agents/skills/"), ".council/skills/"),
     (re.compile(r"(?<![\w./-])tools/"), ".council/tools/"),
-    (re.compile(r"(?<![\w./-])(docs/en/(?:%s)\b)"
-                % "|".join(FRAMEWORK_DOC_IDS)), r".council/\1"),
-    (re.compile(r"(?<![\w./-])defaults/"), ".council/defaults/"),
-    (re.compile(r"(?<![\w./-])fallback/"), ".council/fallback/"),
-    (re.compile(r"(?<![\w./-])vendor/techdoc-translator/"),
-     ".council/vendor/techdoc-translator/"),
 ]
-
-# One prose clarification: translation.lock's local_path is relative to the
-# framework root, not the host root.
-SPECIFIC_REWRITES = [
-    (re.compile(r"`local_path` points to the vendored distribution"),
-     "`local_path` resolves against the framework root (`.council/`) and "
-     "points to the vendored distribution"),
+for _prefix, _ids in FRAMEWORK_DOC_PATHS.items():
+    if _ids:
+        GENERIC_REWRITES.append(
+            (re.compile(r"(?<![\w./-])(%s(?:%s)\b)"
+                        % (_prefix, "|".join(_ids))), r".council/\1"))
+GENERIC_REWRITES += [
+    (re.compile(r"(?<![\w./-])fallback/"), ".council/fallback/"),
 ]
 
 HOST_NOTE = """
@@ -77,22 +80,24 @@ HOST_NOTE = """
 
 The Council framework is isolated under `.council/` (consensus
 `sess-dist-isolated-install-2026-11-22`): every `tools/`, framework
-`docs/en/<framework-id>/`, `.agents/skills/` and `defaults/` path in this
+`docs/spec/<framework-id>/`, `.agents/skills/` and `fallback/` path in this
 file resolves under `.council/` (e.g. `.council/tools/check_all.py`,
-`.council/docs/en/documentation-rules/index.md`). Host-owned paths stay at
-the host root: your own `docs/en/<your-id>/` documents, the root
-`docs-manifest.yaml`, `CHANGELOGS/`, and `documenter/` translation
-provenance. Because the tools' default `--root` is the parent of their own
-location (`.council/`), always pass explicit roots for host work:
+`.council/docs/spec/documentation-rules/index.md`). Host-owned paths stay at
+the host root: your own `docs/spec/<your-id>/` documents, the root
+`docs-manifest.yaml`, and `CHANGELOGS/`. Because the tools' default `--root`
+is the parent of their own location (`.council/`), always pass explicit roots
+for host work:
 `python3 .council/tools/check_all.py --root . --core-root .council` and
 `python3 .council/tools/gen_manifest.py --root . --write`.
+
+Next steps: start with the framework glossary at
+`.council/docs/spec/glossary/index.md` before using domain terms; Russian
+guides follow post-upgrade (not yet shipped under Option X).
 """
 
 
 def remap(text: str) -> str:
     for pat, repl in COMMAND_REWRITES:
-        text = pat.sub(repl, text)
-    for pat, repl in SPECIFIC_REWRITES:
         text = pat.sub(repl, text)
     for pat, repl in GENERIC_REWRITES:
         text = pat.sub(repl, text)

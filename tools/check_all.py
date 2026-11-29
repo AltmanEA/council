@@ -15,7 +15,10 @@ ONLY the deterministic side:
   rule-2  changelog-existence  delegated to docmeta.validate
                                           (changelog-path-missing / changelog-path-location)
   rule-4  cross-ref-anchors    file references: high when a referenced
-                                          docs/en file is missing
+                                          docs/en file is missing; LOW
+                                          `exempt-reference` when the token sits
+                                          in implementation territory (AGENTS.md
+                                          §1.6: root *.md, fallback/, .agents/)
                                           anchors (#fragment): medium
                                           §Name refs: see resolver posture
                                           (high / medium / low by context)
@@ -31,7 +34,7 @@ ONLY the deterministic side:
                                           last-modified-deprecated, unknown-key,
                                           references-non-index
   link-integrity (CI guard, consensus sess-operator-surface-split O-3):
-          docs→manifest        high    a docs/en (or docs/ru) document references a
+          docs→manifest        high    a docs/spec (or docs/guide) document references a
                                           docs/... path that does not exist or is
                                           not registered in docs-manifest.yaml
                                           (hard fail — ADR-003 precedent for a
@@ -46,9 +49,10 @@ ONLY the deterministic side:
                                           these to blocking for clean pre-merge
                                           runs
 
-  core-root resolution (--core-root C): when a docs/en reference token fails to
+  core-root resolution (--core-root C): when a docs reference token fails to
                                           resolve within the audited host corpus,
-                                          the tool falls back to <C>/docs/en/
+                                          the tool falls back to <C>/docs/spec/
+                                          (Spec+Guide) or <C>/docs/en/ (legacy)
                                           as a second, read-only resolution space.
                                           Core files are never merged into the
                                           host corpus (no parity/orphan checks
@@ -125,7 +129,11 @@ LINE_LIMIT = 200
 
 #: Archive path prefixes: documents under these prefixes are silently
 #: excluded from every check pass (documenter-service §Archive, §Audit tool).
-_ARCHIVE_PREFIXES = ("docs/en/archive/", "docs/ru/archive/")
+_ARCHIVE_PREFIXES = ("docs/en/archive/", "docs/ru/archive/", "docs/spec/archive/", "docs/guide/archive/")
+
+#: Docs-tree roots, in canonical resolution order (spec first, then guide,
+#: then the legacy en tree; docs/ru retired 2026-11-27, spec-guide migration).
+_DOC_ROOTS = ("docs/spec/", "docs/guide/", "docs/en/")
 
 
 def is_archived(rel: str) -> bool:
@@ -134,27 +142,50 @@ def is_archived(rel: str) -> bool:
 
 
 #: --rule group tokens -> concrete finding-rule names they enable.
-RULE_GROUPS = {
+_RULES_BY_GROUP = {
     "line-count": {"line-count"},
     "changelog": {"changelog-path-missing", "changelog-path-location"},
     "cross-ref": {"missing-reference", "broken-anchor", "unresolved-reference",
-                  "ambiguous-section-reference"},
+                  "ambiguous-section-reference", "exempt-reference"},
     "manifest-parity": {"manifest-drift", "orphan", "parity-skipped"},
     "naming": {"naming"},
     "link-integrity": {"docs-manifest-link", "code-docs-link"},
-    "vendor-integrity": {"vendor-lock-mismatch", "vendor-patch-undocumented",
-                         "vendor-patch-missing", "vendor-patch-drift"},
     "schema": {
         "frontmatter", "required-field", "version-format",
         "last-modified-deprecated", "unknown-key", "references-non-index",
     },
+    "backlog-schema": {"backlog-id-format","backlog-id-duplicate",
+                       "backlog-missing-field","backlog-hash-format",
+                       "backlog-status-enum","backlog-severity-enum",
+                       "backlog-subjects","backlog-field-length"},
+    "guide-stale": {"guide-stale"},
+    "manifest-source-drift": {"manifest-source-drift"},
+    "engine-links": {"engine-link-forbidden-form"},
+    "tools-inventory": {"tools-inventory-drift"},
+    "ca3-skipguard": {"ca3-skipguard"},
 }
+
+#: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
+RULE_GROUPS = _RULES_BY_GROUP
+
+
+def _parse_version(v):
+    """Strip trailing ``-draft`` and parse major.minor.patch → tuple(int,int,int)|None."""
+    if not isinstance(v, str):
+        return None
+    base = v[:-6] if v.endswith("-draft") else v
+    try:
+        parts = base.split(".")
+        return tuple(int(p) for p in parts[:3])
+    except (ValueError, TypeError):
+        return None
 
 _KEBAB_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
 # Reference patterns (rule-4). Names are self-descriptive.
 _MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
-_PATH_REF_RE = re.compile(r"(?<![\w/.-])(docs/en/[\w./-]+\.md)(?![\w-])")
+_PATH_REF_RE = re.compile(
+    r"(?<![\w/.-])(docs/(?:spec|guide|en|ru)/[\w./-]+\.md)(?![\w-])")
 # §Name references: leading uppercase/digit token, then further Capitalized or
 # dotted-numeric tokens; stops at lowercase prose, punctuation, brackets.
 _SECTION_TOK_RE = re.compile(r"[A-Z0-9][\w&'’/.-]*(?:[ \t]+[A-Z0-9][\w&'’/.-]*)*")
@@ -190,7 +221,8 @@ _GENERIC_MD_NAMES = {"index.md", "readme.md"}
 #: like `mvp-interfaces.md` is not mistaken for a path and `docs/en` inside
 #: longer words is not partially matched. Shared by the docs side (markdown
 #: body) and the code side (comments/docstrings).
-_LINK_DOC_PATH_RE = re.compile(r"(?<![\w/.-])(docs/(?:en|ru)/[\w./-]+\.md)(?![\w-])")
+_LINK_DOC_PATH_RE = re.compile(
+    r"(?<![\w/.-])(docs/(?:spec|guide|en|ru)/[\w./-]+\.md)(?![\w-])")
 
 #: Package directories whose Python comments/docstrings are scanned for
 #: code→docs references. The Council service packages were deleted in the
@@ -201,7 +233,7 @@ LINK_INTEGRITY_CODE_DIRS = ()
 
 def _registered_doc_paths(root: str) -> set:
     """Set of repo-relative docs paths registered in docs-manifest.yaml:
-    every entry `path` plus every entry `has_translation` (RU mirrors).
+    every entry `path` (and ONLY `path`).
 
     Registration truth is the ON-DISK manifest (the published index agents
     read documentation through, AGENTS.md §1): a file that exists on disk but
@@ -227,16 +259,17 @@ def _registered_doc_paths(root: str) -> set:
             continue
         if isinstance(entry.get("path"), str):
             registered.add(entry["path"])
-        if isinstance(entry.get("has_translation"), str):
-            registered.add(entry["has_translation"])
     return registered
+
+
+
 
 
 def _link_doc_findings(root: str, rel: str, text: str, registered,
                        core_texts: dict = None) -> list:
     """link-integrity docs-side findings for one markdown document body.
 
-    A `docs/en/...md` or `docs/ru/...md` token is unresolved when the file
+    A `docs/spec/...md` or `docs/guide/...md` token is unresolved when the file
     does not exist under root OR it exists but is not registered in the
     manifest (rule-6 covers EN orphans; this closes the gap for RU files and
     frontmatter-registered paths). When *core_texts* is provided (core-root
@@ -308,11 +341,11 @@ def _code_comment_texts(abs_path: str):
 def check_link_integrity(corpus: "_Corpus", strict_links: bool = False) -> list:
     """link-integrity step (O-3, sess-operator-surface-split).
 
-    docs→manifest (high, blocking): documents under docs/en and docs/ru whose
-    body references a docs/... path missing on disk or unregistered in
-    docs-manifest.yaml. Manifest-registered paths and existing+registered
-    RU mirrors pass; when the manifest cannot be built the docs side skips
-    (medium parity-skipped) — frontmatter defects are rule-6's territory.
+    docs→manifest (high, blocking): documents under docs/spec and docs/guide
+    whose body references a docs/... path missing on disk or unregistered in
+    docs-manifest.yaml. Manifest-registered paths pass; when the manifest
+    cannot be built the docs side skips (medium parity-skipped) — frontmatter
+    defects are rule-6's territory.
 
     code→docs (warning, non-blocking unless strict_links): comments and
     docstrings under LINK_INTEGRITY_CODE_DIRS referencing docs/... paths not
@@ -336,23 +369,6 @@ def check_link_integrity(corpus: "_Corpus", strict_links: bool = False) -> list:
             findings.extend(
                 _link_doc_findings(corpus.root, rel, corpus.texts[rel], registered,
                                    core_texts=corpus._core_texts))
-        # RU mirrors are outside _Corpus (which walks docs/en only): walk them here.
-        ru_base = os.path.join(corpus.root, "docs", "ru")
-        if os.path.isdir(ru_base):
-            for dirpath, dirnames, filenames in os.walk(ru_base):
-                dirnames.sort()
-                for name in sorted(filenames):
-                    if not name.endswith(".md"):
-                        continue
-                    abs_path = os.path.join(dirpath, name)
-                    rel = os.path.relpath(abs_path, corpus.root).replace("\\", "/")
-                    if is_archived(rel):
-                        continue
-                    with open(abs_path, encoding="utf-8") as fh:  # OSError -> exit 2
-                        text = fh.read()
-                    findings.extend(
-                        _link_doc_findings(corpus.root, rel, text, registered,
-                                           core_texts=corpus._core_texts))
 
     # -- code side ---------------------------------------------------------
     # Unbuildable manifest → registration is unknown; skip instead of
@@ -407,26 +423,50 @@ def _finding(rule: str, severity: str, file: str, description: str) -> dict:
 
 
 def _core_root_resolve(core_root: str, token: str) -> str:
-    """Resolve a docs/en reference *token* against core_root/docs/en/.
+    """Resolve a docs reference *token* against the core root's documentation
+    trees (``docs/spec/`` — Spec+Guide model — and legacy ``docs/en/``).
 
-    Returns the relative path (e.g. ``docs/en/foo/index.md``) if the file
+    Returns the relative path (e.g. ``docs/spec/foo/index.md``) if the file
     exists there, else ``None``.  Core lookups use only a direct relative path
-    under ``docs/en/`` — no markdown-relative resolution, because core is
-    read-only context (AC-3).
+    under a documentation root — no markdown-relative resolution, because core
+    is read-only context (AC-3).
     """
-    # If the token already starts with docs/en/, use it as-is.
-    cand = token if token.startswith("docs/en/") else "docs/en/" + token
-    cand = cand.strip("/").removeprefix("./")
-    abs_path = os.path.join(core_root, *cand.split("/"))
-    if os.path.isfile(abs_path):
-        return cand
-    # Try index.md collapse: dir/index.md for a directory-style token
-    if not cand.endswith("/index.md"):
-        alt = cand + "/index.md"
-        alt_path = os.path.join(core_root, *alt.split("/"))
-        if os.path.isfile(alt_path):
-            return alt
+    if token.startswith("docs/"):
+        cands = [token]
+    else:
+        cands = ["docs/spec/" + token, "docs/en/" + token]
+    for cand in cands:
+        cand = cand.strip("/").removeprefix("./")
+        abs_path = os.path.join(core_root, *cand.split("/"))
+        if os.path.isfile(abs_path):
+            return cand
+        # Try index.md collapse: dir/index.md for a directory-style token
+        if not cand.endswith("/index.md"):
+            alt = cand + "/index.md"
+            alt_path = os.path.join(core_root, *alt.split("/"))
+            if os.path.isfile(alt_path):
+                return alt
     return None
+
+
+def _core_root_doc_bases(core_root: str) -> list:
+    """Existing documentation bases under *core_root* (spec-first, then
+    legacy en).  Empty list when neither exists."""
+    bases = []
+    for sub in ("spec", "en"):
+        base = os.path.join(core_root, "docs", sub)
+        if os.path.isdir(base):
+            bases.append(base)
+    return bases
+
+
+class _NoDocumentationTreeError(Exception):
+    """Raised when none of the expected documentation roots exist under --root.
+    
+    Handled by main() with a clean rc=2 exit and an error message (no traceback),
+    per the internal-error handling contract: custom exception subclasses get
+    their own stderr path that avoids traceback.print_exc.
+    """
 
 
 class _Corpus:
@@ -452,22 +492,30 @@ class _Corpus:
         self._heading_unique = None  # normalized -> {rel}; lazy corpus-wide index
         self._basename_unique = None  # basename -> {rel}; lazy corpus-wide index
         self._title_unique = None    # normalized -> {rel}; lazy H1 title index
-        self._docs_roots = None      # first-segment directory names under docs/en
+        self._docs_roots = None      # first-segment directory names under docs/ trees
         self._core_doc_ids = None     # lazy-cached set of core frontmatter ids
 
-        base = os.path.join(root, "docs", "en")
-        if not os.path.isdir(base):
-            raise FileNotFoundError(
-                f"{base}: no docs/en directory under --root {root!r}")
-        for dirpath, dirnames, filenames in os.walk(base):
-            dirnames.sort()
-            for name in sorted(filenames):
-                if name.endswith(".md"):
-                    abs_path = os.path.join(dirpath, name)
-                    rel = os.path.relpath(abs_path, root).replace("\\", "/")
-                    if is_archived(rel):
-                        continue
-                    self.docs.append(rel)
+        # Walk three documentation roots (missing roots silently skipped);
+        # pattern: gen_manifest._walk — os.path.isdir guard, empty list returned.
+        found_any = False
+        for subdir in ("spec", "guide", "en"):
+            base = os.path.join(root, "docs", subdir)
+            if not os.path.isdir(base):
+                continue
+            found_any = True
+            for dirpath, dirnames, filenames in os.walk(base):
+                dirnames.sort()
+                for name in sorted(filenames):
+                    if name.endswith(".md"):
+                        abs_path = os.path.join(dirpath, name)
+                        rel = os.path.relpath(abs_path, root).replace("\\", "/")
+                        if is_archived(rel):
+                            continue
+                        self.docs.append(rel)
+        if not found_any:
+            raise _NoDocumentationTreeError(
+                f"no documentation tree found under {root!r} "
+                f"(expected docs/spec/, docs/guide/, or docs/en/)")
         self.docs.sort()
 
         for rel in self.docs:
@@ -483,27 +531,32 @@ class _Corpus:
                 self.parse_errors[rel] = exc.reason
 
         # -- core root: read-only resolution space (not merged into self.docs)
+        # Spec+Guide model: the core corpus may live under docs/spec/ (dist
+        # 0.2.0 hosts) or legacy docs/en/ (pre-migration hosts); both bases
+        # are loaded when present.
         if core_root:
-            core_base = os.path.join(core_root, "docs", "en")
-            if not os.path.isdir(core_base):
+            bases = _core_root_doc_bases(core_root)
+            if not bases:
                 raise FileNotFoundError(
-                    f"{core_base}: no docs/en directory under --core-root {core_root!r}")
-            for dirpath, dirnames, filenames in os.walk(core_base):
-                dirnames.sort()
-                for name in sorted(filenames):
-                    if name.endswith(".md"):
-                        abs_path_c = os.path.join(dirpath, name)
-                        rel_c = os.path.relpath(abs_path_c, core_root).replace("\\", "/")
-                        if is_archived(rel_c):
-                            continue
-                        with open(abs_path_c, encoding="utf-8") as fh:  # OSError -> exit 2
-                            ct = fh.read()
-                        self._core_texts[rel_c] = ct
-                        try:
-                            self._core_headers[rel_c] = docmeta.parse_header(
-                                ct, filename=rel_c)
-                        except DocMetaError:
-                            pass  # core parse errors ignored
+                    f"{os.path.join(core_root, 'docs')}: no docs/spec or docs/en "
+                    f"directory under --core-root {core_root!r}")
+            for core_base in bases:
+                for dirpath, dirnames, filenames in os.walk(core_base):
+                    dirnames.sort()
+                    for name in sorted(filenames):
+                        if name.endswith(".md"):
+                            abs_path_c = os.path.join(dirpath, name)
+                            rel_c = os.path.relpath(abs_path_c, core_root).replace("\\", "/")
+                            if is_archived(rel_c):
+                                continue
+                            with open(abs_path_c, encoding="utf-8") as fh:  # OSError -> exit 2
+                                ct = fh.read()
+                            self._core_texts[rel_c] = ct
+                            try:
+                                self._core_headers[rel_c] = docmeta.parse_header(
+                                    ct, filename=rel_c)
+                            except DocMetaError:
+                                pass  # core parse errors ignored
 
     # -- heading/anchor indexes ------------------------------------------------
 
@@ -613,34 +666,41 @@ class _Corpus:
                         self._impl_files.add(rel)
 
     def _docs_candidates(self, token: str, source_rel: str) -> list:
-        """Candidate docs/en paths for a file token, in order:
-        containing-file-relative first (joined against the file path, so
-        `../index.md` from `planned-architecture/layer-2.md` lands on
-        `planned-architecture/index.md`), then directory-relative (markdown
-        link semantics), then docs/en-relative (canonical identifier style),
-        then corpus-unique basename; additionally, a token ending in
-        `/<name>/index.md` collapses to `/<name>.md` (a folder-style
-        identifier for a flat same-name file, e.g.
+        """Candidate docs paths for a file token, in order: containing-file-
+        relative first (joined against the file path, so `../index.md` from
+        `planned-architecture/layer-2.md` lands on `planned-architecture/index.md`),
+        then directory-relative (markdown link semantics), then each docs-root
+        relative (canonical identifier style, tried against docs/spec/,
+        docs/guide/, docs/en/), then corpus-unique basename; additionally, a
+        token ending in `/<name>/index.md` collapses to `/<name>.md` (a
+        folder-style identifier for a flat same-name file, e.g.
         `error-management/index.md` -> `error-management.md`). Paths that
-        escape docs/en (normpath outside the tree) are rejected."""
+        escape every docs root (normpath outside the tree) are rejected."""
         token = token.strip().strip("/").removeprefix("./")
         cands = []
 
         def add(cand):
             cand = cand.replace("\\", "/")
-            if cand.startswith("docs/en/") and cand not in cands:
-                cands.append(cand)
-            flat = None
-            if cand.endswith("/index.md"):
-                flat = cand[: -len("/index.md")] + ".md"
-            elif cand.endswith("/README.md"):
-                flat = cand[: -len("/README.md")] + ".md"
-            if flat and flat.startswith("docs/en/") and flat not in cands:
-                cands.append(flat)
+            roots = [r for r in _DOC_ROOTS if cand.startswith(r)]
+            for root in roots:
+                if cand not in cands:
+                    cands.append(cand)
+                stem = cand[len(root):]
+                flat = None
+                if stem.endswith("/index.md"):
+                    flat = root + stem[: -len("/index.md")] + ".md"
+                elif stem.endswith("/README.md"):
+                    flat = root + stem[: -len("/README.md")] + ".md"
+                if flat and flat not in cands:
+                    cands.append(flat)
 
         add(os.path.normpath(os.path.join(source_rel, token)))
         add(os.path.normpath(os.path.join(os.path.dirname(source_rel), token)))
-        add(token if token.startswith("docs/en/") else "docs/en/" + token)
+        if token.startswith(_DOC_ROOTS):
+            add(token)
+        else:
+            for root in _DOC_ROOTS:
+                add(root + token)
         base = token.rsplit("/", 1)[-1]
         self._ensure_corpus_indexes()
         unique = self._basename_unique.get(base)
@@ -661,6 +721,19 @@ class _Corpus:
             if self.is_implementation_file(cand) and cand not in cands:
                 cands.append(cand)
         return cands
+
+    def in_impl_territory(self, token: str) -> bool:
+        """True when token SITS in implementation-file territory (AGENTS.md
+        §1.6: root-level *.md, fallback/, .agents/) — regardless of whether
+        the file currently exists. Used to cap broken-reference findings to
+        LOW `exempt-reference`: implementation files are deliberately outside
+        docs/ (frozen or workspace-local, e.g. `fallback/index.md` absent in
+        the dev workspace per AGENTS.md §1.8), so their unresolvability is
+        permanent noise, not a live broken link. Accepted trade-off: a typo
+        in a root-level *.md name yields LOW instead of HIGH."""
+        token = token.strip().strip("/").removeprefix("./")
+        return (token.startswith("fallback/") or token.startswith(".agents/")
+                or ("/" not in token and token.endswith(".md")))
 
     def resolve_file(self, token: str, source_rel: str):
         """Resolve a file-reference token to a corpus-relative docs/en path.
@@ -691,9 +764,9 @@ class _Corpus:
         (docs/en-relative, source-relative, or an implementation file such as
         `fallback/index.md` or `.agents/skills/.../SKILL.md`, AGENTS.md §1.6)."""
         token = token.strip().strip("/").removeprefix("./")
-        for cand in (token,
-                     "docs/en/" + token,
-                     os.path.normpath(os.path.join(os.path.dirname(source_rel), token))):
+        for cand in ((token,)
+                     + tuple(root + token for root in _DOC_ROOTS)
+                     + (os.path.normpath(os.path.join(os.path.dirname(source_rel), token)),)):
             abs_path = os.path.join(self.root, *cand.split("/"))
             if os.path.isfile(abs_path):
                 return True
@@ -708,7 +781,8 @@ class _Corpus:
 
     def core_doc_ids(self) -> set:
         """ids from the core corpus (read-only resolution space), derived from
-        front-matter ``id`` fields of every document under <core_root>/docs/en.
+        front-matter ``id`` fields of every document under <core_root>/docs/spec/
+        or <core_root>/docs/en/.
 
         Cached on first call so repeated queries are O(1). Returns an empty
         set when ``core_root`` was not provided."""
@@ -1074,7 +1148,7 @@ def _refs_from_line(corpus: _Corpus, rel: str, idx: int, line: str) -> list:
                     f"rule-4 cross-ref-anchors: same-file anchor {fragment!r} on "
                     f"line {idx + 1} not found among ATX-heading slugs"))
 
-    # (b) docs/en/<path>.md mentions (inline code or plain path) — high if missing
+    # (b) docs/<tree>/<path>.md mentions (inline code or plain path) — high if missing
     for m in _PATH_REF_RE.finditer(line):
         token = m.group(1)
         if corpus.resolve_file(token, rel) is None:
@@ -1086,7 +1160,12 @@ def _refs_from_line(corpus: _Corpus, rel: str, idx: int, line: str) -> list:
     # (c) Cross-References sections: canonical identifiers `dir/file.md` or
     #     bare kebab ids that are not paths. References to existing
     #     implementation files (AGENTS.md §1.6: fallback/, .agents/, tools/)
-    #     are legal and not flagged.
+    #     are legal and not flagged. References SITTING in implementation
+    #     territory that do not resolve are capped to LOW `exempt-reference`
+    #     (WIP Batch 2, consensus sess-document-state-check): the target is
+    #     deliberately outside docs/ (frozen or workspace-local), so its
+    #     unresolvability is permanent noise; real broken doc→doc links
+    #     remain high.
     if _in_cross_references_section(corpus, rel, idx):
         for m in _BACKTICK_REF_RE.finditer(line):
             token = m.group(1)
@@ -1095,10 +1174,19 @@ def _refs_from_line(corpus: _Corpus, rel: str, idx: int, line: str) -> list:
             if not token.startswith(("docs/", "CHANGELOGS/", "tools/", "tests/")):
                 if (corpus.resolve_file(token, rel) is None
                         and not corpus.exists_anywhere(token, rel)):
-                    out.append(_finding(
-                        "missing-reference", "high", rel,
-                        f"rule-4 cross-ref-anchors: canonical identifier {token!r} "
-                        f"on line {idx + 1} does not resolve to a file under docs/en"))
+                    if corpus.in_impl_territory(token):
+                        out.append(_finding(
+                            "exempt-reference", "low", rel,
+                            f"rule-4 cross-ref-anchors: canonical identifier "
+                            f"{token!r} on line {idx + 1} sits in implementation "
+                            f"territory (AGENTS.md §1.6) and is exempt from "
+                            f"docs/ resolution"))
+                    else:
+                        out.append(_finding(
+                            "missing-reference", "high", rel,
+                            f"rule-4 cross-ref-anchors: canonical identifier "
+                            f"{token!r} on line {idx + 1} does not resolve to a "
+                            f"file under docs/en"))
         # Bullet-list cross-reference identifier check (restored per audit contract):
         # bare kebab-id like `- \`foo\`` must be a known doc id — host manifest
         # first; when --core-root is set, core frontmatter ids are accepted too.
@@ -1222,159 +1310,667 @@ def check_schema(corpus: _Corpus) -> list:
     return findings
 
 
-def check_vendor_integrity(corpus: _Corpus) -> list:
-    """vendor-integrity: vendored engine tree matches lock + recorded patches.
+# ---------------------------------------------------------------------------
+# backlog-schema (advisory, medium) — operates on <root>/backlog/, not corpus
+# ---------------------------------------------------------------------------
 
-    The vendored distribution (defaults/translation.lock -> local_path) must
-    equal a pinned upstream release (ADR-014).  Local deviations are tolerated
-    only when documented: a patch artifact under
-    documenter/artifacts/translation/patches/ whose diff matches the working
-    tree, plus a '# patched:' annotation in the lock file (OP-1: findings are
-    informational, never gating — severity medium).  Clean vendor -> silent.
+_BACKLOG_SCHEMA_RE = re.compile(r"^## (\S+)\s*$", re.MULTILINE)
+_BACKLOG_BULLET_RE = re.compile(r"^- (\w+): (.*)$")
+_REQUIRED_FIELDS = frozenset({
+    "summary", "origin", "related_subjects", "severity",
+    "impact", "status", "justification_hash",
+})
+_VALID_STATUSES = {"open", "deferred", "resolved", "superseded"}
+_VALID_SEVERITIES_BLG = {"low", "medium", "high", "critical"}
+_BLG_ID_RE = re.compile(r"^BLG-[a-z0-9-]{8}-[0-9]+$")
+_HASH_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+_SUBJ_ID_RE = re.compile(r"^SUBJ-[0-9]{3}$")
+
+
+def check_backlog_schema(root: str) -> list:
+    """Validate the project backlog file at ``backlog/project-backlog.md``.
+
+    All findings are severity *medium* (informational).  When the backlog
+    file is absent or empty, returns [].  Parses entries via ATX heading
+    ``## BLG-…`` + bullet fields ``- key: value``.
     """
-    findings = []
-    lock_path = os.path.join(corpus.root, "defaults", "translation.lock")
-    if not os.path.isfile(lock_path):
-        return findings  # no lock (e.g. host repo without vendored engine): N/A
+    bp = os.path.join(root, "backlog", "project-backlog.md")
+    if not os.path.isfile(bp):
+        return []
     try:
-        with open(lock_path, "r", encoding="utf-8") as fh:
-            lock_text = fh.read()
-    except OSError as exc:
-        return [_finding("vendor-lock-mismatch", "medium",
-                         os.path.relpath(lock_path, corpus.root),
-                         f"vendor-integrity: lock file unreadable: {exc}")]
+        with open(bp, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        return []
+    if not text.strip():
+        return []
 
-    local_rel = None
-    for line in lock_text.splitlines():
-        if line.startswith("local_path:"):
-            local_rel = line.split(":", 1)[1].strip()
-            break
-    if not local_rel:
-        return findings  # legacy/absent pin layout; nothing to check
-    vendor = os.path.join(corpus.root, local_rel)
-    sums = os.path.join(vendor, "SHA256SUMS")
-    if not os.path.isfile(sums):
-        return findings  # not a checksummed vendored layout; nothing to check
+    block_start_re = re.compile(r"^## ")
+    lines_list = text.splitlines()
+    start_indices: list[int] = [i for i, l in enumerate(lines_list)
+                                if block_start_re.match(l)]
+    if not start_indices:
+        return []
 
-    import hashlib
-    # Primary deviation signal: uncommitted working-tree diff under vendor/.
-    # (A patch that also rewrites SHA256SUMS is self-consistent, so checksums
-    # alone cannot detect it; HEAD carries the pinned release.)  The sums
-    # self-check additionally catches committed-but-broken checksums.
-    vendor_prefix = local_rel.rstrip("/") + "/"
-    actual = _vendor_worktree_diff(corpus.root, vendor_prefix)
+    findings: list[dict] = []
+    seen_ids: dict[str, int] = {}
 
-    checksum_broken = []
-    with open(sums, "r", encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            want, _, rel = line.partition("  ")
-            target = os.path.join(vendor, rel)
-            if not os.path.isfile(target):
-                checksum_broken.append(rel)
-                continue
-            digest = hashlib.sha256(open(target, "rb").read()).hexdigest()
-            if digest != want:
-                checksum_broken.append(rel)
+    for idx_pos, start in enumerate(start_indices):
+        end = start_indices[idx_pos + 1] if idx_pos + 1 < len(start_indices) else len(lines_list)
 
-    if actual is None and not checksum_broken:
-        return findings  # git unavailable and checksums clean: nothing to say
-    if actual is None:
-        findings.append(_finding(
-            "vendor-patch-drift", "medium", local_rel,
-            "vendor-integrity: git diff unavailable and "
-            f"{len(checksum_broken)} file(s) break SHA256SUMS "
-            f"({', '.join(sorted(checksum_broken)[:4])}) — verify vendor "
-            "state manually against the pinned release"))
-        return findings
+        heading_line = lines_list[start]
+        heading_match = _BACKLOG_SCHEMA_RE.match(heading_line)
+        bid = heading_match.group(1) if heading_match else heading_line.lstrip("# ").strip()
 
-    dirty = _diff_touched_files(actual, vendor_prefix)
-    if not dirty and not checksum_broken:
-        return findings  # vendor matches HEAD and its own checksums: clean
+        # Parse bullets within this block
+        block_lines = lines_list[start:end]
+        fields: dict[str, str] = {}
+        first_bullet = None
+        for li, bl in enumerate(block_lines):
+            bm = _BACKLOG_BULLET_RE.match(bl)
+            if bm:
+                k, v = bm.group(1), bm.group(2)
+                if first_bullet is None:
+                    first_bullet = start + li
+                fields[k] = v
 
-    # Vendor deviates from HEAD/release -> require recorded patch.
-    patched_ann = "# patched:" in lock_text
-    patch_dir = os.path.join(corpus.root, "documenter", "artifacts",
-                             "translation", "patches")
-    if not os.path.isdir(patch_dir):
-        findings.append(_finding(
-            "vendor-patch-undocumented", "medium", local_rel,
-            f"vendor-integrity: vendor tree deviates from HEAD in "
-            f"{len(dirty) or len(checksum_broken)} file(s) "
-            f"({', '.join(sorted(dirty or checksum_broken)[:4])}) and no "
-            "patch artifacts are recorded — run tools/record_vendor_patch.py "
-            "or re-sync (tools/sync_translator.sh)"))
-        return findings
+        line_offset = first_bullet if first_bullet is not None else start
 
-    # Compare the working-tree diff of vendor/ against recorded patch files.
-    matched = False
-    for name in sorted(os.listdir(patch_dir)):
-        if not name.endswith(".patch"):
-            continue
-        with open(os.path.join(patch_dir, name), "r", encoding="utf-8") as fh:
-            recorded = fh.read()
-        if _patch_body(recorded, vendor_prefix) == _patch_body(actual,
-                                                               vendor_prefix):
-            matched = True
-            break
-    if not matched:
-        findings.append(_finding(
-            "vendor-patch-missing", "medium", local_rel,
-            f"vendor-integrity: vendor tree deviates from HEAD in "
-            f"{len(dirty) or len(checksum_broken)} file(s) "
-            f"({', '.join(sorted(dirty or checksum_broken)[:4])}) and the "
-            "working-tree diff matches no recorded patch — re-record with "
-            "tools/record_vendor_patch.py"))
-    if matched and not patched_ann:
-        findings.append(_finding(
-            "vendor-patch-undocumented", "medium",
-            os.path.relpath(lock_path, corpus.root),
-            "vendor-integrity: patch artifact matches the vendor tree but the "
-            "lock file lacks the '# patched:' annotation"))
+        # 1. ID format
+        if not _BLG_ID_RE.match(bid):
+            findings.append(_finding("backlog-id-format", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-id-format severity=medium "
+                                     f"file=backlog/project-backlog.md id={bid!r} "
+                                     f"on line {line_offset + 1} does not match "
+                                     f"^BLG-[a-z0-9-]{{8}}-[0-9]+$"))
+
+        # 2. ID duplicate
+        if bid in seen_ids:
+            findings.append(_finding("backlog-id-duplicate", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-id-duplicate severity=medium "
+                                     f"file=backlog/project-backlog.md id={bid!r} "
+                                     f"on line {line_offset + 1} duplicates line "
+                                     f"{seen_ids[bid]}"))
+        else:
+            seen_ids[bid] = line_offset + 1
+
+        # 3. Missing required field(s)
+        missing = []
+        for rf in _REQUIRED_FIELDS:
+            if rf not in fields or not fields[rf].strip():
+                missing.append(rf)
+        if missing:
+            findings.append(_finding("backlog-missing-field", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-missing-field severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: missing required "
+                                     f"fields: {', '.join(missing)}"))
+
+        # 4. Hash format
+        jh = fields.get("justification_hash", "")
+        if jh and not _HASH_RE.match(jh):
+            findings.append(_finding("backlog-hash-format", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-hash-format severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: justification_hash="
+                                     f"{jh!r} does not match sha256:<64hex>"))
+
+        # 5. Status enum
+        status = fields.get("status", "")
+        if status and status not in _VALID_STATUSES:
+            findings.append(_finding("backlog-status-enum", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-status-enum severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: status={status!r} not "
+                                     f"in {_VALID_STATUSES}"))
+
+        # 6. Severity enum
+        sev = fields.get("severity", "")
+        if sev and sev not in _VALID_SEVERITIES_BLG:
+            findings.append(_finding("backlog-severity-enum", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-severity-enum severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: severity={sev!r} not "
+                                     f"in {_VALID_SEVERITIES_BLG}"))
+
+        # 7. Subjects
+        subj_raw = fields.get("related_subjects", "")
+        if subj_raw:
+            subjs = [s.strip() for s in subj_raw.split(",") if s.strip()]
+            if len(subjs) < 1 or len(subjs) > 3:
+                findings.append(_finding("backlog-subjects", "medium",
+                                         "backlog/project-backlog.md",
+                                         f"rule=backlog-subjects severity=medium "
+                                         f"file=backlog/project-backlog.md on line "
+                                         f"{line_offset + 1}: {len(subjs)} "
+                                         f"subjects (expected 1..3)"))
+            elif any(not _SUBJ_ID_RE.match(s) for s in subjs):
+                bad = [s for s in subjs if not _SUBJ_ID_RE.match(s)]
+                findings.append(_finding("backlog-subjects", "medium",
+                                         "backlog/project-backlog.md",
+                                         f"rule=backlog-subjects severity=medium "
+                                         f"file=backlog/project-backlog.md on "
+                                         f"line {line_offset + 1}: invalid "
+                                         f"subject id(s): {bad}"))
+        else:
+            findings.append(_finding("backlog-subjects", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-subjects severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: no subjects specified"))
+
+        # 8. Field length
+        summary_val = fields.get("summary", "")
+        impact_val = fields.get("impact", "")
+        if len(summary_val) > 80:
+            findings.append(_finding("backlog-field-length", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-field-length severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: summary is "
+                                     f"{len(summary_val)} chars (>80)"))
+        if len(impact_val) > 60:
+            findings.append(_finding("backlog-field-length", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-field-length severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: impact is "
+                                     f"{len(impact_val)} chars (>60)"))
+
     return findings
 
 
-def _diff_touched_files(diff_text: str, vendor_prefix: str):
-    """Files touched by a git diff, relative to vendor root."""
-    files = set()
-    for line in diff_text.splitlines():
-        if line.startswith("diff --git "):
-            path = line.split(" b/")[-1]
-            if path.startswith(vendor_prefix):
-                files.add(path[len(vendor_prefix):])
-    return files
+# ---------------------------------------------------------------------------
+# guide-stale (advisory low) — operates on on-disk manifest entries
+# ---------------------------------------------------------------------------
 
+def _load_manifest_entries(root: str):
+    """Load the on-disk ``docs-manifest.yaml`` and return ``(entries, ok)``.
 
-def _vendor_worktree_diff(root: str, vendor_prefix: str):
-    """git diff (working tree vs HEAD) restricted to vendor paths; None if git
-    is unavailable.  Untracked vendor files are not captured (accepted: the
-    engine distribution is fully tracked)."""
-    import subprocess
+    ``ok`` is False when the file is absent or unparsable; callers should skip
+    rather than error (AC-6: do not crash the scan on missing manifest).
+    """
+    path = os.path.join(root, "docs-manifest.yaml")
+    if not os.path.isfile(path):
+        return [], False
+    import yaml  # PyYAML allowed in tools/
     try:
-        proc = subprocess.run(
-            ["git", "diff", "--", vendor_prefix],
-            cwd=root, capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if proc.returncode != 0:
-        return None
-    return proc.stdout
+        with open(path, encoding="utf-8") as fh:
+            data = yaml.safe_load(fh)
+    except (yaml.YAMLError, OSError):
+        return [], False
+    if not isinstance(data, dict) or not isinstance(data.get("documents"), list):
+        return [], False
+    return data["documents"], True
 
 
-def _patch_body(text: str, vendor_prefix: str):
-    """Normalized diff body: hunk content lines, vendor prefix stripped from
-    paths, blanks excluded — tolerant to index-line hashes and header noise."""
-    body = []
-    for line in text.splitlines():
-        if line.startswith(("diff --git ", "--- ", "+++ ")):
-            body.append(line.replace(vendor_prefix, ""))
-        elif line.startswith(("index ", "@@")):
-            continue  # hashes and hunk positions are volatile
-        elif line.strip():
-            body.append(line)
-    return "\n".join(body)
+def check_guide_stale(root: str) -> list:
+    """Advisory LOW: for each guide entry whose ``spec_refs`` is a non-empty list,
+    compare its pinned version against the current ``Version`` of the referenced
+    spec entry (same ``id``) from the ON-DISK manifest.
+
+    If the spec's numeric version (after stripping ``-draft``) is strictly greater
+    than the guide's pinned version → finding ``guide-stale`` with severity LOW.
+
+    Unusual data (spec not found, ``spec_refs`` not a list) → silently skip.
+    This rule never produces high-severity findings, so exit-code semantics are
+    unaffected by default.
+    """
+    entries, ok = _load_manifest_entries(root)
+    if not ok:
+        return []
+
+    # Index spec entries by id for O(1) lookup.
+    specs = {}
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        if e.get("type") == "spec":
+            eid = e.get("id")
+            ver = e.get("version") or e.get("Version", "")
+            num = _parse_version(ver) if eid else None
+            if eid and num:
+                specs[eid] = num
+
+    findings = []
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        if e.get("type") != "guide":
+            continue
+        refs = e.get("spec_refs")
+        if not isinstance(refs, list) or not refs:
+            continue
+        for ref in refs:
+            if not isinstance(ref, dict):
+                continue
+            spec_id = ref.get("id")
+            pinned_v = ref.get("version")
+            if not spec_id or pinned_v is None:
+                continue
+            spec_num = specs.get(spec_id)
+            if spec_num is None:
+                continue  # spec entry missing from manifest → skip silently
+            guide_num = _parse_version(str(pinned_v))
+            if guide_num is None:
+                continue  # can't parse pinned version → skip
+            if guide_num < spec_num:
+                findings.append(_finding(
+                    "guide-stale", "low", e.get("path", ""),
+                    f"guide {e.get('id')!r} pins spec {spec_id!r} at {pinned_v}; "
+                    f"spec is now at {ver}; update spec_refs.version in "
+                    f"{e.get('path')}"
+                ))
+    return findings
+
+
+# ---------------------------------------------------------------------------
+# manifest-source-drift (advisory low/medium) — manifest entry ↔ source frontmatter
+# ---------------------------------------------------------------------------
+
+#: Manifest field → source frontmatter key it is derived from, and the
+#: severity assigned when that field diverges. `type` is intentionally absent:
+#: it is derived from the tree location (gen_manifest), not the document's
+#: frontmatter, so it is not checkable against the source. version/status are
+#: routing-relevant (freshness / authority) → MEDIUM; title/abstraction are
+#: cosmetic / semantic-classification → LOW. NEVER high: the pre-commit hook
+#: greps the literal `severity=high` in block mode, so a high finding from this
+#: advisory check would gate commits — violating commit-audit-as-error-control
+#: (consensus sess-fix-silent-routing, CA-3 Q1/Q3).
+_SOURCE_DRIFT_FIELDS = (
+    # (manifest_key == src-key, severity)
+    ("version", "medium"),
+    ("status", "medium"),
+    ("abstraction", "low"),
+    # title is special-cased: source = frontmatter `title` or H1 fallback.
+)
+
+
+def check_manifest_source_drift(root: str) -> list:
+    """Advisory: detect manifest entries that diverge from their source file.
+
+    For each on-disk manifest entry, resolve its ``path``:
+
+    * path does not exist → ``manifest-source-drift`` finding (severity MEDIUM)
+      reporting the ghost path (a dead routing pointer; operator CA-3 Q1=A).
+    * path exists but its frontmatter fails to parse → MEDIUM finding (the
+      generator would refuse this file; the manifest record is untrustworthy).
+    * path exists and parses → compare manifest ``version``, ``status``,
+      ``abstraction``, ``title`` against the source-derived values (title falls
+      back to the H1 heading, mirroring gen_manifest). One aggregated finding
+      per entry listing every divergent field (manifest vs source value);
+      severity is the maximum over the divergent fields (MEDIUM for
+      version/status, LOW for title/abstraction).
+
+    Nothing is computed from or written to the manifest schema — values are
+    recomputed on the fly from the source each scan (operator CA-3 Q2=A; DEFER
+    F3 / BLG-sess-doc-8 preserved). Missing/unparsable manifest → skip (never
+    crash the scan). This rule NEVER emits a high-severity finding, so it never
+    affects the block-mode hook (never-gating).
+    """
+    entries, ok = _load_manifest_entries(root)
+    if not ok:
+        return []
+
+    findings = []
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        rel = e.get("path")
+        ident = e.get("id", "?")
+        if not isinstance(rel, str) or not rel:
+            continue
+        abs_path = os.path.join(root, rel)
+        if not os.path.isfile(abs_path):
+            findings.append(_finding(
+                "manifest-source-drift", "medium", rel,
+                f'ghost path — entry "{ident}" references {rel} which does not '
+                f"exist on disk → regenerate manifest or remove entry "
+                f"(tools/gen_manifest.py --write)"
+            ))
+            continue
+        try:
+            with open(abs_path, encoding="utf-8") as fh:
+                text = fh.read()
+            header = docmeta.parse_header(text, filename=rel)
+        except (DocMetaError, OSError, UnicodeDecodeError) as exc:
+            reason = getattr(exc, "reason", None) or str(exc)
+            findings.append(_finding(
+                "manifest-source-drift", "medium", rel,
+                f'source header unreadable for entry "{ident}": {reason} — '
+                f"manifest record unverifiable"
+            ))
+            continue
+        f = header.fields
+        # source-derived values, mirroring gen_manifest.build_entries.
+        src = {
+            "version": str(f["Version"]),
+            "status": str(f["Status"]),
+            "abstraction": str(f["Abstraction"]),
+            "title": str(f.get("title") or header.h1_title),
+        }
+        drifts = []  # (label, manifest_val, source_val, severity)
+        for manifest_key, sev in _SOURCE_DRIFT_FIELDS:
+            man_val = str(e.get(manifest_key, ""))
+            if man_val != src[manifest_key]:
+                drifts.append((manifest_key, man_val, src[manifest_key], sev))
+        man_title = str(e.get("title", ""))
+        if man_title != src["title"]:
+            drifts.append(("title", man_title, src["title"], "low"))
+
+        if drifts:
+            worst = "medium" if any(d[3] == "medium" for d in drifts) else "low"
+            detail = "; ".join(
+                f"{label}: manifest={man!r} vs source={srcv!r}"
+                for label, man, srcv, _ in drifts
+            )
+            findings.append(_finding(
+                "manifest-source-drift", worst, rel,
+                f'{len(drifts)} field(s) differ in entry "{ident}": {detail} '
+                f"→ regenerate manifest (tools/gen_manifest.py --write)"
+            ))
+    return findings
+
+
+# ---------------------------------------------------------------------------
+# engine-links (advisory warning) — engine-source forbidden link forms
+# ---------------------------------------------------------------------------
+
+#: Forbidden engine-source markdown link token (documentation-rules §7.9):
+#: a backticked .md path carrying a ../docs/ or draft/ prefix. These resolve
+#: in NEITHER consumption context (source dir nor materialized .engine/ tree)
+#: and caused the third-time class (consensus sess-fix-engine-links). Warning
+#: severity: the pre-commit block hook greps severity=high, so a high finding
+#: from an advisory check would gate — violating never-gating.
+_ENGINE_FORBIDDEN_LINK_RE = re.compile(
+    r"`((?:\.\./docs/|draft/)[A-Za-z0-9._/-]+\.md)`"
+)
+
+
+def _engine_link_source_spaces(root: str) -> list:
+    """Engine-source markdown files to inspect (documentation-rules §7.9).
+
+    The ``draft/`` working copy plus every materialized ``.engine/<dir>/`` whose
+    DIST-SOURCE ``tag=`` is a draft pin (NOT an ``origin/…`` / v1 anchor: the
+    frozen v1 tree is exempt per AGENTS.md §1.5 / operator decision Q3). Returns
+    a list of file paths (relative to root)."""
+    paths = []
+
+    def _md_files(abs_dir):
+        try:
+            return sorted(
+                os.path.join(abs_dir, n)
+                for n in os.listdir(abs_dir)
+                if n.endswith(".md")
+            )
+        except OSError:
+            return []
+
+    draft = os.path.join(root, "draft")
+    if os.path.isdir(draft):
+        paths.extend(os.path.relpath(p, root) for p in _md_files(draft))
+
+    engine_root = os.path.join(root, ".engine")
+    if os.path.isdir(engine_root):
+        for d in sorted(os.listdir(engine_root)):
+            ed = os.path.join(engine_root, d)
+            if not os.path.isdir(ed):
+                continue
+            ds = os.path.join(ed, "DIST-SOURCE")
+            tag = ""
+            if os.path.isfile(ds):
+                try:
+                    with open(ds, encoding="utf-8") as fh:
+                        for line in fh:
+                            if line.startswith("tag="):
+                                tag = line.split("=", 1)[1].strip()
+                                break
+                except OSError:
+                    tag = ""
+            # v1 / anchor-pinned engines (origin/…, v1-*/v2-pre-dev) are frozen
+            # operational history — exempt (§1.5, Q3).
+            if tag.startswith("origin/") or tag in (
+                "v1-latest", "v1-stable", "v2-pre-dev"
+            ):
+                continue
+            paths.extend(os.path.relpath(p, root) for p in _md_files(ed))
+    return paths
+
+
+def check_engine_links(root: str) -> list:
+    """Advisory: forbidden engine-link forms in engine sources.
+
+    Flags backticked ``../docs/…md`` and ``draft/…md`` tokens (which resolve in
+    neither the source dir nor the materialized engine tree — the fix #3 defect
+    class, documentation-rules §7.9) inside ``draft/`` and draft-pinned
+    ``.engine/<dir>/`` files. The frozen v1 engine (origin/-pinned) is exempt.
+    Warning severity, never high → never gates the pre-commit hook
+    (never-gating). Missing/unreadable files are skipped (never crash the scan).
+    """
+    findings = []
+    for rel in _engine_link_source_spaces(root):
+        abs_path = os.path.join(root, rel)
+        try:
+            with open(abs_path, encoding="utf-8") as fh:
+                text = fh.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for idx, line in _visible_lines(text.splitlines()):
+            for m in _ENGINE_FORBIDDEN_LINK_RE.finditer(line):
+                findings.append(_finding(
+                    "engine-link-forbidden-form", "warning", rel,
+                    f'engine-link §7.9 forbidden form {m.group(1)!r} on line '
+                    f'{idx + 1} — resolves in neither source nor materialized '
+                    f'context; use a sibling name or `docs/spec/…` from repo root '
+                    f'(documentation-rules §7.9)'))
+    return findings
+
+
+#: Top-level tools/ entries that are not inventory rows (consensus
+#: sess-fix-tool-inventories): the canonical README itself, test fixtures,
+#: the retired-tool archive, and the state dir written by classify_bump.
+_INVENTORY_EXEMPT_DIRS = {"archive", "tests", "state"}
+
+
+def _inventory_readme_rows(readme_text):
+    """Yield backticked first-column entries of the README tool table."""
+    for line in readme_text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [c.strip() for c in stripped.strip("|").split("|")]
+        if not cells:
+            continue
+        first = cells[0]
+        if first in ("Tool", "---") or set(first) <= set("-: "):
+            continue
+        if first.startswith("`") and first.endswith("`") and len(first) > 2:
+            name = first[1:-1]
+            status = cells[2].lower() if len(cells) > 2 else ""
+            yield name, status
+
+
+def check_tools_inventory(root: str) -> list:
+    """Advisory: tools/README.md canonical inventory vs disk listing.
+
+    Canonical tool inventory is the README tool table (consensus
+    sess-fix-tool-inventories, fix-list L26 / run 1 SUBJ-003; the false
+    ``tests/ removed`` row was a realized BLG-sess-doc-3 instance). Verifies
+    both directions: a non-archived table row whose file no longer exists on
+    disk (ghost row) and an executable (``*.py``/``*.sh``) top-level file
+    under ``tools/`` that no row mentions (unlisted tool). Exempt: README.md,
+    ``tests/``, ``archive/``, ``state/``. Rows with an archived status are
+    history rows and need not exist at tools/ top level. Medium severity
+    ceiling, never high → never gates the pre-commit hook (never-gating,
+    same class as manifest-source-drift). Missing/unreadable files are
+    skipped (never crash the scan).
+    """
+    readme_path = os.path.join(root, "tools", "README.md")
+    tools_dir = os.path.join(root, "tools")
+    try:
+        with open(readme_path, encoding="utf-8") as fh:
+            text = fh.read()
+        disk = set(os.listdir(tools_dir))
+    except (OSError, UnicodeDecodeError):
+        return []
+    rows = list(_inventory_readme_rows(text))
+    row_names = {name for name, _ in rows}
+    findings = []
+    for name, status in rows:
+        if "archived" in status:
+            continue  # history row (tools/archive/…); top-level parity n/a
+        if name in disk:
+            continue
+        rel = os.path.join(tools_dir, *name.split("/"))
+        if not os.path.exists(rel):
+            findings.append(_finding(
+                "tools-inventory-drift", "medium", "tools/README.md",
+                f'inventory row {name!r} has no file on disk under tools/ — '
+                f'ghost row; update the canonical table or restore the file '
+                f'(consensus sess-fix-tool-inventories)'))
+    for entry in sorted(disk):
+        if entry in _INVENTORY_EXEMPT_DIRS or entry == "README.md":
+            continue
+        if not entry.endswith((".py", ".sh")):
+            continue  # hooks/ dir and other non-file entries are not rows
+        if entry in row_names:
+            continue
+        findings.append(_finding(
+            "tools-inventory-drift", "medium", "tools/README.md",
+            f'tool {entry!r} exists on disk under tools/ but no README table '
+            f'row mentions it — unlisted tool; add a canonical row '
+            f'(consensus sess-fix-tool-inventories)'))
+    return findings
+
+
+# ---------------------------------------------------------------------------
+# ca3-skipguard (advisory): silent CA-3 clarification-pass skip detection.
+# Consensus sess-fix-ca3-skipguard (fix-list L28 / BLG-sess-doc-1). The
+# fallback orchestrator self-classifies a task Simple/meta and may silently
+# skip the mandatory CA-3 (Hybrid Grill) pass, leaving neither a trace
+# artifact nor a documented reason — indistinguishable from silent suppression
+# (the RS-AUD-002/003 audit-trail gap). The guard verifies *documentation
+# existence*, not classification correctness (the latter would recreate the
+# circular self-validation the council rejected). Ceiling medium → never
+# gates the pre-commit hook (never-gating); blocking pre-flight stays
+# BLG-sess-doc-4. Missing/unreadable files are skipped (never crash the scan).
+# ---------------------------------------------------------------------------
+
+_CA3_INTENT_KEY = "enable_clarification_pass"
+_CA3_SKIP_KEYS = ("ca3_skipped", "ca3_skip_reason")
+
+
+def _field_declaration(value_line: str, key: str):
+    """Return the normalized value token of a brief field declaration line for
+    ``key`` (e.g. ``- **enable_clarification_pass:** `true```), or None when
+    the line is not a declaration of that field. Markers (list bullets,
+    ``**`` bold, backticks), trailing inline ``<!-- … -->`` comments and
+    surrounding punctuation are stripped so only a genuine field line — with
+    the value as a bare token — matches, not an inline prose mention such as
+    ``… ``enable_clarification_pass: true`; scenarios never …``."""
+    line = value_line.strip()
+    # drop a trailing inline HTML comment before anything else
+    comment_at = line.find("<!--")
+    if comment_at != -1:
+        line = line[:comment_at]
+    line = line.lstrip("-*+ \t").strip()
+    line = line.replace("**", "").replace("`", "").strip()
+    head, sep, tail = line.partition(":")
+    if not sep:
+        head, sep, tail = line.partition("=")
+    if not sep:
+        return None
+    if head.strip().lower() != key.lower():
+        return None
+    tokens = tail.strip().split()
+    if not tokens:
+        return ""  # declared with an empty value
+    first = tokens[0].strip().strip(";,.()").lower()
+    # A genuine declaration is the boolean token followed by end-of-line or a
+    # parenthetical note; a prose mention ("… true`; scenarios never …") has a
+    # following word and must not match.
+    if len(tokens) > 1 and not tokens[1].startswith("("):
+        return None
+    return first
+
+
+def _brief_files_under_sessions(root: str) -> list:
+    """Every ``sessions/<id>/task-brief.md`` (and amended variants) as paths
+    relative to ``root``. Returns [] when ``sessions/`` is absent."""
+    sessions = os.path.join(root, "sessions")
+    out = []
+    try:
+        names = sorted(os.listdir(sessions))
+    except OSError:
+        return out
+    for sid in names:
+        sdir = os.path.join(sessions, sid)
+        if not os.path.isdir(sdir):
+            continue
+        try:
+            fnames = sorted(os.listdir(sdir))
+        except OSError:
+            continue
+        for fn in fnames:
+            if fn == "task-brief.md" or (
+                    fn.startswith("task-brief") and fn.endswith(".md")):
+                out.append(os.path.relpath(
+                    os.path.join(sdir, fn), root))
+    return out
+
+
+def _ca3_trace_exists(root: str, brief_rel: str) -> bool:
+    """True when a ``ca3-clarify*`` trace lives in the brief's session dir
+    (``sessions/<id>/`` or ``sessions/<id>/service-agents/``)."""
+    sess_dir = os.path.dirname(os.path.join(root, brief_rel))
+    for base in (sess_dir, os.path.join(sess_dir, "service-agents")):
+        try:
+            entries = os.listdir(base)
+        except OSError:
+            continue
+        if any(name.startswith("ca3-clarify") for name in entries):
+            return True
+    return False
+
+
+def check_ca3_skipguard(root: str) -> list:
+    """Advisory: a brief that opts into the CA-3 clarification pass but leaves
+    neither a trace artifact nor a documented skip reason is a silent-skip
+    (BLG-sess-doc-1). Emits at most ``medium`` — never-gating."""
+    findings = []
+    for rel in _brief_files_under_sessions(root):
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        intent = False
+        skip_documented = False
+        for line in lines:
+            val = _field_declaration(line, _CA3_INTENT_KEY)
+            if val is not None and val.startswith("true"):
+                intent = True
+            for key in _CA3_SKIP_KEYS:
+                if _field_declaration(line, key) is not None:
+                    skip_documented = True
+        if not intent or skip_documented:
+            continue  # pass not intended, or skip already documented
+        if _ca3_trace_exists(root, rel):
+            continue  # pass ran and left its trace
+        findings.append(_finding(
+            "ca3-skipguard", "medium", rel,
+            "task brief declares `enable_clarification_pass: true` but the "
+            "session dir has no `ca3-clarify.jsonl` trace and the brief "
+            "carries no `ca3_skipped`/`ca3_skip_reason` line — the CA-3 "
+            "clarification pass was silently skipped (BLG-sess-doc-1); run "
+            "the pass or document the economy/meta skip"))
+    return findings
 
 
 RULE_DISPATCH = [
@@ -1385,7 +1981,12 @@ RULE_DISPATCH = [
     ("naming", check_naming),
     ("schema", check_schema),
     ("link-integrity", check_link_integrity),
-    ("vendor-integrity", check_vendor_integrity),
+    ("backlog-schema", None),  # special-cased in scan() — takes root, not corpus
+    ("guide-stale", None),     # special-cased in scan() — operates on on-disk manifest
+    ("manifest-source-drift", None),  # special-cased in scan() — on-disk manifest + sources
+    ("engine-links", None),    # special-cased in scan() — draft/ + draft-pinned engines, no corpus
+    ("tools-inventory", None), # special-cased in scan() — tools/README.md vs disk, no corpus
+    ("ca3-skipguard", None),   # special-cased in scan() — sessions/*/task-brief.md, no corpus
 ]
 
 
@@ -1398,8 +1999,8 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
     (consensus sess-operator-surface-split O-3, clean pre-merge mode).
     `core_root` is an optional second read-only resolution space; when set,
     reference tokens that fail within the host corpus fall back to
-    ``<core_root>/docs/en/`` (dual-root cross-resolution).
-    """
+    ``<core_root>/docs/spec/`` (Spec+Guide) or ``<core_root>/docs/en/``
+    (legacy) — dual-root cross-resolution."""
     if rules is None:
         enabled = {name for name, _ in RULE_DISPATCH}
     else:
@@ -1413,10 +2014,39 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
             else:
                 raise ValueError(f"unknown --rule {r!r}; valid: "
                                  + ", ".join(sorted(RULE_GROUPS)) + ", all")
-    corpus = _Corpus(root, core_root=core_root)
+
+    # backlog-schema doesn't need a corpus — it operates on <root>/backlog/
+    has_backlog = "backlog-schema" in enabled
+
+    # Only build _Corpus if there's a group that needs it
+    docs_needing_corps = enabled - {"backlog-schema", "manifest-source-drift",
+                                    "engine-links", "tools-inventory",
+                                    "ca3-skipguard"}
+    corpus = None
+    if docs_needing_corps:
+        corpus = _Corpus(root, core_root=core_root)
+
     findings = []
     for name, fn in RULE_DISPATCH:
-        if name in enabled:
+        if name == "backlog-schema":
+            if name in enabled:
+                findings.extend(check_backlog_schema(root))
+        elif name == "guide-stale":
+            if name in enabled:
+                findings.extend(check_guide_stale(root))
+        elif name == "manifest-source-drift":
+            if name in enabled:
+                findings.extend(check_manifest_source_drift(root))
+        elif name == "engine-links":
+            if name in enabled:
+                findings.extend(check_engine_links(root))
+        elif name == "tools-inventory":
+            if name in enabled:
+                findings.extend(check_tools_inventory(root))
+        elif name == "ca3-skipguard":
+            if name in enabled:
+                findings.extend(check_ca3_skipguard(root))
+        elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
             else:
@@ -1435,7 +2065,20 @@ Rule coverage (mvp-interfaces.md §Compliance rules scanned):
   implemented (deterministic): rule-1 line-count, rule-2 changelog-existence,
   rule-4 cross-ref-anchors, rule-6 manifest-parity, naming/schema,
   link-integrity (docs→manifest hard fail; code→docs warn-only, --strict-links
-  promotes; consensus sess-operator-surface-split O-3).
+  promotes; consensus sess-operator-surface-split O-3), guide-stale and
+  manifest-source-drift (advisory verify-and-signal: manifest entry vs source
+  frontmatter/file, never high — never-gating; consensus
+  sess-fix-silent-routing / BLG-sess-doc-6), and engine-links (advisory warning:
+  forbidden ../docs/ and draft/ link forms in draft/ + draft-pinned .engine/
+  sources; frozen v1 engine exempt; consensus sess-fix-engine-links /
+  documentation-rules §7.9), and tools-inventory (advisory medium: tools/README.md
+  canonical table vs disk listing — ghost rows, unlisted executables; never high
+  — never-gating; consensus sess-fix-tool-inventories), and ca3-skipguard
+  (advisory medium: a task brief declaring `enable_clarification_pass: true`
+  with no `ca3-clarify.jsonl` trace and no `ca3_skipped`/`ca3_skip_reason`
+  line is a silently-skipped CA-3 pass — verify-and-signal, presence of
+  documentation only, never high — never-gating; consensus
+  sess-fix-ca3-skipguard / BLG-sess-doc-1).
   NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
   consistency) are skill/AI-reserved judgments; this tool makes no claim to
   cover "rules 1-6".
@@ -1497,12 +2140,14 @@ def main(argv=None) -> int:
 
     root = args.root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-    # Validate core_root early — must contain docs/en directory (AC-5).
+    # Validate core_root early — must contain a docs/spec or docs/en directory
+    # (AC-5; Spec+Guide: dist 0.2.0 hosts ship docs/spec/, pre-migration hosts
+    # docs/en/).
     core_root = args.core_root
     if core_root is not None:
-        core_base = os.path.join(core_root, "docs", "en")
-        if not os.path.isdir(core_base):
-            print(f"ERROR: {core_base}: no docs/en directory under --core-root "
+        if not _core_root_doc_bases(core_root):
+            print(f"ERROR: {os.path.join(core_root, 'docs')}: no docs/spec or docs/en "
+                  f"directory under --core-root "
                   f"{core_root!r}", file=sys.stderr)
             return 2
 
@@ -1511,6 +2156,10 @@ def main(argv=None) -> int:
                         core_root=core_root)
     except ValueError as exc:  # bad --rule token: usage error
         print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    except _NoDocumentationTreeError as exc:
+        # No docs/ tree at all: clean exit with informative message, no traceback.
+        print(f"check_all: INTERNAL ERROR: {exc}", file=sys.stderr)
         return 2
     except Exception:
         print("check_all: INTERNAL ERROR (fail-loud per contract). Corpus at "

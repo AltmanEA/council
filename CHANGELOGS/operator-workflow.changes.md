@@ -1,0 +1,3 @@
+# Changelog — operator-workflow
+
+<!-- CHANGES v0.1.0: Created guide (Spec+Guide migration M3, consensus sess-doc-redesign-spec-guide): step-by-step operator HOWTO — pre-session preparation, Pre-Phase 0 scenario preview under Instant operator approval, Phases 1-5 operator actions, escalation response paths, documentation write loop (Documentation Worker + in-chat step-(5) approve, single-commit invariant), session closure checklist. spec_refs pinned protocol-core 0.12.0, documentation-rules 0.10.0, documenter-service 2.0.0. -->

@@ -1,3 +1,8 @@
+<!-- CHANGES v1.5.0: Add council.resolve_clarifications verb and Clarification Presentation non-escalation view (consensus sess-post-council-questionnaire-v2) -->
+<!-- CHANGES v1.4.0: извлечение спящего Tier 2+ контента из operator-ingress в архив с консолидацией таблицы глаголов (consensus sess-operator-ingress-reconciliation) -->
+<!-- CHANGES v1.3.2: fix stale trust-tiers cross-reference to post-reconstruction documenter-service spec (consensus sess-planned-architecture-alignment) -->
+<!-- CHANGES v1.3.1: Citations rewritten to canonical bold name form (consensus sess-principle-identifiers 2026-11-25) -->
+<!-- CHANGES v1.3.0: Consistency remediation per sess-doc-consistency-review: pre_check gate rewritten to two-check model, notice vestiges purged, verdict logic aligned to CA-2 invariant -->
 <!-- CHANGES v1.2.0: retarget 4 verb-table §4 references to archive/documenter-service/mvp-contract.md after legacy migration (low audit cleanup) -->
 <!-- CHANGES v1.1.1: cross-reference paths retargeted to archive/documenter-service after legacy migration (sess-archive-design-2026-11-19) -->
 <!-- CHANGES v1.1.0: Added activation overlay context to sentinel description (overlay provides policy readiness, sentinel is second interlock condition; base policy stays Tier 1); added activation notice events (`notice.activation_active` for state `active`, `notice.activation_invalid` for state `invalid`, fail-closed) to Notices section event mapping table. RU mirror synchronized in same changeset. -->

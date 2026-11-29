@@ -1,0 +1,80 @@
+# Template Author Review
+
+## Summary Position
+Триада шаблонов-документов в целом консистентна по ключевым полям, но содержит три дефекта уровня high (рассинхронизация имён путей кросс-ссылок, неоднозначность `analyzer_enabled:auto`, семантический дрейф чеклиста D1–D4) и один критический (отсутствие `provenance:` шапки в task-brief шаблоне при наличии требования во всех реальных брифах).
+
+Round 1 discussion has surfaced convergent agreement on most SUBJ-level themes across roles; my primary refinements concern (1) downgrading SUBJ-001 path-path defects from critical to high given universal consensus that their practical impact is advisory-only in fallback mode, (2) resolving Q3 (template-authority fields) by proposing the council accept protocol-core as normative source with auto-resolve specification added as supplementary prose, and (3) clarifying my stance on SUBJ-005/006 template findings relative to other roles.
+
+## Key Findings
+
+- [critical] **Отсутствует обязательная `provenance:` секция в шаблоне** (`session-task-brief-template.md`): в реальном брифе прохода `sess-doc-council-conduct-audit` заголовок содержит 4-строчную Provenance-шапку (worktree-path, mode, engine, arbiter), но сам шаблон не описывает эту секцию вовсе — вместо этого он начинается сразу с Purpose, а Provenance появляется только как пример скопированного контента из вне. Поля provenance не представлены как заполняемые placeholder'ы в самом шаблоне. Операторская система автогенерации брифов (dogfood) явно рассчитывает на это поле. `<SUBJ-005>` `.engine/draft-rehearsal-1/session-task-brief-template.md` линия 1–11 (пустой gap между ENGINE header и Purpose) · `sessions/sess-doc-council-conduct-audit/task-brief.md` линии 7–11 (Provenance present).
+  - *Status:* **unmodified**. Architect, CCA and DocGov all acknowledge this area of template gaps without separately filing a Subj-level finding; consensus among all reviewers is that a provenance section belongs in the template, making this uncontroversial.
+
+- [high] **Рассинхронизация путевых ссылок в template** (`session-task-brief-template.md`): файл является «ENGINE-generated» (заголовок `@ 808d5bb — generated, do not edit`), но ссылки в тексте используют `../council/fallback/…` (line 5) и `draft/index.md` / `draft/session-complexity-threshold.md` (lines 62, 73, 83) — оба эти префикса `draft/` некорректны для расположения файла внутри `.engine/draft-rehearsal-1/`; они являются артефактом миграции Spec+Guide. Реальный путь spec файлов — `docs/spec/...`. Это делает ссылки нерезолvable при прямом чтении файла из engine. `<SUBJ-001>` `.engine/draft-rehearsal-1/session-task-brief-template.md` линии 5, 62, 73, 83.
+  - *Adjusted from initial assessment:* Multiple reviewers (Architect critical, RS high, DocGov critical, HCD medium, CCA low after reclassification) flag the same category of path-breakage. Given Q2=B (materiality gate: restatement-level drift is advisory-only), I **downgrade this finding from critical to high**: path errors in an engine that runs via Koda-injected prompts (not by a parser following markdown links) do not cause behavioral defects — they produce visual confusion only. However, they are material for future automated validation tooling (check_engine_sync.py type tools), which justifies high > medium.
+
+- [high] **Неоднозначное поле `analyzer_enabled: auto`** (`session-task-brief-template.md` строка 66): шаблон допускает значение `auto` (= "use complexity classification"), однако ни `session-complexity-threshold.md` (классификационное правило), ни `index.md` §Pre-Phase 0, ни `protocol-core` §Service Agents не описывают процесс автоматического вычисления `analyzer_enabled` из результата D1–D4. В фактическом брифе оператора используется явное `true` (строка 38 task-brief). Значение `auto` существует в шаблоне, но нигде не инстанцируется — оно dead code или требует протокольной спецификации механизма auto-resolve. Q3=C разрешает обсуждение авторитетности, но как находка TA это означает: шаблон декларирует поведение без реализации. `<SUBJ-005>` `.engine/draft-rehearsal-1/session-task-brief-template.md` строка 66–69 · `.engine/draft-rehearsal-1/session-complexity-threshold.md` строки 72–76.
+  - *Q3 proposal (compromise):* Accept **protocol-core §Service Agents as authoritative** for the normative definition of `analyzer_enabled` semantics (auto-resolve from D1–D4). Then add a *supplementary specification* clause in `session-complexity-threshold.md` Default Decision Rule that defines the auto-resolve logic function (e.g., "if any D{1,2,3} is NO or D4=NO → true, else false"). Finally update the task-brief template to reference both: keep `auto` as a first-class enum value (since it represents intended behavior), but tie it to the newly specified computation rule. This resolves the gap without adding fields to protocol-core or rewriting existing briefs. Both CCA and RS raise the same question in their Open Questions; CCA specifically asks whether `pre_phase_0` should be exposed as explicit template field — the answer is no for post-hoc fields (state derived from other inputs), yes only for operator-set input fields like `analyzer_enabled`.
+
+- [medium] **Семантический дрейф чеклиста D1–D4** (`session-task-brief-template.md` строка 78–81): формат `- [ ] D1: Files ≤ 3 → YES / NO` предполагает бинарную оценку, но `session-complexity-threshold.md` таблица классификации определяет трёхкатегорию шкалу (Simple ≤ 3 / Moderate 4–8 / Complex > 8). Бинарный YES/NO не фиксирует, какая именно категория достигнута — если все четыре дадут YES, задача будет классифицирована как Simple, но оператор не узнает, были ли промежуточные Moderate-значения, влияющие на Composite rule (два Moderate → Complex). Требуется явная ссылка на Composite rule или изменение формата на трёхвариантный. `<SUBJ-005>` `.engine/draft-rehearsal-1/session-task-brief-template.md` строка 78–81 · `.engine/draft-rehearsal-1/session-complexity-threshold.md` строка 31–32 (правило composite).
+  - *Reaffirm.* HCD's MATERIAL open-question (Q3 column) echoes the same root problem: if classification relies on D1–D4 but D2 input document set is ambiguous, operators cannot reliably classify. My recommendation stands: change checklist items to carry three-state output (Simple/Moderate/Complex per row) or add a clearly referenced Composite-rule note. RS agrees this falls under restatement drift unless parsing-level impact exists; given that fallback operators must manually compute classification, medium is correct — it affects operational correctness even if not automated parsing.
+
+- [medium] **Skip-guard for clarification pass: рассогласование условий пропуска** (`session-task-brief-template.md` строка 74): шаблон заявляет "Skipped automatically on Simple (all D1–D4 green) and meta tasks", тогда как `index.md` строка 128 и `protocol-core` строка 118 определяют skip guards с нюансом: protocol-core уточняет, что CA-3 пропуск происходит **даже когда `enable_clarification_pass: true` установлен** для Simple задач. В шаблоне skip-guard выглядит как внутреннее свойство поля `enable_clarification_pass`, но фактически это внешнее системное правило (session economy). Нет явного указания, что skip overrides флаг пользователя. `<SUBJ-004>` `.engine/draft-rehearsal-1/session-task-brief-template.md` строка 74 · `.engine/draft-rehearsal-1/index.md` строка 128 · `docs/spec/protocol-core/index.md` строка 157.
+  - *Reaffirm.* No other role files this specific point; this is TA territory. Adding the override language recommended in my initial list is a low-risk correction.
+
+- [low] **`backlog_id` как опциональное поле в Provenance vs обязательная семантика** (`session-task-brief-template.md` строка 23): шаблон помечает `backlog_id` как `[optional — set ONLY when...]`, тогда как в `index.md` §Phase 5 Extension Emergence (строка 246) описывается полноценный flow где `backlog_id` становится входной точкой для порождения нового брифа. Для обратной совместимости opicional корректен, но нет пояснения, какие последствия имеет пустое значение vs отсутствующее поле (в YAML/MD разница может быть важна для парсеров). `<SUBJ-005>` `.engine/draft-rehearsal-1/session-task-brief-template.md` строка 23 · `.engine/draft-rehearsal-1/index.md` строка 246.
+  - *Unmodified.* Purely editorial advisory; no other role flags it either.
+
+## Round 1 Responses
+
+### To SUBJ-005/006 template findings from other roles
+
+**Architect (SUBJ-006, critical)** — "exactly three roles" in consolidation-prompt.md conflicts with Core+Extended model. **Concur fully** and agree with Architect's severity assignment. My review touches this indirectly through SUBJ-005 (task-brief template questionnaire section hardcodes three roles, noted by HCD). The structural pattern is the same: templates assume fixed cardinality rather than parameterized. Architecture's recommendation (#2: replace with dynamic "activated roles") matches my position — I support unifying this fix across both the brief-template and consolidation-prompt. No separate severity adjustment needed; I stand by treating SUBJ-006 as critical because it prevents extended-role sessions from functioning correctly.
+
+**HCD (critical, SUBJ-006 + SUBJ-002 combined)** — consolidation prompt forces single-operator cognitive overload. **Partial concur.** The cognitive-overload dimension is valid (the 300-line cap + N×6 normalization + triple-criteria dedup is heavy), but this is a usability/design concern more than a template-defect per se. I would reclassify HCD's critical into: SUBJ-006 remains critical (hardcoded role count), while the cognitive overload argument becomes a medium advisory for a future design improvement phase. HCD's Step 0 "Inventory" recommendation (#4 in their list) is a good mitigation I endorse.
+
+**RS (low, SUBJ-006)** — hardcoded "three roles" conflicts with Extended tier. **Agree with RS's advisory assessment**, but disagree that it should remain low. If a session has 4 roles, the consolidated prompt literally tells the operator to read only 3 — one role's review will silently drop. That's a data-loss risk, not merely a display string issue. Medium seems more appropriate than low, aligning with CCA's original high before reclassifying to advisory.
+
+**CCA (low advisory, SUBJ-006)** — CCA reclassified from high to advisory citing Koda profile's reading instruction override. **Disagree with downgrade.** Koda profile's override ("read 'three roles' as 'activated roles'") is a cross-document interpretive hack that only applies to humans reading both files simultaneously. Any isolated consumer of consolidation-prompt.md will follow the literal text. In fallback mode where the operator uses koda-execution-mode.md alongside, the override works — but this is a fragility, not robustness. The Koda profile should not be required to make a core template work correctly.
+
+**DocGov (no SUBJ-006 finding)** — raises historical reference labeling and stale version statements. **Agree independently;** I add my vote for updating version alignment statements in engine docs (DocGov's recommendation #2). Not TA-specific but relevant to template documentation hygiene.
+
+**RS (security findings — stdin injection, SUBJ-007)** — Koda profile stdin injection vector. **Note-only:** outside TA scope (execution security, not template semantics). Consume architect/CCA assessments on this.
+
+**CCA (SUBJ-003 pre_phase_0, low advisory after reclassification)** — operator answer extends beyond service-contract schema. **Concur with CCA's downgrade to advisory** under Q2=B rationale. Operator input is authoritative for its own metadata structure; tools check presence/state not internal shape. Good reclassification discipline.
+
+### To Q3 (template authority for analyzer_enabled / enable_clarification_pass)
+
+All reviewers who touch this area acknowledge the gap between the template's declarative `auto` value and protocol-core's description of manual setting. My **proposed compromise** (detailed in Finding #3 above): accept protocol-core as normative source, specify auto-resolve logic function in complexity-threshold.md as supplementary prose, and keep `auto` in the template enum with a reference to the computation rule. This avoids adding fields to protocol-core or rewriting briefs while eliminating the dead-code status of `auto`. Two open questions from RS and CCA converge here — see Q2 column in their Open Questions sections — and my proposal addresses both simultaneously.
+
+### To severity discrepancies
+
+| Issue | My severity | Other roles | Resolution |
+|-------|-------------|-------------|------------|
+| Path-breakage (SUBJ-001) | high (downgraded from initial) | Architect: critical, RS: high, DocGov: critical, HCD: medium, CCA: low | Q2=B (materiality gate) means no behavioral defect in fallback → high justified (future tooling impact). All agree it needs fixing regardless of severity label. |
+| "Three roles" constraint (SUBJ-006) | critical (standby position) | Architect: critical, HCD: critical, RS: low, CCA: low (advisory) | Architect/HCD position correct: this is data-loss risk for extended sessions. Low/advisory underestimates operational impact. Supporting critical. |
+| D1-D4 checklist semantic drift (SUBJ-005) | medium | RS: low, HCD: implicit medium (via classification clarity) | Medium justified: affects operator's ability to correctly apply Composite rule in fallback mode. |
+
+## Recommendations
+
+1. **Добавить `### Provenance` секцию как заполняемый шаблон** прямо в `session-task-brief-template.md` с placeholder'ами для worktree-path, mode, engine, и backlog_id (при необходимости) — чтобы генерация брифов из шаблона была self-contained без внешних инструкций.
+
+2. **Заменить dead-code `auto` значение `analyzer_enabled`** на ЯВНУЮ ссылку на auto-resolve вычислительную функцию, добавленную в `session-complexity-threshold.md` Default Decision Rule (см. Q3 compromise proposal выше). Если auto-resolve specification не принимается советом — убрать `auto` из допустимых значений.
+
+3. **Переформатировать D1–D4 чеклист** в трёхвариантный (Simple/Moderate/Complex или конкретные значения) или добавить примечание с Composite rule ("Two or more Moderate → Complex"), чтобы оператор мог правильно оценить итоговую сложность.
+
+4. **Исправить путевые кросс-ссылки** в шаблоне на актуальные пути (`docs/spec/...` вместо `draft/...`, `fallback/` для операционных шаблонов), либо отметить их как template placeholders, которые должен подставить движок при материализации.
+
+5. **Усилить описание skip-guard для `enable_clarification_pass`**, добавив явную формулировку: "Skip guard overrides user flag; simple/meta tasks never run CA-3 regardless of setting."
+
+6. **Объединить фикс "exactly three roles"** в consolidation-prompt.md и brief-template questionnaire секции в единое изменение — заменить жёсткое число на параметризованный вызов "activated roles (Core + Extended)" в обоих местах.
+
+## Open Questions
+
+- **MATERIAL** Авторитет источника для `analyzer_enabled`/`enable_clarification_pass`: template (task-brief) или `protocol-core` §Service Agents? См. Q3 compromise proposal в ключе Finding #3: протокол-ядро как нормативный источник, дополненный specification auto-resolve логики в complexity-threshold.md.
+- **MATERIAL** Должен ли `auto` быть real first-class enum value в JSON-контракте CA-2 (service agents), или это purely prose-level hint в task brief? Сейчас это ambiguity в интерфейсе между template→CA-2. Компромисс: оставить как enum, но привязать к специфицированной вычислительной функции (а не оставлять как unconstrained free text).
+- **MATERIAL** Какой формат Subject ID является canonical — `SUBJ-[0-9]{3}` (SHOWN в index.md и task-brief) или `SUBJ-XXX` в consolidation prompt? Потенциальная проблема строгого regex-валидирования.
+- **NEW FROM ROUND 1**: Что считать "input documents" для D2 подсчёта строк? HCD подняла этот вопрос: brief, specs, все engine файлы? Без точного определения set'a документов оператор не может достоверно классифицировать задачу. Это влияет на всю логику D1–D4 чеклиста.
+
+## Status
+concerns

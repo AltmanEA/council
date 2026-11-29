@@ -13,8 +13,8 @@ projects.
   `docs-manifest.yaml`, a managed `.gitignore` block).  No Council file lands
   inside host-owned directories and there are **no symlinks** anywhere in the
   wiring.
-- **Core vs. templates.**  Core files (tools, skills, vendor, normative docs)
-  are owned by the framework and updated centrally.  Template files
+- **Core vs. templates.**  Core files (tools, skills, normative specs) are
+  owned by the framework and updated centrally.  Template files
   (project-concept, CHANGELOGS, AGENTS.md) are owned by the host project and
   never overwritten silently.
 - **Overlay-friendly.**  Existing repositories can adopt Council without
@@ -26,8 +26,8 @@ projects.
   (same step — it cannot be forgotten); `update.sh` verifies it automatically.
 
 **Host operators: read [RUNBOOK.md](RUNBOOK.md) before the first install.**
-It covers mode choice, install, update, rollback, emergency restore,
-translation `.env`, and version checks.
+It covers mode choice, install, update, rollback, emergency restore, and
+version checks.
 
 ## Releasing (source repo side)
 
@@ -77,49 +77,55 @@ council-dist/
 ├── core/               # framework files (read-only reference)
 │   ├── tools/
 │   ├── .agents/
-│   ├── vendor/
-│   ├── defaults/              # translation.lock only (policy.yaml removed)
-│   ├── docs/en/documentation-rules/
-│   ├── docs/en/documenter-service/
-│   ├── docs/en/translation-project/
-│   ├── docs/en/protocol-core/
-│   ├── docs/en/glossary/
-│   ├── docs/en/archive/index.md   # archive guard file only
+│   ├── .opencode/agents/
+│   ├── docs/spec/documentation-rules/
+│   ├── docs/spec/documenter-service/
+│   ├── docs/spec/protocol-core/
+│   ├── docs/spec/glossary/
+│   ├── docs/spec/archive/index.md   # archive guard file only
 │   ├── CHANGELOGS/            # seed changelogs for shipped core docs
 │   └── fallback/
 └── templates/          # project-specific scaffolding
     ├── AGENTS.md.template
-    ├── docs/en/project-concept/
+    ├── docs/spec/project-concept/
     └── CHANGELOGS/project-concept.changes.md
 ```
 
-> Variant-B composition (consensus `sess-dist-content-review`, 2026-11-22):
-> `docs/ru/` mirrors are not shipped; `has_translation` frontmatter lines and
-> concrete `docs/ru/...` path tokens are stripped from the staged copies at
-> build time (council's own tree is untouched). Superseded v0.x specs
-> (execution-runtime, operator-ingress, planned-architecture, scenario,
-> service-contract, selector, project-reference) and the council CHANGELOGS
-> bulk no longer ship to hosts.
+> Spec+Guide composition (consensus `sess-dist-spec-guide-migration`,
+> 2026-11-27, **Option X**): the framework corpus ships under `docs/spec/`
+> (English, authoritative). The Russian guides under `docs/guide/` are **not**
+> shipped. The EN→RU translation subsystem (`vendor/techdoc-translator/`,
+> `defaults/translation.lock`, `docs/spec/translation-project/`) is retired and
+> no longer ships; `defaults/` is no longer shipped at all. The concrete
+> `docs/ru/...` body-token sanitizer is retained for the shipped seed
+> CHANGELOGS (history tokens); `has_translation:` sanitization was removed with
+> the model change.
+>
+> Variant-B composition (consensus `sess-dist-content-review`, 2026-11-22)
+> still applies: superseded v0.x specs (execution-runtime, operator-ingress,
+> planned-architecture, scenario, service-contract, selector, project-reference)
+> and the council CHANGELOGS bulk do not ship to hosts.
 
 > Host path remap (build-time transform (d), `remap_host_paths.py`):
 > `AGENTS.md.template` and the shipped `SKILL.md` files (documentation,
 > selector) plus `.opencode/agents/selector.md` are verbatim source-repo
-> copies whose paths (`tools/`, framework `docs/en/<id>/`, `.agents/skills/`,
-> `defaults/`, `fallback/`) do not resolve on a host where the framework is
-> isolated under `.council/`.  The remap prefixes every framework path with
-> `.council/`, maps `.agents/skills/` to the installer's `.council/skills/`
-> location, adds explicit `--root .` (`--core-root .council` for `check_all`)
-> to audit/manifest commands (the tools' default root is their own parent,
-> i.e. `.council/`), and appends a layout note to `AGENTS.md.template`.
-> Host-owned paths (host `docs/en/<id>/`, root `docs-manifest.yaml`,
-> `CHANGELOGS/`, `documenter/`) stay unprefixed.  Without this transform host
-> agents conclude that `tools/` and `documentation-rules/` are missing and
+> copies whose paths (`tools/`, framework `docs/spec/<id>/`, `.agents/skills/`,
+> `fallback/`) do not resolve on a host where the framework is isolated under
+> `.council/`.  The remap prefixes every framework path with `.council/`, maps
+> `.agents/skills/` to the installer's `.council/skills/` location, adds
+> explicit `--root .` (`--core-root .council` for `check_all`) to audit/manifest
+> commands (the tools' default root is their own parent, i.e. `.council/`), and
+> appends a layout note to `AGENTS.md.template`.  The prefix map is bifurcated
+> (`docs/spec/`: shipped ids; `docs/guide/`: empty under Option X, preserved for
+> a future Option-Y opt-in).  Host-owned paths (host `docs/spec/<id>/`, root
+> `docs-manifest.yaml`, `CHANGELOGS/`) stay unprefixed.  Without this transform
+> host agents conclude that `tools/` and `documentation-rules/` are missing and
 > attempt to hand-write the manifest.
 
 > Layout note (`sess-dist-isolated-install-2026-11-22`): the archive's `core/`
 > keeps the plain source-repo layout, while `core-manifest.txt` entries carry
 > the `.council/` destination prefix (e.g.
-> `.council/docs/en/glossary/index.md`). The installer strips the prefix to
+> `.council/docs/spec/glossary/index.md`). The installer strips the prefix to
 > locate the source file in `core/` and creates the destination under the
 > host's `.council/`.
 
@@ -160,35 +166,36 @@ root, and they are the mandated wiring.
 
 | Component | Source | Updated by `update.sh` | Purpose |
 |-----------|--------|------------------------|---------|
-| `.council/tools/` | `core/tools/` | **Yes** | Deterministic audit, manifest, translation verification |
+| `.council/tools/` | `core/tools/` | **Yes** | Deterministic audit, manifest |
 | `.council/skills/` | `core/.agents/skills/` | **Yes** | Skill contracts (registered in `opencode.jsonc`; re-mapped from `.council/.agents/skills` at install and after every update) |
-| `vendor/techdoc-translator/` under `.council/` | `core/` | **Yes** | EN→RU translation engine (vendored); developer `.env` is excluded |
 | `.council/docs-manifest.yaml` | generated at install | **No** | Core manifest, generated by `.council/tools/gen_manifest.py --root .council --write` |
-| `.council/defaults/translation.lock` | `core/` | **Yes** | Translation engine pin (policy.yaml is no longer shipped) |
-| `.council/docs/en/documentation-rules/` | `core/` | **Yes** | Normative documentation rules |
-| `.council/docs/en/documenter-service/` | `core/` | **Yes** | Documenter specification & impl guide |
-| `.council/docs/en/translation-project/` | `core/` | **Yes** | Translation consumer contract |
-| `.council/docs/en/protocol-core/` | `core/` | **Yes** | Council consensus protocol (roles, phases, escalation) |
-| `.council/docs/en/glossary/` | `core/` | **Yes** | Framework glossary (host project may extend via its own docs) |
-| `.council/docs/en/archive/index.md` | `core/` | **Yes** | Archive guard file (history-only convention marker) |
+| `.council/docs/spec/documentation-rules/` | `core/` | **Yes** | Normative documentation rules |
+| `.council/docs/spec/documenter-service/` | `core/` | **Yes** | Documenter specification & impl guide |
+| `.council/docs/spec/protocol-core/` | `core/` | **Yes** | Council consensus protocol (roles, phases, escalation) |
+| `.council/docs/spec/glossary/` | `core/` | **Yes** | Framework glossary (host project may extend via its own docs) |
+| `.council/docs/spec/archive/index.md` | `core/` | **Yes** | Archive guard file (history-only convention marker) |
 | `.council/CHANGELOGS/` (seeds) | `core/` | **Yes** | Seed changelogs referenced by shipped core docs' frontmatter |
 | `.council/fallback/` | `core/` | **Yes** | Fallback-mode procedure for subagent environments |
 | `.opencode/agents/selector.md` | `core/` | **Yes** (root) | Model-neutral selector subagent; host keeps its own model/provider config |
 | `AGENTS.md` | `templates/` | **No** (root) | Host-project agent instructions (derived from template) |
 | `docs-manifest.yaml` (root) | generated at install | **No** | Host manifest, generated by `.council/tools/gen_manifest.py --root <target> --write` if absent; existing host manifest is kept |
-| `docs/en/project-concept/` (root) | `templates/` | **No** | Host project description & principles |
+| `docs/spec/project-concept/` (root) | `templates/` | **No** | Host project description & principles |
 | `CHANGELOGS/project-concept.changes.md` (root) | `templates/` | **No** | Seed changelog for the project-concept doc |
+
+> Not shipped (Spec+Guide, Option X): RU guides under `docs/guide/` and the
+> retired translation subsystem (`vendor/techdoc-translator/`,
+> `defaults/translation.lock`, `docs/spec/translation-project/`).
 
 Host-root wiring beyond the templates above: the installer creates or merges
 `opencode.jsonc` with `"skills": ["./.council/skills"]` (a host config without a
 `skills` key is never rewritten — the installer warns instead) and appends an
 idempotent managed block to `.gitignore` (`sessions/` — session workspaces are
-local-only, per `docs/en/documentation-rules`).  Framework-internal ignores
-(`backup-*/`, `**/__pycache__/`, `telemetry/**/*.jsonl`,
-`vendor/techdoc-translator/.env`) live in `.council/.gitignore`, written by the
-installer relative to `.council/`.  Git hooks are installed automatically:
-`core.hooksPath` points at `.council/tools/hooks`, and that hook resolves
-`check_all.py` relative to itself.
+local-only, per `documentation-rules`).  Framework-internal ignores
+(`backup-*/`, `**/__pycache__/`, `telemetry/**/*.jsonl`) live in
+`.council/.gitignore`, written by the installer relative to `.council/`.  Git
+hooks are installed automatically: `core.hooksPath` points at
+`.council/tools/hooks`, and that hook resolves `check_all.py` relative to
+itself.
 
 ## Subagent environments
 
@@ -209,9 +216,9 @@ A fresh install generates BOTH manifests: the core manifest
 --core-root .council` is clean and manifest-first doc reads work immediately.
 On overlay, existing manifests are never overwritten.
 
-The vendored translator's `.env` is never shipped: the host copies
-`.env.example` itself (see RUNBOOK §7).  This avoids leaking the build machine's
-endpoint/model defaults.
+The retired translator's `.env` is no longer relevant: the translation engine
+is not shipped (see RUNBOOK §7).  Hosts migrating from a 0.1.x release receive
+a credential advisory pointing to any `.env` preserved in the update backup.
 
 ## Dependencies
 
@@ -220,6 +227,3 @@ endpoint/model defaults.
   automatically to respect host project isolation; required to generate
   `docs-manifest.yaml` and to run the core tools)
 - **Git** (for hook installation)
-- For translation: OpenAI-compatible endpoint or local Ollama; configured in
-  `.council/vendor/techdoc-translator/.env` (`.env.example` is provided;
-  installer prints a reminder)

@@ -78,8 +78,8 @@ Layer 2 behaviour (when activated):
 
 - Output includes `facts[]` (evidence-based claims), `sources[]`
   (verifiable references with SHA-256), and `integrity{}`.
-- English documentation (`docs/en/`) is authoritative; Russian translations
-  (`docs/ru/`) do NOT appear in the output unless explicitly requested.
+- English documentation (`docs/spec/`) is authoritative; Russian guides
+  (`docs/guide/`) do NOT appear in the output unless explicitly requested.
 - Documents are discovered from manifest entries with existing regular-file
   paths.
 - Codebase search is disabled by default (`modes.code == "off"`); it is only

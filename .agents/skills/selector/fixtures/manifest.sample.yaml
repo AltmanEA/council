@@ -1,37 +1,40 @@
 # Sample manifest for Selector fixture tests.
-# Represents a minimal but valid set of project documentation entries.
+# Represents a minimal but valid set of project documentation entries
+# (Spec+Guide model, consensus sess-doc-redesign-spec-guide: specs under
+# docs/spec/; the retired has_translation field no longer appears).
 documents:
   - id: selector-spec
-    path: docs/en/selector/index.md
+    path: docs/spec/selector/index.md
     title: Selector
     version: 0.2.0
     status: draft
     abstraction: conceptual
-    has_translation: docs/ru/selector/index-RU.md
+    type: spec
     description: "Selector is a read-only information-retrieval utility for project docs."
 
   - id: documenter-service
-    path: docs/en/documenter-service/index.md
+    path: docs/spec/documenter-service/index.md
     title: Documenter Service
     version: 2.0.0
     status: active
     abstraction: operational
-    has_translation: docs/ru/documenter-service/index-RU.md
+    type: spec
     description: "The Documenter specification — operator principles and audit contract."
 
   - id: documentation-rules
-    path: docs/en/documentation-rules/index.md
+    path: docs/spec/documentation-rules/index.md
     title: Documentation Rules
     version: 3.0.0
     status: active
     abstraction: operational
-    has_translation: docs/ru/documentation-rules/index-RU.md
+    type: spec
     description: "Normative documentation rules for the Council framework."
 
-  - id: fallback-mode
-    path: docs/en/fallback/index.md
-    title: Fallback Mode
-    version: 1.0.0
+  - id: protocol-core
+    path: docs/spec/protocol-core/index.md
+    title: Protocol Core
+    version: 0.12.0
     status: active
     abstraction: procedural
-    description: "Fallback-mode Council procedure for development sessions."
+    type: spec
+    description: "Core Council protocol — phases, roles, and invariants."

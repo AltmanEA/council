@@ -47,7 +47,7 @@
   "sources": [
     {
       "id": "selector-spec",
-      "path": "docs/en/selector/index.md",
+      "path": "docs/spec/selector/index.md",
       "sha256": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6abcd",
       "kind": "doc",
       "section": "Introduction",
@@ -56,7 +56,7 @@
     },
     {
       "id": "documenter-service",
-      "path": "docs/en/documenter-service/index.md",
+      "path": "docs/spec/documenter-service/index.md",
       "sha256": "b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6abcd12",
       "kind": "doc",
       "section": "Overview",

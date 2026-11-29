@@ -913,5 +913,161 @@ class TestAnchorActiveContractVocabulary(unittest.TestCase):
                 )
 
 
+# ---------------------------------------------------------------------------
+# (d) Canon congruence + never-render (consensus sess-fix-approval-card-canon,
+#     fix-list L27: impl-guide §Approval Card is the canonical template owner;
+#     SKILL.md keeps the guarded label skeleton; Translations is retired —
+#     new cards never render it.)
+# ---------------------------------------------------------------------------
+
+IMPL_GUIDE_PATH = str(
+    pathlib.Path(__file__).resolve().parents[1]
+    / "docs" / "spec" / "documenter-service" / "impl-guide.md"
+)
+
+
+def _read(path):
+    if not os.path.exists(path):
+        return ""
+    with open(path, "r", encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _extract_fenced_block(text, heading):
+    """Return the lines of the first fenced code block following `heading`."""
+    idx = text.find(heading)
+    if idx < 0:
+        return []
+    rest = text[idx:]
+    lines = rest.splitlines()
+    block = []
+    in_fence = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            if in_fence:
+                break
+            in_fence = True
+            continue
+        if in_fence:
+            block.append(line)
+    return block
+
+
+def _labels_of(block_lines):
+    """Extract ordered field labels from 'Label: value' template lines."""
+    labels = []
+    for line in block_lines:
+        idx = line.find(":")
+        if idx > 0:
+            label = line[:idx].strip()
+            if label and " " not in label:
+                labels.append(label)
+    return labels
+
+
+class TestCanonicalCongruence(unittest.TestCase):
+    """The impl-guide §Approval Card template is congruent with CARD_FIELDS.
+
+    Guards the sole-owner canon (impl-guide) against drift from the machine
+    contract, independent of the SKILL.md anchors.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = _read(IMPL_GUIDE_PATH)
+        cls.block = _extract_fenced_block(cls.text, "## Approval Card")
+
+    def test_canon_section_exists_with_template_block(self):
+        self.assertTrue(
+            self.block,
+            "impl-guide §Approval Card must contain the fenced template block",
+        )
+
+    def test_canon_labels_equal_card_fields(self):
+        self.assertEqual(
+            _labels_of(self.block),
+            list(CARD_FIELDS),
+            "impl-guide template labels must equal CARD_FIELDS in order "
+            "(sole-owner canon vs machine contract)",
+        )
+
+    def test_skill_skeleton_labels_match_card_fields(self):
+        """The SKILL.md dual-anchor skeleton keeps all labels in CARD_FIELDS order."""
+        full = _read(SKILL_PATH)
+        start = full.find("### Step-(5) Approve")
+        self.assertGreaterEqual(start, 0, "SKILL.md must keep the Step-(5) section")
+        section = full[start:]
+        nxt = section.find("\n### ", 1)
+        if nxt >= 0:
+            section = section[:nxt]
+        skeleton = _extract_fenced_block(section, "render fields in this order")
+        labels = [lab.rstrip() for lab in _labels_of(skeleton)]
+        self.assertEqual(
+            labels,
+            list(CARD_FIELDS),
+            "SKILL.md skeleton must list all CARD_FIELDS labels in canonical order",
+        )
+
+
+class TestNeverRenderTranslations(unittest.TestCase):
+    """Retired Translations field: new cards never render it (SUBJ-003).
+
+    The validator only checks the format when the field is present; these
+    negative tests guard the retirement contract itself.
+    """
+
+    def test_new_card_renderer_never_emits_translations(self):
+        """A bundle carrying stale translation data must still render no Translations line."""
+        bundle = {
+            "files": ["docs/spec/example/index.md"],
+            "category": "update",
+            "added": 3,
+            "removed": 1,
+            "classification": "mechanical",
+            "translations": {"mode": "auto_sync", "verified": 1, "unverified": 0},
+        }
+        lines = [
+            "Files: " + ", ".join(bundle["files"]),
+            "Category: " + bundle["category"],
+            "Delta: +{} / \u2212{} / net +{}".format(
+                bundle["added"], bundle["removed"],
+                bundle["added"] - bundle["removed"],
+            ),
+            "Classification: " + bundle["classification"],
+            # Translations retired (2026-11-27 Spec+Guide): never rendered in new cards.
+        ]
+        self.assertFalse(
+            any(l.startswith("Translations:") for l in lines),
+            "New cards must never render the retired Translations line",
+        )
+        self.assertEqual(validate_card(lines), [])
+
+    def test_skill_skeleton_marks_translations_never_render(self):
+        full = _read(SKILL_PATH)
+        section = full[full.find("### Step-(5) Approve"):]
+        nxt = section.find("\n### ", 1)
+        if nxt >= 0:
+            section = section[:nxt]
+        skeleton = _extract_fenced_block(section, "render fields in this order")
+        trans = [l for l in skeleton if l.strip().startswith("Translations:")]
+        self.assertTrue(trans, "skeleton must keep the Translations label line")
+        self.assertIn(
+            "never render",
+            trans[0].lower(),
+            "skeleton must mark Translations as never rendered in new cards",
+        )
+
+    def test_canon_marks_translations_retired(self):
+        text = _read(IMPL_GUIDE_PATH)
+        section = text[text.find("## Approval Card"):]
+        nxt = section.find("\n## ", 1)
+        if nxt >= 0:
+            section = section[:nxt]
+        lowered = section.lower()
+        self.assertIn("retired", lowered)
+        self.assertIn("never render", lowered)
+
+
 if __name__ == "__main__":
     unittest.main()

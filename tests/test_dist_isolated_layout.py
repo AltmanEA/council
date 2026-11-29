@@ -27,6 +27,25 @@ INSTALL_SH = os.path.join(DIST, "install.sh")
 UPDATE_SH = os.path.join(DIST, "update.sh")
 SRC_INSTALL = os.path.join(REPO, "tools", "install-hooks.sh")
 
+# Dev-workspace guard (consensus sess-dist-spec-guide-migration C-4): the
+# council-dev workspace has no fallback/ by design (AGENTS.md §1.8), so a
+# build against it produces an incomplete archive.  Heavy end-to-end layout
+# tests skip here and run in CI on the operational master workspace;
+# representative validation from dev uses the synthetic staging tree
+# (TestStagingRepresentativeBuild below).
+_REQUIRED_SOURCE_DIRS = (
+    "fallback",
+    os.path.join("docs", "spec", "documentation-rules"),
+    os.path.join("docs", "spec", "documenter-service"),
+    os.path.join("docs", "spec", "protocol-core"),
+    os.path.join("docs", "spec", "glossary"),
+)
+
+
+def _missing_source_dirs():
+    return [d for d in _REQUIRED_SOURCE_DIRS
+            if not os.path.isdir(os.path.join(REPO, d))]
+
 
 def _run(cmd, **kw):
     """Run a command and return CompletedProcess."""
@@ -45,6 +64,10 @@ class BaseIsolatedLayout(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        missing = _missing_source_dirs()
+        if missing:
+            raise unittest.SkipTest(
+                "dev workspace: no fallback/ (missing: %s)" % ", ".join(missing))
         env = os.environ.copy()
         env["COUNCIL_ALLOW_DIRTY"] = "1"
         result = _run(["bash", BUILD_SH, "isolated-layout-test"], env=env)
@@ -176,19 +199,17 @@ class TestAC2InstallLayout(BaseIsolatedLayout):
             os.path.isdir(os.path.join(self.host, ".council", "docs")),
         )
         self.assertTrue(
-            os.path.isfile(os.path.join(self.host, ".council", "docs", "en",
+            os.path.isfile(os.path.join(self.host, ".council", "docs", "spec",
                                            "documentation-rules", "index.md")),
         )
         self.assertTrue(
             os.path.isfile(os.path.join(self.host, ".council", "CHANGELOGS",
                                            "documentation-rules.changes.md")),
         )
-        self.assertTrue(
+        # C-3: defaults/ (the retired translation.lock carrier) is not shipped
+        self.assertFalse(
             os.path.isdir(os.path.join(self.host, ".council", "defaults")),
-        )
-        self.assertTrue(
-            os.path.isfile(os.path.join(self.host, ".council", "defaults",
-                                           "translation.lock")),
+            ".council/defaults must NOT be installed (translation lock retired)",
         )
 
     def test_host_root_framing_files(self):
@@ -316,7 +337,7 @@ class TestAC5WhereIsCouncil(BaseIsolatedLayout):
     """AC-5: install.sh prints a 'Where is Council?' box with .council/ paths.
 
     After a successful init install, stdout must contain a 'Where is Council'
-    header line AND the strings .council/docs/en, .council/tools, .council/skills,
+    header line AND the strings .council/docs/spec, .council/tools, .council/skills,
     .council/update.sh (case-insensitive)."""
 
     def test_where_is_council_banner(self):
@@ -335,7 +356,7 @@ class TestAC5WhereIsCouncil(BaseIsolatedLayout):
         )
 
         # Must list .council/ locations
-        for path in [".council/docs/en", ".council/tools", ".council/skills", ".council/update.sh"]:
+        for path in [".council/docs/spec", ".council/tools", ".council/skills", ".council/update.sh"]:
             self.assertIn(
                 path, output,
                 f"Install output must reference {path} in the 'Where is Council' box",
@@ -463,14 +484,28 @@ class TestAC7Gitignore(BaseIsolatedLayout):
             content = f.read()
         self.assertIn("# Council framework (managed block)", content,
                       ".gitignore must have Council managed block marker")
-        self.assertIn(".council/backup-*/", content,
-                      ".gitignore must exclude .council/backup-*/")
-        self.assertIn(".council/**/__pycache__/", content,
-                      ".gitignore must exclude .council/**/__pycache__/")
-        self.assertIn(".council/telemetry/**/*.jsonl", content,
-                      ".gitignore must exclude telemetry jsonl")
-        self.assertIn("**/techdoc-translator/.env", content,
-                      ".gitignore must exclude techdoc-translator/.env")
+        # Host managed block carries only host-root wiring (sessions/).
+        self.assertIn("sessions/", content,
+                      ".gitignore managed block must exclude sessions/")
+
+        # Framework-internal ignores live in .council/.gitignore (isolated
+        # layout), NOT the host .gitignore (AC-7 prose contract).  This test
+        # was realigned (D4) to read the file install.sh actually writes.
+        council_ignores = os.path.join(self.host, ".council", ".gitignore")
+        self.assertTrue(os.path.isfile(council_ignores),
+                        ".council/.gitignore must be created")
+        with open(council_ignores) as f:
+            ccontent = f.read()
+        self.assertIn("backup-*/", ccontent,
+                      ".council/.gitignore must exclude backup-*/")
+        self.assertIn("**/__pycache__/", ccontent,
+                      ".council/.gitignore must exclude **/__pycache__/")
+        self.assertIn("telemetry/**/*.jsonl", ccontent,
+                      ".council/.gitignore must exclude telemetry jsonl")
+        # C-3: the retired translator's .env entry was dropped from the
+        # .council/.gitignore skeleton — vendor/ is no longer shipped.
+        self.assertNotIn("techdoc-translator", ccontent,
+                         ".council/.gitignore must not reference the retired translator")
 
     def test_gitignore_idempotent(self):
         """Running install twice must NOT duplicate the managed block."""
@@ -724,21 +759,42 @@ class TestAC9HooksArgument(BaseIsolatedLayout):
 
 
 # ---------------------------------------------------------------------------
-# AC-11: check_all.py --root . still exits 0 from worktree root
+# AC-11: check_all.py --root . still runs from worktree root
 # ---------------------------------------------------------------------------
 class TestAC11CheckAllRoot(unittest.TestCase):
-    """AC-11 guard: existing python3 tools/check_all.py --root . still exits 0."""
+    """AC-11 guard: existing python3 tools/check_all.py --root . still runs.
+
+    D4 realignment: the assertion checks the tool's contract — the CLI runs
+    cleanly (exit 0 clean or 1 with findings, never 2 critical/internal
+    error) and reports no HIGH findings on the repo corpus.  Requiring bare
+    exit 0 contradicted the never-gating audit contract (low advisories are
+    informational; execution gate: high=0, dist-migration-plan §Gate).
+    """
 
     def test_check_all_exits_zero(self):
         result = _run(
             ["python3", "tools/check_all.py", "--root", "."],
             cwd=REPO,
         )
-        self.assertEqual(
-            result.returncode, 0,
-            f"check_all.py --root . must exit 0 from worktree root (exit {result.returncode}):\n"
+        self.assertIn(
+            result.returncode, (0, 1),
+            f"check_all.py --root . must exit 0/1 from worktree root, "
+            f"not 2 (critical/internal error, exit {result.returncode}):\n"
             f"{result.stderr[:2000]}",
         )
+        # high=0 is the execution gate (dist-migration-plan §Gate: "check_all
+        # high=0"); medium/low advisories never gate (never-gating contract).
+        if result.returncode == 1:
+            jr = _run(["python3", "tools/check_all.py", "--root", ".", "--json"],
+                      cwd=REPO)
+            high_json = [l for l in jr.stdout.splitlines()
+                         if '"severity": "high"' in l or '"severity":"high"' in l]
+            self.assertEqual(
+                high_json, [],
+                f"check_all.py --root . must report high=0, got "
+                f"{len(high_json)} high findings:\n"
+                + "\n".join(high_json[:10]),
+            )
 
 
 if __name__ == "__main__":

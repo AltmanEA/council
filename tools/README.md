@@ -6,24 +6,59 @@ files, outside Documenter scope per `AGENTS.md` §1.6). Current phase: Stage A
 
 ## Tools
 
+> Inventory verified against disk: 2026-11-29 (see tools-inventory advisory —
+> `tools/check_all.py --rule tools-inventory`, medium ceiling, never gating).
+
 | Tool | Purpose | Status | Contract |
 | --- | --- | --- | --- |
-| `docmeta.py` | Parse and validate document frontmatter headers (required fields, versions, changelog refs). Library used by the tools below. | operational (Stage A) | `docs/en/translation-project/index.md` (header schema) |
-| `gen_engine.sh` | Materialize the engine: extracts the `fallback/` subtree of a git ref into `.engine/<version>/` (version = exact semver-shaped tag, else short commit sha; moving/anchor aliases `v1-latest`/`v1-stable`/`v2-pre-dev` never appear in the path — they are recorded in `DIST-SOURCE tag=` only). Prepends `ENGINE:` header to every .md file, writes `DIST-SOURCE` with tag/tree/commit/generated (commit and tree are peeled 40-hex shas — annotated tags resolve to the commit, not the tag object). Idempotent (full rebuild each run). Exit 0 success; exit 2 on missing arg, unknown ref, or ref without `fallback/`. | operational (Phase 0) | `tools/gen_engine.sh` (CLI contract), consensus `sess-branch-version-strategy` |
-| `check_engine_sync.py` | Advisory engine-pin consistency check. Reads `DIST-SOURCE` from engine dir, resolves expected commit from git ref (`--ref`, default `v1-latest` / fallback `v1-stable`). Emits single-line verdict: `engine-sync: OK|MISMATCH|STALE|MISSING | dir=... pin=... current=...`. STALE = generated timestamp > 14 days old AND commit differs. Always exit 0 (warn-only); exit 2 on usage error. | operational (Phase 0) | `tools/check_engine_sync.py` (CLI contract), consensus `sess-branch-version-strategy` |
+| `docmeta.py` | Parse and validate document frontmatter headers (required fields, versions, changelog refs), incl. `type`/`spec_refs` for the Spec+Guide model. Library used by the tools below. | operational (Stage A) | `docs/spec/archive/translation-project/index.md` (header schema, history) |
+| `gen_engine.sh` | Materialize the engine: extracts the source subtree of a git ref into `.engine/<version>/` (default source `fallback/`; `--path draft/` extracts the draft subtree for dogfood engines). Version = exact semver-shaped tag, else short commit sha; moving/anchor aliases `v1-latest`/`v1-stable`/`v2-pre-dev` never appear in the path — they are recorded in `DIST-SOURCE tag=` only. Prepends `ENGINE:` header to every .md file, writes `DIST-SOURCE` with tag/tree/commit/generated (commit and tree are peeled 40-hex shas — annotated tags resolve to the commit, not the tag object). Idempotent (full rebuild each run). Exit 0 success; exit 2 on missing arg, unknown ref, missing `--path` argument, or ref without the source path. Verify draft engines with `check_engine_sync.py --engine-dir .engine/<dir> --ref <pin-tag>` (default `--ref v1-latest` would falsely report MISMATCH for draft pins). | operational (Phase 0) | `tools/gen_engine.sh` (CLI contract), consensus `sess-branch-version-strategy` |
+| `check_engine_sync.py` | Advisory engine-pin consistency check. Reads `DIST-SOURCE` from engine dir, resolves expected commit from git ref (`--ref`, default `v1-latest` / fallback `v1-stable`). Emits single-line verdict: `engine-sync: OK|MISMATCH|STALE|MISSING | dir=... pin=... current=...`. STALE = generated timestamp > 14 days old AND commit differs. Always exit 0 (warn-only); exit 2 on usage error. Second advisory line `engine-links:` (consensus `sess-fix-engine-links`): broken §7.9 forms in the engine tree / `draft/` copy; a v1/anchor-pinned engine is exempt (`SKIPPED \| v1 exempt`, consensus `sess-fix-gate-preflight-links` REC-1). | operational (Phase 0) | `tools/check_engine_sync.py` (CLI contract), consensus `sess-branch-version-strategy` |
+| `check_gate_preflight.py` | **Blocking** gate-workflow pre-flight link check (consensus `sess-fix-gate-preflight-links` / BLG-sess-doc-4) — the realized counterpart of the engine-links advisory: scans ONLY the materialized pin engine (`--engine-dir`) for §7.9 forbidden forms and unresolvable `docs/spec/…` refs. Single-line verdict `preflight-links:`; exit 0 `OK` / `SKIPPED \| v1 exempt` (frozen v1/anchor tree), exit 1 `BROKEN` / `MISSING` (absent engine dir is never clean — bypass guard). Mandatory before opening a dogfood gate window (`arbiter-gate-rules.md` rule 8; `rehearsal-plan.md` П.0/П.6). Regex is a conscious copy of the §7.9 pattern (sole owner: `documentation-rules` §7.9; consensus 3:1 against a shared module). | operational | `tools/check_gate_preflight.py` (CLI contract + verdict table), consensus `sess-fix-gate-preflight-links` |
 | `gen_manifest.py` | Generate `docs-manifest.yaml` from document frontmatter (`--write` / `--check`, byte-exact, atomic). Sole writer of the manifest. | operational (Stage A) | `tools/gen_manifest.py` (CLI contract) |
-| `check_all.py` | Deterministic compliance validator CLI (see rule coverage below). Rule groups: line-count, changelog, cross-ref, manifest-parity, naming, schema, link-integrity, **vendor-integrity** (vendored engine tree must match the pinned release, or its deviation must be recorded as a patch artifact under `documenter/artifacts/translation/patches/` with a `# patched:` lock annotation; findings informational, medium). Optional `--core-root DIR`: a second, read-only resolution space — when a docs/en reference token fails to resolve in the audited corpus it is looked up under `<DIR>/docs/en/` (host installs audit with `--root . --core-root .council`; the core corpus is never merged into the host corpus — no parity/orphan exposure; host root wins on same-path collisions; missing `<DIR>/docs/en` → exit 2). Includes the **link-integrity** step: docs→manifest references are hard-fail (high); there is no code→docs scan any more (the `documenter_service/` / `operator_ingress/` packages were deleted in the 2026-11-19 reconstruction; `LINK_INTEGRITY_CODE_DIRS` is empty). Exit codes are informational, never gating: `0` clean (silent when clean), `1` findings reported with none high, `2` at least one high reported (critical) — or internal error / bad `--rule` token (distinguished on output: `check_all: INTERNAL ERROR` / `ERROR:`, never the `🚨` marker). `--severity` sets the minimum **reported** severity (default `low`; `--strict` ≡ `--severity warning`). Human rendering: clean = silent; otherwise `⚠ findings: N` / `🚨 critical: N` header(s) plus severity-sorted hint lines obeying the token contract. The agent runs it as the mandatory advisory pre-commit audit (silent when clean); the operator runs it post-commit on demand (OP-3). | operational (frozen contract, Phase 0) | `tools/check_all.py` (CLI contract) |
+| `extract_project_findings.py` | Out-of-scope findings channel (consensus `sess-out-of-scope-findings-channel`): parse → validate → dedup → patch project-scope Action Items from a session's `consensus-doc.md` into `backlog/project-backlog.md` (sole-writer tool, C-7). Exact-dedup by normalized sha256; near-dup → `[DEDUP-CANDIDATE]` + `sessions/<id>/dedup-candidates.md`, no auto-merge. Assigns `BLG-<session-id[:8]>-<seq>`. Exit 0 clean (appended/exact-skip/no-op), 1 candidates await operator resolution, 2 usage/validation error (nothing written). | operational | consensus `sess-out-of-scope-findings-channel` |
+| `check_all.py` | Deterministic compliance validator CLI (see rule coverage below). Rule groups: line-count, changelog, cross-ref, manifest-parity, naming, schema, link-integrity, **backlog-schema** (advisory validation of `backlog/project-backlog.md` — ID format/uniqueness, required fields, hash format, status/severity enums, related_subjects count/format, field-length limits; missing backlog file = silent zero findings), **guide-stale** (advisory low), **manifest-source-drift** (advisory medium/low — manifest entry vs source frontmatter/file, never high, never-gating), **engine-links** (advisory warning — forbidden `../docs/…`/`draft/…` link forms in `draft/` + draft-pinned `.engine/` sources, frozen v1 engine exempt; `documentation-rules` §7.9), **tools-inventory** (advisory medium — canonical `tools/README.md` table vs disk listing: ghost rows / unlisted executables, never high, never-gating; consensus `sess-fix-tool-inventories`), **ca3-skipguard** (advisory medium — a `sessions/<id>/task-brief.md` declaring `enable_clarification_pass: true` with no `ca3-clarify.jsonl` trace and no `ca3_skipped`/`ca3_skip_reason` field is a silently-skipped CA-3 pass; presence-of-documentation only, never high, never-gating; consensus `sess-fix-ca3-skipguard` / BLG-sess-doc-1). cross-ref cap: unresolvable reference tokens SITTING in implementation territory (AGENTS.md §1.6: root-level `*.md`, `fallback/`, `.agents/`, `tools/`) are capped to LOW `exempt-reference` (consensus sess-document-state-check); real broken doc→doc links remain high
 | `bump_version.py` | Deterministic version writer: frontmatter `Version:` → changelog entry (prepend) → manifest (regenerated last); atomic writes with rollback. Dispatched only by the Documentation Worker skill after operator Approve (documentation-rules §5.1). Exit codes: 0 success or `--dry-run`, 2 refusal/rolled back. | operational (Stage D) | `tools/bump_version.py` (CLI contract) |
 | `classify_bump.py` | Read-only diff→bump classifier ("AI proposes — algorithm records"): proposes `patch`/`minor`/`major` for a full candidate document; never writes documents, changelogs, or the manifest — only its JSONL decision log `tools/state/classify_log.jsonl`. Reuses the `check_all.py` §-reference resolver and `gen_manifest.build_entries` path resolution; ambiguous → minor with a §7.5 warning; escalations printed in documentation-rules §6 format; `--report` gate: escalation rate > 20% → `classifier requires redesign`, exit 3. Exit codes: 0 classification/identical/report-within-gate, 2 usage/refusal, 3 gate exceeded. | operational (Stage C) | `tools/classify_bump.py` (CLI contract) |
-| `hooks/pre-commit` | Versioned pre-commit hook running `check_all.py`; warn-only by default (best-effort advisory gate, never a hard block under OP-3; bypassable). Resolves `check_all.py` location-relative from the hook file itself (`../check_all.py`), falling back to `<repo-root>/tools/check_all.py` — so the same hook works both in the source repo (`tools/hooks`) and on hosts (`.council/tools/hooks`). Root selection: the audited root is the checker's parent-of-parent, except on host installs where that path (`.council/`) differs from the git root — then the hook audits the host root with `--core-root .council` (dual-root), so host documents are checked against the host manifest instead of the core one. | operational, warn-only | `tools/hooks/pre-commit` |
-| `translation_status.py` | Deterministic rebuild of translation provenance: per-document sidecar + `STATUS.md` status index from stored run reports under `documenter/artifacts/translation/runs/` (ADR-014). Idempotent; exit 0 ok, 2 nothing to do. | operational | `tools/translation_status.py` (CLI contract) |
-| `check_drift.py` | Deterministic EN↔RU structural comparison — the sole Council-side structural judge; translation itself is external (ADR-014). Drift mode: structural rules (headings, tables, fences, etc.). `--phase4` mode: four translation write-gates (`phase4-fail`, `phase4-parity`, `phase4-identity`, `phase4-glossary`). In phase4, `--glossary` flag is mandatory (no implicit default): `--glossary none` → gate 4 vacuous (exit 0); missing/invalid path → exit 2. Provenance line always printed: `glossary: path=<resolved|none> | terms=<N> | matched=<M> | status=checked|vacuous` (human: stdout tail; `--json`: stderr only). `--validate-glossary <path>` mode: deterministic glossary-format check per contract grammar (documentation-rules §4.1): flags annotations inside parentheses, empty/non-Cyrillic equivalents; provenance `terms/malformed/skipped`; exit 0 clean, 1 findings, 2 usage. | operational | `tools/check_drift.py` (CLI + phase4 gates), `.agents/skills/documentation/SKILL.md` (phase4 contract) |
+| `hooks/pre-commit` | Versioned pre-commit hook running `check_all.py`; warn-only by default (best-effort advisory gate, never a hard block under **Commit audit as primary error control**; bypassable). Resolves `check_all.py` location-relative from the hook file itself (`../check_all.py`), falling back to `<repo-root>/tools/check_all.py` — so the same hook works both in the source repo (`tools/hooks`) and on hosts (`.council/tools/hooks`). Root selection: the audited root is the checker's parent-of-parent, except on host installs where that path (`.council/`) differs from the git root — then the hook audits the host root with `--core-root .council` (dual-root), so host documents are checked against the host manifest instead of the core one. | operational, warn-only | `tools/hooks/pre-commit` |
+| `translation_status.py` | **RETIRED 2026-11-27** (Spec+Guide migration, consensus `sess-doc-redesign-spec-guide`): deterministic rebuild of translation provenance (ADR-014). Moved to `tools/archive/`. | archived | `tools/archive/translation_status.py` (CLI contract, history) |
+| `check_drift.py` | **RETIRED 2026-11-27** (Spec+Guide migration): EN↔RU structural comparison and the `phase4-*` translation write-gates. The Spec+Guide model has no parity machinery (guides are derivative via `spec_refs`, not translations). Moved to `tools/archive/`; former contract in `.agents/skills/documentation/SKILL.md` history. | archived | `tools/archive/check_drift.py` (CLI + phase4 gates, history) |
 | `check_forward_port.py` | Forward-port / premise-shift audit CLI: checks backport commits on a development branch (default `v2-dev`) have proper `backport-of:` and `premise-shift:` trailers and content parity with source-side fix commits. Required flags: `--base`, `--branch`, `--path`; optional: `--source` (default `HEAD`), `--against` (default = `--path`; pass `draft/` when the branch side keeps content under `draft/`), `--root` (default cwd), `--min-len` (default 10). Fix commits enumerated as `git log <base>..<source> -- <path>`. Backport trailer match via full backport-of body scan (not `--grep`). Premise-shift validation also via body scan. Content check: added lines from fix must appear verbatim in branch's `--against` tree. Markdown-only lines and lines shorter than `--min-len` are exempted. Always exit 0 for audit findings; exit 2 for usage errors. Stderr usage prefix: `check_forward_port: `. Read-only: subprocess git plumbing only. | operational | `tools/check_forward_port.py` (CLI contract) |
-| `record_vendor_patch.py` | Records the current working-tree deviation of the vendored engine (`defaults/translation.lock` → `local_path`) as a `.patch` artifact under `documenter/artifacts/translation/patches/`. Makes a local vendor patch visible to the `vendor-integrity` rule instead of a silent working-tree edit. Exit 0 written, 1 usage, 2 no deviation / git error. | operational | `tools/check_all.py` (`vendor-integrity` rule), `AGENTS.md` §1.7 |
 | `install-hooks.sh` | One-time setup per clone: sets `core.hooksPath <hooks-dir>` and self-checks. Optional first argument sets the hooks dir (default `tools/hooks`; hosts pass `.council/tools/hooks`). | operational (Stage B) | `tools/install-hooks.sh` |
 | `tests_helpers.py` | Shared slugify / line-accounting rules used by `check_all.py` and its tests. | operational | `tools/tests_helpers.py` |
-| `tests/` | (empty after ADR-014; the translation test suite moved to the external project) | removed | — |
+| `tests/` | Dry-run fixture area for the tooling (`impl-guide` §Definition of done convention; created on demand). The retired `check_drift/phase4/` fixtures were removed 2026-11-28 (consensus `sess-fix-tool-inventories`; recoverable via git history). The **active test suite lives at the repository root `tests/`** (40+ files), outside this canonical inventory (see Scope and boundaries). | operational (fixture area, currently empty) | — |
 | `collect_telemetry.sh` | Local opt-in diagnostics collector: reads JSONL from stdin, redacts sensitive data, bundles to gzip-tar. Manual, no network, no daemon. | operational | `dist/RUNBOOK.md` §Telemetry |
+
+## Scope and boundaries (canonical inventory)
+
+This tool table is the **single canonical inventory** of project tooling
+(consensus `sess-fix-tool-inventories`, 2026-11-28; fix-list L26 / run 1
+SUBJ-003). `AGENTS.md` §1.7 carries only a non-exhaustive recall list with a
+pointer here, and the Documenter specs reference this table as the inventory
+authority. Boundary rules — what is in the inventory and what is not:
+
+- **In:** operational `tools/*.py` / `tools/*.sh` executables — one table row
+  each (13 as of 2026-11-29).
+- **Row, not executable:** `hooks/pre-commit` (warn-only hook) has a table row;
+  the `tools/hooks/` directory itself is not a separate inventory item.
+- **Not in:** `tools/archive/` — retired tools, history rows in the table are
+  exempt from disk parity; the advisory does not require them on disk.
+- **Not in:** `tools/tests/` — fixture area (operational convention, own row,
+  not a tool); `tools/state/` — tool-written runtime state.
+- **Out of scope (project/dev tooling, not inventory):** the repository root
+  `tests/` suite (40+ files — it tests the tools above but is not itself
+  tooling), `dist/` packaging scripts, and workspace shell helpers outside
+  `tools/`. Note that Council-workflow tools (`gen_engine.sh`,
+  `check_engine_sync.py`, `check_forward_port.py`, `extract_project_findings.py`,
+  `collect_telemetry.sh`) are deterministic tools shipped in `tools/` and keep
+  inventory rows. The finer Documenter-core vs project/dev split (open question
+  of the dogfood series) beyond this boundary stays with the operator; the
+  inventory claim of this section is exhausted by the rules above.
+
+The `tools-inventory` advisory group in `check_all.py` mechanically verifies
+table↔disk parity (ghost rows, unlisted executables) at a medium severity
+ceiling — verify-and-signal, never gating (**Commit audit as primary error
+control**); the freshness date above records the last human verification.
 
 <!-- check_parity.py displaced by check_drift.py phase4 rules — 2026-11-19, impl-guide Phase 1 -->
 
@@ -34,29 +69,90 @@ transmits data.
 ## Rule coverage (check_all.py)
 
 `check_all.py` implements deterministic **rules 1, 2, 4, 6** from
-`docs/en/documentation-rules/index.md` §8 (line count, changelog
+`docs/spec/documentation-rules/index.md` §8 (line count, changelog
 existence, cross-reference anchors, manifest parity) plus the **naming and
 schema** checks and the **link-integrity** CI guard (O-3):
 
-- **docs→manifest (hard fail):** a document under `docs/en` or `docs/ru`
+- **docs→manifest (hard fail):** a document under `docs/spec` or `docs/guide`
   whose body references a `docs/...md` path that is missing or not
   registered in `docs-manifest.yaml` yields a high-severity
   `docs-manifest-link` finding (critical, exit 2). Precedent for a hard CI on a prose
   invariant: ADR-003.
+
+The **guide-stale** advisory (severity *low*) flags a guide whose pinned
+`spec_refs[].version` is below the current version of the referenced spec — the
+Spec+Guide freshness signal (`documentation-rules` §7.8); it is informational
+and never blocks (the operator decides whether to re-pin at approval time).
+
+The **manifest-source-drift** advisory (severity *medium* for `version`/`status`
+drift and ghost paths, *low* for `title`/`abstraction`) flags a manifest entry
+whose fields diverge from the current frontmatter of its source document, or
+whose `path` no longer resolves to a file (a dead routing pointer). Values are
+recomputed on the fly from each source at check time; nothing is stored in the
+manifest and its schema is unchanged. This is the verify-and-signal detection
+for the silent-routing-failure class (consensus `sess-fix-silent-routing` /
+`BLG-sess-doc-6`); it never emits a `high` finding, so the block-mode hook
+(which greps `severity=high`) never blocks on it — **Commit audit as primary
+error control**. Repair: `tools/gen_manifest.py --write`.
+
+The **engine-links** advisory (severity *warning*) flags forbidden engine-source
+link forms — a backticked ``../docs/…md`` or ``draft/…md`` token in ``draft/``
+sources or in a materialized ``.engine/<dir>/`` tree pinned to a draft (the
+DIST-SOURCE ``tag=`` selects the scope; v1/anchor-pinned trees are exempt as
+frozen operational history, operator decision Q3). These forms resolve in
+neither consumption context and caused the third-time broken-link class
+(consensus `sess-fix-engine-links`, norm in `documentation-rules` §7.9). Warning
+ceiling: never high, so the block-mode hook never gates on it. Repair: rewrite
+to the sibling form (``index.md``) or a repo-root-absolute ``docs/spec/…``
+path; the companion post-build pass lives in `check_engine_sync.py`
+(engine-sync + engine-links two-line advisory output). The blocking counterpart
+for dogfood gate windows is realized in `check_gate_preflight.py` (gate workflow,
+NOT the audit — consensus `sess-fix-gate-preflight-links`, BLG-sess-doc-4).
 
 Rules **3 (glossary terms)** and **5 (abstraction
 consistency)** remain skill/AI-reserved judgments and are NOT implemented
 here — never describe this tool as implementing "rules 1–6"
 (see `documentation-rules` §8).
 
+The **backlog-schema** advisory group validates `backlog/project-backlog.md`:
+ID format (`^BLG-[a-z0-9-]{8}-[0-9]+$`) and uniqueness, required fields
+(`summary`, `origin`, `related_subjects`, `severity`, `impact`,
+`status`, `justification_hash`), hash format, `status`/`severity` enums,
+`related_subjects` count/format, and field-length limits (summary ≤ 80,
+impact ≤ 60); missing backlog file yields zero findings silently.
+All backlog-schema findings are severity *medium* (informational, never
+blocking by design).
+
+The **ca3-skipguard** advisory group (severity *medium*, ceiling — never-gating)
+closes the silent-CA-3-skip class (`dogfood-findings-fix-list.md` L28 /
+BLG-sess-doc-1): it scans `sessions/<id>/task-brief.md` (including
+`task-brief-amended.md`) for a genuine field declaration of
+`enable_clarification_pass: true` and flags briefs whose session dir carries
+neither a `ca3-clarify*` trace (root or `service-agents/`) nor a
+`ca3_skipped`/`ca3_skip_reason` field. The guard certifies the *existence* of
+documentation, not the correctness of the orchestrator's Simple/meta
+classification — presence-only avoids the circular self-validation rejected by
+consensus `sess-fix-ca3-skipguard`; correctness assurance stays with post-commit
+audit + revert. Prose mentions of the field inside narrative text are not
+declarations and never fire. The blocking gate-workflow pre-flight tool
+(`check_gate_preflight.py`, consensus `sess-fix-gate-preflight-links`) realizes
+the BLG-sess-doc-4 link scope only; blocking (rather than advisory) validation
+of these brief fields themselves remains deferred to code-Moderator enforcement.
+The operational counterpart — the
+`ca3_skipped` / `ca3_skip_reason` fields and the orchestrator's presence check
+before Phase 1 — lives in `draft/session-task-brief-template.md` and
+`draft/index.md` §Clarification Pass (prose contract, AGENTS.md §1.7).
+
 ## Archive exclusion
 
-Documents under `docs/en/archive/` and `docs/ru/archive/` are silently
+Documents under `docs/spec/archive/` and `docs/guide/archive/` are silently
 excluded from every check pass in `check_all.py` (single source:
 `_ARCHIVE_PREFIXES` constant + `is_archived()` predicate). The predicate
-uses exact prefix matching — paths like `docs/en/archive-notes/` are
+uses exact prefix matching — paths like `docs/spec/archive-notes/` are
 **not** excluded. Future members of the check battery MUST inherit this
-exclusion so archived content is never held to live-document rules.
+exclusion so archived content is never held to live-document rules. The retired
+`docs/ru/` mirror tree moved to `docs/archive/ru-legacy/` (2026-11-27), which is
+outside both audited trees and therefore excluded by construction.
 
 ## Dependencies
 
@@ -102,38 +198,27 @@ rm tools/hooks/block-mode.flag       # back to warn-only
 In BLOCK mode a commit is rejected when `check_all` reports a
 **high**-severity finding (`🚨 critical`, exit 2) or crashes / reports an
 internal error (exit 2 without the critical marker, fail-closed); findings at
-medium/low or below are printed as warnings (exit 1, never blocking — OP-3).
+medium/low or below are printed as warnings (exit 1, never blocking — **Commit audit as primary error control**).
 The hook is a best-effort gate only — `git commit
 --no-verify` bypasses it (see consensus `sess-doc-reliability-algo`).
 
-## Translation (external — ADR-014)
+## Translation (retired 2026-11-27 — history, ADR-014)
 
-The EN→RU translation engine is no longer part of `tools/`. It lives in the
-standalone **Translation Project** (`techdoc-translator`), consumed as a
-**vendored distribution** unpacked into `vendor/techdoc-translator/` from the
-project's distributable archive (built by `scripts/build_dist.sh`). The invocation
-path is read from `defaults/translation.lock` (`local_path`), which defaults to
-the vendored copy. See `docs/en/translation-project/index.md` (procedure) and
-`docs/en/translation-project/contract.md` (flags, report schema, exit codes
-0–6).
-
-To update the vendored copy from the Translation Project repository:
-
-```bash
-python3 tools/sync_translator.sh   # builds archive, verifies, unpacks, updates lock
-```
-
-Council keeps the **verification** layer:
-- `check_drift.py` — the sole deterministic EN↔RU structural judge (exit 0 clean,
-  1 findings, 2 internal error).
-- `translation_status.py` — rebuilds provenance sidecars + `STATUS.md` from stored
-  run reports under `documenter/artifacts/translation/runs/`.
-- `tests/translate-fixtures/regression_test.sh` — Council-side integration test:
-  drives the pinned external CLI over 4 fixtures and checks metadata parity,
-  code-token preservation, and contamination traps. Runs against the local
-  OpenAI-compatible dev server (endpoint pinned to loopback; no external calls).
-
-The engine's own backend/model configuration lives in its `.env` (never read by
-Council, never committed — see `.gitignore`). Council-side translation unit/mock/live
-tests were removed with the engine; the engine ships its own test suite
-(`tests/smoke.sh`, `tests/test_unit.py` in the vendored distribution).
+The EN→RU translation machinery was retired by consensus
+`sess-doc-redesign-spec-guide` (Spec+Guide model). The external **Translation
+Project** (`techdoc-translator`), its lock (`defaults/archive/translation.lock`),
+the vendored copy (`vendor/techdoc-translator/`, removed from the working tree
+by fix-list L25 / consensus `sess-fix-vendor-chain-delete`, 2026-11-28;
+recoverable only via git history),
+the drift judge (`tools/archive/check_drift.py`), provenance rebuilder
+(`tools/archive/translation_status.py`), and the sync script
+(`tools/archive/sync_translator.sh`) no longer participate in any workflow.
+The consumer contract is preserved at
+`docs/spec/archive/translation-project/index.md` + `contract.md` (flags, report
+schema, exit codes 0–6) as history, not authority. The `vendor-integrity` rule
+group and `record_vendor_patch.py` were deleted with the dead vendor-patch
+chain (the vendored tree and `defaults/translation.lock` no longer exist, so
+the rule was silently inert). Provenance artifacts under
+`documenter/artifacts/translation/` (JSON reports) remain git-tracked
+(observational history); the `patches/` subdirectory was deleted with the
+chain.

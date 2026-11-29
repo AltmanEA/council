@@ -5,7 +5,7 @@ rejects ``..`` traversal, absolute paths outside ``repo_root``, and
 symlink components.
 
 All source documents are:
-  - English only (``docs/en/`` paths; ``docs/ru/`` excluded).
+  - Spec only (``docs/spec/`` paths; guides ``docs/guide/`` and RU mirrors excluded).
   - Non-archive (``status != "archive"``).
   - Existing on disk (readable file).
 """
@@ -79,12 +79,23 @@ def resolve_doc(entry: dict, repo_root: str) -> str:
 
 
 def is_en_doc(entry: dict) -> bool:
-    """Проверить, является ли документ английским (не RU, не archive)."""
+    """Проверить, является ли документ английским (не RU, не archive).
+
+    Модель Spec + Guide (consensus sess-doc-redesign-spec-guide, 2026-11-27):
+    источник истины — дерево ``docs/spec/`` (английский, ``type: spec``).
+    Исключаются: ``status: archive``; guide-документы (``type: guide`` либо путь
+    под ``docs/guide/``, русский); унаследованные RU-зеркала (путь под
+    ``docs/ru/`` — сохранено для старых манифестов).
+    """
     status = entry.get("status", "")
     if status == "archive":
         return False
+    if str(entry.get("type", "")).lower() == "guide":
+        return False
     path = entry.get("path", "")
     if "docs/ru/" in path or path.startswith("docs/ru/"):
+        return False
+    if "docs/guide/" in path or path.startswith("docs/guide/"):
         return False
     return True
 
@@ -98,8 +109,8 @@ def filter_valid_sources(
     status, abstraction, section, kind.
 
     Пропускает:
-      - RU-пути (docs/ru/).
-      - status=archive.
+      - guide-пути (docs/guide/) и унаследованные RU-зеркала (docs/ru/);
+      - status=archive;
       - Несуществующие файлы.
     """
     valid: list[dict] = []

@@ -371,10 +371,6 @@ class TestFixtures(unittest.TestCase):
             self.assertIn("id:", self.manifest_sample)
             break
 
-    def test_manifest_sample_has_translation(self):
-        """At least one entry must have 'has_translation'."""
-        self.assertIn("has_translation:", self.manifest_sample)
-
     def test_manifest_sample_has_description(self):
         """At least one entry must have 'description'."""
         self.assertIn("description:", self.manifest_sample)

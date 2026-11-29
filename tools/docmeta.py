@@ -40,6 +40,8 @@ KNOWN_KEYS = REQUIRED_KEYS + (
     "references",
     "allow_non_index_paths",
     "Last Modified",
+    "type",
+    "spec_refs",
 )
 
 _VERSION_RE = re.compile(r"^\d+(\.\d+){0,2}(-draft)?$")
@@ -181,12 +183,16 @@ def validate(header: HeaderData, file: str = "<unknown>", root: str = ".") -> li
     if refs:
         allowed = fields.get("allow_non_index_paths") is True
         doc_id = fields.get("id")
-        is_canonical_index = isinstance(doc_id, str) and file.replace("\\", "/") == f"docs/en/{doc_id}/index.md"
+        is_canonical_index = isinstance(doc_id, str) and file.replace("\\", "/") in (
+            f"docs/en/{doc_id}/index.md",
+            f"docs/spec/{doc_id}/index.md",
+            f"docs/guide/{doc_id}/index.md",
+        )
         if not allowed and not is_canonical_index:
             findings.append(_finding(
                 "references-non-index", "high", file,
                 "non-empty references requires allow_non_index_paths: true unless the "
-                f"file is the canonical docs/en/{doc_id}/index.md (documentation-rules §2.1)"))
+                f"file is the canonical index under docs/en|spec|guide/{doc_id}/ (documentation-rules §2.1)"))
 
     # Unknown keys: tolerated, reported low. Last Modified: deprecated warning.
     for key in fields:
@@ -197,5 +203,33 @@ def validate(header: HeaderData, file: str = "<unknown>", root: str = ".") -> li
         elif key not in KNOWN_KEYS:
             findings.append(_finding(
                 "unknown-key", "low", file, f"unknown frontmatter key: {key!r}"))
+
+    # type validation: when present must be spec or guide.
+    doc_type = fields.get("type")
+    if isinstance(doc_type, str) and doc_type not in ("spec", "guide"):
+        findings.append(_finding(
+            "type-invalid", "high", file,
+            f"`type` field has invalid value {doc_type!r}; expected 'spec' or 'guide'"))
+
+    # spec_refs validation: when present must be a list of {id: str, version: str}.
+    spec_refs = fields.get("spec_refs")
+    if spec_refs is not None:
+        if not isinstance(spec_refs, list):
+            findings.append(_finding(
+                "spec-refs-shape", "high", file,
+                f"`spec_refs` must be a list of mappings {{id, version}}; got {type(spec_refs).__name__}"))
+        else:
+            for idx, item in enumerate(spec_refs):
+                if not isinstance(item, dict):
+                    findings.append(_finding(
+                        "spec-refs-shape", "high", file,
+                        f"`spec_refs[{idx}]` must be a mapping {{id, version}}; got {type(item).__name__}"))
+                    continue
+                for rk in ("id", "version"):
+                    if rk not in item or not isinstance(item[rk], str):
+                        findings.append(_finding(
+                            "spec-refs-shape", "high", file,
+                            f"`spec_refs[{idx}].{rk}` must be a string; got {item.get(rk)!r} ({type(item.get(rk)).__name__})"))
+                        break
 
     return findings

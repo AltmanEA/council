@@ -1,59 +1,84 @@
 # Documentation Manifest
 # Single source of truth for project documentation layout.
 #
-# Language layout: English originals under docs/en/, Russian translations under docs/ru/.
-# Translations use mirrored directory structure (same nesting as English).
-# has_translation field uses relative path from manifest location to the RU file.
+# Layout: specs under docs/spec/ (English), guides under docs/guide/ (Russian).
+# Legacy translations may still exist under docs/en/ during migration;
+# these are treated as spec-level documents.
+# Each entry carries a `type` field (spec / guide) derived from its tree.
 # Schema change v0.2: has_translation changed from bare filename to relative path
 # to support separated language directories (ru-restructure consensus, 2026-11-10).
 # Schema change v0.3: entries carry changelog-path when the frontmatter
 # declares it (fix plan sess-documenter-fixes, 2026-11-14, decision A).
+# Schema change v0.4: dual-tree layout (docs/spec / docs/guide) with
+# per-entry `type` field and `spec_refs` on guide entries (M1 spec-guide redesign).
 
 # GENERATED — DO NOT EDIT (sole writer: tools/gen_manifest.py; see documentation-rules §2.2)
 documents:
+  - id: architecture-principles
+    path: docs/guide/architecture-principles/index.md
+    title: Architecture Principles
+    version: 0.1.0
+    status: active
+    abstraction: reference
+    type: guide
+    spec_refs:
+      - id: planned-architecture
+        version: 0.6.1
+      - id: planned-architecture-layer-0
+        version: 0.2.6
+      - id: planned-architecture-layer-1
+        version: 0.2.6
+      - id: planned-architecture-layer-2
+        version: 0.5.1
+      - id: project-concept
+        version: 0.4.0
+    changelog-path: CHANGELOGS/architecture-principles.changes.md
+
   - id: archive
-    path: docs/en/archive/index.md
+    path: docs/spec/archive/index.md
     title: Archive
     version: 0.1.0
     status: archive
     abstraction: reference
+    type: spec
     changelog-path: CHANGELOGS/documenter-service.changes.md
     allow_non_index_paths: true
 
   - id: council-distribution
-    path: docs/en/planned-architecture/council-distribution.md
+    path: docs/spec/planned-architecture/council-distribution.md
     title: Council Distribution System
-    version: 0.1.0
+    version: 0.2.0
     status: draft
     abstraction: protocol
+    type: spec
     changelog-path: CHANGELOGS/council-distribution.changes.md
 
   - id: documentation-rules
-    path: docs/en/documentation-rules/index.md
+    path: docs/spec/documentation-rules/index.md
     title: Documentation Rules
-    version: 0.7.0
+    version: 0.12.0
     status: active
     abstraction: protocol
-    has_translation: docs/ru/documentation-rules/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/documentation-rules.changes.md
 
   - id: documenter-service
-    path: docs/en/documenter-service/index.md
+    path: docs/spec/documenter-service/index.md
     title: Documenter
-    version: 1.5.0
+    version: 2.2.0
     status: active
     abstraction: conceptual
-    has_translation: docs/ru/documenter-service/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/documenter-service.changes.md
     allow_non_index_paths: true
 
   - id: documenter-service-approval-surface
-    path: docs/en/archive/documenter-service/approval-surface.md
+    path: docs/spec/archive/documenter-service/approval-surface.md
     title: Approval Surface — Tier 2+ Out-of-Band Approval
     version: 0.2.2
     status: archive
     abstraction: protocol
-    has_translation: docs/ru/archive/documenter-service/approval-surface-RU.md
+    type: spec
     changelog-path: CHANGELOGS/approval-surface.changes.md
     references:
       - documenter-service-mvp-contract
@@ -61,21 +86,21 @@ documents:
     allow_non_index_paths: true
 
   - id: documenter-service-configuration-guide
-    path: docs/en/archive/documenter-service/configuration-guide.md
+    path: docs/spec/archive/documenter-service/configuration-guide.md
     title: Documenter Configuration Guide
     version: 0.19.1-draft
     status: archive
     abstraction: reference
-    has_translation: docs/ru/archive/documenter-service/configuration-guide-RU.md
+    type: spec
     changelog-path: CHANGELOGS/documenter-configuration-guide.changes.md
 
   - id: documenter-service-impl-guide
-    path: docs/en/documenter-service/impl-guide.md
+    path: docs/spec/documenter-service/impl-guide.md
     title: Documenter Implementation Guide
-    version: 0.6.0
+    version: 0.7.1
     status: active
     abstraction: reference
-    has_translation: docs/ru/documenter-service/impl-guide-RU.md
+    type: spec
     changelog-path: CHANGELOGS/documenter-service-impl-guide.changes.md
     references:
       - documenter-service
@@ -83,21 +108,22 @@ documents:
     allow_non_index_paths: true
 
   - id: documenter-service-legacy
-    path: docs/en/archive/documenter-service/index.md
+    path: docs/spec/archive/documenter-service/index.md
     title: Documenter Legacy Archive (SUPERSEDED)
     version: 0.1.0
     status: archive
     abstraction: reference
+    type: spec
     changelog-path: CHANGELOGS/documenter-service.changes.md
     allow_non_index_paths: true
 
   - id: documenter-service-legacy-spec
-    path: docs/en/archive/documenter-service/spec-v0.md
+    path: docs/spec/archive/documenter-service/spec-v0.md
     title: Documenter Service
     version: 0.24.1-draft
     status: archive
     abstraction: protocol
-    has_translation: docs/ru/archive/documenter-service/spec-v0-RU.md
+    type: spec
     changelog-path: CHANGELOGS/documenter-service.changes.md
     references:
       - documenter-service-configuration-guide
@@ -105,11 +131,12 @@ documents:
     allow_non_index_paths: true
 
   - id: documenter-service-mvp-contract
-    path: docs/en/archive/documenter-service/mvp-contract.md
+    path: docs/spec/archive/documenter-service/mvp-contract.md
     title: Documenter Service — MVP Contract
     version: 0.12.1-draft
     status: archive
     abstraction: protocol
+    type: spec
     changelog-path: CHANGELOGS/documenter-service-mvp-contract.changes.md
     references:
       - documenter-service-mvp-interfaces
@@ -117,11 +144,12 @@ documents:
     allow_non_index_paths: true
 
   - id: documenter-service-mvp-data-models
-    path: docs/en/archive/documenter-service/mvp-data-models.md
+    path: docs/spec/archive/documenter-service/mvp-data-models.md
     title: Documenter Service — MVP Data Models
     version: 0.6.1-draft
     status: archive
     abstraction: reference
+    type: spec
     changelog-path: CHANGELOGS/documenter-service-mvp-data-models.changes.md
     references:
       - documenter-service-mvp-interfaces
@@ -129,66 +157,118 @@ documents:
     allow_non_index_paths: true
 
   - id: documenter-service-mvp-interfaces
-    path: docs/en/archive/documenter-service/mvp-interfaces.md
+    path: docs/spec/archive/documenter-service/mvp-interfaces.md
     title: Documenter Service — MVP Interfaces
     version: 0.10.1-draft
     status: archive
     abstraction: format
+    type: spec
     changelog-path: CHANGELOGS/documenter-service-mvp-interfaces.changes.md
     references:
       - documenter-service-mvp-data-models
     allow_non_index_paths: true
 
   - id: documenter-service-policy-reference
-    path: docs/en/archive/documenter-service/policy-reference.md
+    path: docs/spec/archive/documenter-service/policy-reference.md
     title: Documenter Policy Reference
     version: 0.9.1-draft
     status: archive
     abstraction: reference
-    has_translation: docs/ru/archive/documenter-service/policy-reference-RU.md
+    type: spec
     changelog-path: CHANGELOGS/documenter-policy-reference.changes.md
     allow_non_index_paths: true
 
+  - id: documenter-service-tier2-workflow
+    path: docs/spec/archive/documenter-service/tier2-workflow.md
+    title: Tier 2+ Approval Workflow — Legacy (SUPERSEDED)
+    version: 0.1.0
+    status: archive
+    abstraction: protocol
+    type: spec
+    changelog-path: CHANGELOGS/documenter-service.changes.md
+    references:
+      - operator-ingress
+    allow_non_index_paths: true
+
   - id: execution-runtime
-    path: docs/en/execution-runtime/index.md
+    path: docs/spec/execution-runtime/index.md
     title: Execution Runtime & Session Lifecycle
-    version: 0.4.0
+    version: 0.6.0
     status: draft
     abstraction: protocol
-    has_translation: docs/ru/execution-runtime/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/execution-runtime.changes.md
     references:
       - service-contract
-      - operator-surface
+      - operator-ingress
 
-  - id: glossary
-    path: docs/en/glossary/index.md
-    title: Glossary
-    version: 0.21.0
+  - id: getting-started
+    path: docs/guide/getting-started/index.md
+    title: Начало работы с Консилиумом
+    version: 0.2.0
     status: active
     abstraction: reference
-    has_translation: docs/ru/glossary/index-RU.md
+    type: guide
+    spec_refs:
+      - id: protocol-core
+        version: 0.13.0
+      - id: project-concept
+        version: 0.4.0
+    changelog-path: CHANGELOGS/getting-started.changes.md
+
+  - id: glossary
+    path: docs/spec/glossary/index.md
+    title: Glossary
+    version: 0.28.1
+    status: active
+    abstraction: reference
+    type: spec
     changelog-path: CHANGELOGS/glossary.changes.md
 
+  - id: guide-index
+    path: docs/guide/index.md
+    title: Guide Index
+    version: 0.2.0
+    status: active
+    abstraction: reference
+    type: guide
+    changelog-path: CHANGELOGS/guide-index.changes.md
+
   - id: operator-ingress
-    path: docs/en/operator-ingress/index.md
+    path: docs/spec/operator-ingress/index.md
     title: Operator Ingress & Escalation
-    version: 1.2.0
+    version: 1.5.0
     status: draft
     abstraction: protocol
-    has_translation: docs/ru/operator-ingress/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/operator-ingress.changes.md
     references:
       - service-contract
       - execution-runtime
 
+  - id: operator-workflow
+    path: docs/guide/operator-workflow/index.md
+    title: Operator Workflow
+    version: 0.1.0
+    status: active
+    abstraction: reference
+    type: guide
+    spec_refs:
+      - id: protocol-core
+        version: 0.13.0
+      - id: documentation-rules
+        version: 0.12.0
+      - id: documenter-service
+        version: 2.2.0
+    changelog-path: CHANGELOGS/operator-workflow.changes.md
+
   - id: planned-architecture
-    path: docs/en/planned-architecture/index.md
+    path: docs/spec/planned-architecture/index.md
     title: Planned Architecture
-    version: 0.6.0
+    version: 0.6.1
     status: draft
     abstraction: conceptual
-    has_translation: docs/ru/planned-architecture/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/planned-architecture.changes.md
     references:
       - planned-architecture-layer-0
@@ -199,132 +279,167 @@ documents:
     allow_non_index_paths: true
 
   - id: planned-architecture-decisions
-    path: docs/en/planned-architecture/decisions/index.md
+    path: docs/spec/planned-architecture/decisions/index.md
     title: Decisions Index
-    version: 0.17.0
+    version: 0.18.0
     status: draft
     abstraction: reference
+    type: spec
     changelog-path: CHANGELOGS/planned-architecture.changes.md
 
   - id: planned-architecture-layer-0
-    path: docs/en/planned-architecture/layer-0.md
+    path: docs/spec/planned-architecture/layer-0.md
     title: Layer 0 — Protocol Enforcement
-    version: 0.2.5
+    version: 0.2.6
     status: draft
     abstraction: protocol
-    has_translation: docs/ru/planned-architecture/layer-0-RU.md
+    type: spec
     changelog-path: CHANGELOGS/planned-architecture.changes.md
     allow_non_index_paths: true
 
   - id: planned-architecture-layer-1
-    path: docs/en/planned-architecture/layer-1.md
+    path: docs/spec/planned-architecture/layer-1.md
     title: Layer 1 — Execution Runtime
-    version: 0.2.4
+    version: 0.2.6
     status: draft
     abstraction: protocol
-    has_translation: docs/ru/planned-architecture/layer-1-RU.md
+    type: spec
     changelog-path: CHANGELOGS/planned-architecture.changes.md
     allow_non_index_paths: true
 
   - id: planned-architecture-layer-2
-    path: docs/en/planned-architecture/layer-2.md
+    path: docs/spec/planned-architecture/layer-2.md
     title: Layer 2 — External Interfaces / Adapters
-    version: 0.5.0
+    version: 0.5.1
     status: draft
     abstraction: protocol
-    has_translation: docs/ru/planned-architecture/layer-2-RU.md
+    type: spec
     changelog-path: CHANGELOGS/planned-architecture.changes.md
     references:
       - documenter-service
     allow_non_index_paths: true
 
   - id: project-concept
-    path: docs/en/project-concept/index.md
+    path: docs/spec/project-concept/index.md
     title: Council
-    version: 0.3.4
+    version: 0.4.0
     status: draft
     abstraction: conceptual
-    has_translation: docs/ru/project-concept/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/project-concept.changes.md
 
   - id: project-reference
-    path: docs/en/project-reference/index.md
+    path: docs/spec/project-reference/index.md
     title: Council Reference (Draft)
-    version: 0.3.4
+    version: 0.5.2
     status: draft
     abstraction: reference
-    has_translation: docs/ru/project-reference/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/project-reference.changes.md
 
   - id: protocol-core
-    path: docs/en/protocol-core/index.md
+    path: docs/spec/protocol-core/index.md
     title: Protocol Core
-    version: 0.6.0
+    version: 0.13.1
     status: active
     abstraction: protocol
-    has_translation: docs/ru/protocol-core/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/protocol-core.changes.md
 
   - id: scenario
-    path: docs/en/scenario/index.md
+    path: docs/spec/scenario/index.md
     title: Scenarios
-    version: 0.2.0
+    version: 0.5.1
     status: draft
     abstraction: protocol
-    has_translation: docs/ru/scenario/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/scenario.changes.md
 
   - id: selector
-    path: docs/en/selector/index.md
+    path: docs/spec/selector/index.md
     title: Selector
     version: 0.7.0
     status: draft
     abstraction: conceptual
-    has_translation: docs/ru/selector/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/selector.changes.md
 
   - id: service-contract
-    path: docs/en/service-contract/index.md
+    path: docs/spec/service-contract/index.md
     title: Cross-Service Artifact & Event Contract
-    version: 0.3.2
+    version: 0.10.0
     status: draft
     abstraction: format
-    has_translation: docs/ru/service-contract/index-RU.md
+    type: spec
     changelog-path: CHANGELOGS/service-contract.changes.md
     references:
       - service-contract-error-management
     allow_non_index_paths: true
 
   - id: service-contract-error-management
-    path: docs/en/service-contract/error-management.md
+    path: docs/spec/service-contract/error-management.md
     title: Error Management & Policy
-    version: 0.3.1
+    version: 0.6.0
     status: draft
     abstraction: format
-    has_translation: docs/ru/service-contract/error-management-RU.md
+    type: spec
     changelog-path: CHANGELOGS/service-contract.changes.md
     allow_non_index_paths: true
 
+  - id: session-scenarios
+    path: docs/guide/session-scenarios/index.md
+    title: Session Scenarios
+    version: 0.1.1
+    status: active
+    abstraction: reference
+    type: guide
+    spec_refs:
+      - id: protocol-core
+        version: 0.13.1
+      - id: scenario
+        version: 0.5.1
+      - id: project-concept
+        version: 0.4.0
+    changelog-path: CHANGELOGS/session-scenarios.changes.md
+
   - id: translation-project
-    path: docs/en/translation-project/index.md
+    path: docs/spec/archive/translation-project/index.md
     title: Translation Project — Consumer Contract
     version: 0.1.0
-    status: draft
+    status: archive
     abstraction: protocol
+    type: spec
     changelog-path: CHANGELOGS/translation-project.changes.md
     references:
       - planned-architecture-decisions
       - glossary
 
   - id: translation-project-contract
-    path: docs/en/translation-project/contract.md
+    path: docs/spec/archive/translation-project/contract.md
     title: Translation Project — CLI Contract Specification
     version: 0.3.0
-    status: draft
+    status: archive
     abstraction: format
+    type: spec
     changelog-path: CHANGELOGS/translation-project.changes.md
     references:
       - planned-architecture-decisions
       - glossary
       - translation-project
     allow_non_index_paths: true
+
+  - id: troubleshooting
+    path: docs/guide/troubleshooting/index.md
+    title: Troubleshooting
+    version: 0.1.0
+    status: active
+    abstraction: reference
+    type: guide
+    spec_refs:
+      - id: protocol-core
+        version: 0.13.0
+      - id: documentation-rules
+        version: 0.12.0
+      - id: planned-architecture-layer-0
+        version: 0.2.6
+    changelog-path: CHANGELOGS/troubleshooting.changes.md

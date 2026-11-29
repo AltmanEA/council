@@ -61,6 +61,9 @@ fi
 echo "========================================"
 echo "Council Framework Installer"
 echo "========================================"
+DIST_VERSION="unknown"
+[[ -f "$SCRIPT_DIR/version.txt" ]] && DIST_VERSION="$(cat "$SCRIPT_DIR/version.txt")"
+echo "  Distribution     : council-dist $DIST_VERSION (Spec+Guide model)"
 echo "  Target directory : $TARGET"
 echo "  Mode             : $MODE"
 echo "  Project name     : $PROJECT_NAME"
@@ -438,7 +441,6 @@ backup-*/
 **/__pycache__/
 *.pyc
 telemetry/**/*.jsonl
-vendor/techdoc-translator/.env
 GITEOF
 echo "  [gitignore] wrote .council/.gitignore"
 
@@ -460,20 +462,6 @@ if [[ -n "$HOOK_INSTALLER" ]]; then
   # hooks for the isolated layout, tools/hooks in the source repo).
   HOOKS_ARG="$(dirname "${HOOK_INSTALLER#"$TARGET_ABS"/}")/hooks"
   bash "$HOOK_INSTALLER" "$HOOKS_ARG" 2>/dev/null || echo "  WARNING: hook installation failed"
-fi
-
-# ---------------------------------------------------------------------------
-# Translation reminder
-# ---------------------------------------------------------------------------
-if [[ -f "$TARGET_ABS/.council/vendor/techdoc-translator/.env.example" ]]; then
-  echo ""
-  echo "Translation engine is included (.council/vendor/techdoc-translator/)."
-  if [[ ! -f "$TARGET_ABS/.council/vendor/techdoc-translator/.env" ]]; then
-    echo "  To enable EN→RU translation:"
-    echo "    cd .council/vendor/techdoc-translator"
-    echo "    cp .env.example .env"
-    echo "    # edit .env with your API endpoint / key"
-  fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -563,7 +551,7 @@ echo "  Data stays on the host. No daemon, no network, no git hooks."
 echo ""
 echo "Verifying installation ..."
 MISSING=()
-for f in .council/tools/check_all.py .council/update.sh AGENTS.md .council/fallback/index.md .council/docs/en/documentation-rules/index.md; do
+for f in .council/tools/check_all.py .council/update.sh AGENTS.md .council/fallback/index.md .council/docs/spec/documentation-rules/index.md; do
   if [[ ! -f "$f" ]]; then
     MISSING+=("$f")
   fi
@@ -587,14 +575,15 @@ echo "========================================"
 echo "  Location: $TARGET_ABS"
 echo ""
 echo "Where is Council?"
-echo "  Documentation : .council/docs/en/"
+echo "  Documentation : .council/docs/spec/"
 echo "  Tools         : .council/tools/"
 echo "  Skills        : .council/skills/"
 echo "  Updater       : .council/update.sh"
 echo ""
 echo "Next steps:"
-echo "  1. Review and customize docs/en/project-concept/index.md"
+echo "  1. Review and customize docs/spec/project-concept/index.md"
 echo "  2. Review AGENTS.md and adjust for your project context"
+echo "     (framework glossary: .council/docs/spec/glossary; RU guides follow post-upgrade)"
 echo "  3. Run: python3 .council/tools/check_all.py --help"
 echo "  4. Start a fallback session per .council/fallback/index.md"
 echo ""

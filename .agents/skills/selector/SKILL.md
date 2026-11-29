@@ -45,9 +45,9 @@ Layer 1.  Activate Layer 2 behaviour:
 
 - **Facts + references**: output includes `facts[]` (evidence-based claims),
   `sources[]` (verifiable references with SHA-256), and `integrity{}`.
-- **EN authoritative**: English documentation (`docs/en/`) is the source of
-  truth.  Russian translations (`docs/ru/`) are derivative convenience and
-  do NOT appear in the output unless explicitly requested by the caller.
+- **Spec authoritative**: the spec tree (`docs/spec/`, English) is the source of
+  truth.  Human guides (`docs/guide/`, Russian) are derivative of the specs via
+  `spec_refs` and do NOT appear in the output unless explicitly requested by the caller.
 - **Docs by default**: documents are discovered from manifest entries with
   existing regular-file paths.
 - **Code opt-in**: codebase search is disabled by default (`modes.code == "off"`);
@@ -230,10 +230,10 @@ Documents with `status: archive` or located under archived paths:
 
 ## References
 
-- `docs/en/selector/index.md` — Selector specification (Layer 1 / Layer 2)
+- `docs/spec/selector/index.md` — Selector specification (Layer 1 / Layer 2)
 - `docs-manifest.yaml` — authoritative document index
 - `fallback/index.md` — fallback-mode procedure and artifact conventions
-- `docs/en/glossary/index.md` — project terminology
+- `docs/spec/glossary/index.md` — project terminology
 - `.agents/skills/selector/roles/selector_layer2.md` — Layer 2 role constraints
 
 ## Internal Runtime Harness (deterministic Layer 1)

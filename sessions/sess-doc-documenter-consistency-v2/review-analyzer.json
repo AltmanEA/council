@@ -1,0 +1,18 @@
+{
+  "core_locked": true,
+  "self_assessed_complexity": "complex",
+  "extended_roles": [
+    {
+      "role_name": "Terminology & Documentation Governance Lead",
+      "reason": "This session audits the post-Spec+Guide-migration document contour where English specs and Russian guides share `spec_refs`. Terminology drift, stale `spec_refs`, and restatement-vs-reference authority violations (§2.7 precedence rule) are domain-specific risks that no Core role's structural, operational, or reliability perspective inherently covers.",
+      "perspective": "Glossary-consistent term usage across spec/guide pairings; specification-as-authority enforcement ('references, never restates'); migration residue in Russian-language guidance."
+    },
+    {
+      "role_name": "Compliance & Audit Analyst",
+      "reason": "The audit targets dangling live references to retired machinery versus marked-history/archive entries — a distinction requiring systematic checklist-based traversal. This role specializes in mapping each claimed inventory location against ground truth, identifying residual claims presented as current, and verifying that every archive marker meets the dual-layer convention.",
+      "perspective": "Reference-chain validity checking; claim-vs-reality gap detection across the four surviving-tooling listing locations; archive-label correctness audit."
+    }
+  ],
+  "timestamp": "2026-11-27T09:15:00Z",
+  "session_id": "sess-doc-documenter-consistency-v2"
+}

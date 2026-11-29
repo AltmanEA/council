@@ -1,0 +1,5 @@
+# Changelog — getting-started
+
+<!-- CHANGES v0.1.0: Created bridge stub for Spec+Guide migration M2 (consensus sess-doc-redesign-spec-guide, C-10 contract: purpose/what/why/timeline, navigation table with [COMING] markers, spec and glossary pointers, status: draft). Full content — M3. -->
+
+<!-- CHANGES v0.2.0: M3 content (consensus sess-doc-redesign-spec-guide): replaced migration-in-progress stub with "What is Council / where to read formal rules" intro, added start-with navigation pointers, activated the guide map (all four M3 guides linked, [COMING] markers removed); status draft -> active. Manual version assignment (guides exempt from classify_bump, documentation-rules §7.8). -->

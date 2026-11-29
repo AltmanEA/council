@@ -9,12 +9,20 @@ develops tools **edit-in-place**; a host project receives a **pinned snapshot**
 of a tagged release via `dist/`. The host never edits Council (core) files in
 place — improvements go through the source repo and arrive with the next update.
 
+> **Distribution model (since council-dist 0.2.0):** the channel ships the
+> Spec+Guide framework corpus under `.council/docs/spec/` (consensus
+> `sess-dist-spec-guide-migration`, Option X). Russian guides under
+> `docs/guide/` are **not yet shipped** to hosts. The EN→RU translation
+> subsystem (vendored `techdoc-translator/`, `defaults/translation.lock`) is
+> retired and no longer ships — see §7. Hosts updating from a 0.1.x release
+> receive a credential advisory and a `docs/en/` drift notice (see §4).
+
 Isolated layout (consensus `sess-dist-isolated-install-2026-11-22`): the entire
 framework lives under the host's `.council/` directory. The host root contains
 only mandated wiring — `AGENTS.md`, the `opencode.jsonc` skills entry,
 `.opencode/agents/selector.md`, the host `docs-manifest.yaml`, and a managed
 `.gitignore` block (`sessions/`).  Framework-internal ignores (backups,
-bytecode, telemetry, translator `.env`) live in `.council/.gitignore`.
+bytecode, telemetry) live in `.council/.gitignore`.
 No symlinks are used anywhere.
 
 ---
@@ -126,10 +134,27 @@ Behaviour:
   Read the `[removed]` lines; they are not silent.  Manifest entries carry the
   `.council/` prefix; backups store them with the prefix stripped (so the
   backup tree looks like `.council/backup-<timestamp>/tools/...`).
-- Templates (`docs/en/project-concept`, host `CHANGELOGS`, host `AGENTS.md`,
+- Templates (`docs/spec/project-concept`, host `CHANGELOGS`, host `AGENTS.md`,
   host `docs-manifest.yaml`, …) are never touched.  After every update the
   installer-side skills mapping is refreshed (`.council/.agents/skills` →
   `.council/skills`) so the OpenCode-registered skills copy never goes stale.
+- **Spec+Guide transition notices (0.1.x → 0.2.0):** when the update removes
+  any path under `.council/vendor/techdoc-translator/` (the retired translation
+  engine), a one-line **credential advisory** prints, pointing to the `.env`
+  preserved under `.council/backup-<timestamp>/vendor/techdoc-translator/` for
+  you to move or destroy.  When the old core manifest carried `docs/en/` paths
+  the new release no longer ships, an **`[action required]`** banner lists them
+  so you re-check hand-edited `AGENTS.md` / custom skills for stale references.
+  Both are notices, not failures — the update completes normally.
+
+### Version compatibility
+
+`council-dist` 0.2.0 is the first Spec+Guide release (framework corpus under
+`.council/docs/spec/`, no translation engine). Hosts pinned at any 0.1.x build
+update cleanly: the version differs, so `update.sh` does not hit the
+equal-version skip, and the transition notices above fire once. There is no
+backward path from 0.2.0 to a 0.1.x archive that assumes the old `docs/en/`
+core layout — downgrade only via the §5 rollback to the update's own backup.
 
 ## 5. Rollback
 
@@ -142,6 +167,13 @@ cp -R .council/backup-<timestamp>/* .council/
 
 The same command is stored in `restore-instructions.txt` inside the backup
 directory and printed by `update.sh` at completion.
+
+Alternatively, re-apply the **previous** archive from the backup dir with the
+updater itself (re-runs the manifest logic instead of a raw copy):
+
+```bash
+bash .council/update.sh <path-to-old>/council-dist-<OLD-VERSION>.tar.gz --force
+```
 
 Then commit the restoration in the host repo.
 
@@ -156,20 +188,21 @@ Procedure (documented deviation from pinned mode):
 3. Land the real fix in the source repo, release a new tag, and update the
    host normally. The next update overwrites the emergency edit.
 
-## 7. Translation (EN→RU)
+## 7. Translation (EN→RU) — REMOVED (superseded by the Spec+Guide model)
 
-The translation engine is shipped in `.council/vendor/techdoc-translator/` and
-IS used on hosts. A `.env` is never included in the distribution — always create
-it from `.env.example` on the host with your own endpoint and model. Enable it:
-
-```bash
-cd .council/vendor/techdoc-translator
-cp .env.example .env
-# edit .env: API endpoint / key (OpenAI-compatible or local Ollama)
-```
-
-Without `.env` the core framework (docs, audit, manifest) still works; only
-EN→RU translation is unavailable.
+> **Retired:** the EN→RU translation engine was superseded by the Spec+Guide
+> documentation model (consensus `sess-doc-redesign-spec-guide`): `docs/spec/`
+> specs (English) are authoritative and are **not translated**; `docs/guide/`
+> guides (Russian) are derivative documents, not translations. The vendored
+> copy (`.council/vendor/techdoc-translator/`) and `defaults/translation.lock`
+> were deleted from the working tree (consensus `sess-fix-vendor-chain-delete`,
+> fix-list L25) and are no longer shipped (consensus
+> `sess-dist-spec-guide-migration`, C-3, council-dist 0.2.0). Recovery of the
+> retired artifacts is via git history only. The core framework (docs, audit,
+> manifest) does not use translation.
+>
+> Normative reference: `docs/spec/planned-architecture/council-distribution.md`
+> §7 (spec `council-distribution`).
 
 ## 8. Telemetry (opt-in)
 

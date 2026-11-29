@@ -19,6 +19,10 @@ Escalated outcomes (major or ambiguous) are printed in the documentation-rules �
 format (options + recommendation). The --report gate enforces the HCD metric:
 escalation rate > ESCALATION_RATE_MAX => "classifier requires redesign".
 
+Dual-tree awareness (M1): documents with type=guide in the manifest are
+classified as "skipped-guide" (kind None), exit 0, NO log entry (guide docs are
+not subject to version-bump classification). Spec/legacy-en behave as before.
+
 The §-reference resolver is REUSED from check_all._Corpus as-is (never
 forked); document paths are resolved ONLY via gen_manifest.build_entries
 (no blind filesystem scans). stdlib + PyYAML (via docmeta) only, Python 3.11+.
@@ -29,7 +33,7 @@ CLI:
     python3 tools/classify_bump.py --report [--root DIR] [--json] [--log <path>]
 
 Exit codes (also printed by --help):
-    0  classification succeeded, identical candidate, or --report within gate
+    0  classification succeeded, identical candidate, guide-skip, or --report within gate
     2  usage/refusal: unknown id (not in build_entries), unreadable candidate,
        candidate fails docmeta.parse_header (identical is checked first), or a
        corpus read error
@@ -57,7 +61,7 @@ __all__ = ["ClassifyError", "classify", "report", "main"]
 
 _HELP = ("Read-only diff->bump classifier: proposes patch|minor|major for a "
          "full candidate document (never writes, logs decisions only). "
-         "Exit codes: 0 = classification/identical/report-within-gate; "
+         "Exit codes: 0 = classification/identical/skipped-guide/report-within-gate; "
          "2 = usage/refusal; 3 = --report escalation-rate gate exceeded.")
 
 #: Minimum token-overlap ratio for a replace-pair to count as patch-clean.
@@ -318,7 +322,10 @@ def _escalation_block(ambiguous: bool) -> dict:
 def classify(root: str, doc_id: str, candidate_text: str) -> dict:
     """Classify the disk->candidate diff for ``doc_id``; pure, no writes.
 
-    Returns the result dict {id, verdict, ambiguous, escalated,
+    For guide-type documents (type=guide in the manifest) returns an early
+    skip verdict (``skipped-guide``, kind None, escalated=False).
+
+    Returns the result dict {id, verdict, kind, ambiguous, escalated,
     rules_triggered, warnings, escalation}. Raises ClassifyError (mapped to
     exit 2 by main) on unknown id, corpus errors, or an unparsable candidate
     (the identical case is detected before candidate frontmatter validation).
@@ -329,6 +336,14 @@ def classify(root: str, doc_id: str, candidate_text: str) -> dict:
     entry = next((e for e in entries if e["id"] == doc_id), None)
     if entry is None:
         raise ClassifyError(f"unknown document id: {doc_id!r} (not in manifest entries)")
+
+    # AC4: guide-type documents are skipped — not subject to bump classification.
+    if entry.get("type") == "guide":
+        return {"id": doc_id, "verdict": "skipped-guide", "kind": None,
+                "ambiguous": False, "escalated": False,
+                "rules_triggered": [], "warnings": [],
+                "escalation": None}
+
     doc_rel = entry["path"]
     doc_abs = os.path.join(root, *doc_rel.split("/"))
     try:
@@ -442,8 +457,9 @@ def report(log_path: str, json_mode: bool = False) -> int:
 
 def _print_human(result: dict) -> None:
     """Deterministic human-readable classification output."""
+    kind_or_verdict = result.get("kind") or result["verdict"]
     print(f"id: {result['id']}")
-    print(f"verdict: {result['verdict']}"
+    print(f"verdict: {kind_or_verdict}"
           + (" (ambiguous)" if result["ambiguous"] else ""))
     print("rules_triggered: " + (", ".join(result["rules_triggered"]) or "none"))
     for w in result["warnings"]:
@@ -502,7 +518,8 @@ def main(argv=None) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
-    if result["verdict"] != "none" and not args.no_log:
+    # Write decision log only for non-skipped classifications that changed.
+    if result["verdict"] not in ("none", "skipped-guide") and not args.no_log:
         _append_log(log_path, result)
 
     if args.json_mode:

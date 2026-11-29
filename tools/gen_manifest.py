@@ -2,10 +2,15 @@
 """Manifest generator (Stage A, plan sess-doc-reliability-algo).
 
 Sole writer of docs-manifest.yaml (documentation-rules §2.2): frontmatter is the truth,
-the manifest is its printout. Walks docs/en/**/*.md under --root, parses each
-document header via tools/docmeta.py, and emits a deterministic YAML
-manifest: preserved preamble comments + GENERATED marker + `documents` list
-sorted by id.
+the manifest is its printout. Walks docs/spec/**/, docs/guide/**/, and legacy
+docs/en/**/*.md under --root, parses each document header via tools/docmeta.py,
+and emits a deterministic YAML manifest: preserved preamble comments + GENERATED
+marker + `documents` list sorted by id.
+
+Dual-tree awareness (M1): types are derived from the tree root
+(spec → "spec", guide → "guide", legacy en → "spec"); `spec_refs` emitted on
+guide entries when present in frontmatter; has_translation no longer emitted.
+(type, id) must be unique across all entries.
 
 Modes:
   --write   atomic temp+rename regeneration of <root>/docs-manifest.yaml
@@ -36,13 +41,17 @@ GEN_PREAMBLE = (
     "# Documentation Manifest\n"
     "# Single source of truth for project documentation layout.\n"
     "#\n"
-    "# Language layout: English originals under docs/en/, Russian translations under docs/ru/.\n"
-    "# Translations use mirrored directory structure (same nesting as English).\n"
-    "# has_translation field uses relative path from manifest location to the RU file.\n"
+    "# Layout: specs under docs/spec/ (English), guides under docs/guide/ "
+    "(Russian).\n"
+    "# Legacy translations may still exist under docs/en/ during migration;\n"
+    "# these are treated as spec-level documents.\n"
+    "# Each entry carries a `type` field (spec / guide) derived from its tree.\n"
     "# Schema change v0.2: has_translation changed from bare filename to relative path\n"
     "# to support separated language directories (ru-restructure consensus, 2026-11-10).\n"
     "# Schema change v0.3: entries carry changelog-path when the frontmatter\n"
     "# declares it (fix plan sess-documenter-fixes, 2026-11-14, decision A).\n"
+    "# Schema change v0.4: dual-tree layout (docs/spec / docs/guide) with\n"
+    "# per-entry `type` field and `spec_refs` on guide entries (M1 spec-guide redesign).\n"
     "\n"
 )
 
@@ -60,9 +69,11 @@ def _repo_root() -> str:
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _walk_docs_en(root: str) -> list:
-    """All .md files under <root>/docs/en, deterministic (sorted) order."""
-    base = os.path.join(root, "docs", "en")
+def _walk(root: str, sub: str) -> list:
+    """All .md files under <root>/<sub>, deterministic (sorted) order."""
+    base = os.path.join(root, sub)
+    if not os.path.isdir(base):
+        return []
     paths = []
     for dirpath, dirnames, filenames in os.walk(base):
         dirnames.sort()
@@ -75,38 +86,55 @@ def _walk_docs_en(root: str) -> list:
 def build_entries(root: str) -> tuple:
     """Build manifest entry dicts from the corpus under ``root``.
 
+    Walks docs/spec/, docs/guide/, and legacy docs/en/ (missing roots skipped).
     Returns (entries, errors); errors is a list of "filename: reason" strings
     for files that failed to parse. entries is sorted by id.
     """
     entries = []
     errors = []
-    for abs_path in _walk_docs_en(root):
-        rel = os.path.relpath(abs_path, root).replace("\\", "/")
-        with open(abs_path, encoding="utf-8") as fh:
-            text = fh.read()
-        try:
-            header = docmeta.parse_header(text, filename=rel)
-        except DocMetaError as exc:
-            errors.append(f"{exc.filename}: {exc.reason}")
-            continue
-        f = header.fields
-        entry = {
-            "id": str(f["id"]),
-            "path": rel,
-            "title": str(f.get("title") or header.h1_title),
-            "version": str(f["Version"]),
-            "status": str(f["Status"]),
-            "abstraction": str(f["Abstraction"]),
-        }
-        if f.get("has_translation"):
-            entry["has_translation"] = str(f["has_translation"])
-        if f.get("changelog-path"):
-            entry["changelog-path"] = str(f["changelog-path"])
-        if f.get("references"):
-            entry["references"] = list(f["references"])
-        if f.get("allow_non_index_paths") is True:
-            entry["allow_non_index_paths"] = True
-        entries.append(entry)
+    seen: dict[tuple[str, str], str] = {}  # (type, id) -> path for dup detection
+
+    for subdir, typ in (("spec", "spec"), ("guide", "guide"), ("en", "spec")):
+        for abs_path in _walk(root, os.path.join("docs", subdir)):
+            rel = os.path.relpath(abs_path, root).replace("\\", "/")
+            try:
+                with open(abs_path, encoding="utf-8") as fh:
+                    text = fh.read()
+                header = docmeta.parse_header(text, filename=rel)
+            except DocMetaError as exc:
+                errors.append(f"{exc.filename}: {exc.reason}")
+                continue
+            f = header.fields
+            entry = {
+                "id": str(f["id"]),
+                "path": rel,
+                "title": str(f.get("title") or header.h1_title),
+                "version": str(f["Version"]),
+                "status": str(f["Status"]),
+                "abstraction": str(f["Abstraction"]),
+                "type": typ,
+            }
+            if f.get("spec_refs"):
+                entry["spec_refs"] = list(f["spec_refs"])
+            if f.get("changelog-path"):
+                entry["changelog-path"] = str(f["changelog-path"])
+            if f.get("references"):
+                entry["references"] = list(f["references"])
+            if f.get("allow_non_index_paths") is True:
+                entry["allow_non_index_paths"] = True
+            # No has_translation — retired from schema (M1).
+
+            # Uniqueness guard: (type, id) must be unique.
+            dup_key = (entry["type"], entry["id"])
+            if dup_key in seen:
+                msg = (f"ERROR: duplicate (type={typ!r}, id={entry['id']!r}) "
+                       f"at {rel} conflicts with {seen[dup_key]}")
+                print(msg, file=sys.stderr)
+                errors.append(dup_key[1])  # anything non-empty so caller sees error
+                continue
+            seen[dup_key] = rel
+            entries.append(entry)
+
     entries.sort(key=lambda e: e["id"])
     return entries, errors
 
@@ -134,6 +162,9 @@ def generate(root: str) -> tuple:
     entries, errors = build_entries(root)
     if errors:
         return None, errors
+    if not entries:
+        # Non-empty guard: if no tree root yielded docs, refuse silently.
+        return None, ["no-documents"]
     return render(entries), []
 
 
@@ -153,7 +184,11 @@ def check(root: str) -> int:
     text, errors = generate(root)
     if errors:
         for err in errors:
-            print(f"ERROR {err}", file=sys.stderr)
+            if err == "no-documents":
+                print(f"ERROR: no documentation root found under {os.path.join(root, 'docs/')}; "
+                      "expected docs/spec/, docs/guide/, or docs/en/", file=sys.stderr)
+            else:
+                print(f"ERROR {err}", file=sys.stderr)
         return 2
     on_disk = _read_on_disk(root)
     if text == on_disk:
@@ -173,7 +208,11 @@ def write(root: str) -> int:
     text, errors = generate(root)
     if errors:
         for err in errors:
-            print(f"ERROR {err}", file=sys.stderr)
+            if err == "no-documents":
+                print(f"ERROR: no documentation root found under {os.path.join(root, 'docs/')}; "
+                      "expected docs/spec/, docs/guide/, or docs/en/", file=sys.stderr)
+            else:
+                print(f"ERROR {err}", file=sys.stderr)
         return 2
     target = os.path.join(root, "docs-manifest.yaml")
     fd, tmp = tempfile.mkstemp(dir=root, prefix=".docs-manifest.", suffix=".tmp")

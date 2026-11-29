@@ -1,3 +1,7 @@
+<!-- CHANGES v0.5.2: Terminology: Simple-task predicate delegates to protocol-core Service Agents per consensus sess-fix-complexity-criteria (fix-list L32) -->
+<!-- CHANGES v0.5.1: Metadata normalization (consensus sess-document-state-check batch 3, operator decision 2026-11-26): Version '-draft' suffix stripped — lifecycle tracked by Status field only; RU mirror synced. -->
+<!-- CHANGES v0.5.1-draft: Positional principle citations rewritten to canonical bold name form; RU paraphrase aligned to project-concept canon (consensus sess-principle-identifiers 2026-11-25) -->
+<!-- CHANGES v0.5.0-draft: revision of project-reference alignment with Protocol Core v0.7.0 and Project Concept v0.4.0 -->
 <!-- CHANGES v0.3.4 (index.md): Metadata header migrated to canonical frontmatter (sess-doc-reliability-algo Stage A): id added, Last Modified removed, has_translation/references/allow_non_index_paths migrated from manifest. -->
 <!-- CHANGES v0.3.3: Metadata version aligned to manifest (parity fix, post-2cd292f review). Content unchanged. -->
 <!-- CHANGES v0.3.2a: Remediated index-RU.md metadata block — removed stray `Source:` line, restored missing `Abstraction:` field to match EN structure (§3.3 compliance). -->
