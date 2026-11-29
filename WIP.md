@@ -3,6 +3,18 @@
 Current work state of this workspace (see AGENTS.md §1.9). Operational state
 only — requirements and specifications live in `docs/`.
 
+## v3 Implementation Tasks
+
+- [ ] v3 development cycle (opened by operator 2026-11-30 per switch-over post-conditions; same scheme as v2: dev-worktree + anchors + `draft/` + gate):
+    - [x] Branch `v3-dev` created from `master` (v2.0.0+); `v2-dev` frozen as v2-cycle evidence (untracked here remains v2 sessions/archives).
+    - [x] Anchors in `../council`: `v2-stable` + `v2-latest` = `0229e50` (tag v2.0.0), `v3-pre-dev` = master HEAD (2026-11-30).
+    - [x] `draft/` seeded = copy of `fallback/` (git rename detected), draft banners («ЧЕРНОВИК v3 … НЕ регламент», `MODE: dev-dogfood/v3@<pin>`); index 2.0.0→2.1.0-draft, threshold 0.8.1→0.9.0-draft (seed commit `51df205`).
+    - [x] AGENTS.md §1.8 → v3 dev-router (3.5.0→3.6.0): Mode A `dev-engine` by v2 line (`v2-latest` / `v2.0.x@sha`), Mode B `dev-dogfood` (`--path draft/`); v2 hotfix forward-port `--base v2-stable --branch v3-dev --against draft/`.
+    - [x] Mode A engine materialized: `.engine/v2-latest` (v2-latest@0229e50), engine-sync OK, engine-links OK.
+    - [x] Forward-port clean at cycle start (no `fallback/` commits in master since `v2-stable`).
+    - [ ] Opening consilium (Mode A, `engine: v2.0.0@0229e50`) — defines v3 scope. Candidates (operator/consilium to prioritize): BLG-sess-swi-1/2/3 (crash-resume atomicity, skeleton A-2, registered-not-enforced), post-window fix plan (A-2/A-3, L31 manifest enrichment), gate-window medium/low findings class, code-based Moderator (§1.5). Task-brief to be prepared for first session.
+    - BLOCKER: none.
+
 ## v2 Implementation Tasks
 
 - [x] Switch-over step 7.4 — control session `sess-switch-over-control` (first operational session on v2.0.0): CONDUCTED 2026-11-29, engine `v2.0.0@0229e50`, mode operational. Full protocol: analyzer (Moderate confirmed) + CA-3 not intended; 4 roles (Core 3 + Ops accepted), 2 rounds + resolution (SUBJ-002 mirror conflict 3:1), conditionally resolved → Resolved (clarifications exhausted; Q1=C/Q2=B/Q3=A; learning round 1, no contradictions). Task A-1 (operator-selected, narrowed out of fallback/): Precedents section ADJUDICATION-1 in `arbiter-gate-rules.md` (5 MUST preconditions + evidence artifact + scope boundary + contrast warning), anchored checklist mirror + `pending-freeze` dual-prefix rule-2 candidate R-1 in `rehearsal-plan.md`, housekeeping anchors/Owner; brief MODE-line self-repaired (ADJUDICATION-1 disease reproduced then fixed — confirms A-2 live). Observer criteria 1–4 all PASS. Backlog: BLG-sess-swi-1/2/3 (crash-resume atomicity, skeleton A-2 urgency, registered-not-enforced class). **Operator verdict 2026-11-29: PASS** (`approve: control session sess-switch-over-control PASS`) — switch-over complete, v2.0.0 operational. Artifacts in `sessions/sess-switch-over-control/`.
