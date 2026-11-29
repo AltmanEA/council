@@ -1,6 +1,7 @@
 ---
 description: Selector — read-only information retrieval over project docs and (opt-in) code; Layer 2 facts+references default, Layer 1 index-only via explicit mode=layer1
 mode: subagent
+model: neuraldeep_xl/qwen3.6-unlim-xl
 permissions:
   - action: "*"
     resource: "*"
