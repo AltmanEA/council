@@ -100,3 +100,15 @@ _To be filled after Pre-Phase 0 analyzer output._
 - **Pin immutability:** The engine pin `draft@9662fb7` / `draft-freeze-1` must not change between Phase 1 and consensus-doc. If `draft/` is edited, the session becomes `invalid` (arbiter-gate-rules rule 4).
 - **Prior gate context:** gate #1 (`sess-gate-1`) audited the CA-3 / Clarification Round / Out-of-Scope extensions against protocol-core (completed, conditionally resolved, 0 gate-blocking). This session complements it by auditing the role-selection mechanism; avoid re-litigating gate-#1 findings except where the analyzer/CA-3 skip-guard boundary is directly in scope.
 - **Expected verdict:** regular Consensus Verdict (no `purpose: rehearsal` marker); findings feed the post-series fix plan.
+
+---
+
+## Operator Answers (CA-3, brief v2 — authoritative amendments)
+
+Pre-Phase 0 roster decision: Operations Engineer Extended role **ACCEPTED** (roster: Core 3 + Ops = 4). CA-3 pass ran 2026-11-29 (8 signals, 5 synthesized questions, 5 answers, 0 dismissed). Answers are authoritative at brief level:
+
+- **Q1 (Architect) = A:** canonical specs (`docs/spec/protocol-core/index.md`) are the source of truth; divergence between frozen engine copy and specs is recorded as a finding (with boundary «template contract vs §Role Activation Tiers canon» and analyzer status artifact-generator vs phase judged against specs).
+- **Q2 (R&S, Ops) = A:** a meaningful `review-analyzer.json` + `review-analyzer.md` pair (substantive justification, operator decision recorded) is sufficient audit-trail evidence that the analyzer ran; mechanical verification of «ran vs copied» is deferred to the code-Moderator era (future BLG candidate). Silent-skip detectability remains an audit question for the roles.
+- **Q3 (HCD) = B:** baseline for rubric/template comprehensibility judgments is an **experienced** operator; the orchestrator-pre-filled state of this brief counts as legitimate context, not an audit defect.
+- **Q4 (R&S) = B:** tri-state semantics of `ca3_skipped` (omitted ≠ explicit false) is **out of scope** — gate-#1 territory. Audit limited to analyzer contract / threshold rubric / brief template coupling; CA-3 fields touched only at the analyzer activation boundary where directly named.
+- **Q5 (Ops) = A:** findings channel = this session's Task Findings / consensus-doc (gate-#1 precedent), transferred to the fix plan after the window; Project-Wide promotion not actively pursued (marks allowed only per Phase 5 rules, no cap pressure).
