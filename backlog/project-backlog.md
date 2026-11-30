@@ -200,3 +200,23 @@ _No cross-session findings yet._
 - justification_hash: sha256:16731826c0591b161af3be667a53251facbb94b57983801baebdc3c7dc457636
 
 
+## BLG-sess-sel-1
+- summary: Prose-only guarantees mislead as enforced; mark machine vs prose
+- origin: sess-selector-documenter-implementation-strategy/reliability-security
+- related_subjects: SUBJ-001
+- severity: critical
+- impact: agents/users trust unverified enforcement claims
+- status: open
+- justification_hash: sha256:09c566218028909c3e5dbbe26bf868ad5980e4367b16dc87c09aa591f9a18632
+
+
+## BLG-sess-sel-2
+- summary: Enforced guarantee without a code caller is sunk cost; defer until consumer
+- origin: sess-selector-documenter-implementation-strategy/operations-engineer
+- related_subjects: SUBJ-001
+- severity: high
+- impact: premature code wastes effort before runtime consumer
+- status: open
+- justification_hash: sha256:b93d4e2d3800c301c3f92c4fcedc8dfd7c04f57f3fb0f28f7c937feb587fb9b4
+
+
