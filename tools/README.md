@@ -124,8 +124,8 @@ All backlog-schema findings are severity *medium* (informational, never
 blocking by design).
 
 The **ca3-skipguard** advisory group (severity *medium*, ceiling — never-gating)
-closes the silent-CA-3-skip class (`dogfood-findings-fix-list.md` L28 /
-BLG-sess-doc-1): it scans `sessions/<id>/task-brief.md` (including
+closes the silent-CA-3-skip class (BLG-sess-doc-1, registered in
+`backlog/project-backlog.md`; source fix-list retired to git history): it scans `sessions/<id>/task-brief.md` (including
 `task-brief-amended.md`) for a genuine field declaration of
 `enable_clarification_pass: true` and flags briefs whose session dir carries
 neither a `ca3-clarify*` trace (root or `service-agents/`) nor a
