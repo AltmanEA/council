@@ -53,6 +53,15 @@ documents:
     type: spec
     changelog-path: CHANGELOGS/council-distribution.changes.md
 
+  - id: document-format-library
+    path: docs/spec/document-format-library/index.md
+    title: Document Format Library
+    version: 0.1.0
+    status: draft
+    abstraction: format
+    type: spec
+    changelog-path: CHANGELOGS/document-format-library.changes.md
+
   - id: documentation-rules
     path: docs/spec/documentation-rules/index.md
     title: Documentation Rules
@@ -358,7 +367,7 @@ documents:
   - id: selector
     path: docs/spec/selector/index.md
     title: Selector
-    version: 0.8.0
+    version: 0.9.0
     status: draft
     abstraction: conceptual
     type: spec

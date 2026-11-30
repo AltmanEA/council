@@ -13,7 +13,7 @@ only — requirements and specifications live in `docs/`.
     - [x] A2 Selector telemetry counters (tokens_used/files_read/audits_written/manifest_sha256_verified) in fallback skill wrapper — pending scheduling.
     - [x] A3 Selector guarantee markers [MACHINE ENFORCED]/[PROSE POLICY]/[LLM SELF-MONITORED] + Guarantees matrix section (via Documenter) — done 2026-11-30 (spec 0.8.0 + skill/roles/subagent synced).
     - [x] A4 register BLG candidate: machine-enforced guarantee contract for non-fallback runtime — done 2026-11-30 (registered as BLG-sess-sel-3 via council sess-selector-guarantee-contract, extract tool + annotation, operator APPROVE 1).
-    - [ ] A5 library interface spec (read-side, format-only, versioned API, no code) — deferred behind A1 evidence.
+    - [x] A5 library interface spec (read-side, format-only, versioned API, no code) — done 2026-11-30 (spec `document-format-library` 0.1.0 draft; internal-only + dev-only; selector 0.8.0→0.9.0 cross-ref; interface deferred-behind-A1 for code impl A6).
     - [ ] A1 validation councils ≥3 (BLG-sess-selector-evidence) — deferred; note: candidates may fold into the v3 opening-consilium scheduling above.
     - BLOCKER: none.
 

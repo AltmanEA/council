@@ -1,3 +1,4 @@
+<!-- CHANGES v0.9.0: Add cross-reference to document-format-library (A5 read-side interface spec) -->
 <!-- CHANGES v0.8.0: A3: add Guarantees matrix section and [MACHINE ENFORCED]/[PROSE POLICY]/[LLM SELF-MONITORED] guarantee markers (consensus sess-selector-documenter-implementation-strategy) -->
 <!-- CHANGES v0.7.0: Clarify subagent execution boundary (policy-level guarantees) and document manifest-failure error_kind/validation_errors -->
 <!-- CHANGES v0.6.0: Уточнение контракта аудита и read-only -->

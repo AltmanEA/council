@@ -1,7 +1,7 @@
 # Selector
 
 id: selector
-Version: 0.8.0
+Version: 0.9.0
 Status: draft
 Abstraction: conceptual
 changelog-path: CHANGELOGS/selector.changes.md
@@ -113,6 +113,7 @@ consensus `sess-selector-documenter-implementation-strategy`, BLG-sess-sel-1.)
 
 ## Cross-References
 
+- `docs/spec/document-format-library/index.md` — read-side format primitives (manifest parsing, frontmatter access, source reading) the future shared format layer would provide to Selector
 - `docs/spec/documenter-service/index.md` — analogous non-participant utility/service pattern and thin-concept principles
 - `AGENTS.md` — context routing and documentation read rules
 - `docs-manifest.yaml` — authoritative index for project documentation paths/IDs
