@@ -86,7 +86,12 @@ Layer 2 behaviour (when activated):
   enabled when the caller passes `reveal_code=True`.
 - The output contract is `contract_version="2.0.0"`, `form="Layer 2"`.
   Layer 2 output is additive: all legacy Layer 1 fields are present.
-- **deny: write, shell, edit** — the policy guarantee still applies.
+- **deny: write, shell, edit** — the policy guarantee still applies. See the
+  Guarantees matrix in `docs/spec/selector/index.md` §Guarantees matrix for the
+  `[MACHINE ENFORCED]` / `[PROSE POLICY]` / `[LLM SELF-MONITORED]` class of each
+  guarantee in each call form; never claim a `[PROSE POLICY]`/`[LLM SELF-MONITORED]`
+  guarantee was `[MACHINE ENFORCED]` in a call that did not dispatch through
+  `runtime/layer2_adapter.py`.
 - Audit record always in output.audit; markdown file at `audit_dir` only when provided.
 
 If the instruction does NOT contain `mode=layer1`, operate as Layer 2 (default).

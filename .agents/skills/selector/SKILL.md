@@ -74,10 +74,23 @@ and `layer2/` is a developer/test entry point reached through the in-process
 adapter. The registered `selector` subagent (`.opencode/agents/selector.md`)
 has no shell and no edit outside its audit file, so it cannot invoke that core:
 in subagent form the budgets, SHA-256 audit and validators are *descriptive*
-policy guarantees, not machine-enforced. Never claim they were enforced in a
+policy guarantees ([PROSE POLICY]), not machine-enforced ([MACHINE ENFORCED]).
+Never claim they were enforced in a
 call that did not actually dispatch through `runtime/layer2_adapter.py`. This
 qualifies, rather than removes, the "deny: write, shell, edit" guarantee in
 §Policy-Level Isolation.
+
+**Guarantee classes.** Every Selector guarantee carries one of three markers —
+`[MACHINE ENFORCED]` (a deterministic component rejects/clamps a violation),
+`[PROSE POLICY]` (stated in spec/skill/role, not machine-checked), or
+`[LLM SELF-MONITORED]` (relies on role behavior). Enforceability is
+**form-dependent**: through `runtime/layer2_adapter.py` the budgets, manifest
+SHA-256 and contract validators are `[MACHINE ENFORCED]`; through the
+registered subagent they are `[PROSE POLICY]`/`[LLM SELF-MONITORED]`. The
+authoritative per-guarantee breakdown is the **Guarantees matrix** in
+`docs/spec/selector/index.md` §Guarantees matrix; do not claim a
+`[PROSE POLICY]`/`[LLM SELF-MONITORED]` guarantee was `[MACHINE ENFORCED]` in a
+call that did not dispatch through the adapter.
 
 ## Layer 1 Scope
 
