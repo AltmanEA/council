@@ -10,7 +10,7 @@ only — requirements and specifications live in `docs/`.
     - BLOCKER: none.
 
 - [ ] Selector & Documenter strategy action items (from council `sess-selector-documenter-implementation-strategy`, archived; decisions: Selector validated via AI agents first — code deferred; shared format library NOT now, spec-first read-side interface OK):
-    - [ ] A2 Selector telemetry counters (tokens_used/files_read/audits_written/manifest_sha256_verified) in fallback skill wrapper — pending scheduling.
+    - [x] A2 Selector telemetry counters (tokens_used/files_read/audits_written/manifest_sha256_verified) in fallback skill wrapper — pending scheduling.
     - [ ] A3 Selector guarantee markers [MACHINE ENFORCED]/[PROSE POLICY]/[LLM SELF-MONITORED] + Guarantees matrix section (via Documenter) — pending scheduling.
     - [ ] A4 register BLG candidate: machine-enforced guarantee contract for non-fallback runtime — pending (operator).
     - [ ] A5 library interface spec (read-side, format-only, versioned API, no code) — deferred behind A1 evidence.

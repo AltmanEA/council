@@ -31,6 +31,7 @@ from . import evidence as _evidence_mod
 from . import budget as _budget_mod
 from . import contract as _contract_mod
 from . import manifest as _manifest_mod
+from . import telemetry as _telemetry_mod
 
 # Делаем подмодули доступными как атрибуты
 sanitize = _sanitize_mod
@@ -39,6 +40,7 @@ code = _code_mod
 evidence = _evidence_mod
 budget = _budget_mod
 contract = _contract_mod
+telemetry = _telemetry_mod
 
 # ── Константы ──────────────────────────────────────────────────────────────
 
@@ -176,6 +178,16 @@ def _write_audit(
     else:
         lines.append("- excluded_paths: (none)")
 
+    # ── Telemetry (action item A2) ───────────────────────────────────────
+    lines.append("")
+    lines.append("## Telemetry")
+    lines.append(f"- tokens_used: {audit.get('tokens_used', 0)}")
+    lines.append(f"- files_read: {audit.get('files_read', 0)}")
+    lines.append(f"- audits_written: {audit.get('audits_written', 0)}")
+    lines.append(
+        f"- manifest_sha256_verified: {str(audit.get('manifest_sha256_verified', False)).lower()}"
+    )
+
     content = "\n".join(lines)
     with open(audit_path, "w", encoding="utf-8") as f:
         f.write(content)
@@ -304,6 +316,8 @@ def run_query(
     if call_id is None:
         call_id = uuid.uuid4().hex[:8]
 
+    _telemetry_mod.begin()
+
     # Санитизация запроса — предотвращает инъекции в request_intent / task_summary
     clean_query, _ = _sanitize_mod.scrub(query)
 
@@ -388,6 +402,11 @@ def run_query(
 
         audit_dict["validation_errors"] = _postcondition_errors(output)
 
+        audit_dict.update(
+            _telemetry_mod.counters(output, bool(audit_dir), False)
+        )
+        _telemetry_mod.end()
+
         audit_path = ""
         if audit_dir:
             audit_path = _write_audit(audit_dir, call_id, audit_dict, call_id)
@@ -419,6 +438,7 @@ def run_query(
 
             with open(abs_p, "r", encoding="utf-8", errors="replace") as f:
                 text = f.read()
+            _telemetry_mod.record(abs_p)
 
             detected, cnt = _count_injections(text)
             if detected:
@@ -532,6 +552,7 @@ def run_query(
                 h = hashlib.sha256()
                 with open(cp, "rb") as f:
                     h.update(f.read())
+                _telemetry_mod.record(cp)
                 code_id = f"code-{os.path.basename(cp)}"
                 sources_out.append({
                     "id": code_id,
@@ -622,6 +643,11 @@ def run_query(
 
     # ── 16. Postcondition + пишем audit ──────────────────────────────────
     audit_dict["validation_errors"] = _postcondition_errors(output)
+
+    audit_dict.update(
+        _telemetry_mod.counters(output, bool(audit_dir), bool(manifest_sha))
+    )
+    _telemetry_mod.end()
 
     audit_path = ""
     if audit_dir:

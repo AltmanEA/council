@@ -8,6 +8,8 @@ import hashlib
 import os
 import re
 
+from . import telemetry as _telemetry
+
 # ---------------------------------------------------------------------------
 # Инъекционные шаблоны (совпадают с Layer 1 INJECTION_PATTERNS)
 # ---------------------------------------------------------------------------
@@ -45,6 +47,7 @@ def _sha256_of(path: str) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
         h.update(f.read())
+    _telemetry.record(path)
     return h.hexdigest()
 
 

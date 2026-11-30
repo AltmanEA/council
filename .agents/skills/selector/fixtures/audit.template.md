@@ -23,3 +23,9 @@ timestamp: {timestamp}
 ## Integrity
 - Manifest integrity: {integrity_result}
 - SHA-256 verified: {sha256_verified}
+
+## Telemetry
+- tokens_used: {tokens_used}
+- files_read: {files_read}
+- audits_written: {audits_written}
+- manifest_sha256_verified: {manifest_sha256_verified}

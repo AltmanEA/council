@@ -191,6 +191,29 @@ The audit includes:
 - Results summary (top-K IDs, total scored).
 - Integrity section with manifest sha256 verification.
 - Gap details.
+- Telemetry section with the four counters below.
+
+## Telemetry Counters
+
+Every call records four counters in the returned `audit` dict (both layers,
+normal and fail-closed branches) and renders them in a `## Telemetry` section
+of the markdown audit file when `audit_dir` is supplied. These are
+deterministic observations from the fallback wrapper, not machine-enforced
+budget ceilings — the budget ceilings remain [PROSE POLICY] and the counters
+merely report what the call actually did:
+
+- `tokens_used` (int) — deterministic size estimate of the returned `output`
+  payload (~4 characters/token), a proxy for caller-context cost.
+- `files_read` (int) — count of distinct files the call opened for reading
+  (manifest plus scanned document/code bodies); counted once per path.
+- `audits_written` (int) — `1` when a markdown audit file was written on this
+  call, `0` otherwise (no `audit_dir`).
+- `manifest_sha256_verified` (bool) — `True` when the manifest SHA-256 was
+  computed **and** the manifest parsed successfully; `False` on a fail-closed
+  gap.
+
+The counters live only in `audit`, never in `output`, so the Layer 1/Layer 2
+output contract and its validators are unchanged.
 
 ## Policy-Level Isolation
 
