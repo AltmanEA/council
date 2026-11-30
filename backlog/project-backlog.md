@@ -122,3 +122,15 @@
 - impact: premature code wastes effort before runtime consumer
 - status: open
 - justification_hash: sha256:b93d4e2d3800c301c3f92c4fcedc8dfd7c04f57f3fb0f28f7c937feb587fb9b4
+
+## BLG-sess-sel-3
+- summary: Selector adapter needs binding output-shape guarantee contract, consumer-gated
+- origin: sess-selector-guarantee-contract/reliability-security
+- related_subjects: SUBJ-001, SUBJ-002, SUBJ-003
+- severity: high
+- impact: future adapter drift or premature coding before consumer
+- status: open
+- annotation: sess-selector-guarantee-contract (2026-11-30) — contract = required output-packet fields + invariants, no module names: facts[], sources[].sha256, integrity{}, audit record with call_id + budget counters. Binds on Selector invoked as Supporting Service by code-based Moderator or equivalent programmatic caller; fallback skill invocation excluded. SHA-256 minimum viable shape: manifest_sha256 (hex64) input pre-condition, sources[].sha256 output post-condition; storage lifecycle deferred_to: code-Moderator. Telemetry counters are observational, never coercive. Enforceable core: [budget clamp] [SHA-256 verify] [validators postcondition] [telemetry emit]. Consumer-gated: obligation activates on code-Moderator appearance; do not implement adapter prematurely (BLG-sess-sel-2). Stagnation: if code-Moderator not materially planned within 2 operational council cycles → status deferred pending reassessment (precedent BLG-sess-fix-4). Stopping criterion for coding (verbatim, parent consensus sess-selector-documenter-implementation-strategy): ≥3 validation councils with zero fabricated-fact/wrong-source incidents; no unresolved medium+ findings in last 2 sessions; third council is stress-test (deep queries, reveal_code).
+- justification_hash: sha256:ace381683b09f19d4568b6daf40daf1941e49c84eff012769db5963b2a3d3bc8
+
+
