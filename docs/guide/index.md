@@ -2,7 +2,7 @@
 
 id: guide-index
 title: Guide Index
-Version: 0.2.0
+Version: 0.3.0
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/guide-index.changes.md
@@ -31,6 +31,7 @@ changelog-path: CHANGELOGS/guide-index.changes.md
 | [architecture-principles](architecture-principles/index.md) | Слои 0/1/2 для человека: зачем три слоя, что где живёт | active |
 | [operator-workflow](operator-workflow/index.md) | Пошаговый HOWTO: от формулировки задачи до принятия консенсуса | active |
 | [troubleshooting](troubleshooting/index.md) | Типовые ошибки: invalid scenario preview, blocked-escalation, guide-stale, audit findings | active |
+| [version-workflow](version-workflow/index.md) | Цикл разработки регламента: workspace, пины, драфты, rehearsal, gate, switch-over | active |
 
 ## Где формальные правила
 

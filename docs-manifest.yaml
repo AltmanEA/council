@@ -237,7 +237,7 @@ documents:
   - id: guide-index
     path: docs/guide/index.md
     title: Guide Index
-    version: 0.2.0
+    version: 0.3.0
     status: active
     abstraction: reference
     type: guide
@@ -452,3 +452,15 @@ documents:
       - id: planned-architecture-layer-0
         version: 0.2.6
     changelog-path: CHANGELOGS/troubleshooting.changes.md
+
+  - id: version-workflow
+    path: docs/guide/version-workflow/index.md
+    title: Version Development Workflow
+    version: 0.1.0
+    status: active
+    abstraction: reference
+    type: guide
+    spec_refs:
+      - id: documentation-rules
+        version: 0.12.0
+    changelog-path: CHANGELOGS/version-workflow.changes.md
