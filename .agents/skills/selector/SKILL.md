@@ -173,6 +173,27 @@ Integrity is checked before processing (pre-call/read-time) as part of this flow
   **sha256** checksum of `docs-manifest.yaml` before processing (pre-call/read-time).
   Record `manifest_sha256` in output and audit.
 - Every call returns an audit record (call_id, manifest_sha256, request/results/gap markers); a markdown audit file is written to the caller-provided `audit_dir` (conventionally sessions/<id>/selector-<call-id>.md) only when `audit_dir` is supplied.
+- **Hash-fabrication guard (permanent; promoted from the V2-kickoff precedent,
+  BLG-sess-v3--4 / consensus `sess-v3-dogfood-v2`):** `manifest_sha256` is filled
+  ONLY from a hash actually executed for this call — the runtime `sha256_file`
+  result, or in the fallback wrapper the verbatim `sha256sum docs-manifest.yaml`
+  output provided by the caller. Placeholders, approximate/"similar" hashes, values
+  reconstructed from memory or copied from earlier audits are prohibited: a value
+  not present in a real command output is a fabricated fact (V1 stop-criterion).
+  When the hash is not computable, record the honest
+  `N/A (prose-mode, not computed)`; `manifest_sha256_verified: true` requires an
+  actual computation this call. The audit file carries the line
+  `command: sha256sum docs-manifest.yaml · output: <verbatim output>`.
+- **Citation-verification guard (permanent; from the V2 wrong-source defect,
+  BLG-sess-v3--4):** every path cited in output or audit must have been opened
+  (read or stat) during the current call; citing a path not opened, or
+  line/symbol numbers held from memory, is a wrong-source defect (A1
+  stop-criterion). `files_read` counts only paths actually opened, once per path.
+  Honor the caller's requested scope: a docs-only call must not cite code paths
+  even when known.
+- **Honest-numbers self-check:** every counter and every numeric in the audit is
+  either an observation from this call or an estimate explicitly marked as such
+  (precedent SEL-V1 call-2, SEL-V2-001/002 telemetry policy).
 
 ## Gap Core
 
