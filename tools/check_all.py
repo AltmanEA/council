@@ -163,6 +163,7 @@ _RULES_BY_GROUP = {
     "engine-links": {"engine-link-forbidden-form"},
     "tools-inventory": {"tools-inventory-drift"},
     "ca3-skipguard": {"ca3-skipguard"},
+    "wal-vs-guard": {"wal-vs-guard"},
 }
 
 #: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
@@ -1973,6 +1974,116 @@ def check_ca3_skipguard(root: str) -> list:
     return findings
 
 
+# wal-vs-guard: Starter Ritual guard trace completeness (REC-4, consensus
+# sess-v3-r3-guard-rails).  Predicate: a session-active brief whose
+# wal.jsonl lacks a complete pre/post starter-ritual pair is a silently-skipped
+# guard.  Ceiling medium → never-gating (precedent ca3-skipguard).
+# Missing/unreadable files are skipped (never crash the scan).
+# ---------------------------------------------------------------------------
+
+
+def _has_session_provenance(lines: list) -> bool:
+    """True when the brief declares Provenance intent: inline ``session:/
+    session-id:`` with non-empty value OR a ``## Session Provenance`` heading
+    followed by at least one non-empty ``worktree-path:`` / ``mode:`` /
+    ``engine:`` field line."""
+    for line in lines:
+        v = _field_declaration(line, "session")
+        if v is not None and v != "":
+            return True
+        v = _field_declaration(line, "session-id")
+        if v is not None and v != "":
+            return True
+    # Heading-based provenance: ## Session Provenance + at least one
+    # non-empty worktree-path/mode/engine field line after it.
+    in_provenance_heading = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped == "## Session Provenance":
+            in_provenance_heading = True
+            continue
+        if in_provenance_heading:
+            if stripped.startswith("## "):
+                break
+            for key in ("worktree-path", "mode", "engine"):
+                v = _field_declaration(stripped, key)
+                if v is not None and v != "":
+                    return True
+    return False
+
+
+def _parse_wal_lines(text: str) -> list:
+    """Parse a wal.jsonl string into a list of dicts; silently skip unparseable
+    lines (never crash on garbage input)."""
+    records = []
+    for raw_line in text.splitlines():
+        raw_line = raw_line.strip()
+        if not raw_line:
+            continue
+        try:
+            rec = json.loads(raw_line)
+            if isinstance(rec, dict):
+                records.append(rec)
+        except (json.JSONDecodeError, ValueError):
+            pass
+    return records
+
+
+def check_wal_vs_guard(root: str) -> list:
+    """Advisory: a session-active brief whose wal.jsonl lacks a complete
+    pre/post *starter-ritual* pair is a silently-skipped Starter Ritual guard
+    trace (BLG-sess-doc REC-4, consensus `sess-v3-r3-guard-rails`).
+    Emits at most ``medium`` — never-gating."""
+    findings = []
+    for rel in _brief_files_under_sessions(root):
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if not _has_session_provenance(lines):
+            continue
+        sess_dir = os.path.dirname(os.path.join(root, rel))
+        wal_path = os.path.join(sess_dir, "wal.jsonl")
+        if not os.path.isfile(wal_path):
+            findings.append(_finding(
+                "wal-vs-guard", "medium", rel,
+                "task brief is session-active but the session dir has no "
+                "`wal.jsonl` — the Starter Ritual guard trace is missing "
+                "(REC-4); record the pre/post transition pair"))
+            continue
+        try:
+            with open(wal_path, encoding="utf-8") as fh:
+                wal_text = fh.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        records = _parse_wal_lines(wal_text)
+        has_pre = any(
+            r.get("transition") == "starter-ritual"
+            and r.get("status") == "pre"
+            for r in records
+        )
+        has_post = any(
+            r.get("transition") == "starter-ritual"
+            and r.get("status") == "post"
+            for r in records
+        )
+        if not (has_pre and has_post):
+            part = ""
+            if has_pre and not has_post:
+                part = " has only the `pre` half of the Starter Ritual pair (missing `post`)"
+            elif has_post and not has_pre:
+                part = " has only the `post` half of the Starter Ritual pair (missing `pre`)"
+            else:
+                part = " has no `starter-ritual` transition recorded"
+            findings.append(_finding(
+                "wal-vs-guard", "medium", rel,
+                f"task brief is session-active{part}; run the "
+                f"Starter Ritual and record both `pre` and `post` transitions "
+                f"in wal.jsonl (REC-4)"))
+    return findings
+
+
 RULE_DISPATCH = [
     ("line-count", check_rule1_line_count),
     ("changelog", check_rule2_changelog),
@@ -1987,6 +2098,7 @@ RULE_DISPATCH = [
     ("engine-links", None),    # special-cased in scan() — draft/ + draft-pinned engines, no corpus
     ("tools-inventory", None), # special-cased in scan() — tools/README.md vs disk, no corpus
     ("ca3-skipguard", None),   # special-cased in scan() — sessions/*/task-brief.md, no corpus
+    ("wal-vs-guard", None),    # special-cased in scan() — sessions/*/task-brief.md + wal.jsonl, no corpus
 ]
 
 
@@ -2021,7 +2133,7 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
     # Only build _Corpus if there's a group that needs it
     docs_needing_corps = enabled - {"backlog-schema", "manifest-source-drift",
                                     "engine-links", "tools-inventory",
-                                    "ca3-skipguard"}
+                                    "ca3-skipguard", "wal-vs-guard"}
     corpus = None
     if docs_needing_corps:
         corpus = _Corpus(root, core_root=core_root)
@@ -2046,6 +2158,9 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         elif name == "ca3-skipguard":
             if name in enabled:
                 findings.extend(check_ca3_skipguard(root))
+        elif name == "wal-vs-guard":
+            if name in enabled:
+                findings.extend(check_wal_vs_guard(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
@@ -2078,7 +2193,11 @@ Rule coverage (mvp-interfaces.md §Compliance rules scanned):
   with no `ca3-clarify.jsonl` trace and no `ca3_skipped`/`ca3_skip_reason`
   line is a silently-skipped CA-3 pass — verify-and-signal, presence of
   documentation only, never high — never-gating; consensus
-  sess-fix-ca3-skipguard / BLG-sess-doc-1).
+  sess-fix-ca3-skipguard / BLG-sess-doc-1), and wal-vs-guard
+  (advisory medium: a session-active brief whose wal.jsonl lacks a complete
+  pre/post starter-ritual pair is a silently-skipped Starter Ritual guard trace;
+  verify-and-signal, never high — never-gating; consensus
+  sess-v3-r3-guard-rails).
   NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
   consistency) are skill/AI-reserved judgments; this tool makes no claim to
   cover "rules 1-6".
