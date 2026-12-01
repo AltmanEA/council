@@ -1,6 +1,6 @@
 # Documentation Rules
 id: documentation-rules
-Version: 0.12.0
+Version: 0.13.0
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/documentation-rules.changes.md
@@ -132,6 +132,10 @@ Before launching a subagent, the primary agent MUST estimate the task's expected
 ## 6. Ambiguity Handling
 
 An ambiguity exists whenever more than one reasonable approach exists with no prior guidance — including conflicting term usage across documents, unstructured decisions, domain questions requiring factual input beyond pattern-matching, or changes affecting other documents. Describe clearly, propose 2–3 options with consequences and a recommendation, wait for human selection. If the human does not respond and work blocks progress, record unresolved items as open questions rather than guessing.
+
+### 6.1 Operator Communication
+
+All communication addressed to the human operator — questions, clarifications, option lists, and status reports — is written in **Russian** in plain, non-technical language, regardless of the language of the source artifacts (specs are English; operator-facing text is Russian). Each option presented to the operator is described in Russian with explicit **pros and cons**. Any time-bearing or identifying token shown to the operator — dates (`2026-11-27`), version and pin tags (`v2.0.0@0229e50`, `draft-freeze-3`), session IDs (`sess-…`), backlog IDs (`BLG-…`), and durations or deadlines used during a Consilium or recorded in `WIP.md` / the backlog — is explained in plain Russian at first mention (what it denotes and, where relevant, why it matters).
 
 ---
 

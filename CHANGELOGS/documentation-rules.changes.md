@@ -1,3 +1,4 @@
+<!-- CHANGES v0.13.0: Add §6.1 Operator Communication: operator-facing text in plain Russian, options with pros/cons, time/ID tokens explained at first mention -->
 <!-- CHANGES v0.12.0: S5.1 doctrine restatement reduced to canonical-name citation + pointer (consensus sess-fix-doctrine-duplication) -->
 <!-- CHANGES v0.11.0: Add §7.9 Engine Artifact Link Conventions (sibling form + repo-root-absolute spec refs, forbidden ../docs/ and draft/ forms, advisory engine-links coverage) per consensus sess-fix-engine-links -->
 <!-- CHANGES v0.10.1: sess-fix-silent-routing: §2.2 capability note — manifest-source-drift advisory verify-and-signal (BLG-sess-doc-6) -->
