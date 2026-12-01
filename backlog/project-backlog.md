@@ -84,7 +84,7 @@
 - related_subjects: SUBJ-001
 - severity: medium
 - impact: resume can mix stale interphase files with fresh consensus
-- status: open
+- status: resolved
 - justification_hash: sha256:b6c0764a2fa0396ca76cb6d2a794f7fbdc85353e8b7fba59959d4a64706edb69
 
 ## BLG-sess-swi-2

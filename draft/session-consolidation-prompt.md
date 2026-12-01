@@ -28,11 +28,20 @@ After Phase 3 (Discussion Round), collect all final role outputs and produce one
 
 **Conditional artifacts (verify existence when activated):** `ca3-clarify.jsonl` — only when the CA-3 pass ran (otherwise the brief carries `ca3_skipped: true` + `ca3_skip_reason`); `service-agents/brief-archive/vN.md` — only on CA-3 amendment; `dedup-candidates.md` — only when `extract_project_findings.py` flags duplicates. A conditional artifact absent outside its activation condition is NOT a mismatch.
 
-**Atomicity reservations:** the `<!-- ATOMICITY-SLOT: … -->` comment markers at step boundaries below are reservation-only placeholders; R2 (BLG-sess-swi-1) SHALL populate them with WAL + atomic-rename contracts. This skeleton does NOT specify fsync ordering or crash-resume semantics.
+**Durable write contract (все фазовые переходы; механика: `index.md` §Session
+workspace convention → Durable write contract — единственный текст механики, правка
+обоих файлов одним коммитом):** перед записью артефакта append `pre-transition` в
+`sessions/<id>/wal.jsonl`; артефакт: `<name>.tmp → fsync → atomic rename → fsync(dir)`;
+после успешного rename append `post-transition`; записи `{sequence_id, transition,
+status, ts}`, monotonic. На resume: обход сверху вниз, malformed-строки отбрасываются
+(счётчик в actionability-строке); pre без post → дописать запись; pre+post → skip;
+артефакт без pre-entry → эскалация; WAL отсутствует → реконструкция из настоящего
+Inventory по решению оператора (`APPROVE: reconstruct` / `ABORT`). WAL authoritative
+для resume, checkpoint-строки — нарратив оператора; расхождение → WAL + однострочная пометка.
 
 ---
 
-<!-- ATOMICITY-SLOT: Pre-Phase 0/CA-3 → Step 0 | reserved (R2: WAL+rename) -->
+ <!-- ATOMICITY-SLOT: Pre-Phase 0/CA-3 → Step 0 | WAL: см. §Phase Artifact Inventory — Durable write contract -->
 ## Step 0 — Inventory (pre-flight, before normalization)
 
 Before touching any finding text, list the roles that actually delivered reviews:
@@ -48,7 +57,7 @@ continue with every delivered role. This is a consistency control, not a role-co
 
 ---
 
-<!-- ATOMICITY-SLOT: Step 0 → Step 1 | reserved (R2: WAL+rename) -->
+<!-- ATOMICITY-SLOT: Step 0 → Step 1 | WAL: см. §Phase Artifact Inventory — Durable write contract -->
 ## Step 1 — Normalize Each Output
 
 For each role's review, extract the following into a flat table row:
@@ -72,7 +81,7 @@ When Step 1 is complete, record a checkpoint line:
 
 ---
 
-<!-- ATOMICITY-SLOT: Step 1 → Step 2 | reserved (R2: WAL+rename) -->
+<!-- ATOMICITY-SLOT: Step 1 → Step 2 | WAL: см. §Phase Artifact Inventory — Durable write contract -->
 ## Step 2 — Deduplicate Findings
 
 Group rows by `Subject ID` (or by semantic similarity if no IDs exist):
@@ -98,7 +107,7 @@ When Step 2 is complete, record a checkpoint line:
 
 ---
 
-<!-- ATOMICITY-SLOT: Step 2 → Step 3 | reserved (R2: WAL+rename) -->
+<!-- ATOMICITY-SLOT: Step 2 → Step 3 | WAL: см. §Phase Artifact Inventory — Durable write contract -->
 ## Step 3 — Identify Consensus Patterns
 
 Answer these four questions:
@@ -115,7 +124,7 @@ When Step 3 is complete, record a checkpoint line:
 
 ---
 
-<!-- ATOMICITY-SLOT: Step 3 → Step 4 | reserved (R2: WAL+rename) -->
+<!-- ATOMICITY-SLOT: Step 3 → Step 4 | WAL: см. §Phase Artifact Inventory — Durable write contract. Step 4a/4b/4c — checkpoint-only (working-memory), не durable-границы -->
 ## Step 4 — Draft the Consensus Document
 
 Step 4 is split into three sub-steps. Complete them in order, one at a time; at the end

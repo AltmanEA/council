@@ -1,7 +1,7 @@
 # Subagent Fallback Mode
-Version: 2.1.0-draft
+Version: 2.2.0-draft
 Status: draft
-Last Modified: 2026-11-30
+Last Modified: 2026-12-01
 Abstraction: reference
 changelog-path: CHANGELOGS/fallback-mode.changes.md
 
@@ -346,9 +346,55 @@ All per-session artifacts created by or for the operator go into `sessions/<sess
 - `consensus-doc.md` — the produced Consensus Document
 - `dedup-candidates.md` — near-duplicate candidates awaiting operator adjudication
   (written by `tools/extract_project_findings.py`, Phase 5 promotion gate)
+- `wal.jsonl` — durable-write journal (see §Durable write contract); visible name by
+  design: post-crash the operator reads it directly to locate the stalled transition
 - Optional: `discussion-round-N.md` — transcript of round N
 
 The workspace directory is isolated from the root project directory. When a session produces approved changes to core documents (`docs/spec/protocol-core/index.md`, etc.), those changes are applied manually after operator review, never automatically.
+
+#### Durable write contract (WAL + atomic rename)
+
+Binding mechanical contract for the wrapper ritual at every phase transition of a
+fallback session. This subsection is the sole owner of fsync/rename mechanics; the
+consolidation skeleton carries only a ritual reference line to it (synchronization
+rule: shared formulation in `session-consolidation-prompt.md` §Phase Artifact
+Inventory and this subsection are edited in ONE commit).
+
+- **Journal.** `sessions/<id>/wal.jsonl` — append-only JSONL, one record per line:
+  `{"sequence_id": <uint>, "transition": "<label>", "status": "pre|post", "ts": "<ISO 8601>"}`.
+  `transition` matches the `ATOMICITY-SLOT` label. Every append is followed by an
+  fsync of the WAL fd. `sequence_id` is strictly monotonic: an append that would
+  violate monotonicity is a concurrency/tampering violation → escalate, never self-heal.
+- **Artifact write.** `<artifact>.tmp → fsync → atomic rename → fsync(dir)`. Before
+  beginning a write, remove any stale `<artifact>.tmp` at the known artifact name.
+  A committed `wal.jsonl` record is the commit point: a transition is *committed* when
+  its `pre` and `post` records exist monotonically.
+- **Crash-resume (disk-derived only).** Read `wal.jsonl` top-to-bottom, discard lines
+  that do not parse as valid records (report discarded count in the actionability line),
+  then per transition: `pre` present, `post` absent → complete the write (idempotent
+  tmp+rename); `pre`+`post` → skip (done); artifact present with no `pre` record →
+  **escalate**, do not self-heal (uniform across all transitions; manual operator
+  edits made outside the ritual hit this branch by design). An orphan `.tmp` beside a
+  committed artifact is informational (covered by the complete-the-write branch).
+- **WAL absent.** Report in the actionability line with a precomputed reconstruction
+  candidate from the Phase Artifact Inventory (mandatory rows only); the operator
+  replies `APPROVE: reconstruct` (reconstruct only transitions verifiable from present
+  artifacts, then append one summary record `{"type":"self-heal","note":"reconstructed
+  N of M transitions verified"}`) or `ABORT`. The agent never reconstructs
+  unilaterally — this preserves the deterministic honest-failure rule.
+- **Layered authority.** On resume the orchestrating agent resolves state from the WAL;
+  the operator resolves intent from the last `--- CONSOLIDATION CHECKPOINT ---` line.
+  If they disagree, the agent follows the WAL and appends a one-line discrepancy note
+  to the working output.
+- **Actionability line (one line, operator-facing, after any crash).** Format:
+  `Resume <session-id> · transition <label> · <pre-only|pre+post|unmatched-artifact|wal-missing> · <complete-write|skip|escalate|await-approve>`
+- **Alignment (no duplication).** CA-3 (`ca3-clarify.jsonl` persist-before-present),
+  brief-archive (copy → fsync → atomic overwrite = one `pre/post` pair for the whole
+  amendment), and Phase 5 one-atomic-commit are unchanged; they are transitions under
+  this contract, not separate mechanisms. The plain-text exemption stands: this
+  contract introduces no `SessionManifest`, `phase-*.json`, or `events.jsonl`.
+  Enforcement is prose + convention (fallback, AGENTS.md §1.5); an advisory
+  `check_all.py` wal-vs-inventory rule is a separate changeset.
 
 ---
 
