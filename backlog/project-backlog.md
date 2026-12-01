@@ -134,3 +134,44 @@
 - justification_hash: sha256:ace381683b09f19d4568b6daf40daf1941e49c84eff012769db5963b2a3d3bc8
 
 
+## BLG-sess-v3--1
+- summary: Four finding-classes discussed in parallel overload solo operator at intake
+- origin: sess-v3-opening-consilium/human-centric-designer
+- related_subjects: SUBJ-001
+- severity: high
+- impact: High cognitive switching cost crowds out new-idea intake
+- status: open
+- justification_hash: sha256:4c5c4c077ffa9159de9f10b46a708a4ba11088127f5b7aa7d14cfd05c29e1502
+
+
+## BLG-sess-v3--2
+- summary: Manual fallback makes consistency checks human-mediated single point of failure
+- origin: sess-v3-opening-consilium/reliability-security-specialist
+- related_subjects: SUBJ-001
+- severity: low
+- impact: Missed human check propagates silently across invariants
+- status: open
+- justification_hash: sha256:e130f32977d02785fba56daba3367838b70c7e5eb24e31c63aaceb2810d543dd
+
+
+## BLG-sess-v3--3
+- summary: Candidates requiring a new component are gate-blocking by default
+- origin: sess-v3-opening-consilium/architect
+- related_subjects: SUBJ-001
+- severity: medium
+- impact: Silent scope growth via new services breaks simplicity
+- status: open
+- justification_hash: sha256:ab80b76501bf08b5f951ccae16ef28a733c8b5beef010e311a8aada56bc82f0f
+
+
+## BLG-sess-v3--4
+- summary: Selector V1 validation evidence ledger (consilium 1/3, normal load)
+- origin: sess-v3-opening-consilium/orchestrator
+- related_subjects: SUBJ-004
+- severity: low
+- impact: A6 code decision requires V1-V3 evidence chain
+- status: open
+- justification_hash: sha256:d418a0f05cb1da11d4c704485673b6207c0adcda3c5649ffd922a6802e1030f7
+- annotation: sess-v3-opening-consilium (2026-12-01) — V1 evidence (consilium 1/3, normal load, piggyback): 2 selector calls, Layer 2 docs-only. Telemetry: SEL-V1-001 tokens_used=4218 files_read=12 audits_written=1 manifest_sha256_verified=true(claimed); call-2 tokens~2900 files_read=14 audits_written=1 manifest_sha256=N/A(honest prose-mode). wrong-source=0 (all sections verified). INCIDENT fabricated fact=1: SEL-V1-001 manifest_sha256 placeholder 8a7c4d2b.. != actual d5e30bbf.. (sha256sum) => verified-claim false; secondary miscount 49 vs 38 entries (call-2, low). Budgets within 8K/40 both calls; no manifest drift. Status: PASS-with-defect; hash-fabrication guard (skill/role prose) required before/during V2; A6 rights only via V3 (operator Q5).
+
+
