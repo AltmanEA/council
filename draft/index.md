@@ -348,6 +348,10 @@ All per-session artifacts created by or for the operator go into `sessions/<sess
   (written by `tools/extract_project_findings.py`, Phase 5 promotion gate)
 - `wal.jsonl` — durable-write journal (see §Durable write contract); visible name by
   design: post-crash the operator reads it directly to locate the stalled transition
+- Cost baseline line (Footer of `consensus-doc.md`) — governed by the sole-owner
+  contract in `session-consolidation-prompt.md` §Cost baseline contract; this
+  reference line and that subsection are edited in ONE commit (consensus
+  `sess-v3-dogfood-v2`)
 - Optional: `discussion-round-N.md` — transcript of round N
 
 The workspace directory is isolated from the root project directory. When a session produces approved changes to core documents (`docs/spec/protocol-core/index.md`, etc.), those changes are applied manually after operator review, never automatically.

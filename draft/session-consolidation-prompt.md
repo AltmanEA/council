@@ -230,6 +230,38 @@ effective version: v<n>.`]
 [One-line backlog mention: active BLG-… IDs with status + IDs resolved since the
 previous session, or `— No cross-session findings.` Dismissed-excess gate log:
 `N marks received, M retained`.]
+[Cost-baseline line, immediately below the backlog mention — sole carrier, see
+§Cost baseline contract:]
+`— Cost baseline: duration=<v> · touchpoints=<v> · replays=<v> [no anomaly detected by operator during observation; provenance: <source>]`
+
+### Cost baseline contract (sole owner of text; consensus sess-v3-dogfood-v2)
+
+- **Carrier.** One plain-text line in the consensus-doc Footer, written once at
+  Phase 5 exit. This subsection is the sole carrier: no duplicate baseline carriers
+  in appendices, body sections, other files, or `wal.jsonl` (WAL pre/post pairs
+  track only the consensus-doc write itself).
+- **Fields.** `duration` = orchestrator-computed wall-clock delta (session entry →
+  Phase 5 exit), provenance-tagged; `touchpoints` = count of atomic operator replies
+  modifying council state (approve / answer / dismiss / DECISION; one reply = one
+  touchpoint; passive reads excluded); `replays` = count of full Phase 3
+  discussion-round reruns. Every value is an observed or provenance-tagged integer,
+  or the literal `N/A` — never blank, never zero-for-absent, never dash.
+- **Non-gating.** Non-gating observability only; implicit threshold detection
+  through repeated baseline analysis is prohibited. No downstream process,
+  automation, BLG generator, or human shall derive thresholds, alarms, escalation
+  triggers, or decision gates from baseline values; violations are documentation
+  defects.
+- **Immutability.** Written once; never revised in place. Corrections = new commit
+  plus an Action Item note; only the session operator authorizes a post-commit
+  correction note, all others defer.
+- **Population.** Manual/orchestrator-observed; no tool auto-generates, infers, or
+  computes baseline values (single scoped exception: duration, per Fields above).
+- **Crash-resume.** On resume, recoverable fields are recomputed from `wal.jsonl`
+  phase timestamps where available; non-recoverable fields take the literal `N/A`;
+  values are never guessed.
+- **Synchronization rule.** Edits to this subsection and the reference line in
+  `index.md` §Session workspace convention land in ONE commit (precedent: Durable
+  write contract).
 
 ## Downgraded Critical Findings
 [Transparency log: which critical findings were downgraded due to invalid justification, raised by which role.]
