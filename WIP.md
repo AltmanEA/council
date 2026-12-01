@@ -10,7 +10,7 @@ only — requirements and specifications live in `docs/`.
     - v3 Roadmap (two-zone per consensus sess-v3-opening-consilium; ★ = new-intake, ≤2/zone, GATE ≤6):
       - GATE zone (correctness-critical before switch-over):
         - [x] R1 A-2 skeleton fix: skeleton enforces phase-transition structure — precondition of R2 (separate commit, same track). Done 2026-12-01 (consensus `sess-v3-r1-skeleton-fix`; change-commit 71234eb accepted by operator; acceptance passed: engine-sync/links, gate preflight, smoke COPY-ME canonical PASS; BLG-sess-swi-2 resolved)
-        - [ ] R2 swi-1 crash-resume atomicity: WAL + atomic rename per phase in fallback artifact writing (WAL+atomic-rename; prose contract + wrapper); Mode B dogfood sessions on draft
+        - [ ] R2 swi-1 crash-resume atomicity: WAL + atomic rename per phase in fallback artifact writing (WAL+atomic-rename; prose contract + wrapper); Mode B dogfood sessions on draft — session done 2026-12-01 (consensus `sess-v3-r2-crash-resume`; resolved 3/3, clarifications 3/3 confirmed diff defaults; change-commit project D1–D4 awaiting operator approve; BLG-sess-swi-1 → resolved on approve; advisory wal-vs-inventory tooling = separate changeset)
         - [ ] R3 R#1 F1–F3 skill-wrapper guard rails: brief-header `pin:` carrier, purpose-marker guard, pin-vs-brief coherence (prose/wrapper, no code)
         - [ ] R4 ★ Fallback cost baseline recording per session close (duration, touchpoints, replays; non-gating observability)
       - DEFERRED zone (known risk / consumer-gated):
