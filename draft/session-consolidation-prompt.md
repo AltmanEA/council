@@ -14,6 +14,25 @@ After Phase 3 (Discussion Round), collect all final role outputs and produce one
 
 ---
 
+## Phase Artifact Inventory (binding)
+
+**Mandatory artifacts (all phases):** each row is a phase-transition contract — the artifact MUST exist at the exit of its creating phase and be consumable at the entry of its consuming phase.
+
+| Artifact | Created at (exit) | Consumed at (entry) |
+|---|---|---|
+| `review-analyzer.json` / `.md` | Pre-Phase 0 | Phase 1 (roster population) |
+| `task-brief.md` | Phase 1 | Phase 2 (context), Phase 5 (provenance copy) |
+| `review-<role>.md` | Phase 2 | Phase 3 (all roles), Phase 4 (statuses) |
+| `discussion-round-N.md` | Phase 3 | Phase 4 (final-round stances) |
+| `consensus-doc.md` | Phase 5 | operator review / commit |
+
+**Conditional artifacts (verify existence when activated):** `ca3-clarify.jsonl` — only when the CA-3 pass ran (otherwise the brief carries `ca3_skipped: true` + `ca3_skip_reason`); `service-agents/brief-archive/vN.md` — only on CA-3 amendment; `dedup-candidates.md` — only when `extract_project_findings.py` flags duplicates. A conditional artifact absent outside its activation condition is NOT a mismatch.
+
+**Atomicity reservations:** the `<!-- ATOMICITY-SLOT: … -->` comment markers at step boundaries below are reservation-only placeholders; R2 (BLG-sess-swi-1) SHALL populate them with WAL + atomic-rename contracts. This skeleton does NOT specify fsync ordering or crash-resume semantics.
+
+---
+
+<!-- ATOMICITY-SLOT: Pre-Phase 0/CA-3 → Step 0 | reserved (R2: WAL+rename) -->
 ## Step 0 — Inventory (pre-flight, before normalization)
 
 Before touching any finding text, list the roles that actually delivered reviews:
@@ -29,6 +48,7 @@ continue with every delivered role. This is a consistency control, not a role-co
 
 ---
 
+<!-- ATOMICITY-SLOT: Step 0 → Step 1 | reserved (R2: WAL+rename) -->
 ## Step 1 — Normalize Each Output
 
 For each role's review, extract the following into a flat table row:
@@ -52,6 +72,7 @@ When Step 1 is complete, record a checkpoint line:
 
 ---
 
+<!-- ATOMICITY-SLOT: Step 1 → Step 2 | reserved (R2: WAL+rename) -->
 ## Step 2 — Deduplicate Findings
 
 Group rows by `Subject ID` (or by semantic similarity if no IDs exist):
@@ -77,6 +98,7 @@ When Step 2 is complete, record a checkpoint line:
 
 ---
 
+<!-- ATOMICITY-SLOT: Step 2 → Step 3 | reserved (R2: WAL+rename) -->
 ## Step 3 — Identify Consensus Patterns
 
 Answer these four questions:
@@ -93,6 +115,7 @@ When Step 3 is complete, record a checkpoint line:
 
 ---
 
+<!-- ATOMICITY-SLOT: Step 3 → Step 4 | reserved (R2: WAL+rename) -->
 ## Step 4 — Draft the Consensus Document
 
 Step 4 is split into three sub-steps. Complete them in order, one at a time; at the end
@@ -129,6 +152,17 @@ Structure:
 
 ```markdown
 # Consensus Document
+
+## Session Provenance
+<!-- COPY-ME — шапка (копировать дословно, заменить значения; обязана содержать два пина по rule 2):
+MODE: dev-dogfood/v3@9662fb7
+engine: draft@9662fb7
+arbiter: v0.6.1@3d29792
+pin: draft-freeze-1
+purpose: rehearsal — not a switch-over gate   (только репетиционные окна; иначе строку убрать)
+-->
+<!-- sha из `git rev-parse --short <tag>` (7+ hex); алиасы запрещены; перед вставкой сверьте <sha> с именем каталога .engine/<sha>. -->
+<!-- Синхронность канона: COPY-ME блок в session-task-brief-template.md (Provenance) — тот же текст; будущие расширения MODE (кандидат R-1) правят оба файла одним коммитом. -->
 
 ## Decision
 [One sentence: what was decided.]
@@ -231,6 +265,7 @@ Before writing the final version, verify:
 - **Don't** repeat full role review text in the output. Summarize, don't transcribe.
 - **Don't** make judgment calls about merit of findings. Record what each role stated; flag disagreements but don't resolve them yourself (that's the operator's job in Phase 4).
 - **Don't** invent subjects that no role mentioned. Only include subjects from the task's canonical list.
+- **Don't** hand-type the MODE/pin header — copy it verbatim from the COPY-ME block (hand-typed forms are form-gaps per ADJUDICATION-1, precondition 1).
 - **Don't** exceed 300 lines in the main body. Brevity is mandatory. If something doesn't fit, move it to an appendix referenced in-place from the document body.
 - **Don't** skip empty sections. Write `— None —` instead of omitting them entirely. Empty sections must remain visible so the operator knows they were considered.
 - **Don't** begin a step before recording the checkpoint of the previous one — that is the working-memory safeguard this prompt exists for.

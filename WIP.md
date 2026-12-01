@@ -9,14 +9,14 @@ only — requirements and specifications live in `docs/`.
     - [x] Opening consilium (Mode A, `engine: v2.0.0@0229e50`) — done 2026-12-01 (consensus `sess-v3-opening-consilium`; two-zone roadmap adopted per operator Q4).
     - v3 Roadmap (two-zone per consensus sess-v3-opening-consilium; ★ = new-intake, ≤2/zone, GATE ≤6):
       - GATE zone (correctness-critical before switch-over):
-        - [ ] R1 A-2 skeleton fix: skeleton enforces phase-transition structure — precondition of R2 (separate commit, same track)
+        - [x] R1 A-2 skeleton fix: skeleton enforces phase-transition structure — precondition of R2 (separate commit, same track). Done 2026-12-01 (consensus `sess-v3-r1-skeleton-fix`; change-commit 71234eb accepted by operator; acceptance passed: engine-sync/links, gate preflight, smoke COPY-ME canonical PASS; BLG-sess-swi-2 resolved)
         - [ ] R2 swi-1 crash-resume atomicity: WAL + atomic rename per phase in fallback artifact writing (WAL+atomic-rename; prose contract + wrapper); Mode B dogfood sessions on draft
         - [ ] R3 R#1 F1–F3 skill-wrapper guard rails: brief-header `pin:` carrier, purpose-marker guard, pin-vs-brief coherence (prose/wrapper, no code)
         - [ ] R4 ★ Fallback cost baseline recording per session close (duration, touchpoints, replays; non-gating observability)
       - DEFERRED zone (known risk / consumer-gated):
         - [ ] D1 swi-3 core + BLG-sess-fix-4 registered known risk; re-verify via fresh v3-draft dogfood post-V3 ("defer, do-not-close")
         - [ ] D2 L31 manifest enrichment (default = deletion if no dogfood consumer)
-        - [ ] D3 swi-2 skeleton MODE/pin defect — accepted adjudication tax until R1 lands (ADJUDICATION-1 covers gate form-gap)
+        - [x] D3 swi-2 skeleton MODE/pin defect — closed 2026-12-01 by R1 (consensus sess-v3-r1-skeleton-fix; BLG-sess-swi-2 resolved)
         - [ ] D4 code-Moderator / Layer-2 adapter — DEFERRED, consumer-gated (no consumer appeared; Q2)
         - [ ] D5 ★ Separate backlog-archaeology session after new-intake stabilizes
       - BLOCKER: none. Tripwire (ops safeguard, not gate rule): D4 escalates to operator freeze/proceed decision if code-Moderator not materially planned within 2 operational council cycles from sess-v3-opening-consilium.

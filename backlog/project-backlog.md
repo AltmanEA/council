@@ -93,7 +93,7 @@
 - related_subjects: SUBJ-001
 - severity: medium
 - impact: every generated artifact re-incurs the adjudication tax
-- status: open
+- status: resolved
 - justification_hash: sha256:b4a0cd17bd28487a241e9a87c0194e86fa6aa5abfed336b515e72c9fcd98a74f
 
 ## BLG-sess-swi-3
