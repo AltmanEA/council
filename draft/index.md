@@ -396,6 +396,48 @@ Inventory and this subsection are edited in ONE commit).
   Enforcement is prose + convention (fallback, AGENTS.md §1.5); an advisory
   `check_all.py` wal-vs-inventory rule is a separate changeset.
 
+#### Starter Ritual (session-entry guard rails)
+
+Binding prose contract for the orchestrator at session entry — the precondition of the first
+durable artifact. This subsection is the sole owner of the ritual; the skeletons carry zero lines
+of it (synchronization rule: edits to this subsection and §Durable write contract land in ONE
+commit). It runs **before Pre-Phase 0 analyzer records and before any artifact WAL transition**;
+a failing step is a uniform stop-and-escalate — the guard never re-materializes the engine and no
+artifact is written.
+
+- **Fixed order.** (1) alias check of the pin → (2) resolve pin to engine directory name →
+  (3) sha-verification against `.engine/<dir>` (directory name + `DIST-SOURCE`) →
+  (4) purpose validation → (5) proceed. Independent statuses, one aggregated line.
+- **Carriers.** The guard reads only the filled Provenance header of `task-brief.md`; a *pin* is
+  any sha-bearing header field — `engine:` and `arbiter:` always, `pin:` when present. Form
+  `<semver>@<sha>` or `draft@<sha>`, 7+ hex (`git rev-parse --short`). Aliases are prohibited
+  (per `arbiter-gate-rules.md` rule 2): `v2-latest`, `v1-latest`, `master`,
+  `draft-freeze-*`/`draft-rehearsal-*` without a sha suffix, and COPY-ME placeholder values
+  (`draft@9662fb7`, `draft-freeze-1`); unknown forms fail under "no alias accepted". Alias check
+  and sha-verification apply to **each** sha-bearing field.
+- **Probe permission.** Reading `.engine/<dir>` (directory + `DIST-SOURCE`) is an authorized
+  read-only probe — "do not touch" means do not modify. One formulation for `dev-engine` and
+  `dev-dogfood`: Mode B is not exempt.
+- **Purpose contract.** Absent `purpose:` = ordinary session, gate-eligible. The only way to
+  declare a rehearsal is the affirmative line `purpose: rehearsal — not a switch-over gate`;
+  rehearsal context derives exclusively from a `draft-rehearsal-*` pin token in the brief header —
+  the guard does not read `rehearsal-plan.md` and never infers the window by heuristic. A
+  rehearsal pin without the marker → fail; a gate window carrying the marker → fail.
+- **Guard trace.** Exactly one synthetic pre/post pair `{"transition":"starter-ritual"}` in the
+  existing `sessions/<id>/wal.jsonl` (mechanics per §Durable write contract). The pair is not an
+  artifact-transition; on resume, `pre` without `post` → re-run the guards idempotently; a missing
+  pair in an existing WAL is an advisory flag raised after the fact.
+- **Operator output.** Every start prints one ephemeral line:
+  `PRE-FLIGHT · <session-id> · pin:ok · purpose:ok · coherence:ok · proceed`. On failure, the
+  canonical horizontal form with inline classification (guards that did not fail show `ok`):
+  `PRE-FLIGHT · <session-id> · <guard>:ok|fail:<cause>(<details>) · [...] · <fix-command> · halt`
+  — e.g. `PRE-FLIGHT · sess-x · pin:ok · purpose:ok · coherence:fail:pin-mismatch(resolvable,.engine/<alt>.found) · run gen_engine.sh <pin> · halt`;
+  resolvable/unresolvable mismatch is carried in details: `(resolvable,.engine/<alt>.found)` vs
+  `(unresolvable,.engine/<pin>.absent)`.
+- **Honesty framing.** `ok` means "no anomaly detected by <guard>", not "verified". There is no
+  code enforcement here (fallback, AGENTS.md §1.5); an advisory `check_all.py` wal-vs-guard rule
+  (predicate REC-4) is a separate changeset.
+
 ---
 
 ## Compliance Notes
