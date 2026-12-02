@@ -198,6 +198,10 @@ def _write_audit(
 def _rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
     """Layer 1 совместимое ранжирование (детерминированное).
 
+    Поле `description` из схемы манифеста выведено (Spec+Guide миграция);
+    ветки скоринга по нему удалены, `discoverable` выводится из непустых
+    title+path записи (consensus sess-v3-debt-sel5).
+
     Возвращает список: [{id, rank, rationale, discoverable, status}].
     """
     words = set(re.findall(r"\w+", request.lower()))
@@ -211,7 +215,6 @@ def _rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
     for idx, entry in enumerate(entries):
         entry_id = entry.get("id", "")
         title = entry.get("title", "")
-        description = entry.get("description", "")
         abstraction = entry.get("abstraction", "")
         status = entry.get("status", "")
 
@@ -225,16 +228,9 @@ def _rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
                 score += 10
             if w in title.lower():
                 score += 5
-            if w in description.lower():
-                score += 3
             if w in abstraction.lower():
                 score += 2
             if w in status.lower():
-                score += 1
-
-        if description:
-            score += 1
-            if status in ("draft", "active"):
                 score += 1
 
         scored.append((score, entry_id, idx))
@@ -248,7 +244,6 @@ def _rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
     for rank_num, (score, doc_id, idx) in enumerate(ranked, start=1):
         entry = entries[idx]
         title = entry.get("title", doc_id)
-        description = entry.get("description", "")
         abstraction = entry.get("abstraction", "")
         status = entry.get("status", "")
 
@@ -274,7 +269,10 @@ def _rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
             rationale_parts.append("[archive] Historical/non-authoritative.")
 
         rationale = " ".join(rationale_parts)
-        discoverable = "yes" if description else "no"
+        # discoverable: 'yes' если у записи манифеста непустые title и path
+        # (детерминированно; бывшая ветка description мертва — поле выведено
+        # из схемы, consensus sess-v3-debt-sel5). Сырые поля, без title-фолбэка.
+        discoverable = "yes" if (entry.get("title") and entry.get("path")) else "no"
 
         results.append({
             "id": doc_id,

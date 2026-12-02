@@ -359,8 +359,13 @@ def rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
     """Ранжировать документы по релевантности запросу.
 
     Алгоритм детерминирован: каждый документ получает балл на основе
-    совпадений слов в полях id, title, description, abstraction, status.
+    совпадений слов в полях id, title, abstraction, status.
     Порядок сортировки: балл (убывание), id (возрастание).
+
+    Поле `description` из схемы убрано (Spec+Guide миграция,
+    consensus sess-doc-redesign-spec-guide) — генератор манифеста его не
+    эмитит; соответствующие ветки скоринга удалены (consensus
+    sess-v3-debt-sel5). `discoverable` выводится из присутствия title+path.
 
     Детерминированно отражает status (draft/archive): archive включается
     только при явном запросе архива в request, иначе исключается.
@@ -386,7 +391,6 @@ def rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
     for idx, entry in enumerate(entries):
         entry_id = entry.get("id", "")
         title = entry.get("title", "")
-        description = entry.get("description", "")
         abstraction = entry.get("abstraction", "")
         status = entry.get("status", "")
 
@@ -406,23 +410,11 @@ def rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
             if w in title.lower():
                 score += 5
 
-        # 3. Совпадение в description
-        for w in words:
-            if w in description.lower():
-                score += 3
-
-        # 4. Совпадение в abstraction / status
+        # 3. Совпадение в abstraction / status
         for w in words:
             if w in abstraction.lower():
                 score += 2
             if w in status.lower():
-                score += 1
-
-        # По умолчанию — базовый балл за наличие ключевых полей
-        if description:
-            score += 1
-            # Приоритет для статусов 'draft', 'active'
-            if status in ("draft", "active"):
                 score += 1
 
         scored.append((score, entry_id, idx))
@@ -438,7 +430,6 @@ def rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
     for rank_num, (score, doc_id, idx) in enumerate(ranked, start=1):
         entry = entries[idx]
         title = entry.get("title", doc_id)
-        description = entry.get("description", "")
         abstraction = entry.get("abstraction", "")
         status = entry.get("status", "")
 
@@ -469,8 +460,11 @@ def rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
 
         rationale = " ".join(rationale_parts)
 
-        # discoverable: 'yes' если есть description
-        discoverable = "yes" if description else "no"
+        # discoverable: 'yes' если у записи манифеста непустые title и path
+        # (детерминированно, без дискового I/O; бывшая ветка description
+        # мертва — поле выведено из схемы, consensus sess-v3-debt-sel5).
+        # Проверяются сырые поля записи, без title-фолбэка на id.
+        discoverable = "yes" if (entry.get("title") and entry.get("path")) else "no"
 
         item = {
             "id": doc_id,

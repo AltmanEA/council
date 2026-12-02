@@ -190,8 +190,9 @@
 - related_subjects: SUBJ-002
 - severity: medium
 - impact: False field-readiness + validator noise + dead-ref growth
-- status: open
+- status: resolved
 - justification_hash: sha256:134b166061743ec374dbe2ee1a32ef316b42b175c6e5509816fd0a9607be2400
+- annotation: sess-v3-debt-sel5 (2026-12-02, operator approve of packet D1–D5) — PRIMARY LOCUS FALSIFIED by pre-session fact-check: the Selector runtime never had KNOWN_KEYS/has_translation (finding conflated schema-validator with runtime). Actual dead metadata closed in full: (1) `has_translation` removed from `tools/docmeta.py` KNOWN_KEYS + surgical archive tolerance (`ARCHIVE_LEGACY_KEYS` under `ARCHIVE_PREFIXES`, single-source predicate moved from check_all, extended with `docs/archive/` ru-legacy tree); (2) dead `description` branches removed from `rank()` in BOTH `selector_runtime.py` and `selector_layer2.py`, contract field `discoverable` re-derived from non-empty title+path (was constant "no"); (3) retired fields dropped from Selector prose contracts (SKILL.md ×2, roles/selector.md); (4) fixture generator cleaned; `tools/README.md` prose synced (§1.7). Acceptance: check_all findings unchanged 86→86, unknown-key=0, 965 tests green, live invocation yields real discoverable values. Phase-5 locus-drift meta-candidate DISMISSED by operator (1 mark, 0 retained).
 
 
 ## BLG-sess-v3--6

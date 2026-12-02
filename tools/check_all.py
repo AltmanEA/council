@@ -120,7 +120,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import docmeta  # noqa: E402
 import gen_manifest  # noqa: E402
 import tests_helpers  # noqa: E402
-from docmeta import DocMetaError  # noqa: E402
+from docmeta import DocMetaError, is_archived  # noqa: E402
 
 __all__ = ["Finding", "scan", "main"]
 
@@ -129,16 +129,14 @@ LINE_LIMIT = 200
 
 #: Archive path prefixes: documents under these prefixes are silently
 #: excluded from every check pass (documenter-service §Archive, §Audit tool).
-_ARCHIVE_PREFIXES = ("docs/en/archive/", "docs/ru/archive/", "docs/spec/archive/", "docs/guide/archive/")
+#: Single source of truth moved to docmeta.ARCHIVE_PREFIXES (extended with
+#: `docs/archive/`, the retired RU mirror tree) so direct validate() callers
+#: get the same surgical has_translation tolerance (consensus sess-v3-debt-sel5).
+_ARCHIVE_PREFIXES = docmeta.ARCHIVE_PREFIXES
 
 #: Docs-tree roots, in canonical resolution order (spec first, then guide,
 #: then the legacy en tree; docs/ru retired 2026-11-27, spec-guide migration).
 _DOC_ROOTS = ("docs/spec/", "docs/guide/", "docs/en/")
-
-
-def is_archived(rel: str) -> bool:
-    """True when *rel* is under an archive path prefix."""
-    return rel.startswith(_ARCHIVE_PREFIXES)
 
 
 #: --rule group tokens -> concrete finding-rule names they enable.

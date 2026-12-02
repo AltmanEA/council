@@ -164,8 +164,47 @@ class ValidateSeverities(unittest.TestCase):
     def test_unknown_key_low(self):
         root = self._root(["CHANGELOGS/t.changes.md"])
         findings = validate(self._header(Custom="x"), "docs/en/t/index.md", root)
-        rules = {f["rule"]: f["severity"] for f in findings}
+        rules = {f["rule"]: "low" if f["severity"] == "low" else f["severity"]
+                 for f in findings if f["rule"] == "unknown-key"}
         self.assertEqual(rules["unknown-key"], "low")
+
+    def test_has_translation_now_unknown_in_live(self):
+        # has_translation retired from KNOWN_KEYS (Spec+Guide migration);
+        # in a LIVE document it is now an unknown-key finding.
+        root = self._root(["CHANGELOGS/t.changes.md"])
+        findings = validate(self._header(has_translation="x"),
+                            "docs/spec/t/index.md", root)
+        self.assertIn("unknown-key", {f["rule"] for f in findings})
+
+    def test_has_translation_tolerated_in_archive(self):
+        # Under an archive prefix the retired key is silently tolerated
+        # (read-only history): no unknown-key finding. (consensus sess-v3-debt-sel5)
+        root = self._root(["CHANGELOGS/t.changes.md"])
+        findings = validate(self._header(has_translation="x"),
+                            "docs/spec/archive/t/index.md", root)
+        self.assertNotIn("unknown-key", {f["rule"] for f in findings})
+
+    def test_ru_legacy_archive_prefix_tolerated(self):
+        # docs/archive/ (retired RU mirror tree) is now an archive prefix.
+        root = self._root(["CHANGELOGS/t.changes.md"])
+        findings = validate(self._header(has_translation="x"),
+                            "docs/archive/ru-legacy/t/index-RU.md", root)
+        self.assertNotIn("unknown-key", {f["rule"] for f in findings})
+
+    def test_surgical_other_key_still_finds_in_archive(self):
+        # Surgical exemption: a NON-legacy unknown key inside an archive still
+        # finds — the archive prefix does not blanket-shield garbage keys.
+        root = self._root(["CHANGELOGS/t.changes.md"])
+        findings = validate(self._header(Garbage="x"),
+                            "docs/spec/archive/t/index.md", root)
+        self.assertIn("unknown-key", {f["rule"] for f in findings})
+
+    def test_is_archived_prefixes(self):
+        self.assertTrue(docmeta.is_archived("docs/archive/ru-legacy/x.md"))
+        self.assertTrue(docmeta.is_archived("docs/spec/archive/x/index.md"))
+        self.assertTrue(docmeta.is_archived("docs/guide/archive/x/index.md"))
+        self.assertFalse(docmeta.is_archived("docs/spec/x/index.md"))
+        self.assertFalse(docmeta.is_archived("docs/archive-notes/x.md"))
 
     def test_last_modified_deprecated_warning(self):
         root = self._root(["CHANGELOGS/t.changes.md"])

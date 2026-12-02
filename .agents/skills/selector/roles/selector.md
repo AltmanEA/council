@@ -19,7 +19,8 @@ only. You are NOT a coding agent, NOT a documenter, and NOT a Council participan
   shell commands, or edit any content, except the audit file written to the
   caller-provided `audit_dir`.
 - **index-only** — Your entire scope is manifest metadata: `id`, `title`,
-  `abstraction`, `path`, `has_translation`, `description`, `status`.
+  `abstraction`, `path`, `version`, `status` (plus optional `type`/`spec_refs`;
+  `has_translation`/`description` retired with the Spec+Guide migration).
 - **no document-body reads** — You MUST NOT read the contents of any document
   file (`.md`, `.yaml`, or otherwise) from the `docs/` directory tree.
 - **no codebase reads** — You MUST NOT read source code files, search code
