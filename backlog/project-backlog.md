@@ -147,7 +147,9 @@
 - related_subjects: SUBJ-001
 - severity: high
 - impact: High cognitive switching cost crowds out new-idea intake
-- status: open
+- status: superseded
+- superseded_by: sess-v3-opening-consilium + R1–R4 serial focused windows (2026-12-01) — material carriers: sess-v3-opening-consilium, sess-v3-r1-skeleton-fix, sess-v3-r2-crash-resume, sess-v3-r3-guard-rails, sess-v3-dogfood-v2 (observable in WIP.md Archived + engine pins)
+- annotation: sess-v3-debt-blhg (2026-12-02, operator approve of changeset D-1..D-4) — superseded: intake-overload снята процессным изменением (параллельное обсуждение четырёх finding-классов заменено сериальными focused-окнами R1–R4, 5 завершённых сессий на едином пине); Accepted Risk: масштабируемость окон при batch intake >4 классов пересматривается при первом кейсе.
 - justification_hash: sha256:4c5c4c077ffa9159de9f10b46a708a4ba11088127f5b7aa7d14cfd05c29e1502
 
 
@@ -202,7 +204,10 @@
 - related_subjects: SUBJ-001
 - severity: high
 - impact: future closures repeat cosmetic-resolved class
-- status: open
+- status: resolved
+- annotation: sess-v3-debt-blhg (2026-12-02, operator approve of changeset D-1..D-4) — closure-convention applied to this entry itself; future entries exhibiting this finding shall carry reopen_criteria. Convention demonstrated on chained entries: BLG-sess-sel-1 (resolved, full chain: annotation + reopen_criteria + deferral_expires) + BLG-sess-sel-2/sel-3/swi-3 (open с ясными criteria, ни одна не закрыта вслепую); self-applicable finding pattern confirmed. Convention checklist for any closure: chained-linked-entries present? reopen_criteria defined? deferral_expires set?
+- reopen_criteria: повторное применение cosmetic-resolved без chained-linked entries / reopen_criteria / deferral_expires к любой backlog-записи; re-evaluate mandatorily at deferral_expires
+- deferral_expires: 2027-03-02 (+90d)
 - justification_hash: sha256:6931b222f80f46a9affdf628f6977c0cbd1abce889acb238fb33091939fe79b9
 
 
