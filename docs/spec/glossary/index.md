@@ -1,6 +1,6 @@
 # Glossary
 id: glossary
-Version: 0.28.1
+Version: 0.29.0
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/glossary.changes.md
@@ -198,6 +198,8 @@ Canonical citation forms for the named principles of `project-concept` and `docu
 **Documentation Worker** A reusable skill providing mechanical and structural operations on project documentation artifacts. NOT part of the Council framework itself — it is an operational instrument invoked via the skill tool by the primary agent.
 
 **Selector** (Селектор) A read-only information-retrieval utility invoked by other agents when they need relevant information from project documentation and/or the codebase. It is not a Council participant. Layer 2 is the current default: it returns facts with traceable references (additive v2 contract, EN authoritative, code opt-in via `reveal_code=True`). Layer 1 is available by explicit opt-out (`mode=layer1`) for index-only manifest relevance judgement. Specification: `selector/index.md`.
+
+**Guarantee Enforceability Class** (Класс обеспеченности гарантии) One of three markers stating how a guarantee claim is enforced: `[MACHINE ENFORCED]` (token `(ME)`) — a deterministic component rejects or clamps a violation; `[PROSE POLICY]` (token `(PP)`) — stated in a spec/skill/role but not machine-checked; `[LLM SELF-MONITORED]` (token `(LS)`) — relies on role behavior. Operator-facing output surfaces carry the parenthesized token plus an honest-limitation clause. Canonical rule and marker vocabulary: `documentation-rules` §7.10; per-guarantee assignments: `selector/index.md` §Guarantees matrix. Token form fixed by operator decision (consensus `sess-v3-sel-2-markers`).
 
 **Operational** (Операционный) Documentation-status term: the described capability exists in code and is available to the operator in the current configuration. Does not imply registered or invoked autonomously.
 

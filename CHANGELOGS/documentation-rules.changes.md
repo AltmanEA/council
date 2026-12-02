@@ -1,3 +1,4 @@
+<!-- CHANGES v0.15.0: Activate §7.10 output-surface markers + presence-only guarantee-marker predicate (consensus sess-v3-sel-2-markers, operator approve packet B) -->
 <!-- CHANGES v0.14.0: add §7.10 Guarantee Enforceability Marking (consensus sess-v3-sel-1-closure, BLG-sess-sel-1) -->
 <!-- CHANGES v0.13.0: Add §6.1 Operator Communication: operator-facing text in plain Russian, options with pros/cons, time/ID tokens explained at first mention -->
 <!-- CHANGES v0.12.0: S5.1 doctrine restatement reduced to canonical-name citation + pointer (consensus sess-fix-doctrine-duplication) -->

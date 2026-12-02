@@ -2087,25 +2087,125 @@ def check_wal_vs_guard(root: str) -> list:
     return findings
 
 
-# guarantee-marker (REGISTERED STUB): audit point for documentation-rules §7.10
-# Guarantee Enforceability Marking (consensus sess-v3-sel-1-closure / BLG-sess-sel-1).
-# The predicate — flag guarantee claims (assertions that a protection is *enforced*)
-# lacking a [MACHINE ENFORCED]/[PROSE POLICY]/[LLM SELF-MONITORED] class marker — is
-# intentionally NOT implemented: the guarantee-vs-ordinary-MUST discriminator needs a
-# real programmatic consumer to calibrate against (BLG-sess-sel-2 consumer-gate;
-# a premature predicate would be an unverifiable prose-policy dressed as an audit
-# rule, the very defect class this section targets). Registered intent, named owner
-# (operator), never-gating, ceiling medium when implemented. Activation trigger:
-# first code consumer (BLG-sess-sel-2 / code-Moderator), whichever comes earlier.
-def check_guarantee_marker(corpus) -> list:
-    """Registered stub for documentation-rules §7.10 — returns no findings.
+# guarantee-marker: audit point for documentation-rules §7.10 Guarantee
+# Enforceability Marking. REGISTERED STUB at consensus sess-v3-sel-1-closure;
+# ACTIVATED PRESENCE-ONLY at consensus sess-v3-sel-2-markers (operator approve
+# of packet B; consumer-event = first live-marker dogfood per operator Q2=C
+# "earlier of the two", fulfilled by sessions/sess-v3-sel-2-markers/
+# selector-SEL-SEL2-001.md). Presence-only precedent: ca3-skipguard — the
+# predicate certifies that the §7.10 operator-facing surfaces CARRY a class
+# token where their contracts mandate one, plus one fallback-mode guard
+# (operator Q2=A): an `(ME)` token on a Selector audit under a fallback session
+# is a warning, because a fallback session has no code executor and `(ME)`
+# there would reproduce the BLG-sess-sel-1 defect class. It deliberately does
+# NOT validate class correctness (marker-vs-reality) — that needs the
+# deterministic code consumer and stays gated on BLG-sess-sel-2; emulating it
+# in prose would be circular self-validation (the sel-1 defect again).
+# Never-gating; ceilings low/medium.
+#
+# Carriers read (documentation-rules §7.10, sole owners): PRE-FLIGHT line +
+# WAL actionability line live in draft/index.md (or fallback/index.md in the
+# operational workspace); Selector audit records are sessions/*/selector-*.md.
+_GUARANTEE_CLASS_TOKENS = ("(PP)", "(ME)", "(LS)")
+# Honest-limitation clause mandated alongside the token (Q3=A canonical EN form).
+_GUARANTEE_HONESTY_CLAUSE = "no independent machine verifier"
 
-    Deliberately empty body: see block comment above and tools/README.md.
-    The rule-id is registered (name reserved, --rule token accepted) so the
-    audit point exists in the inventory and activation is a fill-in, not a
-    new design. Never-gating.
+
+def check_guarantee_marker(root: str) -> list:
+    """Presence-only check of documentation-rules §7.10 output-surface markers.
+
+    Surfaces audited (their contracts in draft/index.md / Selector SKILL.md
+    mandate the token once deployed — consensus sess-v3-sel-2-markers):
+    (a) the PRE-FLIGHT format lines and the WAL actionability format line in
+        the protocol document (draft/index.md preferred; fallback/index.md as
+        operational fallback) MUST carry a class token — missing token: LOW
+        advisory;
+    (b) every Selector audit artifact under sessions/ (selector-*.md) MUST
+        carry a class token — missing token: LOW advisory;
+    (c) fallback-mode guard (operator Q2=A): an `(ME)` token in a
+        sessions/*/selector-*.md audit is a WARNING — a fallback session has
+        no deterministic executor, so `(ME)` claims more than the call path
+        can honestly compute (BLG-sess-sel-1 class).
+    Returns at most ``medium``; never-gating.
     """
-    return []
+    findings = []
+
+    # (a) protocol-carrier format lines: PRE-FLIGHT + WAL actionability.
+    protocol_rel = None
+    for cand in ("draft/index.md", "fallback/index.md"):
+        if os.path.isfile(os.path.join(root, cand)):
+            protocol_rel = cand
+            break
+    if protocol_rel is not None:
+        try:
+            with open(os.path.join(root, protocol_rel), encoding="utf-8") as fh:
+                proto_lines = fh.read().splitlines()
+        except (OSError, UnicodeDecodeError):
+            proto_lines = []
+        checked = 0
+        for idx, line in enumerate(proto_lines, start=1):
+            is_preflight = "PRE-FLIGHT" in line and "`PRE-FLIGHT ·" in line
+            is_actionable = line.strip().startswith(
+                "- **Actionability line") or (
+                "Resume <session-id>" in line and "await-approve" in line)
+            if not (is_preflight or is_actionable):
+                continue
+            # the contract line itself may span a blockquote/backtick block;
+            # scan a small window forward for the closing format sample
+            window = "\n".join(proto_lines[idx - 1:idx + 3])
+            checked += 1
+            if not any(tok in window for tok in _GUARANTEE_CLASS_TOKENS):
+                findings.append(_finding(
+                    "guarantee-marker", "low", protocol_rel,
+                    f"operator-facing format line at line {idx} (PRE-FLIGHT / "
+                    f"WAL actionability) carries no `(PP)`/`(ME)`/`(LS)` "
+                    f"§7.10 class token (presence-only; documentation-rules "
+                    f"§7.10, consensus sess-v3-sel-2-markers)"))
+        if checked and not any(
+                _GUARANTEE_HONESTY_CLAUSE in l for l in proto_lines):
+            findings.append(_finding(
+                "guarantee-marker", "low", protocol_rel,
+                "protocol carrier deploys §7.10 class tokens but no "
+                f"honest-limitation clause (`{_GUARANTEE_HONESTY_CLAUSE}`) is "
+                "present on the marked lines"))
+
+    # (b)+(c) Selector audit artifacts under sessions/.
+    sessions_dir = os.path.join(root, "sessions")
+    if os.path.isdir(sessions_dir):
+        for sess in sorted(os.listdir(sessions_dir)):
+            sess_dir = os.path.join(sessions_dir, sess)
+            if not os.path.isdir(sess_dir):
+                continue
+            for fn in sorted(os.listdir(sess_dir)):
+                if not (fn.startswith("selector-") and fn.endswith(".md")):
+                    continue
+                rel = os.path.join("sessions", sess, fn)
+                try:
+                    with open(os.path.join(root, rel), encoding="utf-8") as fh:
+                        text = fh.read()
+                except (OSError, UnicodeDecodeError):
+                    continue
+                # Documented pre-defer artifacts (retroactive annotation per
+                # consensus sess-v3-sel-1-closure Action Item 4) are honest
+                # historical records: exempt from presence findings (evidence
+                # immutability, Commit audit as primary error control).
+                if "pre-defer" in text:
+                    continue
+                has_token = any(tok in text for tok in _GUARANTEE_CLASS_TOKENS)
+                if not has_token:
+                    findings.append(_finding(
+                        "guarantee-marker", "low", rel,
+                        "Selector audit artifact carries no `(PP)`/`(ME)`/`"
+                        "(LS)` §7.10 guarantee-class token (presence-only "
+                        "advisory; documentation-rules §7.10)"))
+                elif "(ME)" in text:
+                    findings.append(_finding(
+                        "guarantee-marker", "warning", rel,
+                        "Selector audit under a fallback session carries an "
+                        "`(ME)` token — no deterministic code executor exists "
+                        "on this path, so the claim exceeds the honest class "
+                        "(BLG-sess-sel-1 defect class; operator Q2=A guard)"))
+    return findings
 
 
 RULE_DISPATCH = [
@@ -2123,7 +2223,7 @@ RULE_DISPATCH = [
     ("tools-inventory", None), # special-cased in scan() — tools/README.md vs disk, no corpus
     ("ca3-skipguard", None),   # special-cased in scan() — sessions/*/task-brief.md, no corpus
     ("wal-vs-guard", None),    # special-cased in scan() — sessions/*/task-brief.md + wal.jsonl, no corpus
-    ("guarantee-marker", check_guarantee_marker),  # REGISTERED STUB (empty predicate) — §7.10; activation BLG-sess-sel-2
+    ("guarantee-marker", None),  # special-cased in scan() — draft/fallback protocol + sessions/*/selector-*.md, no corpus (presence-only, activated consensus sess-v3-sel-2-markers)
 ]
 
 
@@ -2187,6 +2287,9 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         elif name == "wal-vs-guard":
             if name in enabled:
                 findings.extend(check_wal_vs_guard(root))
+        elif name == "guarantee-marker":
+            if name in enabled:
+                findings.extend(check_guarantee_marker(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
@@ -2223,11 +2326,17 @@ Rule coverage (mvp-interfaces.md §Compliance rules scanned):
   (advisory medium: a session-active brief whose wal.jsonl lacks a complete
   pre/post starter-ritual pair is a silently-skipped Starter Ritual guard trace;
   verify-and-signal, never high — never-gating; consensus
-  sess-v3-r3-guard-rails), and guarantee-marker (REGISTERED STUB: audit point
-  for documentation-rules §7.10 Guarantee Enforceability Marking — registered
-  rule-id with empty predicate and named owner (operator); zero findings until
-  activated by the BLG-sess-sel-2 code consumer; never-gating; consensus
-  sess-v3-sel-1-closure / BLG-sess-sel-1).
+  sess-v3-r3-guard-rails), and guarantee-marker (advisory PRESENCE-ONLY scanner for
+  documentation-rules §7.10 Guarantee Enforceability Marking, ACTIVATED at
+  consensus sess-v3-sel-2-markers (operator approve of packet B; consumer-event
+  = first live-marker dogfood per operator Q2=C): verifies the §7.10 class
+  token is present on the PRE-FLIGHT / WAL-actionability format lines and on
+  Selector audit artifacts under sessions/, and warns on an (ME) token in a
+  fallback-session Selector audit (no code executor — BLG-sess-sel-1 class,
+  operator Q2=A). Does NOT validate class correctness (gated on the
+  BLG-sess-sel-2 deterministic code consumer; presence-only precedent
+  ca3-skipguard); never high — never-gating; consensus sess-v3-sel-1-closure
+  / sess-v3-sel-2-markers / BLG-sess-sel-1).
   NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
   consistency) are skill/AI-reserved judgments; this tool makes no claim to
   cover "rules 1-6".

@@ -220,6 +220,7 @@ Every call returns an audit record (call_id, manifest_sha256, request/results/ga
 The audit includes:
 
 - Header: `# Selector audit`
+- `guarantee_class` line: the §7.10 enforceability token `(PP)`/`(LS)` (or `(ME)` only for a call path dispatched through the deterministic adapter) plus the honest-limitation clause `no independent machine verifier — class states the call path in scope` (documentation-rules §7.10; consensus `sess-v3-sel-2-markers`). A prose-path audit MUST NOT carry `(ME)`.
 - Metadata table with `call_id` and `manifest_sha256`.
 - Request summary.
 - Results summary (top-K IDs, total scored).

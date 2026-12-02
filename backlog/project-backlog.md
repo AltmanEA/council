@@ -103,7 +103,6 @@
 - severity: medium
 - impact: future amendments repeat today's registered-vs-enforced gap
 - status: open
-- deferred_by: BLG-sess-sel-1 (same defect class per operator Q1; mitigation = documentation-rules §7.10 canon landed, enforcement deferred to sel-2 consumer; consensus sess-v3-sel-1-closure)
 - justification_hash: sha256:16731826c0591b161af3be667a53251facbb94b57983801baebdc3c7dc457636
 
 ## BLG-sess-sel-1
@@ -112,9 +111,10 @@
 - related_subjects: SUBJ-001
 - severity: critical
 - impact: agents/users trust unverified enforcement claims
-- status: deferred
+- status: resolved
 - justification_hash: sha256:09c566218028909c3e5dbbe26bf868ad5980e4367b16dc87c09aa591f9a18632
 - annotation: sess-v3-sel-1-closure (2026-12-02, operator approve of changeset A) — prose-layer closure landed: canon `docs/spec/documentation-rules/index.md` §7.10 (marker vocabulary + MUST NOT claim higher class; Selector matrix stays detailed carrier, now cross-refed) + advisory stub rule `guarantee-marker` registered in `tools/check_all.py` (empty predicate, named owner: operator). One defect class with BLG-sess-swi-3 per operator Q1. Status deferred (not resolved — operator Q5): output-surface markers `(PP)/(ME)/(LS)` + honest-limitation lines + checker activation DEFERRED to BLG-sess-sel-2 code consumer.
+- annotation: sess-v3-sel-2-markers (2026-12-02, operator approve of packet B) — deferred package LANDED: reopen_criteria satisfied by first production Selector invocation with live guarantee-class markers (operator Q3=A: audit-file evidence sufficient) + output-surface markers deployed on the three §7.10 surfaces (PRE-FLIGHT, WAL actionability, Selector audit template) + `guarantee-marker` predicate ACTIVATED presence-only (precedent ca3-skipguard) + fallback-mode (ME) guard (operator Q2=A) + glossary term (Q1=A). Closure chain (BLG-sess-v3--6): activation owner BLG-sess-sel-2 stays open (class-correctness + honest-computation still gated on its code consumer); BLG-sess-sel-3 stays open (adapter contract); BLG-sess-swi-3 reverted to open (deferred_by link discharged, NOT auto-closed).
 - reopen_criteria: first production Selector invocation whose output (audit record per operator Q3 answer: audit-file evidence sufficient, runtime not required) carries the guarantee-class marker; re-evaluate mandatorily at deferral_expires
 - deferral_expires: 2027-03-02 (+90d)
 
@@ -125,7 +125,7 @@
 - severity: high
 - impact: premature code wastes effort before runtime consumer
 - status: open
-- deferred_by: BLG-sess-sel-1 (activation owner — output-surface markers + guarantee-marker checker predicate land with this entry's consumer; consensus sess-v3-sel-1-closure)
+- annotation: sess-v3-sel-2-markers (2026-12-02, operator approve of packet B) — output-surface markers + PRESENCE-ONLY `guarantee-marker` predicate activated via the first live-marker dogfood (operator Q2=C "earlier of the two"; consumer-event = sessions/sess-v3-sel-2-markers/selector-SEL-SEL2-001.md), discharged the deferred_by: BLG-sess-sel-1 link. Entry REMAINS OPEN: class-correctness validation + honestly-computed (ME) tokens still require the deterministic code consumer (code-Moderator or equivalent programmatic caller); stagnation rule inherited (2 operational council cycles).
 - justification_hash: sha256:b93d4e2d3800c301c3f92c4fcedc8dfd7c04f57f3fb0f28f7c937feb587fb9b4
 
 ## BLG-sess-sel-3
@@ -135,7 +135,7 @@
 - severity: high
 - impact: future adapter drift or premature coding before consumer
 - status: open
-- deferred_by: BLG-sess-sel-1 (consumer-gated activation shared with sel-2; consensus sess-v3-sel-1-closure)
+- annotation: sess-v3-sel-2-markers (2026-12-02, operator approve of packet B) — deferred_by link to BLG-sess-sel-1 discharged (prose layer landed via first live-marker dogfood); contract activation for the non-fallback runtime remains gated on the code consumer shared with BLG-sess-sel-2 (unchanged).
 - annotation: sess-selector-guarantee-contract (2026-11-30) — contract = required output-packet fields + invariants, no module names: facts[], sources[].sha256, integrity{}, audit record with call_id + budget counters. Binds on Selector invoked as Supporting Service by code-based Moderator or equivalent programmatic caller; fallback skill invocation excluded. SHA-256 minimum viable shape: manifest_sha256 (hex64) input pre-condition, sources[].sha256 output post-condition; storage lifecycle deferred_to: code-Moderator. Telemetry counters are observational, never coercive. Enforceable core: [budget clamp] [SHA-256 verify] [validators postcondition] [telemetry emit]. Consumer-gated: obligation activates on code-Moderator appearance; do not implement adapter prematurely (BLG-sess-sel-2). Stagnation: if code-Moderator not materially planned within 2 operational council cycles → status deferred pending reassessment (precedent BLG-sess-fix-4). Stopping criterion for coding (verbatim, parent consensus sess-selector-documenter-implementation-strategy): ≥3 validation councils with zero fabricated-fact/wrong-source incidents; no unresolved medium+ findings in last 2 sessions; third council is stress-test (deep queries, reveal_code).
 - justification_hash: sha256:ace381683b09f19d4568b6daf40daf1941e49c84eff012769db5963b2a3d3bc8
 

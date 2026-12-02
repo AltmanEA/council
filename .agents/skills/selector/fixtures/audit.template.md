@@ -1,5 +1,7 @@
 # Selector audit
 
+guarantee_class: (PP)/(LS) — per docs/spec/selector/index.md §Guarantees matrix for this call path; no independent machine verifier — class states the call path in scope
+
 call_id: {call_id}
 manifest_sha256: {manifest_sha256}
 

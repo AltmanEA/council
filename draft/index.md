@@ -391,7 +391,9 @@ Inventory and this subsection are edited in ONE commit).
   If they disagree, the agent follows the WAL and appends a one-line discrepancy note
   to the working output.
 - **Actionability line (one line, operator-facing, after any crash).** Format:
-  `Resume <session-id> · transition <label> · <pre-only|pre+post|unmatched-artifact|wal-missing> · <complete-write|skip|escalate|await-approve>`
+  `Resume <session-id> · transition <label> · <pre-only|pre+post|unmatched-artifact|wal-missing> · <complete-write|skip|escalate|await-approve> (PP) — no independent machine verifier — class states the call path in scope`
+  The `(PP)` token is the §7.10 enforceability class (documentation-rules §7.10); the WAL
+  contract is prose-enforced — no `(ME)` token while no code executor exists.
 - **Alignment (no duplication).** CA-3 (`ca3-clarify.jsonl` persist-before-present),
   brief-archive (copy → fsync → atomic overwrite = one `pre/post` pair for the whole
   amendment), and Phase 5 one-atomic-commit are unchanged; they are transitions under
@@ -432,12 +434,14 @@ artifact is written.
   artifact-transition; on resume, `pre` without `post` → re-run the guards idempotently; a missing
   pair in an existing WAL is an advisory flag raised after the fact.
 - **Operator output.** Every start prints one ephemeral line:
-  `PRE-FLIGHT · <session-id> · pin:ok · purpose:ok · coherence:ok · proceed`. On failure, the
+  `PRE-FLIGHT · <session-id> · pin:ok · purpose:ok · coherence:ok · proceed (PP) — no independent machine verifier — class states the call path in scope`. On failure, the
   canonical horizontal form with inline classification (guards that did not fail show `ok`):
-  `PRE-FLIGHT · <session-id> · <guard>:ok|fail:<cause>(<details>) · [...] · <fix-command> · halt`
-  — e.g. `PRE-FLIGHT · sess-x · pin:ok · purpose:ok · coherence:fail:pin-mismatch(resolvable,.engine/<alt>.found) · run gen_engine.sh <pin> · halt`;
+  `PRE-FLIGHT · <session-id> · <guard>:ok|fail:<cause>(<details>) · [...] · <fix-command> · halt (PP) — no independent machine verifier — class states the call path in scope`
+  — e.g. `PRE-FLIGHT · sess-x · pin:ok · purpose:ok · coherence:fail:pin-mismatch(resolvable,.engine/<alt>.found) · run gen_engine.sh <pin> · halt (PP) — no independent machine verifier — class states the call path in scope`;
   resolvable/unresolvable mismatch is carried in details: `(resolvable,.engine/<alt>.found)` vs
-  `(unresolvable,.engine/<pin>.absent)`.
+  `(unresolvable,.engine/<pin>.absent)`. The `(PP)` token is the §7.10 enforceability class
+  (documentation-rules §7.10): the ritual is prose-enforced — no `(ME)` token is permitted on
+  these lines while no code executor exists (BLG-sess-sel-1 class).
 - **Honesty framing.** `ok` means "no anomaly detected by <guard>", not "verified". There is no
   code enforcement here (fallback, AGENTS.md §1.5); an advisory `check_all.py` wal-vs-guard rule
   (predicate REC-4) is a separate changeset.
