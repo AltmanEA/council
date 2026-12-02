@@ -65,7 +65,7 @@ documents:
   - id: documentation-rules
     path: docs/spec/documentation-rules/index.md
     title: Documentation Rules
-    version: 0.13.0
+    version: 0.14.0
     status: active
     abstraction: protocol
     type: spec
@@ -367,7 +367,7 @@ documents:
   - id: selector
     path: docs/spec/selector/index.md
     title: Selector
-    version: 0.9.0
+    version: 0.10.0
     status: draft
     abstraction: conceptual
     type: spec

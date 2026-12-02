@@ -1,7 +1,7 @@
 # Selector
 
 id: selector
-Version: 0.9.0
+Version: 0.10.0
 Status: draft
 Abstraction: conceptual
 changelog-path: CHANGELOGS/selector.changes.md
@@ -96,7 +96,11 @@ subagent (`.opencode/agents/selector.md`, no shell) exposes the same guarantees 
 `[PROSE POLICY]` / `[LLM SELF-MONITORED]`. An agent MUST NOT claim a `[PROSE POLICY]`
 or `[LLM SELF-MONITORED]` guarantee was `[MACHINE ENFORCED]` in a call that did not
 dispatch through the adapter. (Motivated by the prose-guarantee false-enforcement finding,
-consensus `sess-selector-documenter-implementation-strategy`, BLG-sess-sel-1.)
+consensus `sess-selector-documenter-implementation-strategy`, BLG-sess-sel-1.) The
+project-wide requirement and marker vocabulary are canonically owned by
+`docs/spec/documentation-rules/index.md` §7.10 (consensus `sess-v3-sel-1-closure`); this
+matrix is the Selector-specific detailed carrier and the sole owner of the per-guarantee
+class assignments below — it links there for the requirement, never restates it.
 
 | Guarantee | Class (adapter/runtime) | Class (fallback subagent) | Enforcement point |
 |-----------|-------------------------|---------------------------|-------------------|

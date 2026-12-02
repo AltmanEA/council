@@ -1,6 +1,6 @@
 # Documentation Rules
 id: documentation-rules
-Version: 0.13.0
+Version: 0.14.0
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/documentation-rules.changes.md
@@ -184,6 +184,24 @@ Forbidden forms in engine sources: `../docs/…` (resolves outside both contexts
 
 Each engine source file carries a one-line pointer to this section beneath its MODE annotation (discoverability for agents editing sources; the pointer flows into materialized copies automatically). Compliance is surfaced advisories only, never gates: `tools/check_engine_sync.py` link-check pass (draft-pinned materialized engine tree + `draft/` working copy) and the `check_all.py` engine-link advisory pattern (engine sources: `draft/*.md` plus materialized trees of draft-pinned engines — see `tools/README.md`); blocking pre-gate validation, if ever built, belongs to the gate workflow, not to this audit (consensus `sess-fix-engine-links`, 2026-11-28).
 
+### 7.10 Guarantee Enforceability Marking
+
+A **guarantee claim** is a statement in a project document that a protection or control is *enforced* (assertions of the form "enforced", "verified", "clamped", "checked by the tool/runtime" about the mechanism itself, as opposed to an ordinary `MUST`/`SHOULD` obligation on behavior). Every guarantee claim MUST carry exactly one enforceability-class marker:
+
+- **[MACHINE ENFORCED]** — a deterministic component rejects or clamps a violation;
+- **[PROSE POLICY]** — stated in a spec/skill/role document but not machine-checked;
+- **[LLM SELF-MONITORED]** — relies on the LLM role behaviorally complying.
+
+An agent, tool output, or document MUST NOT present a guarantee as a higher class than it holds, and MUST NOT claim `[MACHINE ENFORCED]` for a `[PROSE POLICY]` or `[LLM SELF-MONITORED]` guarantee in a call path that does not dispatch through the deterministic component that enforces it. Class is form-dependent: the same guarantee may be `[MACHINE ENFORCED]` on one invocation path and `[PROSE POLICY]` on another; the marker states the class *for the path in scope*.
+
+**Ownership (no body duplication).** This section is the canonical home of the requirement and the marker vocabulary for the whole project. A document that enumerates its guarantees in detail (the canonical instance: the Selector Guarantees matrix, `docs/spec/selector/index.md` §Guarantees matrix) remains the sole owner of its per-guarantee class assignments and links here for the requirement itself; carriers other than the detailed owner link, never restate the matrix (§7.7 principle-citation form applies).
+
+**Operator-facing output surfaces.** One-line operator-facing outputs of prose-enforced procedures (the Starter Ritual `PRE-FLIGHT` line, the WAL actionability line, Selector audit records) carry the class token `(PP)` / `(ME)` / `(LS)` and an honest-limitation line making the absence of an independent verifier visible, so the class is recognizable without a spec lookup. **Deployment of output-surface markers is registered, not enforced** (BLG-sess-sel-2 consumer-gate, consensus `sess-selector-documenter-implementation-strategy`): they land with the first code consumer that can compute them honestly (BLG-sess-sel-2; activation semantics per operator answers, consensus `sess-v3-sel-1-closure`). Until then such lines follow the honesty-framing convention already in force (e.g. `ok` means "no anomaly detected", not "verified").
+
+**Audit.** The advisory `check_all.py` rule group `guarantee-marker` is registered as the audit point for this section; it is a registered stub (empty predicate, named owner: operator) until BLG-sess-sel-2 activates it — registered intent, never-gating (precedent `ca3-skipguard`).
+
+(Motivated by BLG-sess-sel-1 / consensus `sess-v3-sel-1-closure`: prose-only guarantees mislead as enforced; marking machine vs prose is a project-wide pattern, not a Selector-local one.)
+
 ---
 
 ## 8. Compliance Verification
@@ -201,3 +219,4 @@ At the end of any session that modifies documentation files, perform a final com
 - `fallback/index.md` — fallback-mode operator workflow
 - §2.7 — Content Authority and Precedence (this document)
 - `service-contract/error-management.md` — schema-level conflicts only
+- `docs/spec/selector/index.md` §Guarantees matrix — canonical detailed carrier under §7.10 (detailed classes owned there, requirement owned here)

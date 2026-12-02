@@ -164,6 +164,9 @@ _RULES_BY_GROUP = {
     "tools-inventory": {"tools-inventory-drift"},
     "ca3-skipguard": {"ca3-skipguard"},
     "wal-vs-guard": {"wal-vs-guard"},
+    # Registered stub — see check_guarantee_marker (empty predicate). Consensus
+    # sess-v3-sel-1-closure / BLG-sess-sel-1; activation gated by BLG-sess-sel-2.
+    "guarantee-marker": {"guarantee-marker"},
 }
 
 #: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
@@ -2084,6 +2087,27 @@ def check_wal_vs_guard(root: str) -> list:
     return findings
 
 
+# guarantee-marker (REGISTERED STUB): audit point for documentation-rules §7.10
+# Guarantee Enforceability Marking (consensus sess-v3-sel-1-closure / BLG-sess-sel-1).
+# The predicate — flag guarantee claims (assertions that a protection is *enforced*)
+# lacking a [MACHINE ENFORCED]/[PROSE POLICY]/[LLM SELF-MONITORED] class marker — is
+# intentionally NOT implemented: the guarantee-vs-ordinary-MUST discriminator needs a
+# real programmatic consumer to calibrate against (BLG-sess-sel-2 consumer-gate;
+# a premature predicate would be an unverifiable prose-policy dressed as an audit
+# rule, the very defect class this section targets). Registered intent, named owner
+# (operator), never-gating, ceiling medium when implemented. Activation trigger:
+# first code consumer (BLG-sess-sel-2 / code-Moderator), whichever comes earlier.
+def check_guarantee_marker(corpus) -> list:
+    """Registered stub for documentation-rules §7.10 — returns no findings.
+
+    Deliberately empty body: see block comment above and tools/README.md.
+    The rule-id is registered (name reserved, --rule token accepted) so the
+    audit point exists in the inventory and activation is a fill-in, not a
+    new design. Never-gating.
+    """
+    return []
+
+
 RULE_DISPATCH = [
     ("line-count", check_rule1_line_count),
     ("changelog", check_rule2_changelog),
@@ -2099,6 +2123,7 @@ RULE_DISPATCH = [
     ("tools-inventory", None), # special-cased in scan() — tools/README.md vs disk, no corpus
     ("ca3-skipguard", None),   # special-cased in scan() — sessions/*/task-brief.md, no corpus
     ("wal-vs-guard", None),    # special-cased in scan() — sessions/*/task-brief.md + wal.jsonl, no corpus
+    ("guarantee-marker", check_guarantee_marker),  # REGISTERED STUB (empty predicate) — §7.10; activation BLG-sess-sel-2
 ]
 
 
@@ -2133,7 +2158,8 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
     # Only build _Corpus if there's a group that needs it
     docs_needing_corps = enabled - {"backlog-schema", "manifest-source-drift",
                                     "engine-links", "tools-inventory",
-                                    "ca3-skipguard", "wal-vs-guard"}
+                                    "ca3-skipguard", "wal-vs-guard",
+                                    "guarantee-marker"}  # stub — no corpus until activated
     corpus = None
     if docs_needing_corps:
         corpus = _Corpus(root, core_root=core_root)
@@ -2197,7 +2223,11 @@ Rule coverage (mvp-interfaces.md §Compliance rules scanned):
   (advisory medium: a session-active brief whose wal.jsonl lacks a complete
   pre/post starter-ritual pair is a silently-skipped Starter Ritual guard trace;
   verify-and-signal, never high — never-gating; consensus
-  sess-v3-r3-guard-rails).
+  sess-v3-r3-guard-rails), and guarantee-marker (REGISTERED STUB: audit point
+  for documentation-rules §7.10 Guarantee Enforceability Marking — registered
+  rule-id with empty predicate and named owner (operator); zero findings until
+  activated by the BLG-sess-sel-2 code consumer; never-gating; consensus
+  sess-v3-sel-1-closure / BLG-sess-sel-1).
   NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
   consistency) are skill/AI-reserved judgments; this tool makes no claim to
   cover "rules 1-6".
