@@ -7,8 +7,8 @@ Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/troubleshooting.changes.md
 spec_refs:
-  - {id: "protocol-core", version: "0.13.0"}
-  - {id: "documentation-rules", version: "0.12.0"}
+  - {id: "protocol-core", version: "0.13.1"}
+  - {id: "documentation-rules", version: "0.15.0"}
   - {id: "planned-architecture-layer-0", version: "0.2.6"}
 
 ---

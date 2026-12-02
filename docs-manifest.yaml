@@ -220,7 +220,7 @@ documents:
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.13.0
+        version: 0.13.1
       - id: project-concept
         version: 0.4.0
     changelog-path: CHANGELOGS/getting-started.changes.md
@@ -264,9 +264,9 @@ documents:
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.13.0
+        version: 0.13.1
       - id: documentation-rules
-        version: 0.12.0
+        version: 0.15.0
       - id: documenter-service
         version: 2.2.0
     changelog-path: CHANGELOGS/operator-workflow.changes.md
@@ -446,9 +446,9 @@ documents:
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.13.0
+        version: 0.13.1
       - id: documentation-rules
-        version: 0.12.0
+        version: 0.15.0
       - id: planned-architecture-layer-0
         version: 0.2.6
     changelog-path: CHANGELOGS/troubleshooting.changes.md
@@ -462,5 +462,5 @@ documents:
     type: guide
     spec_refs:
       - id: documentation-rules
-        version: 0.12.0
+        version: 0.15.0
     changelog-path: CHANGELOGS/version-workflow.changes.md
