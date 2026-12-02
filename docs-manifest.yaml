@@ -290,7 +290,7 @@ documents:
   - id: planned-architecture-decisions
     path: docs/spec/planned-architecture/decisions/index.md
     title: Decisions Index
-    version: 0.18.0
+    version: 0.18.1
     status: draft
     abstraction: reference
     type: spec
