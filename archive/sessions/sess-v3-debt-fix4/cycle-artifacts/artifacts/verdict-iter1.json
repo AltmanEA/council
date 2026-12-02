@@ -1,0 +1,24 @@
+{
+  "pass": false,
+  "level0_pass": false,
+  "progress": "stalled",
+  "reasons": [
+    "Target unittest module green (18/18) in worktree.",
+    "ACCEPTANCE FAILED: live corpus `check_all.py --rule brief-header` returned 30 findings, acceptance requires exactly 5.",
+    "Root-cause A (6 findings): target-task listed `pin:` as sha-bearing; `pin:` carries the freeze-tag `draft-freeze-1` (template-documented form). Consensus SUBJ-001 scopes pin-form to two-pin contract engine:+arbiter: only. => over-check, spurious.",
+    "Root-cause B (19 findings): warn-low MODE check flags `mode: fallback` — the legitimate v1-era operational mode (v1 regulation = 'Subagent Fallback Mode'). Fires on 19 historical briefs = alarm-fatigue avalanche forbidden by SUBJ-005. warn-low intended for typos in NEW briefs only.",
+    "Mixed-tree probe: per-file exemption correct (headerless brief alongside headed one => 0 findings). No repo-level provenance leak.",
+    "Both defects originate in target-task.md spec, not code (code matched tests faithfully). Spec-ambiguity re-scope per outer loop."
+  ],
+  "next_steps": [
+    "Correct target-task.md: sha-bearing = engine:/arbiter: ONLY (drop pin:); _KNOWN_MODES += 'fallback' (v1-era operational mode).",
+    "Test Author v2: ADD two behavior tests to tests/test_check_all_brief_header.py — (i) pin:`draft-freeze-1` with canonical engine/arbiter => 0 findings; (ii) mode:`fallback` => 0 findings.",
+    "Code Author v2: drop pin: from sha-bearing scan; add 'fallback' to _KNOWN_MODES.",
+    "Verify: unittest 20 green AND live `--rule brief-header` == exactly 5 (alias 1 + placeholder 4), 0 spurious pin-form, 0 mode."
+  ],
+  "hypotheses": [
+    "The 30 findings decompose exactly as 6 pin-form(freeze-tag) + 4 placeholder + 1 alias + 19 mode(fallback); removing pin: from sha-bearing and whitelisting fallback mode yields 5.",
+    "No other over-check dimensions remain: token census of headed briefs shows mode values only {dev-engine,dev-dogfood,operational} + slash-suffix variants + fallback (now whitelisted); engine/arbiter values all canonical/n-a."
+  ],
+  "critical_blocker": false
+}

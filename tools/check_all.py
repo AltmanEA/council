@@ -139,6 +139,16 @@ _ARCHIVE_PREFIXES = docmeta.ARCHIVE_PREFIXES
 _DOC_ROOTS = ("docs/spec/", "docs/guide/", "docs/en/")
 
 
+#: Known pin aliases — forbidden prefixes for engine/arbiter fields.
+#: These are convenience shortcuts that must never appear in a brief header
+#: value; every real pin uses a semver tag or draft@sha form (_canonical_re).
+_KNOWN_PIN_ALIASES = {
+    "v2-latest",  # v2 engine pin shortcut (sess-v2-engine-pin)
+    "v1-latest",  # v1 engine pin shortcut
+    "latest",     # generic latest pointer
+    "master",     # default branch name
+}
+
 #: --rule group tokens -> concrete finding-rule names they enable.
 _RULES_BY_GROUP = {
     "line-count": {"line-count"},
@@ -162,6 +172,7 @@ _RULES_BY_GROUP = {
     "tools-inventory": {"tools-inventory-drift"},
     "ca3-skipguard": {"ca3-skipguard"},
     "wal-vs-guard": {"wal-vs-guard"},
+    "brief-header": {"brief-header"},
     # Registered stub — see check_guarantee_marker (empty predicate). Consensus
     # sess-v3-sel-1-closure / BLG-sess-sel-1; activation gated by BLG-sess-sel-2.
     "guarantee-marker": {"guarantee-marker"},
@@ -1976,6 +1987,230 @@ def check_ca3_skipguard(root: str) -> list:
     return findings
 
 
+# brief-header: Provenance header sanity checks for session task briefs
+# (sess-v3-debt-fix4 / fix-list L29). Advisory, medium ceiling, never-gating.
+# Three mandatory invariants:
+#   1. exempt-before-parse — no worktree-path declaration → skip entirely
+#   2. header-only extraction — fields parsed only from Provenance block
+#   3. distinct finding namespaces — every id prefixed "brief-header*"
+# ---------------------------------------------------------------------------
+
+#: Regex matching a canonical pin value: semver@sha7+ or draft@sha7+.
+_canonical_re = re.compile(r"^(v?\d+\.\d+\.\d+|draft)@[0-9a-fA-F]{7,}$")
+
+#: Recognized mode prefixes; any declared mode whose first token does not
+#: start with one of these is flagged as unknown.
+_KNOWN_MODES = ("operational", "dev-engine", "dev-dogfood", "fallback")
+
+#: Reason-marker substrings that justify analyzer_enabled=false even when
+#: Classification demands truthy.
+_REASON_MARKERS = [
+    " ",  # space before parenthetical reason
+    "(",  # opening paren of reason
+    ")",  # closing paren of reason
+    "because",
+    "meta",
+    "economy",
+    "simple",
+    "operator",
+]
+
+
+def _parse_provenance_block(lines: list) -> dict[str, str]:
+    """Extract field values from the Provenance header block only.
+
+    The block starts at the first ``worktree-path:`` declaration and extends
+    downward while lines are blank, field declarations, or ATX headings
+    (``## ...`` / ``### ...``).  Parsing stops on the first "prose" line.
+
+    Returns a flat dict mapping lower-cased key → normalised value token.
+    An empty dict means no field was extracted from the block.
+    """
+    # Step 1 – find the worktree-path declaration index
+    wp_idx = None
+    for i, line in enumerate(lines):
+        if _field_declaration(line, "worktree-path") is not None:
+            wp_idx = i
+            break
+    if wp_idx is None:
+        return {}
+
+    result: dict[str, str] = {}
+    i = wp_idx
+    while i < len(lines):
+        stripped = lines[i].strip()
+        # blank line? keep going but note we may stop soon
+        if stripped == "":
+            i += 1
+            continue
+        # ATX heading? keep going within the block scope
+        if stripped.startswith("## ") or stripped.startswith("### "):
+            i += 1
+            continue
+        # field declaration from a known key?
+        found_key = None
+        for key in ("worktree-path", "engine", "arbiter", "pin", "mode",
+                     "classification", "analyzer_enabled"):
+            val = _field_declaration(lines[i], key)
+            if val is not None:
+                found_key = key.lower().replace(" ", "_")
+                result[found_key] = val
+                break
+        if found_key is not None:
+            i += 1
+            continue
+        # Any other non-blank, non-heading, non-field line = end of block
+        break
+        i += 1  # unreachable, but silences linters
+
+    return result
+
+
+def check_brief_header(root: str) -> list:
+    """Advisory: sanity-check the Provenance header block of session task
+    briefs.  Emits at most ``medium`` — never-gating.
+
+    Checks performed:
+      A. pin form — alias, placeholder, malformed pin syntax
+      B. mode — unknown mode prefix
+      C. analyzer↔Classification consistency
+    """
+    findings: list[dict] = []
+    # Gather all brief files across all sessions.
+    all_files = _brief_files_under_sessions(root)
+    if not all_files:
+        return findings
+
+    for rel in all_files:
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+
+        # Invariant #1: exempt-before-parse — no worktree-path → skip
+        has_wp = any(
+            _field_declaration(line, "worktree-path") is not None
+            for line in lines
+        )
+        if not has_wp:
+            continue
+
+        # Invariant #2: header-only extraction
+        headers = _parse_provenance_block(lines)
+        if not headers:
+            continue
+
+
+        # --- Check A: pin form ---
+        for pin_field in ("engine", "arbiter"):
+            value = headers.get(pin_field, "")
+            if value == "":
+                continue  # absent → not a finding (narrow scope)
+            # Strip backticks etc already done by _field_declaration;
+            # take the first token.
+            token = value.split()[0] if value.strip() else ""
+            if not token:
+                continue
+            # n/a → legaly skipped for non-gate sessions
+            if token.lower().startswith("n/a"):
+                continue
+            # Alias check
+            at_pos = token.find("@")
+            if at_pos != -1:
+                alias = token[:at_pos]
+                if alias in _KNOWN_PIN_ALIASES:
+                    findings.append(_finding(
+                        "brief-header-alias", "medium", rel,
+                        f"{pin_field} value {token!r} uses forbidden alias "
+                        f"{alias!r}; use a canonical semver tag"))
+                    continue
+            # Placeholder check
+            if token == "draft@9662fb7":
+                findings.append(_finding(
+                    "brief-header-placeholder", "medium", rel,
+                    f"{pin_field} value {token!r} is a COPY-ME stub; "
+                    f"fill in the real engine pin"))
+                continue
+            # Canonical check
+            if _canonical_re.match(token):
+                continue  # valid: e.g. v2.0.0@0229e50, draft@23a8186
+            # Otherwise: malformed pin form (no @, or bad format)
+            if "@" not in token:
+                findings.append(_finding(
+                    "brief-header-pin-form", "medium", rel,
+                    f"{pin_field} value {token!r} lacks a sha suffix; "
+                    f"use semver@sha7+ form"))
+            else:
+                findings.append(_finding(
+                    "brief-header-pin-form", "medium", rel,
+                    f"{pin_field} value {token!r} does not match "
+                    f"canonical pin form semver@sha7+"))
+
+        # --- Check B: mode ---
+        mode_val = headers.get("mode", "")
+        if mode_val:
+            mode_token = mode_val.split()[0] if mode_val.strip() else ""
+            if mode_token and not any(
+                    mode_token.startswith(prefix)
+                    for prefix in _KNOWN_MODES):
+                findings.append(_finding(
+                    "brief-header-mode", "low", rel,
+                    f"mode {mode_token!r} does not match any "
+                    f"known mode prefix ({', '.join(_KNOWN_MODES)})"))
+
+        # --- Check C: analyzer ↔ Classification ---
+        class_val = headers.get("classification", "")
+        analyzer_val = headers.get("analyzer_enabled", "")
+        if class_val and analyzer_val:
+            is_complex = "complex" in class_val.lower()
+            is_moderate = "moderate" in class_val.lower()
+            is_false = analyzer_val.startswith("false")
+            # Check for reason markers in the value portion after the field
+            # declaration colon (e.g. "false (meta-task exemption)").
+            # _field_declaration already normalises the primary token;
+            # anything beyond it on the same line is the reason suffix.
+            raw_analyzer_line = ""
+            for line in lines:
+                if _field_declaration(line, "analyzer_enabled") is not None:
+                    raw_analyzer_line = line
+                    break
+            # Extract just the value portion (after ":")
+            val_portion = ""
+            for line in [raw_analyzer_line]:
+                cleaned = line.strip()
+                cleaned = cleaned.lstrip("-*+ \t").strip()
+                cleaned = cleaned.replace("**", "").replace("`", "").strip()
+                head, sep, tail = cleaned.partition(":")
+                if sep:
+                    val_portion = tail.strip()
+            # Tokenise value tokens: first must be true/false; rest are reason.
+            val_tokens = val_portion.split()
+            has_reason = False
+            if len(val_tokens) > 1:
+                # Check if remaining tokens indicate a reason
+                reason_part = " ".join(val_tokens[1:])
+                has_reason = any(
+                    marker in reason_part.lower()
+                    for marker in ["because", "meta", "economy",
+                                   "simple", "operator"]
+                )
+            elif "(" in val_portion:
+                has_reason = True
+            if is_complex and is_false and not has_reason:
+                findings.append(_finding(
+                    "brief-header-analyzer", "medium", rel,
+                    f"Classification Complex requires analyzer_enabled true, "
+                    f"but got {analyzer_val!r}"))
+            elif is_moderate and is_false and not has_reason:
+                findings.append(_finding(
+                    "brief-header-analyzer", "low", rel,
+                    f"Classification Moderate recommends analyzer_enabled true, "
+                    f"but got {analyzer_val!r}"))
+
+    return findings
+
+
 # wal-vs-guard: Starter Ritual guard trace completeness (REC-4, consensus
 # sess-v3-r3-guard-rails).  Predicate: a session-active brief whose
 # wal.jsonl lacks a complete pre/post starter-ritual pair is a silently-skipped
@@ -2223,6 +2458,7 @@ RULE_DISPATCH = [
     ("ca3-skipguard", None),   # special-cased in scan() — sessions/*/task-brief.md, no corpus
     ("wal-vs-guard", None),    # special-cased in scan() — sessions/*/task-brief.md + wal.jsonl, no corpus
     ("guarantee-marker", None),  # special-cased in scan() — draft/fallback protocol + sessions/*/selector-*.md, no corpus (presence-only, activated consensus sess-v3-sel-2-markers)
+    ("brief-header", None),    # special-cased — sessions/*/task-brief*.md, no corpus
 ]
 
 
@@ -2258,7 +2494,7 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
     docs_needing_corps = enabled - {"backlog-schema", "manifest-source-drift",
                                     "engine-links", "tools-inventory",
                                     "ca3-skipguard", "wal-vs-guard",
-                                    "guarantee-marker"}  # stub — no corpus until activated
+                                    "guarantee-marker", "brief-header"}  # stub — no corpus until activated
     corpus = None
     if docs_needing_corps:
         corpus = _Corpus(root, core_root=core_root)
@@ -2289,6 +2525,9 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         elif name == "guarantee-marker":
             if name in enabled:
                 findings.extend(check_guarantee_marker(root))
+        elif name == "brief-header":
+            if name in enabled:
+                findings.extend(check_brief_header(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))

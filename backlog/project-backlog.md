@@ -46,7 +46,8 @@
 - related_subjects: SUBJ-003
 - severity: medium
 - impact: omissions caught late at arbiter verdict; convention drift
-- status: open
+- status: resolved
+- annotation: sess-v3-debt-fix4 (2026-12-02, operator approve + warn-low) — resolved: rule group `brief-header` landed in check_all.py per consensus SUBJ-004/005 (narrow scope: pin-form on engine:/arbiter: two-pin contract — `pin:` freeze-tag NOT checked; canonical mode values with fallback whitelisted, unknown mode → warn-low; analyzer↔Classification companion per annotation above, medium/low, legacy exempt). Invariants enforced: exempt-before-parse strict per-file, header-only extraction, brief-header-* namespaces. Companion analyzer advisory IMPLEMENTED (residual-risk discharged). Acceptance met: live corpus exactly 5 known-defect findings (1 alias + 4 placeholders), zero legacy noise; 21 unit tests green (tests/test_check_all_brief_header.py); tools/README prose contract same commit (§1.7). Stagnation tripwire closed at this land.
 - annotation: sess-fix-analyzer-auto (2026-11-29) — implementer MUST also carry analyzer_enabled<->Classification consistency advisory (R&S trigger spec, conceded at 4/4): medium on Classification Complex + analyzer_enabled false without documented reason; low on Moderate + false; legacy briefs (pre-L33) exempt-flagged, never counted; regex-tolerant extraction with confidence threshold, low-confidence parse → warning not advisory; ceiling medium, never-gating. Escalation: if stagnant beyond 2 operational council cycles, promote to immediate separate changeset.
 - residual-risk: analyzer_enabled<->Classification divergence unverified until this lands; commit-audit + revert is primary control per doctrine
 - justification_hash: sha256:3138c1e96d8ce010a8d0f4482f28ca85cae0bfa3af602efafd96e223da097c07

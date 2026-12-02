@@ -97,10 +97,14 @@ WIP task #3 переформулирован оркестратором в то�
 
 ## Action Items
 
-- [ ] scope: task — реализовать `brief-header` по SUBJ-004 инвариантам + warn-low для
+- [x] scope: task — реализовать `brief-header` по SUBJ-004 инвариантам + warn-low для
   unrecognized mode (implementation skill цикл), с приёмкой SUBJ-005;
   README-формулировка expected-corpus заметки финализируется при approve пакета кода.
-- [ ] scope: task — BLG-sess-fix-4 → resolved через extraction tool на закрытии changeset.
+  DONE 2026-12-02: impl-run-2026-12-02T08-10-1 (3 итерации; diff-review отклонил merge
+  на итерации 2 — удалён repo-level any_provenance prose-fallback хак, добавлен T13
+  анти-хак регресс; acceptance: live 5, unit 21 green, suite 991 OK).
+- [x] scope: task — BLG-sess-fix-4 → resolved через extraction tool на закрытии changeset.
+  DONE 2026-12-02: status resolved + annotation (оркестратор, Phase-5 write path).
 
 ## Critical-downgrade list
 

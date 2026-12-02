@@ -1,0 +1,1 @@
+{"files":["tools/check_all.py"],"signatures":[{"file":"tools/check_all.py","names":["check_brief_header","_parse_provenance_block","_KNOWN_MODES","_KNOWN_PIN_ALIASES"]}],"notes":"iter3: removed repo-level any_provenance + prose fallback; strict per-file exempt restored"}
