@@ -1565,10 +1565,11 @@ def check_guide_stale(root: str) -> list:
             if guide_num is None:
                 continue  # can't parse pinned version → skip
             if guide_num < spec_num:
+                spec_ver = '.'.join(str(p) for p in spec_num)
                 findings.append(_finding(
                     "guide-stale", "low", e.get("path", ""),
                     f"guide {e.get('id')!r} pins spec {spec_id!r} at {pinned_v}; "
-                    f"spec is now at {ver}; update spec_refs.version in "
+                    f"spec is now at {spec_ver}; update spec_refs.version in "
                     f"{e.get('path')}"
                 ))
     return findings

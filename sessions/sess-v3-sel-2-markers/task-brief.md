@@ -84,6 +84,12 @@ audit-файла достаточно).
 
 - **analyzer_enabled:** true
 - **enable_clarification_pass:** true
+- **ca3_skipped:** true
+- **ca3_skip_reason:** operator (ретро-аннотация 2026-12-02: сессия проведена по
+  операторскому решению в облегчённом однораундовом протоколе, уточнения вынесены
+  в Post-Council Clarifications (consensus-doc.md), отдельный CA-3-гейт не
+  проводился — файла-следа `ca3-clarify.jsonl` нет; прецедент серии #4–#6,
+  consensus `sess-fix-complexity-criteria`)
 
 ### Task Complexity Assessment
 

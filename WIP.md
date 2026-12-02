@@ -35,6 +35,16 @@ depends-on: v3 phase sequencing — dogfood windows → gate → code (Phase 2 g
   - [ ] Advisory wal-vs-inventory tooling (deferred from R2 sess-v3-r2-crash-resume; separate changeset)
   - BLOCKER: none.
 
+## Review 2026-12-02 findings
+
+Discovered during agent review of project state (WIP + backlog + audit + code):
+
+- [x] **Bug `check_all.py` `guide-stale` message** — variable `ver` captured the last manifest entry's version (0.3.0) instead of the referenced spec's version. Fixed: derive `spec_ver` from `specs[spec_id]` tuple.
+- [x] **6 real `guide-stale` items** — getting-started/operator-workflow/troubleshooting/version-workflow pinned outdated `spec_refs` versions (protocol-core 0.13.0→0.13.1, documentation-rules 0.12.0→0.15.0). Landed via Documentation Worker (operator approve `обновление spec_refs в 6 guides`); manifest regenerated.
+- [x] **ca3-skipguard** — `sess-v3-sel-2-markers/task-brief.md` retro-annotated `ca3_skipped: true` + `ca3_skip_reason: operator` (operator-decided lightweight single-round protocol, clarifications via Post-Council Clarifications; enum `economy` not a valid value — BLG-sess-doc-1).
+- [x] **Dead test import** — `tests/archive/test_translation_status_ai_review.py`: `WORKTREE` was `dirname×2` (resolved to `tests/` after relocation, one level too shallow); fixed to `dirname×3` (repo root) + added `tools/archive/` to `sys.path` (module retired there). Test passes again.
+- [ ] **Archived `check_drift` tests fail on collection** — discovered while fixing A4: `tests/archive/test_check_drift.py` and `test_check_drift_glossary.py` invoke `tools/check_drift.py`, also retired to `tools/archive/` (Spec+Guide migration 2026-11-27), and share the same stale `dirname×2` WORKTREE bug. Their failures were masked by the A4 collection abort; now surface as 35 failures. Separate changeset (either path-fix like A4, or retire the tests — operator decision).
+
 ## Archived
 
 2026-11-25: Bring docs in line with project-concept v0.4.0 (items 1–10 complete)
