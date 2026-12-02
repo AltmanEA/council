@@ -43,7 +43,56 @@ Discovered during agent review of project state (WIP + backlog + audit + code):
 - [x] **6 real `guide-stale` items** — getting-started/operator-workflow/troubleshooting/version-workflow pinned outdated `spec_refs` versions (protocol-core 0.13.0→0.13.1, documentation-rules 0.12.0→0.15.0). Landed via Documentation Worker (operator approve `обновление spec_refs в 6 guides`); manifest regenerated.
 - [x] **ca3-skipguard** — `sess-v3-sel-2-markers/task-brief.md` retro-annotated `ca3_skipped: true` + `ca3_skip_reason: operator` (operator-decided lightweight single-round protocol, clarifications via Post-Council Clarifications; enum `economy` not a valid value — BLG-sess-doc-1).
 - [x] **Dead test import** — `tests/archive/test_translation_status_ai_review.py`: `WORKTREE` was `dirname×2` (resolved to `tests/` after relocation, one level too shallow); fixed to `dirname×3` (repo root) + added `tools/archive/` to `sys.path` (module retired there). Test passes again.
-- [ ] **Archived `check_drift` tests fail on collection** — discovered while fixing A4: `tests/archive/test_check_drift.py` and `test_check_drift_glossary.py` invoke `tools/check_drift.py`, also retired to `tools/archive/` (Spec+Guide migration 2026-11-27), and share the same stale `dirname×2` WORKTREE bug. Their failures were masked by the A4 collection abort; now surface as 35 failures. Separate changeset (either path-fix like A4, or retire the tests — operator decision).
+- [x] **Archived `check_drift` tests fail on collection** — moved to `## Debt cleanup — post-Stage A remediation` task #1 (test suite repair). Same root cause as A4: `dirname×2` WORKTREE stale path after `tests/` relocation + retired module in `tools/archive/`.
+
+## Debt cleanup — post-Stage A remediation
+
+depends-on: Review 2026-12-02 findings (Stage A complete)
+
+Technical debt and audit-noise items remaining after the 2026-12-02 review Stage A closure. Each item is self-contained; normative inputs are listed so the task can be executed without reference to this session.
+
+- [ ] 1. **Test suite repair — fix pre-existing pytest failures (including archived check_drift tests)**
+  - **Problem:** `pytest tests/ --ignore=tests/archive` reports 20 failures in `test_install_hooks.py`, `test_collect_telemetry.py`, `test_link_integrity.py`. Separately, `pytest tests/archive/` reveals failures in `test_check_drift*.py` (the A4 `ModuleNotFoundError` masked these). All failures are pre-existing and unrelated to Stage A.
+  - **Root causes to investigate:**
+    - `test_install_hooks.py` — `tearDown` sets `self.tmp` as a tuple (likely `os.path.split()` or `path.dirname()` misuse) causing `shutil.rmtree` to fail with `TypeError: lstat: path should be string, bytes or os.PathLike, not tuple`.
+    - `test_collect_telemetry.py` — `InstallEnableTelemetry` / `InstallNoTelemetry` fail (diff is 8855 chars; run `pytest -v` to inspect exact mismatch).
+    - `test_link_integrity.py::TestLiveCorpus::test_full_scan_baseline_unchanged` — stored baseline snapshot drifts from current corpus after spec/guide version updates in Stage A. Likely requires snapshot regeneration or narrowed assertion scope.
+    - `tests/archive/test_check_drift*.py` — same stale `WORKTREE` path bug as A4 (`dirname×2` instead of `dirname×3` after `tests/` relocation in 2026-11-28 cleanup), plus retired `tools/check_drift.py` now living in `tools/archive/`.
+  - **Normative inputs:** `tools/README.md` §Installation (hook contract), `tests/test_install_hooks.py` (fixture source), `tests/test_link_integrity.py` (baseline mechanism), `tools/archive/check_drift.py` (retired module contract, ADR-014 history).
+  - **Acceptance criterion:** `pytest tests/ --ignore=tests/archive` → zero failed. `pytest tests/archive/` → zero `ModuleNotFoundError` / import failures (behavioral assertions on retired logic may legitimately fail if the module API changed; goal is clean collection and no infra crashes).
+
+- [ ] 2. **BLG-sess-v3--5 — remove dead metadata from Selector runtime**
+  - **Problem:** The Selector's runtime `KNOWN_KEYS` still lists `has_translation`, but the manifest schema no longer carries this field (Spec+Guide migration retired all EN↔RU translation/parity machinery on 2026-11-27 per consensus `sess-doc-redesign-spec-guide`). Legacy `desc` / `description` scoring dead code may also remain in `rank()`.
+  - **Normative inputs:** `docs/spec/selector/index.md` §Guarantees matrix (manifest field contract), `docs/spec/document-format-library/index.md` §read-side interface (current manifest schema), `.agents/skills/selector/runtime/selector_runtime.py` (source code). Consensus: `sess-v3-dogfood-v3` finding (ops-engineer, promotion 1/3).
+  - **Expected changes:** Remove `has_translation` from `KNOWN_KEYS`; prune `desc`-related dead code from `rank()` / scoring if present; verify audit artifact format and manifest parse remain stable.
+  - **Acceptance criterion:** `check_all.py` clean post-change; `skill("selector")` invocation loads manifest without error; no new findings introduced.
+
+- [ ] 3. **BLG-sess-fix-4 — mechanical brief-header sanity check rule**
+  - **Problem:** Task briefs carry no early mechanical validation for required Provenance/session-header fields. Inconsistencies (missing `engine:` / `arbiter:` pins, malformed `MODE:`, `enable_clarification_pass` declaration without supporting trace) are caught only at arbiter verdict time or via manual review.
+  - **Normative inputs:** `arbiter-gate-rules.md` rule 2 (pin & MODE requirements, two-pin contract), `draft/session-task-brief-template.md` (canonical header schema), `docs/spec/documentation-rules/index.md` §5 (workflow/approval surface), `tools/check_all.py` existing rule patterns (`ca3-skipguard`, `backlog-schema`), consensus `sess-fix-brief-provenance`.
+  - **Scope:** Add advisory rule group `brief-header` to `check_all.py`. Target: `sessions/*/task-brief.md` + `task-brief-amended.md`. Checks: presence of `engine:` and `arbiter:` when `mode:` implies dogfood/dev-dogfood; canonical `MODE:` form; `enable_clarification_pass` consistency with `ca3-clarify.jsonl` / `ca3_skipped` documentation. Severity ceiling: medium. Never gating (commit audit as primary error control).
+  - **Acceptance criterion:** `check_all.py --rule brief-header` runs without crash; findings match known historical defects; prose contract updated in `tools/README.md` §Rule coverage table.
+
+- [ ] 4. **wal-vs-guard legacy sessions — bulk annotation or exemption**
+  - **Problem:** `check_all.py` emits 24 medium `wal-vs-guard` findings for sessions predating the R3 Starter Ritual guard (REC-4). These sessions never created `wal.jsonl` because the WAL atomicity contract (`two-entry WAL`, `pre/post starter-ritual pair`) did not exist at their runtime.
+  - **Normative inputs:** `draft/index.md` §WAL/Atomicity (crash-resume contract, introduced in `sess-v3-r2-crash-resume`, commit `5b23e03`), `rehearsal-plan.md` (session lifecycle), consensus `sess-v3-r3-guard-rails` (REC-4 advisory), `backlog/project-backlog.md` (advisory wal-vs-inventory item).
+  - **Decision required (operator):** (a) bulk-create minimal `wal.jsonl` for each legacy session with a `type: pre-r3-annotation` entry, or (b) add an exemption predicate to `wal-vs-guard` (e.g. session directory predates a known cutoff commit or carries a `.pre-r3-exempt` marker file).
+  - **Acceptance criterion:** After chosen method, `check_all.py --rule wal-vs-guard` reports only actionable findings on post-R3 sessions; legacy noise eliminated.
+
+- [ ] 5. **Backlog hygiene — close superseded / demonstrated items**
+  - **Items to process:**
+    - `BLG-sess-v3--1` (high): "Four finding-classes overload solo operator at intake" — mitigated by the R1–R4 zone split introduced in `sess-v3-opening-consilium` (operator now breaks large intakes into serial focused windows). Proposed: close as `superseded` by process change, link to `sess-v3-opening-consilium/consensus-doc.md`.
+    - `BLG-sess-v3--6` (high): "Resolved-status without chained linked entries creates phantom progress" — closure convention demonstrated via `BLG-sess-sel-1` (resolved with explicit `reopen_criteria`/`deferral_expires`) and `BLG-sess-sel-2` (left open with clear criteria). Proposed: close as `resolved` after annotating convention application.
+  - **Normative inputs:** `backlog/project-backlog.md` (entry schema, status enum `open|deferred|resolved|superseded`, annotation format), `docs/spec/service-contract/index.md` §Action Item (lifecycle), consensus `sess-v3-sel-1-closure` §closure convention.
+  - **Acceptance criterion:** Both entries carry updated `status` + `annotation` referencing the session/convention that resolved them; `check_all.py --rule backlog-schema` remains clean.
+
+- [ ] 6. **Low-severity cross-ref noise — disambiguate or accept as structural**
+  - **Problem:** ~50 low findings from `ambiguous-section-reference` and `unresolved-reference` (numeric §refs in guides; §Name tokens like `SessionManifest`, `Core Principles`, `Phase 5 Extension` matching multiple documents).
+  - **Normative inputs:** `docs/spec/documentation-rules/index.md` §7 (cross-reference conventions), §7.9 (link/sibling path forms), `docs/spec/glossary/index.md` (term definitions). These are structural byproducts of Spec+Guide split and shared terminology.
+  - **Decision required (operator):** (a) accept as permanent structural noise and document the decision, or (b) batch-disambiguate top-frequency tokens by adding explicit file bindings in prose (e.g. `§SessionManifest in documentation-rules` instead of bare `§SessionManifest`).
+  - **Acceptance criterion:** Operator decision recorded in this task's annotation. If (b), single atomic prose-only commit with no heading text changes (to avoid breaking other references).
+
+- BLOCKER: none.
 
 ## Archived
 
