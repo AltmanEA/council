@@ -167,13 +167,31 @@ class TestLiveCorpus(unittest.TestCase):
         self.assertEqual(findings, [])
 
     def test_full_scan_baseline_unchanged(self):
-        """Regression guard: the new step adds no findings to the live
-        baseline (28 low at the time of the O-3 implementation, operator
-        may re-baseline; here we assert only the blocking count)."""
+        """Regression guard: awareness-level baseline over the full audit.
+
+        Consensus sess-v3-debt-tests D-B: the full scan is NOT the
+        link-integrity guard — it only asserts that no HIGH-severity finding
+        exists anywhere (awareness). The medium tier is dominated by
+        rule-unrelated live-corpus noise (e.g. wal-vs-guard legacy sessions,
+        WIP debt task #4); using it as a blanket blocking set would couple
+        this test to every other rule's state (cross-rule coupling). The
+        actual link-integrity guard is test_link_integrity_baseline_zero.
+        """
         rc, findings = _json_findings(self.REPO_ROOT)
         # default severity=low: low findings in live repo → rc=1 is normal;
         # 0 = clean corpus, 1 = low/medium only (no high = good).
         # Exit 2 would indicate internal error — should never happen.
+        self.assertIn(rc, (0, 1))
+        blocking = [f for f in findings if f["severity"] == "high"]
+        self.assertEqual(blocking, [])
+
+    def test_link_integrity_baseline_zero(self):
+        """True link-integrity guard (D-B split, carrier of the O-3 intent):
+        scoped to --rule link-integrity, the live corpus must stay clean —
+        no high AND no medium findings, independent of unrelated rules'
+        noise (matches the pattern of every other test in this class)."""
+        rc, findings = _json_findings(self.REPO_ROOT, "--rule",
+                                      "link-integrity")
         self.assertIn(rc, (0, 1))
         blocking = [f for f in findings
                     if f["severity"] in ("high", "medium")]
