@@ -94,8 +94,21 @@ status: pre|post`; запись с `type:` вне схемы silently drop'ае�
   touch, самодокументируемость exemption). Принята (d); reservation не блокирует (d дешевле и
   при приземлении, и по sustained toil — Ops таблица; dead ADR-пути связаны=3 и правятся).
 
+## Post-Council Clarifications
+- **Q1 (Operations Engineer)** — «codify scan-only-`sessions/` + relocation-closure invariant
+  as explicit tools/README prose row, or rely on engine §Session workspace lifecycle?» →
+  **Ответ оператора: (b)** — отдельный правочный коммит в `tools/README.md` НЕ нужен; регламента
+  движка (§Session workspace lifecycle) достаточно. Effect: no-action; follow-up prose-commit
+  не создаётся. Противоречий с принятым решением нет (решение (d) опирается на тот же
+  engine-lifecycle контракт). `answers.md` (round 1). Learning round не требуется (позиции
+  ролей не меняются).
+
 ## Footer
-- Протокол: lightweight (CA-3 `ca3_skipped: true · operator`), Phase 1→3 (1 раунд)→4→5.
+- Протокол: lightweight (CA-3 `ca3_skipped: true · operator`), Phase 1→3 (1 раунд)→4→5→
+  Post-Council Clarifications.
 - Итог статусов: agree ×3 (Architect, RelSec, Ops), concerns/reservation ×1 (HCD). No blocks,
   no escalations. No critical downgrades.
+- Clarifications: answered 1 (Q1=b), dismissed 0, unresolved-archived 0.
+- Итоговый статус: **Resolved**. Приземлено коммитом `eb2cce6` (single-commit invariant);
+  acceptance: wal-vs-guard 24→0, total audit 90→66, suite 986 passed / 28 skipped.
 - Cross-session findings: — No cross-session findings.
