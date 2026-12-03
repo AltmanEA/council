@@ -3,6 +3,14 @@
 sess-doc-reliability-algo). Full-scan over <root>/docs/en per the consensus
 decision. stdlib + PyYAML only, Python 3.11+.
 
+Controlled-file-deletion (DOC-A-16): detects git-tracked deletions of
+manifest-registered documents — medium, never high. DOC-M-02 allows
+subprocess.run on git here; tools/ itself is exempt from the skill's
+no-git restriction (consensus sess-docs-rules-exemptions).
+Audit-invariants (DOC-A-01/A-17/C-03/M-02): composite advisory check
+covering sole audit engine, pre-commit hook wiring, classify_bump read-only,
+and Documentation Worker skill no-git discipline — medium ceiling, never high.
+
 Implements the deterministic subset of the compliance rules listed in
 `docs/en/documenter-service/mvp-interfaces.md` §Compliance rules scanned:
 per that list's closing sentence, "Rules 3 (glossary terms) and 5
@@ -107,6 +115,7 @@ from __future__ import annotations
 import argparse
 import ast
 import calendar
+import subprocess
 import difflib
 import io
 import json
@@ -180,6 +189,11 @@ _RULES_BY_GROUP = {
     # Registered stub — see check_guarantee_marker (empty predicate). Consensus
     # sess-v3-sel-1-closure / BLG-sess-sel-1; activation gated by BLG-sess-sel-2.
     "guarantee-marker": {"guarantee-marker"},
+    # DOC-A-16: manifest-tracked docs deleted on disk but still registered.
+    "controlled-file-deletion": {"controlled-file-deletion"},
+    # Composite advisory: sole audit engine, pre-commit hook wiring,
+    # classify_bump read-only discipline, skill no-git policy.
+    "audit-invariants": {"audit-invariants"},
 }
 
 #: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
@@ -2545,6 +2559,275 @@ def check_guarantee_marker(root: str) -> list:
     return findings
 
 
+def check_controlled_file_deletion(root: str) -> list:
+    """Detect manifest-registered documents deleted on disk (DOC-A-16).
+
+    Runs ``git ls-files --deleted``; if a deleted path is registered in the
+    on-disk docs-manifest.yaml it is a finding — the doc was removed from disk
+    but its manifest record persists.  Medium severity, never high → never-gating.
+    Returns [] when there is no git repo or no manifest."""
+    try:
+        result = subprocess.run(
+            ["git", "ls-files", "--deleted"],
+            cwd=root, capture_output=True, text=True,
+        )
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    except OSError:
+        return []
+
+    if result.returncode != 0:
+        return []
+    stderr_lower = result.stderr.lower()
+    if "not a git repository" in stderr_lower:
+        return []
+
+    entries, ok = _load_manifest_entries(root)
+    if not ok:
+        return []
+
+    tracked = {
+        e["path"] for e in entries
+        if isinstance(e, dict) and isinstance(e.get("path"), str)
+    }
+
+    findings = []
+    for line in result.stdout.splitlines():
+        dpath = line.strip().replace("\\", "/")
+        if dpath in tracked:
+            findings.append(_finding(
+                "controlled-file-deletion", "medium", dpath,
+                f"manifest-tracked document '{dpath}' is deleted on disk but "
+                f"still registered in docs-manifest.yaml — restore it or "
+                f"regenerate the manifest (tools/gen_manifest.py --write) "
+                f"(DOC-A-16)"))
+    return findings
+
+
+def _classify_bump_write_mode(mode_val: str) -> bool:
+    """True when mode_val represents a write-mode ('w','a','x','w+','r+',...)."""
+    return "+" in mode_val or mode_val in {"w", "a", "x"}
+
+
+def _check_classify_bump_readonly(cb_abs: str, root: str) -> list:
+    """DOC-C-03: walk AST of classify_bump.py; any write-mode open() whose
+    string-literal path targets docs/ or CHANGELOGS/ or docs-manifest.yaml is flagged."""
+    findings = []
+    try:
+        with open(cb_abs, encoding="utf-8") as fh:
+            src = fh.read()
+    except (OSError, UnicodeDecodeError):
+        return findings
+    try:
+        tree = ast.parse(src, filename=cb_abs)
+    except SyntaxError:
+        return findings
+
+    controlled_patterns = ("docs/", "CHANGELOGS/", "docs-manifest.yaml")
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        is_open_func = (isinstance(func, ast.Name) and func.id == "open") or \
+                        (isinstance(func, ast.Attribute) and func.attr == "open")
+        if not is_open_func:
+            continue
+
+        mode_val: str | None = None
+        path_val: str | None = None
+
+        if node.args:
+            path_node = node.args[0]
+            if isinstance(path_node, ast.Constant) and isinstance(path_node.value, str):
+                path_val = path_node.value
+            if len(node.args) > 1:
+                m_node = node.args[1]
+                if isinstance(m_node, ast.Constant) and isinstance(m_node.value, str):
+                    mode_val = m_node.value
+
+        for kw in node.keywords:
+            if kw.arg == "mode":
+                if isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                    mode_val = kw.value.value
+            elif kw.arg in ("file", "path"):
+                if isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                    path_val = kw.value.value
+
+        if mode_val is None or path_val is None:
+            continue
+        if not _classify_bump_write_mode(mode_val):
+            continue
+        if any(p in path_val for p in controlled_patterns):
+            findings.append(_finding(
+                "audit-invariants", "medium",
+                os.path.relpath(cb_abs, root).replace("\\", "/"),
+                f"classify_bump.py writes to controlled path '{path_val}' "
+                f"(mode '{mode_val}'); it must be read-only, logging "
+                f"only to tools/state/ (DOC-C-03)"))
+    return findings
+
+
+def _has_git_literal_in_call(call_node: ast.Call) -> bool:
+    """True when any string literal argument inside *call_node* equals 'git'
+    or contains 'git' as a separate word token.  Tokens are compared by
+    splitting on whitespace so that 'legit', 'big', etc. do NOT match."""
+    for arg in call_node.args:
+        for child in ast.walk(arg):
+            if isinstance(child, ast.Constant) and isinstance(child.value, str):
+                s = child.value
+                if s == "git" or "git" in s.split():
+                    return True
+    for kw in call_node.keywords:
+        for child in ast.walk(kw.value):
+            if isinstance(child, ast.Constant) and isinstance(child.value, str):
+                s = child.value
+                if s == "git" or "git" in s.split():
+                    return True
+    return False
+
+
+def _check_skill_no_git(skills_dir: str, root: str) -> list:
+    """DOC-M-02: recurse .agents/skills/documentation/**/*.py; flag files
+    that invoke subprocess/git-executable with a 'git' string literal."""
+    findings = []
+    for dirpath, dirnames, filenames in os.walk(skills_dir):
+        dirnames.sort()
+        for name in sorted(filenames):
+            if not name.endswith(".py"):
+                continue
+            abs_path = os.path.join(dirpath, name)
+            rel = os.path.relpath(abs_path, root).replace("\\", "/")
+            try:
+                src = open(abs_path, encoding="utf-8").read()
+            except (OSError, UnicodeDecodeError):
+                continue
+            try:
+                tree = ast.parse(src, filename=abs_path)
+            except SyntaxError:
+                continue
+            has_git_call = False
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                func = node.func
+                is_subprocess_call = False
+                if isinstance(func, ast.Attribute):
+                    inner = func.value
+                    if isinstance(inner, ast.Name):
+                        if inner.id == "subprocess" and func.attr in (
+                            "run", "Popen", "call", "check_output", "check_call"):
+                            is_subprocess_call = True
+                        if inner.id == "os" and func.attr == "system":
+                            is_subprocess_call = True
+                    elif isinstance(inner, ast.Attribute):
+                        # chained attribute like subprocess.subprocess.run
+                        if (isinstance(inner.value, ast.Name)
+                                and inner.value.id == "subprocess"
+                                and func.attr in ("run", "Popen", "call",
+                                                    "check_output", "check_call")):
+                            is_subprocess_call = True
+                if is_subprocess_call and _has_git_literal_in_call(node):
+                    has_git_call = True
+                    break
+            if has_git_call:
+                findings.append(_finding(
+                    "audit-invariants", "medium", rel,
+                    f"Documentation Worker skill file '{rel}' invokes git via "
+                    f"subprocess; the skill never runs git (DOC-M-02)"))
+    return findings
+
+
+def check_audit_invariants(root: str) -> list:
+    """Composite advisory audit-invariants predicate (all medium severity).
+
+    Four sub-predicates, each silent-skip when the relevant artifact is absent:
+
+    a) DOC-A-01  sole audit engine  – only tools/check_all.py may contain
+       "audit engine" in its module docstring.
+    b) DOC-A-17 + DOC-C-04  pre-commit hook – tools/hooks/pre-commit must exist,
+       reference check_all.py, and always exit 0.
+    c) DOC-C-03  classify_bump read-only – classify_bump.py must not write to
+       controlled paths (docs/, CHANGELOGS/, docs-manifest.yaml).
+    d) DOC-M-02  skill never runs git – Documentation Worker skill Python files
+       must not invoke subprocess with "git".
+
+    Returns at most medium-severity findings; never gates."""
+    findings: list[dict] = []
+
+    # --- a) sole audit engine (DOC-A-01) -----------------------------------
+    tools_dir = os.path.join(root, "tools")
+    if os.path.isdir(tools_dir):
+        for name in os.listdir(tools_dir):
+            if not name.endswith(".py"):
+                continue
+            if name == "check_all.py":
+                continue
+            abs_path = os.path.join(tools_dir, name)
+            rel = os.path.relpath(abs_path, root).replace("\\", "/")
+            try:
+                with open(abs_path, encoding="utf-8") as fh:
+                    src_text = fh.read()
+            except (OSError, UnicodeDecodeError):
+                continue
+            try:
+                tree = ast.parse(src_text, filename=abs_path)
+            except SyntaxError:
+                continue
+            docstring = ast.get_docstring(tree)
+            if docstring is not None and "audit engine" in docstring.lower():
+                findings.append(_finding(
+                    "audit-invariants", "medium", rel,
+                    f"file '{rel}' self-describes as an 'audit engine'; "
+                    f"tools/check_all.py is the only audit engine (DOC-A-01)"))
+
+    # --- b) pre-commit hook (DOC-A-17, DOC-C-04) ----------------------------
+    # Activates when tools/ tree exists (contract applies).  When the root has no
+    # tools/ directory at all → silent skip of the entire group.
+    tools_dir = os.path.join(root, "tools")
+    if not os.path.isdir(tools_dir):
+        pass  # no tools → silent skip for sub-predicate b entirely
+    else:
+        hooks_dir = os.path.join(tools_dir, "hooks")
+        hook_path = os.path.join(hooks_dir, "pre-commit") if os.path.isdir(
+            hooks_dir) else None
+        if hook_path is None or not os.path.isfile(hook_path):
+            findings.append(_finding(
+                "audit-invariants", "medium", "tools/hooks/pre-commit",
+                "advisory pre-commit hook tools/hooks/pre-commit is missing; "
+                "the audit engine must be invoked pre-commit and post-commit "
+                "(DOC-A-17)"))
+        else:
+            try:
+                with open(hook_path, encoding="utf-8") as fh:
+                    hook_text = fh.read()
+            except (OSError, UnicodeDecodeError):
+                pass  # unreadable → skip both checks
+            else:
+                if "check_all.py" not in hook_text:
+                    findings.append(_finding(
+                        "audit-invariants", "medium", "tools/hooks/pre-commit",
+                        "hook does not reference check_all.py; "
+                        "must invoke the audit engine (DOC-A-17)"))
+                if "exit 0" not in hook_text:
+                    findings.append(_finding(
+                        "audit-invariants", "medium", "tools/hooks/pre-commit",
+                        "hook does not contain 'exit 0'; must always exit 0 "
+                        "in warn mode (DOC-C-04)"))
+
+    # --- c) classify_bump read-only (DOC-C-03) -------------------------------
+    cb_path = os.path.join(root, "tools", "classify_bump.py")
+    if os.path.isfile(cb_path):
+        findings.extend(_check_classify_bump_readonly(cb_path, root))
+
+    # --- d) skill never runs git (DOC-M-02) ----------------------------------
+    skills_dir = os.path.join(root, ".agents", "skills", "documentation")
+    if os.path.isdir(skills_dir):
+        findings.extend(_check_skill_no_git(skills_dir, root))
+
+    return findings
+
+
 RULE_DISPATCH = [
     ("line-count", check_rule1_line_count),
     ("changelog", check_rule2_changelog),
@@ -2562,6 +2845,8 @@ RULE_DISPATCH = [
     ("wal-vs-guard", None),    # special-cased in scan() — sessions/*/task-brief.md + wal.jsonl, no corpus
     ("guarantee-marker", None),  # special-cased in scan() — draft/fallback protocol + sessions/*/selector-*.md, no corpus (presence-only, activated consensus sess-v3-sel-2-markers)
     ("brief-header", None),    # special-cased — sessions/*/task-brief*.md, no corpus
+    ("controlled-file-deletion", None),  # special-cased — git ls-files --deleted + manifest overlay
+    ("audit-invariants", None),         # special-cased — composite advisory (sole-engine, hook, classify_bump, skill-no-git)
 ]
 
 
@@ -2597,7 +2882,8 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
     docs_needing_corps = enabled - {"backlog-schema", "manifest-source-drift",
                                     "engine-links", "tools-inventory",
                                     "ca3-skipguard", "wal-vs-guard",
-                                    "guarantee-marker", "brief-header"}  # stub — no corpus until activated
+                                    "guarantee-marker", "brief-header",
+                                    "controlled-file-deletion", "audit-invariants"}
     corpus = None
     if docs_needing_corps:
         corpus = _Corpus(root, core_root=core_root)
@@ -2631,6 +2917,12 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         elif name == "brief-header":
             if name in enabled:
                 findings.extend(check_brief_header(root))
+        elif name == "controlled-file-deletion":
+            if name in enabled:
+                findings.extend(check_controlled_file_deletion(root))
+        elif name == "audit-invariants":
+            if name in enabled:
+                findings.extend(check_audit_invariants(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
@@ -2677,8 +2969,16 @@ Rule coverage (mvp-interfaces.md §Compliance rules scanned):
   operator Q2=A). Does NOT validate class correctness (gated on the
   BLG-sess-sel-2 deterministic code consumer; presence-only precedent
   ca3-skipguard); never high — never-gating; consensus sess-v3-sel-1-closure
-  / sess-v3-sel-2-markers / BLG-sess-sel-1).
-  NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
+  / sess-v3-sel-2-markers / BLG-sess-sel-1), and controlled-file-deletion
+   (advisory medium: manifest-tracked documents deleted on disk but still
+   registered in docs-manifest.yaml — restore or regenerate; never high —
+   never-gating; DOC-A-16), and audit-invariants (composite advisory medium:
+   four sub-predicates under one group — sole audit engine (DOC-A-01), advisory
+   pre-commit hook must exist + reference check_all.py + exit 0 (DOC-A-17,
+   DOC-C-04), classify_bump.py read-only discipline (DOC-C-03), Documentation
+   Worker skill never invokes git via subprocess (DOC-M-02); never high —
+   never-gating).
+   NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
   consistency) are skill/AI-reserved judgments; this tool makes no claim to
   cover "rules 1-6".
 
