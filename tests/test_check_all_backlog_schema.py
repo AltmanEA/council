@@ -482,5 +482,110 @@ class TestCliRuleToken(unittest.TestCase):
         self.assertIn("ERROR:", err)
 
 
+class TestBacklogSupersededBy(unittest.TestCase):
+    """check-9 (active, consensus sess-v3-debt-t7): status=superseded requires a
+    non-empty superseded_by bullet → backlog-superseded-by (medium)."""
+
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp()
+
+    def tearDown(self):
+        try:
+            shutil.rmtree(self.tmpdir)
+        except OSError:
+            pass
+
+    def test_superseded_without_by_flags(self):
+        """superseded with no superseded_by → backlog-superseded-by medium."""
+        text = _entry_block(summary="S", origin="o", related_subjects="SUBJ-001",
+                            severity="high", impact="I", status="superseded",
+                            justification_hash="sha256:" + "u" * 64)
+        _make_backlog_text(self.tmpdir, text)
+        _, records = _jsonl(self.tmpdir, "--rule", "backlog-schema")
+        hits = _find(records, rule="backlog-superseded-by")
+        self.assertTrue(hits)
+        self.assertTrue(all(r["severity"] == "medium" for r in hits))
+
+    def test_superseded_with_by_passes(self):
+        """superseded carrying superseded_by → zero findings (live corpus shape)."""
+        text = _entry_block(summary="S", origin="o", related_subjects="SUBJ-001",
+                            severity="high", impact="I", status="superseded",
+                            justification_hash="sha256:" + "v" * 64,
+                            superseded_by="sess-abcd1234 R1 windows (2026-12-01)")
+        _make_backlog_text(self.tmpdir, text)
+        _, records = _jsonl(self.tmpdir, "--rule", "backlog-schema")
+        self.assertEqual(_find(records, rule="backlog-superseded-by"), [])
+
+    def test_superseded_blank_by_flags(self):
+        """superseded_by present but blank → still flagged (empty-value guard,
+        mirrors required-field blank check style)."""
+        text = _entry_block(summary="S", origin="o", related_subjects="SUBJ-001",
+                            severity="high", impact="I", status="superseded",
+                            justification_hash="sha256:" + "w" * 64,
+                            superseded_by=" ")
+        _make_backlog_text(self.tmpdir, text)
+        _, records = _jsonl(self.tmpdir, "--rule", "backlog-schema")
+        self.assertTrue(_find(records, rule="backlog-superseded-by"))
+
+    def test_non_superseded_unaffected(self):
+        """resolved/open statuses never trigger the predicate."""
+        for st in ("open", "resolved", "deferred"):
+            with self.subTest(status=st):
+                text = _entry_block(summary="S", origin="o",
+                                    related_subjects="SUBJ-001",
+                                    severity="low", impact="I", status=st,
+                                    justification_hash="sha256:" + "x" * 64)
+                _make_backlog_text(self.tmpdir, text)
+                _, records = _jsonl(self.tmpdir, "--rule", "backlog-schema")
+                self.assertEqual(
+                    _find(records, rule="backlog-superseded-by"), [])
+
+
+class TestBacklogAnnotationDateFormatStub(unittest.TestCase):
+    """check-10 is a REGISTERED STUB (consensus sess-v3-debt-t7): the finding
+    name exists in the rule group but the predicate is inert — it emits zero
+    findings even on Russian long-form dates (never monolingual ISO enforcement
+    before the bilingual shape-validator lands)."""
+
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp()
+
+    def tearDown(self):
+        try:
+            shutil.rmtree(self.tmpdir)
+        except OSError:
+            pass
+
+    def test_stub_registered(self):
+        """backlog-annotation-date-format is registered in RULE_GROUPS."""
+        self.assertIn("backlog-annotation-date-format",
+                      check_all.RULE_GROUPS["backlog-schema"])
+
+    def test_stub_inert_on_russian_dates(self):
+        """Inert stub: annotation with RU long-form date → zero
+        backlog-annotation-date-format findings (would false-positive if ISO-only
+        were shipped — the agreed hard precondition)."""
+        text = _entry_block(summary="S", origin="o", related_subjects="SUBJ-001",
+                            severity="low", impact="I", status="resolved",
+                            justification_hash="sha256:" + "y" * 64,
+                            annotation="sess-abcd1234 (2 декабря 2026 г.) — note")
+        _make_backlog_text(self.tmpdir, text)
+        _, records = _jsonl(self.tmpdir, "--rule", "backlog-schema")
+        self.assertEqual(
+            _find(records, rule="backlog-annotation-date-format"), [])
+
+    def test_activation_gate_off(self):
+        """Module-level gate confirms the stub posture."""
+        self.assertFalse(check_all._ANNOTATION_DATE_FORMAT_ACTIVATED)
+
+    def test_ru_month_frozenset_shape(self):
+        """Pre-positioned validator building blocks exist and accept the two
+        live corpus date forms (guards the follow-up activation)."""
+        self.assertEqual(len(check_all._RU_MONTH_NAMES), 12)
+        self.assertTrue(check_all._ISO_DATE_RE.match("2026-12-02"))
+        self.assertTrue(check_all._RU_DATE_RE.match("2 декабря 2026 г."))
+        self.assertFalse(check_all._RU_DATE_RE.match("2 лютого 2026 г."))
+
+
 if __name__ == "__main__":
     unittest.main()

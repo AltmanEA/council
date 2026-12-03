@@ -165,7 +165,10 @@ _RULES_BY_GROUP = {
     "backlog-schema": {"backlog-id-format","backlog-id-duplicate",
                        "backlog-missing-field","backlog-hash-format",
                        "backlog-status-enum","backlog-severity-enum",
-                       "backlog-subjects","backlog-field-length"},
+                       "backlog-subjects","backlog-field-length",
+                       # check-9 active (consensus sess-v3-debt-t7) + check-10
+                       # registered-but-inert stub (see check_backlog_schema).
+                       "backlog-superseded-by","backlog-annotation-date-format"},
     "guide-stale": {"guide-stale"},
     "manifest-source-drift": {"manifest-source-drift"},
     "engine-links": {"engine-link-forbidden-form"},
@@ -1339,6 +1342,31 @@ _BLG_ID_RE = re.compile(r"^BLG-[a-z0-9-]{8}-[0-9]+$")
 _HASH_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _SUBJ_ID_RE = re.compile(r"^SUBJ-[0-9]{3}$")
 
+#: check-10 (annotation-date-format) activation gate — consensus sess-v3-debt-t7
+#: registered this sub-predicate as an inert STUB: the shape-validator below is
+#: present but short-circuited until the bilingual follow-up changeset lands (it
+#: must accept BOTH ISO ``YYYY-MM-DD`` and the Russian long form ``D месяц YYYY
+#: г.`` — never monolingual ISO-only enforcement on the bilingual corpus; the
+#: hard precondition agreed by all four roles). Flip to True only when the
+#: RU-month shape-validator + bilingual fixtures are tested (reopen trigger:
+#: WIP task #7 note). Never-gating; warn-low ceiling.
+_ANNOTATION_DATE_FORMAT_ACTIVATED = False
+
+#: Russian month names in genitive form — frozen set for the (not-yet-activated)
+#: annotation-date-format shape-validator, modelled on _KNOWN_PIN_ALIASES. Full
+#: nominative-genitive forms are sufficient for the current corpus; extended on
+#: demand when a new spelling actually appears (operator Q3(a)).
+_RU_MONTH_NAMES = frozenset({
+    "января", "февраля", "марта", "апреля", "мая", "июня",
+    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+})
+#: ISO ``YYYY-MM-DD`` and Russian ``D месяц YYYY г.`` acceptance patterns for the
+#: gated shape-validator (both forms valid; only genuinely malformed dates flag).
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_RU_DATE_RE = re.compile(
+    r"^\d{1,2}\s+(" + "|".join(_RU_MONTH_NAMES) + r")\s+\d{4}\s*г\.?$"
+)
+
 
 def check_backlog_schema(root: str) -> list:
     """Validate the project backlog file at ``backlog/project-backlog.md``.
@@ -1495,6 +1523,31 @@ def check_backlog_schema(root: str) -> list:
                                      f"file=backlog/project-backlog.md on line "
                                      f"{line_offset + 1}: impact is "
                                      f"{len(impact_val)} chars (>60)"))
+
+        # 9. superseded ⇒ superseded_by present — active advisory (consensus
+        #    sess-v3-debt-t7). Breaks the self-referential "≥2 samples" defer
+        #    deadlock: while off, a bad supersession is never caught, so the
+        #    threshold could never self-advance. medium, never-gating. The live
+        #    corpus stays clean (its single superseded entry already carries a
+        #    superseded_by reference).
+        if status == "superseded" and not fields.get("superseded_by", "").strip():
+            findings.append(_finding("backlog-superseded-by", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-superseded-by severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: status=superseded without "
+                                     f"a superseded_by: reference (Emergence rule, "
+                                     f"service-contract §Action Item)"))
+
+        # 10. annotation-date-format — REGISTERED STUB (consensus sess-v3-debt-t7).
+        #     Inert: the bilingual shape-validator (ISO + Russian long form, see
+        #     _ISO_DATE_RE / _RU_DATE_RE) is gated behind _ANNOTATION_DATE_FORMAT_
+        #     ACTIVATED and ships disabled. Never-gating, warn-low ceiling. Do NOT
+        #     activate monolingual ISO-only enforcement on the bilingual corpus.
+        #     if _ANNOTATION_DATE_FORMAT_ACTIVATED:
+        #         anno = fields.get("annotation", "")
+        #         (shape-validate dates; flag only genuinely malformed)
+        #     else: pass  (registered-but-inert, guarantee-marker precedent)
 
     return findings
 
