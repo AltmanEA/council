@@ -106,6 +106,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import calendar
 import difflib
 import io
 import json
@@ -1342,30 +1343,70 @@ _BLG_ID_RE = re.compile(r"^BLG-[a-z0-9-]{8}-[0-9]+$")
 _HASH_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _SUBJ_ID_RE = re.compile(r"^SUBJ-[0-9]{3}$")
 
-#: check-10 (annotation-date-format) activation gate — consensus sess-v3-debt-t7
-#: registered this sub-predicate as an inert STUB: the shape-validator below is
-#: present but short-circuited until the bilingual follow-up changeset lands (it
-#: must accept BOTH ISO ``YYYY-MM-DD`` and the Russian long form ``D месяц YYYY
-#: г.`` — never monolingual ISO-only enforcement on the bilingual corpus; the
-#: hard precondition agreed by all four roles). Flip to True only when the
-#: RU-month shape-validator + bilingual fixtures are tested (reopen trigger:
-#: WIP task #7 note). Never-gating; warn-low ceiling.
-_ANNOTATION_DATE_FORMAT_ACTIVATED = False
+#: check-10 (annotation-date-format) activation gate — registered as an inert
+#: STUB at consensus sess-v3-debt-t7 and ACTIVATED by the agreed bilingual
+#: follow-up changeset (operator Q2=a shape-validator, Q3=a full-genitive months).
+#: The shape-validator below accepts BOTH ISO ``YYYY-MM-DD`` and the Russian long
+#: form ``D месяц YYYY г.`` and flags ONLY genuinely malformed date tokens — never
+#: monolingual ISO-only enforcement on the bilingual corpus (the hard precondition
+#: agreed by all four roles that motivated the original stub). Never-gating;
+#: warn-low (severity "low") ceiling.
+_ANNOTATION_DATE_FORMAT_ACTIVATED = True
 
-#: Russian month names in genitive form — frozen set for the (not-yet-activated)
-#: annotation-date-format shape-validator, modelled on _KNOWN_PIN_ALIASES. Full
-#: nominative-genitive forms are sufficient for the current corpus; extended on
-#: demand when a new spelling actually appears (operator Q3(a)).
-_RU_MONTH_NAMES = frozenset({
+#: Russian month names in genitive form (full forms sufficient for the current
+#: corpus; extended on demand when a new spelling actually appears — operator
+#: Q3(a)). Ordered so the index doubles as the month number (1..12) for calendar
+#: validation; the frozenset form is kept for membership/regex use.
+_RU_MONTHS_ORDERED = (
     "января", "февраля", "марта", "апреля", "мая", "июня",
     "июля", "августа", "сентября", "октября", "ноября", "декабря",
-})
+)
+_RU_MONTH_NAMES = frozenset(_RU_MONTHS_ORDERED)
 #: ISO ``YYYY-MM-DD`` and Russian ``D месяц YYYY г.`` acceptance patterns for the
 #: gated shape-validator (both forms valid; only genuinely malformed dates flag).
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _RU_DATE_RE = re.compile(
-    r"^\d{1,2}\s+(" + "|".join(_RU_MONTH_NAMES) + r")\s+\d{4}\s*г\.?$"
+    r"^\d{1,2}\s+(" + "|".join(_RU_MONTHS_ORDERED) + r")\s+\d{4}\s*г\.?$"
 )
+#: Boundary-anchored *scanning* variants: used to pull date-shaped tokens out of
+#: free-text annotations without mistaking IDs, ratios, versions or SHAs for dates
+#: (``8K/40``, ``R1–R4``, ``SEL-V3-001``, ``6-vs-7``, ``sha256:…``, ``draft@…``).
+_ISO_DATE_SCAN_RE = re.compile(r"(?<![\w-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\w-])")
+_RU_DATE_SCAN_RE = re.compile(
+    r"(?<![\w])(\d{1,2})\s+(" + "|".join(_RU_MONTHS_ORDERED) + r")\s+(\d{4})"
+    r"(?:\s*(?:г\.|года))?(?![\w])"
+)
+
+
+def _bad_iso_date_tokens(text: str) -> list:
+    """Return ``[(token, reason), ...]`` for calendar-invalid ISO ``YYYY-MM-DD``
+    tokens found inside ``text``. Valid ISO dates and non-date tokens yield
+    nothing (this is a shape-validator, not an ISO-normaliser)."""
+    out = []
+    for mt in _ISO_DATE_SCAN_RE.finditer(text):
+        y, mo, d = int(mt.group(1)), int(mt.group(2)), int(mt.group(3))
+        if not 1 <= mo <= 12:
+            out.append((mt.group(0), f"month {mo} out of range 1..12"))
+        elif not 1 <= d <= calendar.monthrange(y, mo)[1]:
+            out.append((mt.group(0),
+                        f"day {d} invalid for month {mo} of {y}"))
+    return out
+
+
+def _bad_ru_date_tokens(text: str) -> list:
+    """Return ``[(token, reason), ...]`` for calendar-invalid Russian long-form
+    ``D месяц YYYY [г.]`` tokens found inside ``text``. The optional ``г.``/``года``
+    suffix is accepted; the month word (full genitive form) supplies the month
+    number, and only a day that cannot occur in that month/year flags."""
+    out = []
+    for mt in _RU_DATE_SCAN_RE.finditer(text):
+        d = int(mt.group(1))
+        mon = mt.group(2)
+        y = int(mt.group(3))
+        mo = _RU_MONTHS_ORDERED.index(mon) + 1
+        if not 1 <= d <= calendar.monthrange(y, mo)[1]:
+            out.append((mt.group(0), f"day {d} invalid for {mon} {y}"))
+    return out
 
 
 def check_backlog_schema(root: str) -> list:
@@ -1539,15 +1580,24 @@ def check_backlog_schema(root: str) -> list:
                                      f"a superseded_by: reference (Emergence rule, "
                                      f"service-contract §Action Item)"))
 
-        # 10. annotation-date-format — REGISTERED STUB (consensus sess-v3-debt-t7).
-        #     Inert: the bilingual shape-validator (ISO + Russian long form, see
-        #     _ISO_DATE_RE / _RU_DATE_RE) is gated behind _ANNOTATION_DATE_FORMAT_
-        #     ACTIVATED and ships disabled. Never-gating, warn-low ceiling. Do NOT
-        #     activate monolingual ISO-only enforcement on the bilingual corpus.
-        #     if _ANNOTATION_DATE_FORMAT_ACTIVATED:
-        #         anno = fields.get("annotation", "")
-        #         (shape-validate dates; flag only genuinely malformed)
-        #     else: pass  (registered-but-inert, guarantee-marker precedent)
+        # 10. annotation-date-format — ACTIVATED bilingual shape-validator
+        #     (consensus sess-v3-debt-t7 registered the stub; the agreed
+        #     follow-up changeset turned it on). Scans the `annotation:` free
+        #     text for date-shaped tokens and flags ONLY genuinely malformed
+        #     ones (calendar-invalid), accepting both ISO `YYYY-MM-DD` and the
+        #     Russian long form `D месяц YYYY г.`. Never monolingual ISO-only on
+        #     the bilingual corpus; never-gating; warn-low (severity "low").
+        if _ANNOTATION_DATE_FORMAT_ACTIVATED:
+            anno = fields.get("annotation", "")
+            for token, reason in (_bad_iso_date_tokens(anno)
+                                  + _bad_ru_date_tokens(anno)):
+                findings.append(_finding(
+                    "backlog-annotation-date-format", "low",
+                    "backlog/project-backlog.md",
+                    f"rule=backlog-annotation-date-format severity=low "
+                    f"file=backlog/project-backlog.md on line "
+                    f"{line_offset + 1}: malformed date {token!r} in "
+                    f"annotation — {reason}"))
 
     return findings
 
