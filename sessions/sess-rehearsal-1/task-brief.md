@@ -6,7 +6,7 @@
 
 - **worktree-path:** /home/pn/projects/council-dev
 - **mode:** dev-dogfood
-- **engine:** draft@9662fb7
+- **engine:** draft@9662fb7d
 - **arbiter:** v0.6.1@3d29792
 - **backlog_id:** omit
 

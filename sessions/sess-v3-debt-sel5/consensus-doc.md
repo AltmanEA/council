@@ -3,7 +3,7 @@
 ## Provenance (copied from task-brief v2)
 - **worktree-path:** /home/pn/projects/council-dev
 - **MODE:** dev-engine/v2.0.0
-- **engine:** v2-latest@0229e50
+- **engine:** v2.0.0@0229e50
 - **arbiter:** n/a (не gate-окно)
 - **session:** sess-v3-debt-sel5
 - **backlog_id:** BLG-sess-v3--5
