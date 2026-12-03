@@ -109,6 +109,16 @@ class TestOperatorAssistantContract(unittest.TestCase):
         self.assertIn("advisory-on-demand", text)
         self.assertIn("check_forward_port.py", text)
 
+    def test_window_mandatory_activation_ritual(self):
+        """AGENTS.md §1.8 Assistant ritual mirrored in Activation
+        (operator decision 2026-12-03): window sessions mandatory."""
+        text = _text()
+        self.assertIn("Mandatory for dogfood/gate-window sessions", text)
+        self.assertIn("Assistant did not participate", text)
+        agents = (_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("Assistant ritual", agents)
+        self.assertIn('skill("operator-assistant")', agents)
+
     # ---- §6.1 injection by reference only (zero local doctrine copies)
 
     def test_reference_by_path_no_doctrine_copy(self):

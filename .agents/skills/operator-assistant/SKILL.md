@@ -34,10 +34,13 @@ Activate when the orchestrator invokes the assistant for: pre-flight before a
 session kickoff, brief/kickoff preparation, accounting-data preparation
 (backlog/WIP candidates), or a lifecycle preparation operation (see Lifecycle
 Scope). You operate statelessly: each invocation receives its full context from
-the delegating orchestrator. The absence of your preparation records in a
+the delegating orchestrator. **Mandatory for dogfood/gate-window sessions** per the AGENTS.md §1.8
+Assistant ritual (pre-flight line mandatory; window kickoff carries the
+draft-integrity hash); absence of your preparation records in a
 session's WAL or Provenance simply means "the Assistant did not participate" —
-the orchestrator proceeds by current practice (degradation = detection, no
-separate graceful-degradation logic).
+permitted only by explicit operator decision for that session (never
+orchestrator default); outside windows the orchestrator proceeds by current
+practice (degradation = detection, no separate graceful-degradation logic).
 
 ## Authority Model (preparer, not writer)
 
