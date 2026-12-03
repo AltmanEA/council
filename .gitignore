@@ -9,6 +9,18 @@ sessions/*/*
 !sessions/*/task-brief.md
 !sessions/*/session-prompt.md
 
+# Same policy for relocated legacy session dirs (debt task #4, consensus
+# sess-v3-debt-wal4, 2026-12-02; ignore extension per WIP debt review
+# 2026-12-03 position 1, operator decision): decision artifacts tracked,
+# non-decision residue (reviews, staging, impl-runs, service-agents,
+# discussion rounds) local only.
+archive/sessions/*
+!archive/sessions/*/
+archive/sessions/*/*
+!archive/sessions/*/consensus-doc.md
+!archive/sessions/*/task-brief.md
+!archive/sessions/*/session-prompt.md
+
 # Generated engine trees for v2 development sessions — produced by
 # tools/gen_engine.sh, never committed (consensus sess-branch-version-strategy).
 .engine/
