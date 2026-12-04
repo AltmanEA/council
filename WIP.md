@@ -8,7 +8,7 @@ only — requirements and specifications live in `docs/`.
 - [ ] Phase 1 — dogfood window series, backlog clearance on pinned engine (Mode B, AGENTS.md §1.8; окна по образцу `rehearsal-plan.md` П.6: freeze-тег → 3–5 completed-сессий на едином пине; substantive правки `draft/` — коммитами между окнами с перезапином):
   - [ ] До старта окна — операторские решения: done-критерий «backlog очищен» (все открытые items закрыты или осознанный defer) + класс «критичной проблемы» как стоп-условия перехода к коду (кандидат: дефекты, обесценивающие сессию — arbiter rules 3/4 — и открытые находки класса high); ограничитель: максимум 2–3 окна, остаток — в осознанный defer
   - [ ] Отработка backlog задачи `v3 development cycle` в окнах (D1, D5; BLG-sess-v3--5 и wal-vs-inventory закрыты 2026-12-02 — debt tasks #2/#4)
-  - [ ] D4 code-Moderator / Layer-2 adapter — операторское решение (freeze/proceed) до эскалации трипвайра (≤2 council-цикла от sess-v3-opening-consilium)
+  - [x] D4 code-Moderator / Layer-2 adapter — операторское решение принято: **proceed** (2026-12-04; трипвайр закрыт, работа идёт в задаче «D4 Moderator implementation»)
   - [ ] Post-window follow-up (перенесено из закрытой задачи Operator Assistant v1): revisit go-point reduction (full autonomy) + spec-activation threshold + rentability metric (R4 duration/replays baseline); precondition — 5 completed dogfood windows с 0 prep incidents
 - [ ] Phase 2 — финальный freeze + gate-окно: новый `draft-freeze-<N>` на пине после очистки + gate-сессия арбитра (`arbiter-gate-rules.md`); `GATE VERDICT: PASS` = проверка «критичных проблем не выявлено»; исполнение `switch-over-procedure.md` — отдельное операторское расписание, не блокер фазы кода
   - BLOCKER: none.
@@ -17,7 +17,7 @@ only — requirements and specifications live in `docs/`.
 
 - [ ] v3 development cycle (AGENTS.md §1.8; Mode A `dev-engine` / Mode B `dev-dogfood`; gate windows per `rehearsal-plan.md` + `arbiter-gate-rules.md`):
   - [ ] D1 swi-3 core + BLG-sess-fix-4: re-verify via fresh v3-draft dogfood post-V3 ("defer, do-not-close")
-  - [ ] D4 code-Moderator / Layer-2 adapter — consumer-gated DEFER (tripwire: escalates to operator freeze/proceed if not materially planned within 2 operational council cycles from sess-v3-opening-consilium)
+  - [x] D4 code-Moderator / Layer-2 adapter — operator decision **proceed** (2026-12-04, Step 0 escalation of task «D4 Moderator implementation»); consumer-gated DEFER + tripwire closed; work continues in that task (Steps 1–6)
   - [ ] D5 separate backlog-archaeology session after new-intake stabilizes
   - [x] BLG-sess-v3--5 — docs retrieval-efficiency cleanup (promotion 1/3 from sess-v3-dogfood-v3) — resolved via debt task #2 (consensus sess-v3-debt-sel5, 2026-12-02)
   - [x] Advisory wal-vs-inventory tooling (deferred from R2 sess-v3-r2-crash-resume) — superseded by debt task #4 lifecycle relocation (consensus sess-v3-debt-wal4, 2026-12-02): inventory (`sessions/`) ≡ guard scan-target after 24 legacy dirs moved to `archive/sessions/`
@@ -29,6 +29,21 @@ Discovered during WIP/backlog/audit review (check_all baseline 66 findings = 5 m
 
 - [ ] cross-ref noise reopen watch (currently WITHIN criteria, no action) — 61 low findings vs reopen_criteria thresholds total-low>100 OR single-token>15 (top tokens: Phase 5 Extension ×9, SessionManifest ×6); `deferral_expires: 2027-03-02` — re-evaluate at expiry or breach
 - BLOCKER: none.
+
+## D4 Moderator implementation — readiness analysis & staged plan
+
+depends-on: D4 code-Moderator / Layer-2 adapter (operator decision freeze/proceed)
+
+Staged implementation road-map produced by readiness analysis (2026-12-04). Specs are sufficient; zero code exists. Operator decision **PROCEED** recorded 2026-12-04 (in-chat reply to Step 0 escalation; tripwire closed). Activates dormant consumer-gated obligations: BLG-sess-sel-3 adapter guarantee contract (precondition of Step 5), Operator Assistant spec-activation, negative-contract Lifecycle Scope ≠ Moderator.
+
+- [x] Step 0 — Operator decision: proceed or freeze → **proceed** (2026-12-04, operator in-chat; tripwire from sess-v3-opening-consilium SUBJ-004 discharged)
+- [ ] Step 1 — Dogfood planning session (Mode B) for MVP scope vs full ordinal (Step 2→6 order is the ordinal baseline; MVP-cut decision = consensus; consensus sess-v3-opening-consilium precedent); preconditions: Mode B requires fresh draft pin (materialization per §1.8), Assistant ritual via skill("operator-assistant")
+- [ ] Step 2 — Layer 0 (`docs/spec/planned-architecture/layer-0.md`): `extract_role_status()`, `evaluate_consensus()`, `validate_subject_references()`, `check_justification_format()` — pure Python, zero framework deps, property-tested
+- [ ] Step 3 — Persistence (`execution-runtime` §Session Directory Contract): `sessions/<id>/`, atomic writes (`temp → fsync → rename`), `manifest.json` hash chain, `.lock` with `flock`, `events.jsonl` append-only
+- [ ] Step 4 — Layer 1 core (`execution-runtime` §Phase State Machine): deterministic Moderator control plane, phase transitions with guards, escalation routing, crash-resume at phase boundaries
+- [ ] Step 5 — Layer 2 adapter (`planned-architecture/layer-2.md`): integrate Selector runtime for doc retrieval, Operator Assistant for pre-flight, agent launch wiring (MCP or Koda profile)
+- [ ] Step 6 — Fallback→Moderator migration path: namespace adapter for legacy Markdown sessions, switch-over rehearsal per `rehearsal-plan.md`
+- BLOCKER: none (tripwire closed by operator proceed decision 2026-12-04).
 
 ## Archived
 
