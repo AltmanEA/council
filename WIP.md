@@ -32,18 +32,18 @@ Discovered during WIP/backlog/audit review (check_all baseline 66 findings = 5 m
 
 ## D4 Moderator implementation — readiness analysis & staged plan
 
-depends-on: D4 code-Moderator / Layer-2 adapter (operator decision freeze/proceed)
+Operator decision **PROCEED** recorded 2026-12-04 (Step 0; tripwire closed). MVP scope fixed by consensus `sess-v3-d4-mvp-scope` (Mode B, draft@f057986, Resolved; operator approve 2026-12-04): MVP = Layer 0 + persistence F2 + Layer 1 core + B1-каркас, закрывает **Phase 4 (Consensus Check) целиком**; «MVP не модерирует Phase 5+». Activated consumer-gated obligations: BLG-sess-sel-3 (precondition цикла ④), Operator Assistant spec-activation, negative-contract Lifecycle Scope ≠ Moderator.
 
-Staged implementation road-map produced by readiness analysis (2026-12-04). Specs are sufficient; zero code exists. Operator decision **PROCEED** recorded 2026-12-04 (in-chat reply to Step 0 escalation; tripwire closed). Activates dormant consumer-gated obligations: BLG-sess-sel-3 adapter guarantee contract (precondition of Step 5), Operator Assistant spec-activation, negative-contract Lifecycle Scope ≠ Moderator.
+Cap (operator decision B2): **4 цикла / ≤12 сессий суммарно**; 5-й цикл или 13-я сессия = эскалация повторное freeze/proceed; сплит цикла ③ только с операторским pre-approve (Q3=B), approved-сплит идёт в cap.
 
-- [x] Step 0 — Operator decision: proceed or freeze → **proceed** (2026-12-04, operator in-chat; tripwire from sess-v3-opening-consilium SUBJ-004 discharged)
-- [ ] Step 1 — Dogfood planning session (Mode B) for MVP scope vs full ordinal (Step 2→6 order is the ordinal baseline; MVP-cut decision = consensus; consensus sess-v3-opening-consilium precedent); preconditions: Mode B requires fresh draft pin (materialization per §1.8), Assistant ritual via skill("operator-assistant")
-- [ ] Step 2 — Layer 0 (`docs/spec/planned-architecture/layer-0.md`): `extract_role_status()`, `evaluate_consensus()`, `validate_subject_references()`, `check_justification_format()` — pure Python, zero framework deps, property-tested
-- [ ] Step 3 — Persistence (`execution-runtime` §Session Directory Contract): `sessions/<id>/`, atomic writes (`temp → fsync → rename`), `manifest.json` hash chain, `.lock` with `flock`, `events.jsonl` append-only
-- [ ] Step 4 — Layer 1 core (`execution-runtime` §Phase State Machine): deterministic Moderator control plane, phase transitions with guards, escalation routing, crash-resume at phase boundaries
-- [ ] Step 5 — Layer 2 adapter (`planned-architecture/layer-2.md`): integrate Selector runtime for doc retrieval, Operator Assistant for pre-flight, agent launch wiring (MCP or Koda profile)
-- [ ] Step 6 — Fallback→Moderator migration path: namespace adapter for legacy Markdown sessions, switch-over rehearsal per `rehearsal-plan.md`
-- BLOCKER: none (tripwire closed by operator proceed decision 2026-12-04).
+- [x] Step 0 — Operator decision: proceed or freeze → **proceed** (2026-12-04; tripwire SUBJ-004 discharged)
+- [x] Step 1 — Dogfood planning session (Mode B) → consensus `sess-v3-d4-mvp-scope`: sequencing 4 цикла L0-first (конвергенция 4/4), proof-points после ② и ③, stagnation-трипвайр на duration фазы (replays baseline=0 заморожен no-regression, touchpoints floor=2 вне условия), proof = inject-failure drill ≥3 краша (Q2=C: числа gate + операторский sign-off)
+- [ ] Цикл ① — Layer 0 + property-тесты (TDD до кода): `extract_role_status()`, `evaluate_consensus()`, `validate_subject_references()`, `check_justification_format()` — pure Python, zero framework deps (AI-3: планирование отдельной сессией через skill("implementation"))
+- [ ] Цикл ② — Persistence F2 (`execution-runtime` §Session Directory Contract): атомарные записи, `manifest.json` hash chain, `.lock` flock, pre/post пары WAL pre-checkpoint (`phase-checkpoint.json` до extract/evaluate), events только после manifest write; **AI-1 до старта: контракт stale `.lock` (detection по PID + safe release)**; WAL absent = operator-manual-recovery-only (явно в скоупе)
+- [ ] Цикл ③ — Layer 1 core (`execution-runtime` §Phase State Machine): control plane, guards, escalation routing, crash-resume; gate приёмки = гибрид (drill+числа duration ≤90% per-metric обоснованы — AI-9, затем sign-off оператора)
+- [ ] Цикл ④ (условный) — Layer 2 adapter B1 (subprocess stdout→файл, приёмный гейт, publish() утилита persistence): Selector runtime + Operator Assistant pre-flight; precondition BLG-sess-sel-3; defensive prompt-guard (AI-7); credential-guard C2 known-limitation документация (AI-8, триггер Q1=B = любое попадание секрета к агенту); MCP deferred (reopen: второй не-subprocess потребитель). Если proof после ③ не достигнут — ④ deferred, MVP достаточен
+- [ ] Step 6 (migration) — deferred явным reopen-критерием («второй источник вывода»); legacy-сессии = отдельный execution mode, single-pass ETL после dogfood-proof; AI-2 (cap в план), AI-4 (inject-failure drill протокол), AI-5 (исключения скоупа), AI-6 (C2 trigger) — из consensus `sess-v3-d4-mvp-scope` §Action Items
+- BLOCKER: none (tripwire closed; sequencing/cap settled by consensus + operator approvals).
 
 ## Archived
 
