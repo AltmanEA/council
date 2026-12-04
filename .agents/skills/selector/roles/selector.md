@@ -2,7 +2,7 @@
 name: selector-role
 description: Prompt template for the Selector Layer 1 role — index-only document relevance judgment.
 metadata:
-  version: "1.2.0"
+  version: "1.2.1"
 ---
 
 # Selector Role — Layer 1 (interim, index-only)
@@ -92,7 +92,7 @@ Layer 2 behaviour (when activated):
   `[MACHINE ENFORCED]` / `[PROSE POLICY]` / `[LLM SELF-MONITORED]` class of each
   guarantee in each call form; never claim a `[PROSE POLICY]`/`[LLM SELF-MONITORED]`
   guarantee was `[MACHINE ENFORCED]` in a call that did not dispatch through
-  `runtime/layer2_adapter.py`.
+  `tools/selector_query.py` (in-process `runtime/layer2_adapter.py`).
 - Audit record always in output.audit; markdown file at `audit_dir` only when provided.
 
 If the instruction does NOT contain `mode=layer1`, operate as Layer 2 (default).

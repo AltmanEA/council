@@ -2,7 +2,7 @@
 name: selector
 description: Selector — Layer 2 (default, additive facts+references contract) and Layer 1 (explicit opt-out, index-only manifest relevance).
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   interim_form: Layer 1
 ---
 
@@ -60,9 +60,7 @@ Layer 1.  Activate Layer 2 behaviour:
 - **Audit artifact**: an audit record is always returned in output.audit;
   the markdown audit file is written only when `audit_dir` is provided
   (see Audit Artifact section).
-- **In-process adapter**: the call is dispatched through the in-process
-  adapter at `.agents/skills/selector/runtime/layer2_adapter.py`; no
-  subprocess or network calls are involved.
+- **In-process adapter**: the call is dispatched through the in-process adapter at `.agents/skills/selector/runtime/layer2_adapter.py` via the canonical deterministic CLI `tools/selector_query.py`; no subprocess or network calls are involved. The verifier gate `tools/selector_verify.py` is available for post-call envelope audit.
 
 **Important**: Layer 2 is the default.  If the caller does not send
 `mode=layer1`, operate as Layer 2; the role never changes the form on its own.
@@ -71,13 +69,13 @@ Layer 1.  Activate Layer 2 behaviour:
 must pass `mode=layer1` in the natural-language instruction to opt out.
 
 **Execution boundary (policy-level).** The deterministic core under `runtime/`
-and `layer2/` is a developer/test entry point reached through the in-process
-adapter. The registered `selector` subagent (`.opencode/agents/selector.md`)
+and `layer2/` is a developer/test entry point reached through the canonical
+CLI `tools/selector_query.py` (in-process dispatch via `.agents/skills/selector/runtime/layer2_adapter.py`). The registered `selector` subagent (`.opencode/agents/selector.md`)
 has no shell and no edit outside its audit file, so it cannot invoke that core:
 in subagent form the budgets, SHA-256 audit and validators are *descriptive*
 policy guarantees ([PROSE POLICY]), not machine-enforced ([MACHINE ENFORCED]).
 Never claim they were enforced in a
-call that did not actually dispatch through `runtime/layer2_adapter.py`. This
+call that did not actually dispatch through the CLI/adapter. This
 qualifies, rather than removes, the "deny: write, shell, edit" guarantee in
 §Policy-Level Isolation.
 
@@ -85,7 +83,7 @@ qualifies, rather than removes, the "deny: write, shell, edit" guarantee in
 `[MACHINE ENFORCED]` (a deterministic component rejects/clamps a violation),
 `[PROSE POLICY]` (stated in spec/skill/role, not machine-checked), or
 `[LLM SELF-MONITORED]` (relies on role behavior). Enforceability is
-**form-dependent**: through `runtime/layer2_adapter.py` the budgets, manifest
+**form-dependent**: through `tools/selector_query.py` / `.agents/skills/selector/runtime/layer2_adapter.py` the budgets, manifest
 SHA-256 and contract validators are `[MACHINE ENFORCED]`; through the
 registered subagent they are `[PROSE POLICY]`/`[LLM SELF-MONITORED]`. The
 authoritative per-guarantee breakdown is the **Guarantees matrix** in
@@ -298,12 +296,16 @@ Documents with `status: archive` or located under archived paths:
 - `fallback/index.md` — fallback-mode procedure and artifact conventions
 - `docs/spec/glossary/index.md` — project terminology
 - `.agents/skills/selector/roles/selector_layer2.md` — Layer 2 role constraints
+- `tools/selector_query.py` — canonical deterministic CLI (in-process adapter dispatch)
+- `tools/selector_verify.py` — verifier gate over query envelopes
 
 ## Internal Runtime Harness (deterministic Layer 1)
 
 An internal Python harness `.agents/skills/selector/runtime/selector_runtime.py`
 implements the deterministic part of Selector Layer 1 as a module, not an external
-tool type. It is invoked by the skill wrapper, never by the read-only role.
-Public functions: `sha256_file`, `load_manifest`, `sanitize_metadata`, `rank`,
+tool type. It is invoked by the skill wrapper via the canonical CLI
+`tools/selector_query.py` (developer/test entry point); the verifier gate
+`tools/selector_verify.py` provides post-call envelope audit. Public functions:
+`sha256_file`, `load_manifest`, `sanitize_metadata`, `rank`,
 `run_query`, `validate_output`, `write_audit`. Used for automated V1/V2/V3/V4/V6/V8
 checks (injection defence, index-only, integrity, budget, fail-closed, audit).
