@@ -211,3 +211,103 @@
 - justification_hash: sha256:6931b222f80f46a9affdf628f6977c0cbd1abce889acb238fb33091939fe79b9
 
 
+## BLG-sess-v3--7
+- summary: SEL-I-08/09 class LS though CLI+verifier enforce hash/citation mechanically
+- origin: sess-v3-seldoc-dogfood/architect
+- related_subjects: SUBJ-001
+- severity: medium
+- impact: guarantee matrix misstates enforcement of real ME checks
+- status: open
+- justification_hash: sha256:dff2624557b25d926e549ef7328c30daf53b4ecbd1c1514172d71cd6e41bb045
+
+
+## BLG-sess-v3--8
+- summary: verify omits tokens_used ceiling check though SKILL marks budgets ME
+- origin: sess-v3-seldoc-dogfood/reliability-security-specialist
+- related_subjects: SUBJ-002
+- severity: medium
+- impact: budget guarantee claimed ME passes 999999 tokens unflagged
+- status: open
+- justification_hash: sha256:fb6e08e852121c20646370df2994cbcb0713a03498f7a51612088fa7fe51bc27
+
+
+## BLG-sess-v3--9
+- summary: verifier never reads kernel-computed injection flags; drill absent
+- origin: sess-v3-seldoc-dogfood/architect
+- related_subjects: SUBJ-002
+- severity: medium
+- impact: injection detection promised, unverified by post-call gate
+- status: open
+- justification_hash: sha256:32211e71aef4d5f818ab000655f8c6a664e77bafb45acf92464a99c424ccd192
+
+
+## BLG-sess-v3--10
+- summary: files_read loose range lets overcount claim though spec says exact obs
+- origin: sess-v3-seldoc-dogfood/reliability-security-specialist
+- related_subjects: SUBJ-002
+- severity: medium
+- impact: telemetry honesty bound not machine-verified for inflation
+- status: open
+- justification_hash: sha256:19382cde88031c8711bd9fd6f9bdb0d15bad81052be4bf89e34eefe36542d522
+
+
+## BLG-sess-v3--11
+- summary: audits_written check binary: any file in audit_dir passes, no name pattern
+- origin: sess-v3-seldoc-dogfood/reliability-security-specialist
+- related_subjects: SUBJ-002
+- severity: low
+- impact: audit-file presence claim weakly verified
+- status: open
+- justification_hash: sha256:8657455d738559c1644843368d9b0a9858622fa175116355669280ed34decfa4
+
+
+## BLG-sess-v3--12
+- summary: integrity.manifest_sha256: unchecked duplicate field, blind to verifier
+- origin: sess-v3-seldoc-dogfood/reliability-security-specialist
+- related_subjects: SUBJ-002
+- severity: low
+- impact: duplicate hash field creates silent-pass tamper target
+- status: open
+- justification_hash: sha256:445471d94fd14057b95e5b7c45b03e2cf1090708d9b62a7c6dd1387d630b2505
+
+
+## BLG-sess-v3--13
+- summary: verifier violation strings uneven: missing field path and contract pointers
+- origin: sess-v3-seldoc-dogfood/human-centric-designer
+- related_subjects: SUBJ-002
+- severity: low
+- impact: non-author cannot locate checked field or fix source fast
+- status: open
+- justification_hash: sha256:f36fb1497300f99b1a7408687d6571c8710f1cc535fe850ecd685f37c20ca5c7
+
+
+## BLG-sess-v3--14
+- summary: negative drills D2 not preserved as verifier regression unit-tests
+- origin: sess-v3-seldoc-dogfood/architect
+- related_subjects: SUBJ-002
+- severity: medium
+- impact: regressions in gates can silently return
+- status: open
+- justification_hash: sha256:cd02d63150681e946386a1ee911d896cbe3ce69d9b97dc7b454fd0bf9d933766
+
+
+## BLG-sess-v3--15
+- summary: Layer 2 task_summary says Index-only discovery though L2 reads bodies
+- origin: sess-v3-seldoc-dogfood/human-centric-designer
+- related_subjects: SUBJ-001
+- severity: low
+- impact: form mislabeling misleads consumers of envelope summaries
+- status: open
+- justification_hash: sha256:8ea50113fc7aec67f2783dc684276b6d20230d3695cfcfc583f0563b8a55f82b
+
+
+## BLG-sess-v3--16
+- summary: error_kind unknown accepted by verifier, absent from SKILL and schema enum
+- origin: sess-v3-seldoc-dogfood/reliability-security-specialist
+- related_subjects: SUBJ-001
+- severity: low
+- impact: prose-contract drift: undocumented accepted value
+- status: open
+- justification_hash: sha256:cb21965b1465fba840f684b29081c9250a78978d3a84c5ad77806b8fdefe54a9
+
+

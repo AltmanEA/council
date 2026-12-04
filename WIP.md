@@ -28,6 +28,12 @@ depends-on: v3 phase sequencing — dogfood windows → gate → code (Phase 2 g
   - Cross-cutting (operator Q5): after EVERY implementation cycle — short acceptance report (4–6 lines: what changed · guarantees by class · test status · accepted/rejected verdict); operator decides without reading code; report format canonized at first cycle
   - BLOCKER: none.
 
+## Code-dogfood window (Selector & Documenter code contour)
+
+depends-on: Selector & Documenter code implementation (cycles 1a–6 accepted)
+
+- [x] Mini-window D1–D3 (operator «go» per session, 2026-12-04; Mode A dev-engine v2.0.0@1c797ed) — D1 combat: CLI `selector_query.py` exit 0 + verifier adapter pass 44/0 {ME:14,LS:4} + fail-loud fallback demo (fail exit 1) + ME-vs-PP vs prose role (6 findings incl. SEL-I-08/09 LS/ME candidate, live harness ME-gate observation); D2 negative drills: 7 drills in non-author hands — tampered hash/wrong-class/bad-citation → fail exit 1, scratch deletion → DOC-A-16, fake audit engine → DOC-A-01, tokens=999999 → pass (breach demo), fail-closed positive → fail (7 findings); D3 closure: guarantee-marker 0 findings on window artifacts, evidence hardening (drill1b blind-field artifact, ME-gate repro with positive control), sel-2/sel-3 closure candidate data — 3/3 sessions completed, draft-guard clean all boundaries (193553605cef…), live baseline 61→61, live manifest untouched; 10 Action Items landed to backlog via extract tool (BLG-sess-v3--7..--16: 4 medium / 6 low); incidents: 2 orchestrator WAL procedural defects (seq 11/15, annotated, history not rewritten), 1 role claim rejected by positive control; window summary ASSISTANT PREPARED — not a verdict; open operator decisions: sel-3 activation annotation, sel-2 partial closure, SEL-I-08/09 reclassification — ACCEPTED 2026-12-04 (operator «approve: commit window code-dogfood artifacts»)
+
 ## v3 development cycle
 
 - [ ] v3 development cycle (AGENTS.md §1.8; Mode A `dev-engine` / Mode B `dev-dogfood`; gate windows per `rehearsal-plan.md` + `arbiter-gate-rules.md`):
