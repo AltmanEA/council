@@ -1,3 +1,4 @@
+<!-- CHANGES v0.7.0: stale .lock contract: flock-only no-cleanup, timeout stop-and-escalate, fs pre-flight whitelist per consensus sess-v3-d4-lock-contract -->
 <!-- CHANGES v0.6.0: CA-3 clarification gate rows in phase state machine; pre-phase artifact assembly order; pre-phase crash-resume rules (consensus sess-pre-council-grill-impl) -->
 <!-- CHANGES v0.5.1: cross-ref hygiene: references operator-surface -> operator-ingress (renamed per ADR-018; consensus sess-document-state-check Batch 2) -->
 <!-- CHANGES v0.5.0: Consistency remediation per sess-doc-consistency-review: excluded_core_roles rename, phase-guard reworded to CA-2 invariant (precheck.failed typo fixed) -->

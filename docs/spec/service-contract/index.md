@@ -1,7 +1,7 @@
 # Cross-Service Artifact & Event Contract
 
 id: service-contract
-Version: 0.10.0
+Version: 0.11.0
 Status: draft
 Abstraction: format
 references: [service-contract-error-management]
@@ -35,11 +35,11 @@ Wire values are lowercase kebab-case; display strings are localized by the Opera
 | `severity` | `low`, `medium`, `high`, `critical` |
 | `stance` | `support`, `oppose`, `null` |
 | `role_status` | `agree`, `concerns`, `blocked-in-scope`, `blocked-escalation` |
-| `escalation_reason` | `information-gap`, `irresolvable-conflict`, `risk-threshold-breach`, `invalid-scenario-preview` |
+| `escalation_reason` | `information-gap`, `irresolvable-conflict`, `risk-threshold-breach`, `invalid-scenario-preview`, `infrastructure-error` |
 | `phase_id` | `0` pre-task-analysis (infrastructure-only), `1` submission, `2` individual review, `3` discussion, `4` consensus check, `5` resolution |
 | `session_mode` | `fallback`, `moderator` |
 
-Glossary labels map to wire values: `information gap` → `information-gap`, `irresolvable conflict` → `irresolvable-conflict`, `risk threshold breach` → `risk-threshold-breach`, `invalid scenario preview` → `invalid-scenario-preview`.
+Glossary labels map to wire values: `information gap` → `information-gap`, `irresolvable conflict` → `irresolvable-conflict`, `risk threshold breach` → `risk-threshold-breach`, `invalid scenario preview` → `invalid-scenario-preview`, `infrastructure error` → `infrastructure-error`. The latter is raised only by deterministic system checks (`EscalationRecord.raised_by_system`): lock contention, hang, overload, filesystem fault, external-service loss. It is not structurally extractable from role review text (see §RoleReview, §RoleStatus); model failures as content or semantics remain outside this class.
 
 ## Artifact Schemas
 

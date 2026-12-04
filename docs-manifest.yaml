@@ -202,7 +202,7 @@ documents:
   - id: execution-runtime
     path: docs/spec/execution-runtime/index.md
     title: Execution Runtime & Session Lifecycle
-    version: 0.6.0
+    version: 0.7.0
     status: draft
     abstraction: protocol
     type: spec
@@ -228,7 +228,7 @@ documents:
   - id: glossary
     path: docs/spec/glossary/index.md
     title: Glossary
-    version: 0.29.0
+    version: 0.30.0
     status: active
     abstraction: reference
     type: spec
@@ -376,7 +376,7 @@ documents:
   - id: service-contract
     path: docs/spec/service-contract/index.md
     title: Cross-Service Artifact & Event Contract
-    version: 0.10.0
+    version: 0.11.0
     status: draft
     abstraction: format
     type: spec

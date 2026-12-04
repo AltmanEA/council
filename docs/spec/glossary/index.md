@@ -1,6 +1,6 @@
 # Glossary
 id: glossary
-Version: 0.29.0
+Version: 0.30.0
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/glossary.changes.md
@@ -121,7 +121,9 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 
 **Risk Threshold Breach** (Превышение порога риска) An escalation reason triggered when any role assigns Severity = `critical` to a Finding that addresses a risk. Acts as a safety veto: the current discussion branch halts immediately, regardless of other agents' assessments. Safety and reliability priority is not subject to voting.
 
-**Escalation Reason** (Причина эскалации) A categorical label explaining why an escalation was triggered, stated whenever a role declares `blocked-escalation`. Fixed set: `information gap`, `irresolvable conflict`, `risk threshold breach`, `invalid scenario preview`.
+**Escalation Reason** (Причина эскалации) A categorical label explaining why an escalation was triggered, stated whenever a role declares `blocked-escalation`. Fixed set: `information gap`, `irresolvable conflict`, `risk threshold breach`, `invalid scenario preview`, `infrastructure error`.
+
+**Infrastructure Error** (Ошибка инфраструктуры) The class of **Escalation Reason** values raised by deterministic system checks rather than by role reviews: technical failure of the runtime infrastructure — lock contention, process hang, overload, filesystem fault, loss of an external service. Extracted structurally from check results, never from review free text; failures of the model as content or semantics are outside this class. Wire value `infrastructure-error`; see `service-contract/index.md` §Frozen Enumerations.
 
 ---
 
