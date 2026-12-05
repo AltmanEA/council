@@ -194,6 +194,8 @@ _RULES_BY_GROUP = {
     # Composite advisory: sole audit engine, pre-commit hook wiring,
     # classify_bump read-only discipline, skill no-git policy.
     "audit-invariants": {"audit-invariants"},
+    # Composite advisory: review-language-compliance (advisory low — presence-only regex scan of sessions/*/review-*.md for unexplained sess-/BLG identifiers and >3-char all-caps acronyms lacking a Russian same-line gloss; never high, never-gating; consensus sess-v3-moddogfood-oplang D4).
+    "review-language-compliance": {"review-language-compliance"},
 }
 
 #: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
@@ -2438,6 +2440,116 @@ def check_wal_vs_guard(root: str) -> list:
     return findings
 
 
+
+
+# review-language-compliance D4 tokens: sess/BLG identifiers + long all-caps
+#: acronyms (>3 uppercase chars). Consensus sess-v3-moddogfood-oplang D4.
+_REVIEW_T1_RE = re.compile(r"\b(?:sess|BLG)-[A-Za-z0-9][A-Za-z0-9-]*\b")
+_REVIEW_T2_RE = re.compile(r"\b[A-Z][A-Z0-9]{3,}\b")
+#: Cyrillic letter range used in gloss detection.
+_CYRILLIC_RE = re.compile(r"[а-яёА-ЯЁ]")
+
+#: Gloss-delimiter characters for same-line gloss detection (spec § Exact predicate contract).
+_GLOSS_DELIM_SET: frozenset[str] = frozenset({chr(40), chr(65288), chr(8212), chr(8211), chr(45), chr(58), chr(91)})
+
+
+def _is_gloss_delim(ch: str) -> bool:
+    """True when *ch* is one of the allowed gloss-delimiter characters."""
+    return ch in _GLOSS_DELIM_SET
+
+
+def _find_review_files_under_sessions(root: str) -> list:
+    """Every ``sessions/<id>/review-*.md`` as paths relative to ``root``.
+    Returns [] when ``sessions/`` is absent."""
+    sessions = os.path.join(root, "sessions")
+    out = []
+    try:
+        names = sorted(os.listdir(sessions))
+    except OSError:
+        return out
+    for sid in names:
+        sdir = os.path.join(sessions, sid)
+        if not os.path.isdir(sdir):
+            continue
+        try:
+            fnames = sorted(os.listdir(sdir))
+        except OSError:
+            continue
+        for fn in fnames:
+            if fn.startswith("review-") and fn.endswith(".md"):
+                out.append(os.path.relpath(
+                    os.path.join(sdir, fn), root))
+    return out
+
+
+def check_review_language_compliance(root: str) -> list:
+    """Advisory LOW: presence-only scanner of role-review files carrying
+    unexplained technical tokens (session/backlog identifiers and long all-caps
+    acronyms) with no Russian plain-language gloss on the same line.
+    Never-gating; consensus sess-v3-moddogfood-oplang D4."""
+    findings = []
+    for rel in _find_review_files_under_sessions(root):
+        abs_path = os.path.join(root, rel)
+        try:
+            with open(abs_path, encoding="utf-8") as fh:
+                text = fh.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        flagged_order: list[str] = []  # track first-appearance order for "first flagged"
+        flagged_set: set[str] = set()   # dedup set
+        for line in text.splitlines():
+            # Find all tokens on this line, in order of appearance
+            matches: list[tuple[str, int]] = []  # (token, start_pos)
+            for m in _REVIEW_T1_RE.finditer(line):
+                matches.append((m.group(), m.start()))
+            for m in _REVIEW_T2_RE.finditer(line):
+                matches.append((m.group(), m.start()))
+            # Deduplicate identical tokens by first position; iterate in pos order
+            seen_on_line: dict[str, int] = {}
+            for tok, pos in matches:
+                if tok not in seen_on_line:
+                    seen_on_line[tok] = pos
+            # Check each token against its position-ordered appearance
+            for tok, pos in sorted(seen_on_line.items(), key=lambda x: x[1]):
+                # Check gloss suppression per spec predicate contract
+                suffix_start = pos + len(tok)
+                if suffix_start >= len(line):
+                    # Token at end of line: no delimiter follows → flag
+                    if tok not in flagged_set:
+                        flagged_set.add(tok)
+                        flagged_order.append(tok)
+                    continue
+                # Find first non-whitespace char after token
+                rest = line[suffix_start:].lstrip(" ")
+                if not rest:
+                    # Only whitespace remains → no delimiter → flag
+                    if tok not in flagged_set:
+                        flagged_set.add(tok)
+                        flagged_order.append(tok)
+                    continue
+                ch = rest[0]
+                if not _is_gloss_delim(ch):
+                    # First non-space char is not a gloss delimiter → flag
+                    if tok not in flagged_set:
+                        flagged_set.add(tok)
+                        flagged_order.append(tok)
+                    continue
+                # Delimiter present — check for Cyrillic on same line at/after token pos
+                if not _CYRILLIC_RE.search(line[pos:]):
+                    # No Cyrillic on same line → English-only gloss → flag
+                    if tok not in flagged_set:
+                        flagged_set.add(tok)
+                        flagged_order.append(tok)
+                # else: glossed with Cyrillic → suppress
+        if flagged_order:
+            first_flagged = flagged_order[0]  # first-appearance-order in file
+            findings.append(_finding(
+                "review-language-compliance", "low", rel,
+                f"unexplained_token({first_flagged}) ({len(flagged_set)} flagged)"
+            ))
+    return findings
+
+
 # guarantee-marker: audit point for documentation-rules §7.10 Guarantee
 # Enforceability Marking. REGISTERED STUB at consensus sess-v3-sel-1-closure;
 # ACTIVATED PRESENCE-ONLY at consensus sess-v3-sel-2-markers (operator approve
@@ -2847,6 +2959,7 @@ RULE_DISPATCH = [
     ("brief-header", None),    # special-cased — sessions/*/task-brief*.md, no corpus
     ("controlled-file-deletion", None),  # special-cased — git ls-files --deleted + manifest overlay
     ("audit-invariants", None),         # special-cased — composite advisory (sole-engine, hook, classify_bump, skill-no-git)
+    ("review-language-compliance", None),  # special-cased in scan() — sessions/*/review-*.md, no corpus (D4 consensus sess-v3-moddogfood-oplang)
 ]
 
 
@@ -2883,7 +2996,8 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
                                     "engine-links", "tools-inventory",
                                     "ca3-skipguard", "wal-vs-guard",
                                     "guarantee-marker", "brief-header",
-                                    "controlled-file-deletion", "audit-invariants"}
+                                    "controlled-file-deletion", "audit-invariants",
+                                    "review-language-compliance"}
     corpus = None
     if docs_needing_corps:
         corpus = _Corpus(root, core_root=core_root)
@@ -2923,6 +3037,9 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         elif name == "audit-invariants":
             if name in enabled:
                 findings.extend(check_audit_invariants(root))
+        elif name == "review-language-compliance":
+            if name in enabled:
+                findings.extend(check_review_language_compliance(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
