@@ -188,6 +188,12 @@ purpose: rehearsal — not a switch-over gate   (только репетицио
 ## Reservations
 [Grouped by role. Each reservation ties to a specific subject.]
 
+## Session Terms
+[Union of the roles' `## Session Terms` closing blocks, deduplicated: one line per term,
+`<term> — <однострочное русское пояснение>`. Terms the model judged known were not expanded
+and are not listed; the operator may add or remove lines (operator edits are authoritative).
+Persistent terms migrate to the glossary via the Documentation Worker. — None — if no new terms.]
+
 ## Open Questions
 [From all roles' open questions, deduplicated.]
 

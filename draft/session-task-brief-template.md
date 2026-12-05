@@ -31,6 +31,7 @@ purpose: rehearsal — not a switch-over gate   (только репетицио
 - **arbiter:** [semver@sha for gate windows | n/a (reason) otherwise] <!-- required field; value and criteria owned by arbiter-gate-rules.md L9–10 (gate sessions: two pins, engine + arbiter) -->
 - **backlog_id:** [set ONLY when this brief is raised from a backlog entry, e.g. `BLG-abc12345-2`; omit the line entirely otherwise; cross-reference per `index.md` §Phase 5 Extension — Project-Wide Promotion Gate]
 - **pin:** [draft-freeze-<N> tag — required for dogfood gate windows; omit otherwise] <!-- gate-window notation per arbiter-gate-rules.md; operator decision Q1, sess-fix-brief-provenance -->
+- **operator-language-rule:** русский простой язык; каждый термин/аббревиатура/идентификатор — расшифровать inline при первом упоминании (известность термину определяет модель по контексту); в конце вывода — блок «Термины, впервые упомянутые в этом отзыве» (≤8 строк, однострочные русские пояснения); норма — `docs/spec/documentation-rules/index.md` §6.1 <!-- обязательная строка брифа: оркестратор передаёт её каждой роли при dispatch (Phase 2/3) и включает вывод ролей; consensus-doc агрегирует блоки ролей в раздел «Термины сессии» (per `index.md` §Output Structure); текст доктрины не копируется — ссылка по пути (precedent sess-fix-doctrine-duplication); consensus sess-v3-moddogfood-oplang D2/D3 -->
 
 ### Session Goal
 [One sentence: what decision or outcome do we want by the end of this session?]

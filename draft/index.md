@@ -68,6 +68,14 @@ agree / concerns / blocked-in-scope / blocked-escalation
 
 ## Escalation Reason
 (if status == blocked-escalation) information-gap / irresolvable-conflict / risk-threshold-breach
+
+## Session Terms
+[Required closing block: terms/abbreviations/identifiers first introduced in THIS review,
+each on one line with a one-sentence Russian plain-language explanation
+(`WAL — журнал предварительной записи`). Known-vs-new is decided by the model from
+context (operator decision, consensus `sess-v3-moddogfood-oplang` Q1). Max 8 lines.
+`— None —` if the review introduces no new terms. Operator-communication norm:
+`docs/spec/documentation-rules/index.md` §6.1 (reference by path, no doctrine copy).]
 ```
 
 Critical findings must include a justification naming a concrete failure mode or attack scenario plus affected subject identifier(s). Missing or invalid justification causes automatic downgrade to high severity for protocol purposes.
