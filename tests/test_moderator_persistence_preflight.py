@@ -209,7 +209,7 @@ class TestPreflightErrorOnFailure(unittest.TestCase):
         # Self-contained: force a NON-LOCAL fs verdict so create_session must raise
         # PreflightError, independent of host fs and of the session/events module-level stub.
         _orig = _sessmod._check_local
-        _sessmod._check_local = lambda path: _PF(
+        _sessmod._check_local = lambda path, **_kw: _PF(
             ok=False, fstype="nfs", remote_flag=True, detail="Remote fs type: nfs")
         try:
             with tempfile.TemporaryDirectory() as root:
@@ -232,6 +232,104 @@ class TestPreflightErrorOnFailure(unittest.TestCase):
                 self.assertIn("preflight", str(ctx.exception).lower())
         finally:
             _sessmod._check_local = _orig
+
+
+# ---------------------------------------------------------------------------
+# (f) TestConditionalFSTypes — new keyword argument durability_probe=
+#     Conditional fstypes (v9fs, 9p, virtiofs) admitted only when
+#     a passing durability probe is provided; rejected otherwise.
+# ---------------------------------------------------------------------------
+
+
+class TestConditionalFSTypes(unittest.TestCase):
+    """New keyword argument ``durability_probe=`` — conditional fstype handling."""
+
+    def test_v9fs_with_probe_true(self):
+        """v9fs mounted path admitted when durability_probe=True."""
+        from moderator.persistence.preflight import check_local_filesystem  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as td:
+            mounts = _make_proc_mounts([(td, "v9fs", "/dev/virtio")])
+            result = check_local_filesystem(
+                td, proc_mounts_source=mounts, durability_probe=True)
+            self.assertTrue(result.ok)
+
+    def test_9p_with_probe_true(self):
+        """9p type admitted with probe True."""
+        from moderator.persistence.preflight import check_local_filesystem  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as td:
+            mounts = _make_proc_mounts([(td, "9p", "virtiofs-srv")])
+            result = check_local_filesystem(
+                td, proc_mounts_source=mounts, durability_probe=True)
+            self.assertTrue(result.ok)
+
+    def test_virtiofs_with_callable_probe(self):
+        """Callable probe receiving (path) returns truthy .ok -> admitted."""
+        from moderator.persistence.preflight import check_local_filesystem  # noqa: E402
+
+        class _FakeProbeResult:
+            ok = True
+
+        with tempfile.TemporaryDirectory() as td:
+            mounts = _make_proc_mounts([(td, "virtiofs", "virtiofs-root")])
+            result = check_local_filesystem(
+                td, proc_mounts_source=mounts,
+                durability_probe=lambda p: _FakeProbeResult())
+            self.assertTrue(result.ok)
+
+    def test_v9fs_with_probe_false(self):
+        """v9fs rejected when durability_probe=False."""
+        from moderator.persistence.preflight import check_local_filesystem  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as td:
+            mounts = _make_proc_mounts([(td, "v9fs", "/dev/virtio")])
+            result = check_local_filesystem(
+                td, proc_mounts_source=mounts, durability_probe=False)
+            self.assertFalse(result.ok)
+
+    def test_v9fs_with_none_unprobed_detail(self):
+        """durability_probe=None -> reject, detail mentions unprobed + fstype."""
+        from moderator.persistence.preflight import check_local_filesystem  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as td:
+            mounts = _make_proc_mounts([(td, "v9fs", "/dev/virtio")])
+            result = check_local_filesystem(
+                td, proc_mounts_source=mounts, durability_probe=None)
+            self.assertFalse(result.ok)
+            self.assertIn("unprobed", result.detail.lower())
+            self.assertIn("v9fs", result.detail)
+
+    def test_remote_flag_still_rejects_conditional(self):
+        """remote_flag=True means no probe needed — still rejected regardless of probe."""
+        from moderator.persistence.preflight import check_local_filesystem  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as td:
+            mounts = _make_proc_mounts([(td, "nfs", "server:/export")])
+            result = check_local_filesystem(
+                td, proc_mounts_source=mounts, durability_probe=True)
+            self.assertFalse(result.ok)
+
+    def test_ext4_unchanged_by_durability_probe(self):
+        """ext4 always accepted regardless of durability_probe value."""
+        from moderator.persistence.preflight import check_local_filesystem  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as td:
+            mounts = _make_proc_mounts([(td, "ext4", "/dev/sda1")])
+            r_probe = check_local_filesystem(
+                td, proc_mounts_source=mounts, durability_probe=True)
+            r_no_probe = check_local_filesystem(td, proc_mounts_source=mounts)
+            self.assertTrue(r_probe.ok)
+            self.assertTrue(r_no_probe.ok)
+
+    def test_backwards_compat_no_kwarg(self):
+        """Existing callers that omit durability_probe get original behaviour."""
+        from moderator.persistence.preflight import check_local_filesystem  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as td:
+            mounts = _make_proc_mounts([(td, "ext4", "/dev/sda1")])
+            result = check_local_filesystem(td, proc_mounts_source=mounts)
+            self.assertTrue(result.ok)
 
 
 if __name__ == "__main__":

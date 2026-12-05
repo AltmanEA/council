@@ -2117,7 +2117,7 @@ _canonical_re = re.compile(r"^(v?\d+\.\d+\.\d+|draft)@[0-9a-fA-F]{7,}$")
 
 #: Recognized mode prefixes; any declared mode whose first token does not
 #: start with one of these is flagged as unknown.
-_KNOWN_MODES = ("operational", "dev-engine", "dev-dogfood", "fallback")
+_KNOWN_MODES = ("operational", "dev-engine", "dev-dogfood", "fallback", "dev-moderator")
 
 #: Reason-marker substrings that justify analyzer_enabled=false even when
 #: Classification demands truthy.

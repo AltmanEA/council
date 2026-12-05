@@ -24,7 +24,7 @@ import tempfile
 # contract, so stub the host-local check for these mechanic-focused tests.
 import moderator.persistence.session as _sessmod
 from moderator.persistence.preflight import PreFlight as _PF_OK
-_sessmod._check_local = lambda path: _PF_OK(ok=True, fstype="ext4")
+_sessmod._check_local = lambda path, **_kw: _PF_OK(ok=True, fstype="ext4")
 
 
 def _make_store(root, sid, clock_val="2026-12-04T00:00:00Z"):

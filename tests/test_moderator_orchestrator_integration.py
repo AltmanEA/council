@@ -28,7 +28,7 @@ import tempfile
 
 import moderator.persistence.session as _sessmod
 from moderator.persistence.preflight import PreFlight as _PF_OK
-_sessmod._check_local = lambda path: _PF_OK(ok=True, fstype="ext4")
+_sessmod._check_local = lambda path, **_kw: _PF_OK(ok=True, fstype="ext4")
 
 # ---------------------------------------------------------------------------
 # Helpers

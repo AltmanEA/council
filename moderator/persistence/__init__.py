@@ -13,6 +13,7 @@ from .phase import PhaseFile, write_phase, read_phase, highest_complete_phase
 from .events import EventEnvelope, append_event, read_events
 from .lock import AcquireResult, LockHeldError, SessionLock, build_lock_escalation
 from .preflight import PreFlight, PreflightError, check_local_filesystem
+from .durability import DurabilityProbe, probe_durable_primitives
 from .session import SessionStore, ResumeResult
 from .paths import (
     session_dir,
@@ -52,6 +53,9 @@ __all__ = [
     "PreFlight",
     "PreflightError",
     "check_local_filesystem",
+    # durability
+    "DurabilityProbe",
+    "probe_durable_primitives",
     # session
     "SessionStore",
     "ResumeResult",

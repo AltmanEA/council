@@ -17,6 +17,7 @@ from .events import append_event as _append_event, read_events as _read_events
 from .paths import phase as _phase_path_func
 from .preflight import check_local_filesystem as _check_local, PreflightError
 from .lock import SessionLock as _SessionLock
+from .durability import probe_durable_primitives as _probe_durable
 
 
 __all__ = [
@@ -114,7 +115,7 @@ class SessionStore:
         Returns the written manifest dict.
         Raises :exc:`PreflightError` when preflight fails.
         """
-        ok = _check_local(self._root)
+        ok = _check_local(self._root, durability_probe=lambda p: _probe_durable(p))
         if not ok.ok:
             raise PreflightError(f"[Preflight] {ok.detail}")
 

@@ -12,6 +12,7 @@ __all__ = [
 _LOCAL_FSTYPES = frozenset({"ext4", "xfs", "btrfs", "zfs"})
 
 _REMOTE_FSTYPES = frozenset({"nfs", "nfs4", "cifs", "overlay"})
+_CONDITIONAL_FSTYPES = frozenset({"v9fs", "9p", "virtiofs"})
 _FUSE_PREFIX = "fuse."
 
 # Platform errno values (Linux)
@@ -80,6 +81,7 @@ def check_local_filesystem(
     path: str,
     proc_mounts_source: str | None = None,
     simulated_errno: int | None = None,
+    durability_probe=None,
 ) -> PreFlight:
     """Check whether *path* is on an accepted local filesystem.
 
@@ -88,10 +90,15 @@ def check_local_filesystem(
         proc_mounts_source: Optional override for /proc/mounts parsing (tests).
             When None (default) reads /proc/mounts from disk.
         simulated_errno: For tests — force a statvfs-like errno value.
+        durability_probe: Optional for conditional fstypes (v9fs, 9p, virtiofs);
+            when given, its value determines acceptance — True admits,
+            False rejects, a callable is invoked with (path) and its .ok is read,
+            None is rejected as unprobed. Local fstypes ignore this arg.
 
     Returns:
         PreFlight with ok=True only when fstype in {ext4, xfs, btrfs, zfs}
-        and no remote flags are detected.
+        and no remote flags are detected. Conditional fstypes may also pass
+        when a passing durability probe is provided.
     """
     effective_errno = simulated_errno
 
@@ -139,6 +146,28 @@ def check_local_filesystem(
 
     ok = matched_fstype in _LOCAL_FSTYPES and not remote_flag
 
+    # Handle conditional fstypes when not yet decided by local whitelist
+    _conditional_detail_hint = None  # carries specific rejection text if needed
+    if not ok and matched_fstype in _CONDITIONAL_FSTYPES and not remote_flag:
+        if durability_probe is True:
+            ok = True
+        elif durability_probe is False:
+            ok = False
+            _conditional_detail_hint = f"durability probe failed ({matched_fstype})"
+        elif callable(durability_probe):
+            try:
+                result = durability_probe(path)
+                ok = bool(getattr(result, "ok", False))
+            except Exception:
+                ok = False
+        else:
+            # durability_probe is None (or any truthy-but-not-callable
+            # that isn't explicitly True — default to rejected unprobed)
+            _conditional_detail_hint = (
+                f"unprobed conditional fstype {matched_fstype}"
+            )
+            # ok stays False
+
     detail_parts = []
     if remote_flag:
         if actual_errno == _EREMOTE_ERRNO:
@@ -154,10 +183,16 @@ def check_local_filesystem(
                 f"Not a local block-device device: {matched_device}"
             )
 
-    if not ok and matched_fstype not in _LOCAL_FSTYPES:
+    # Only add generic "not in whitelist" for truly unknown fstypes
+    if not ok and matched_fstype not in _LOCAL_FSTYPES \
+       and matched_fstype not in _CONDITIONAL_FSTYPES:
         detail_parts.append(
             f"fstype {matched_fstype} not in whitelist {_LOCAL_FSTYPES}"
         )
+
+    # Inject conditional-fstype-specific detail if we didn't already add via remote_flag path
+    if _conditional_detail_hint and not remote_flag:
+        detail_parts.append(_conditional_detail_hint)
 
     detail = "; ".join(detail_parts) if detail_parts else ""
 
