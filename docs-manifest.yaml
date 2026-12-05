@@ -202,7 +202,7 @@ documents:
   - id: execution-runtime
     path: docs/spec/execution-runtime/index.md
     title: Execution Runtime & Session Lifecycle
-    version: 0.7.0
+    version: 0.8.0
     status: draft
     abstraction: protocol
     type: spec

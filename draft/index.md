@@ -331,9 +331,45 @@ Step-by-step instructions for the operator acting as Moderator during the Phase 
 
 See also: `docs/spec/protocol-core/index.md` §4–5 (consensus check and resolution formation).
 
+### Mode — Programmatic Moderator (`dev-moderator`)
+
+A dogfood session may run Phase 4 (Consensus Check) under the code-based
+Moderator instead of the operator acting as fallback Moderator. This is the
+`dev-moderator` brief mode (registered in `tools/check_all.py._KNOWN_MODES`);
+the entry point is `tools/moderator_cli.py` (`init` / `record-phase` /
+`phase4` / `status` / `recover`) driving the real `SessionStore` and the
+Layer 1 control plane over a structured session directory.
+
+- **Scope boundary.** Only Phase 4 is programmatic. Phases 1–3 and role-agent
+  dispatch remain operator/orchestration responsibilities — the Moderator MVP
+  does not launch agents (that is the deferred Layer 2 adapter, cycle ④, gated
+  on `BLG-sess-sel-3`). The operator still opens the session, records phases
+  1–3, supplies the role-status list to `phase4`, and acts on any escalation
+  the Moderator routes to `awaiting-operator`.
+- **Structured namespace.** A `dev-moderator` session DOES produce the runtime
+  artifacts the fallback exemption below omits: `manifest.json` (hash-chained),
+  `phase-N.json`, `events.jsonl`, and `escalation-<id>.json` — it lives inside
+  the `execution-runtime` §Session Directory Contract namespace, not the
+  fallback plain-text one. The operator-authored `task-brief.md` and
+  `consensus-doc.md` still apply; the JSON artifacts are session-local (gitignored
+  under `sessions/*/*` like `wal.jsonl`).
+- **Crash + recovery.** `recover` never raises; a tampered or torn manifest
+  yields a `failed`/`manifest_ok=false` verdict (never silently green).
+- **Filesystem admission.** The session root must pass the `execution-runtime`
+  §Persistence Mechanics pre-flight (ext4/xfs/btrfs/zfs, or a probed
+  v9fs/9p/virtiofs); a rejected filesystem stops the Moderator at `init`.
+- **Metrics.** Every `moderator_cli` command prints the `footer-cost:` line
+  (`phase4_duration_ms`, `touchpoints`, `replays`) — the deterministic proxies
+  for the Phase-4 duration reopen criterion (sign-off 2026-12-05); the live
+  dogfood Cost baseline still follows `session-consolidation-prompt.md`.
+- **Brief header.** `MODE: dev-moderator` with the usual `engine:`/`arbiter:`
+  pins per rule 2 (the `dev-engine`/`dev-dogfood` engine-materialization
+  ritual still applies — `dev-moderator` changes who moderates Phase 4, not
+  which regulation the session discusses).
+
 ### Session workspace convention
 
-- **Exemption from runtime contract.** Fallback sessions use a plain-text Markdown layout (`task-brief.md`, `review-*.md`, `consensus-doc.md`) instead of the structured JSON schema defined in `execution-runtime/index.md` (§Session Directory Contract) and `service-contract/index.md` (§SessionManifest). Fallback sessions do NOT produce a `SessionManifest`, `phase-*.json`, or `events.jsonl`. They exist outside the moderator's namespace contract until a future adapter translates them. This exemption was formalized to resolve readiness finding A-02.
+- **Exemption from runtime contract.** Fallback sessions use a plain-text Markdown layout (`task-brief.md`, `review-*.md`, `consensus-doc.md`) instead of the structured JSON schema defined in `execution-runtime/index.md` (§Session Directory Contract) and `service-contract/index.md` (§SessionManifest). Fallback sessions do NOT produce a `SessionManifest`, `phase-*.json`, or `events.jsonl`. They exist outside the moderator's namespace contract until a future adapter translates them. This exemption was formalized to resolve readiness finding A-02. (`dev-moderator` sessions are the exception: they DO produce those artifacts — see §Mode — Programmatic Moderator.)
 
 **Session workspace lifecycle.** Per-session workspace files (`task-brief.md`, `review-<role>.md`, `consensus-doc.md`, `discussion-round-N.md`) are created and maintained by the operator/orchestration layer and are outside the scope of Documenter. Cleanup responsibility belongs to the operator: after a session concludes, the operator determines which files to retain (e.g., archived consensus docs) and which to delete. No automatic cleanup is specified at MVP.
 

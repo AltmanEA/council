@@ -26,7 +26,7 @@ purpose: rehearsal — not a switch-over gate   (только репетицио
 <!-- Синхронность канона: COPY-ME блок в session-consolidation-prompt.md (## Session Provenance) — тот же текст; будущие расширения MODE (кандидат R-1) правят оба файла одним коммитом. -->
 <!-- (pre-drift) Перед вставкой сверьте <sha> с именем каталога .engine/<sha>, из которого ведётся сессия. -->
 - **worktree-path:** [actual working directory of the session, e.g. `/home/ea/council`]
-- **MODE:** dev-dogfood/v3@9662fb7 <!-- канон rule 2: <режим>/<версия>@<pin> (пример-значение, заменить); dev-engine сессии: `MODE: dev-engine`; никогда голый алиас -->
+- **MODE:** dev-dogfood/v3@9662fb7 <!-- канон rule 2: <режим>/<версия>@<pin> (пример-значение, заменить); dev-engine сессии: `MODE: dev-engine`; догфуд с программным модератором Phase 4: `MODE: dev-moderator` (сессионный каталог структурирован, `tools/moderator_cli.py`, см. `index.md` §Mode — Programmatic Moderator); никогда голый алиас -->
 - **engine:** draft@9662fb7 <!-- пример-значение (реальное из COPY-ME); regulation this session is conducted by: `v2.x.y@<sha>` operational/engine; `draft@<sha>` dogfood (draft frozen Phase 1 → consensus-doc) -->
 - **arbiter:** [semver@sha for gate windows | n/a (reason) otherwise] <!-- required field; value and criteria owned by arbiter-gate-rules.md L9–10 (gate sessions: two pins, engine + arbiter) -->
 - **backlog_id:** [set ONLY when this brief is raised from a backlog entry, e.g. `BLG-abc12345-2`; omit the line entirely otherwise; cross-reference per `index.md` §Phase 5 Extension — Project-Wide Promotion Gate]
