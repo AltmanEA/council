@@ -655,5 +655,78 @@ class TestFilesReadExactRangeDrill(unittest.TestCase):
                           f"{proc['violations']}")
 
 
+# ════════════════════════════════════════════════════════════════════════════
+# BLG-sess-v3--11: audits_written counts only selector-<call-id>.md files
+# (SKILL.md §Audit Artifact naming convention) — any arbitrarily-named file
+# no longer validates the claim.
+# ════════════════════════════════════════════════════════════════════════════
+
+class TestAuditNamePatternDrill(unittest.TestCase):
+    """replay: audits_written must match files named selector-<call-id>.md."""
+
+    def _run_with_audit_files(self, filenames, claim):
+        vfy = _vfy()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            env_path = os.path.join(tmpdir, "env.json")
+            audit_dir = os.path.join(tmpdir, "audit_out")
+            os.makedirs(audit_dir)
+            for name in filenames:
+                with open(os.path.join(audit_dir, name), "w") as fh:
+                    fh.write("# Selector audit\n")
+
+            actual_hash = _sha256_file(_REAL_MANIFEST)
+            env = _build_envelope(
+                output__manifest_sha256=actual_hash,
+                output__gap__core__gap_type="none",
+                output__sources=[
+                    {"path": str(_ROOT / "AGENTS.md"), "kind": "doc"},
+                ],
+                audit__files_read=2,
+                audit__audits_written=claim,
+                audit__tokens_used=100,
+            )
+            with open(env_path, "w") as f:
+                json.dump(env, f)
+
+            buf = io.StringIO()
+            try:
+                with redirect_stdout(buf):
+                    vfy.main([
+                        "--envelope", env_path,
+                        "--repo-root", str(_ROOT),
+                        "--audit-dir", audit_dir,
+                    ])
+            except SystemExit:
+                pass
+            return json.loads(buf.getvalue())
+
+    def test_properly_named_audit_file_counts(self):
+        """claim=1 with one selector-SEL-X-001.md file → counter passes."""
+        result = self._run_with_audit_files(
+            ["selector-SEL-X-001.md"], claim=1)
+        proc = result["procedures"]["counter_assertions"]
+        audit_violations = [
+            v for v in proc.get("violations", [])
+            if "audits_written" in v
+        ]
+        self.assertEqual(audit_violations, [],
+                         f"properly-named audit file must count: "
+                         f"{proc['violations']}")
+
+    def test_arbitrarily_named_file_does_not_count(self):
+        """claim=1 with one 'notes.md' file → actual 0 → fail with
+        audits_written discrepancy."""
+        result = self._run_with_audit_files(["notes.md"], claim=1)
+        proc = result["procedures"]["counter_assertions"]
+        audit_violations = [
+            v for v in proc.get("violations", [])
+            if "audits_written" in v
+        ]
+        self.assertGreater(
+            len(audit_violations), 0,
+            "arbitrarily-named file must NOT validate the audits_written "
+            f"claim: {proc['violations']}")
+
+
 if __name__ == "__main__":
     unittest.main()

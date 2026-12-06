@@ -205,6 +205,7 @@ Every Selector output MUST include a structured gap section with these fields:
 | Field              | Type    | Description                                                     |
 |--------------------|---------|-----------------------------------------------------------------|
 | `gap_type`         | string  | One of: `none`, `not_found`, `partial`, `conflict`, `ambiguous`, `scope_limited`, `budget_stop`, `manifest_missing` |
+| `error_kind`       | string  | Optional, fail-closed branch only (with `gap_type: manifest_missing`): one of `not_found`, `empty`, `parse_error`, `io_error`, `unknown` — stable reason token (`selector_layer2.py::classify_manifest_error`; enforced by `tools/selector_verify.py` `_VALID_ERROR_KINDS`) |
 | `searched_sources` | array   | Source identifiers consulted — for Layer 1 this is `docs-manifest.yaml` (index-only), not document bodies or code paths |
 | `covered_items`    | array   | IDs/items that are covered by the result                         |
 | `omitted_items`    | array   | IDs/items that were not included (with reason)                   |

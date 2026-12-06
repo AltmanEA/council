@@ -262,7 +262,7 @@
 - related_subjects: SUBJ-002
 - severity: low
 - impact: audit-file presence claim weakly verified
-- status: open
+- status: resolved
 - justification_hash: sha256:8657455d738559c1644843368d9b0a9858622fa175116355669280ed34decfa4
 
 
@@ -282,7 +282,7 @@
 - related_subjects: SUBJ-002
 - severity: low
 - impact: non-author cannot locate checked field or fix source fast
-- status: open
+- status: resolved
 - justification_hash: sha256:f36fb1497300f99b1a7408687d6571c8710f1cc535fe850ecd685f37c20ca5c7
 
 
@@ -302,7 +302,7 @@
 - related_subjects: SUBJ-001
 - severity: low
 - impact: form mislabeling misleads consumers of envelope summaries
-- status: open
+- status: resolved
 - justification_hash: sha256:8ea50113fc7aec67f2783dc684276b6d20230d3695cfcfc583f0563b8a55f82b
 
 
@@ -312,7 +312,7 @@
 - related_subjects: SUBJ-001
 - severity: low
 - impact: prose-contract drift: undocumented accepted value
-- status: open
+- status: resolved
 - justification_hash: sha256:cb21965b1465fba840f684b29081c9250a78978d3a84c5ad77806b8fdefe54a9
 
 

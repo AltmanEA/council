@@ -21,6 +21,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -31,6 +32,28 @@ _GAUNTLET_PATHS = ("adapter", "fallback")
 _VALID_ERROR_KINDS = frozenset((
     "not_found", "empty", "parse_error", "io_error", "unknown",
 ))
+
+# Unified violation-string format (BLG-sess-v3--13).  Every violation names the
+# envelope field that failed, the reason, the owning inventory id, and a
+# contract pointer so a non-author can locate the checked field and its fixing
+# source without reading the verifier.  The inventory is the canonical pointer
+# because each SEL-I-* id resolves to a source section there.
+_CONTRACT_REF = "tools/selector_contract_inventory.json"
+
+# BLG-sess-v3--11: audit files must match the SKILL convention
+# sessions/<id>/selector-<call-id>.md; only such files count toward the
+# audits_written claim (SKILL.md §Audit Artifact).
+_AUDIT_NAME_RE = re.compile(r"^selector-[A-Za-z0-9][A-Za-z0-9_-]*\.md$")
+
+
+def _vio(field, message, sel_id):
+    """Return a uniformly-shaped violation string.
+
+    Format: ``<field path>: <reason> (<inventory id>; contract: <pointer>)``.
+    The reason keeps its original wording so existing substring checks stay
+    green; only the surrounding shape is standardised.
+    """
+    return f"{field}: {message} ({sel_id}; contract: {_CONTRACT_REF})"
 
 
 def _usage(msg: str) -> None:
@@ -114,15 +137,19 @@ def _run_hash_replay(env, manifest_path):
     except (FileNotFoundError, OSError):
         p["failed"] += 1
         p["violations"].append(
-            f"manifest at {manifest_path} not found for hash comparison"
+            _vio("output.manifest_sha256",
+                 f"manifest at {manifest_path} not found for hash comparison",
+                 "SEL-I-03")
         )
         return p
 
     if claimed != actual:
         p["failed"] += 1
         p["violations"].append(
-            f"manifest_sha256 hash mismatch: "
-            f"claimed={claimed[:16]}... actual={actual[:16]}..."
+            _vio("output.manifest_sha256",
+                 "hash mismatch: "
+                 f"claimed={claimed[:16]}... actual={actual[:16]}...",
+                 "SEL-I-03")
         )
     else:
         p["passed"] += 1
@@ -132,7 +159,9 @@ def _run_hash_replay(env, manifest_path):
     if verified is not True:
         p["failed"] += 1
         p["violations"].append(
-            "audit.manifest_sha256_verified is not True"
+            _vio("audit.manifest_sha256_verified",
+                 "audit.manifest_sha256_verified is not True",
+                 "SEL-I-08")
         )
     else:
         p["passed"] += 1
@@ -169,7 +198,9 @@ def _run_citation_drill(env, repo_root):
         else:
             p["failed"] += 1
             p["violations"].append(
-                f"cited path does not exist: {src_path}"
+                _vio("output.sources[].path",
+                     f"cited path does not exist: {src_path}",
+                     "SEL-I-06")
             )
             continue
 
@@ -181,13 +212,17 @@ def _run_citation_drill(env, repo_root):
                 if not (1 <= line_num <= total_lines):
                     p["failed"] += 1
                     p["violations"].append(
-                        f"line {line_num} out of range "
-                        f"[{1}, {total_lines}] in {src_path}"
+                        _vio("output.sources[].line",
+                             f"line {line_num} out of range "
+                             f"[{1}, {total_lines}] in {src_path}",
+                             "SEL-I-09")
                     )
             except OSError:
                 p["failed"] += 1
                 p["violations"].append(
-                    f"cannot read {src_path} for line check"
+                    _vio("output.sources[].path",
+                         f"cannot read {src_path} for line check",
+                         "SEL-I-09")
                 )
 
     return p, opened_paths
@@ -210,13 +245,17 @@ def _run_counter_assertions(env, opened_paths, audit_dir, gap_type):
         if tokens > _CEILING_TOKENS:
             p["failed"] += 1
             p["violations"].append(
-                f"tokens_used {tokens} exceeds ceiling {_CEILING_TOKENS}"
+                _vio("audit.tokens_used",
+                     f"tokens_used {tokens} exceeds ceiling {_CEILING_TOKENS}",
+                     "SEL-I-10")
             )
         else:
             p["passed"] += 1
     else:
         p["failed"] += 1
-        p["violations"].append("tokens_used: missing or invalid")
+        p["violations"].append(
+            _vio("audit.tokens_used", "missing or invalid", "SEL-I-10")
+        )
 
     # manifest_sha256_verified: present & bool True
     if "manifest_sha256_verified" in audit and verified_flag is True:
@@ -226,7 +265,10 @@ def _run_counter_assertions(env, opened_paths, audit_dir, gap_type):
         p["passed"] += 1
     else:
         p["failed"] += 1
-        p["violations"].append("manifest_sha256_verified: missing or not True")
+        p["violations"].append(
+            _vio("audit.manifest_sha256_verified",
+                 "missing or not True", "SEL-I-08")
+        )
 
     CEILING_FILES = 40  # SEL-I-02 Budget ceilings (docs/spec/selector/index.md)
 
@@ -248,10 +290,12 @@ def _run_counter_assertions(env, opened_paths, audit_dir, gap_type):
             if files_read_raw < lower or files_read_raw > effective_upper:
                 p["failed"] += 1
                 p["violations"].append(
-                    f"files_read {files_read_raw} out of range "
-                    f"[{lower}, {effective_upper}] "
-                    f"(opened distinct paths={len(opened_paths)}"
-                    f"{' [no manifest]' if gap_type == 'manifest_missing' else ' + manifest'})"
+                    _vio("audit.files_read",
+                         f"files_read {files_read_raw} out of range "
+                         f"[{lower}, {effective_upper}] "
+                         f"(opened distinct paths={len(opened_paths)}"
+                         f"{' [no manifest]' if gap_type == 'manifest_missing' else ' + manifest'})",
+                         "SEL-I-09")
                 )
             else:
                 p["passed"] += 1
@@ -259,28 +303,41 @@ def _run_counter_assertions(env, opened_paths, audit_dir, gap_type):
             p["passed"] += 1
     else:
         p["failed"] += 1
-        p["violations"].append("files_read: missing or invalid")
+        p["violations"].append(
+            _vio("audit.files_read", "missing or invalid", "SEL-I-09")
+        )
 
-    # audits_written: present & int, match against reality
+    # audits_written: present & int, match against reality.
+    # BLG-sess-v3--11: only files matching the SKILL audit-file convention
+    # (selector-<call-id>.md, SKILL.md §Audit Artifact) count — any
+    # arbitrarily-named file no longer validates the "audit written" claim.
     if ("audits_written" in audit
             and isinstance(audits_written_raw, int)
             and not isinstance(audits_written_raw, bool)):
         actual_audits = 0
         if audit_dir:
             adir = Path(audit_dir)
-            if adir.is_dir() and any(adir.iterdir()):
-                actual_audits = 1
+            if adir.is_dir():
+                actual_audits = sum(
+                    1 for f in adir.iterdir()
+                    if f.is_file() and _AUDIT_NAME_RE.match(f.name)
+                )
         if audits_written_raw == actual_audits:
             p["passed"] += 1
         else:
             p["failed"] += 1
             p["violations"].append(
-                f"audits_written claim {audits_written_raw} != "
-                f"actual {actual_audits}"
+                _vio("audit.audits_written",
+                     f"audits_written claim {audits_written_raw} != "
+                     f"actual {actual_audits} "
+                     f"(counted files matching selector-<call-id>.md)",
+                     "SEL-I-W06")
             )
     else:
         p["failed"] += 1
-        p["violations"].append("audits_written: missing or invalid")
+        p["violations"].append(
+            _vio("audit.audits_written", "missing or invalid", "SEL-I-W06")
+        )
 
     return p
 
@@ -324,7 +381,10 @@ def _run_injection_guard(env):
 
     if det_malformed or cnt_malformed:
         p["failed"] += 1
-        p["violations"].append("integrity injection fields malformed")
+        p["violations"].append(
+            _vio("output.integrity.injection_detected/injection_count",
+                 "integrity injection fields malformed", "SEL-I-07")
+        )
         return p
 
     # Both fields valid (or absent); check presence semantics
@@ -332,7 +392,9 @@ def _run_injection_guard(env):
         n = cnt_raw if cnt_raw is not None else "?"
         p["failed"] += 1
         p["violations"].append(
-            f"injection detected (count={n}) - output quarantined"
+            _vio("output.integrity.injection_detected",
+                 f"injection detected (count={n}) - output quarantined",
+                 "SEL-I-07")
         )
     elif det_raw is False:
         p["passed"] += 1
@@ -359,12 +421,17 @@ def _run_enforceability(env, guarantee_path, inv_items):
     for eid, eclass in expected.items():
         if eid not in audit_envf:
             p["failed"] += 1
-            p["violations"].append(f"missing id in enforceability: {eid}")
+            p["violations"].append(
+                _vio(f"audit.enforceability.{eid}",
+                     f"missing id in enforceability: {eid}", "SEL-I-04")
+            )
             continue
         if audit_envf[eid] != eclass:
             p["failed"] += 1
             p["violations"].append(
-                f"{eid}: expected {eclass!r}, got {audit_envf[eid]!r}"
+                _vio(f"audit.enforceability.{eid}",
+                     f"expected {eclass!r}, got {audit_envf[eid]!r}",
+                     "SEL-I-04")
             )
         else:
             p["passed"] += 1
@@ -372,7 +439,10 @@ def _run_enforceability(env, guarantee_path, inv_items):
     for eid in audit_envf:
         if eid not in expected:
             p["failed"] += 1
-            p["violations"].append(f"extra id in enforceability: {eid}")
+            p["violations"].append(
+                _vio(f"audit.enforceability.{eid}",
+                     f"extra id in enforceability: {eid}", "SEL-I-04")
+            )
 
     return p
 
@@ -402,13 +472,16 @@ def _run_fail_closed(env):
         if ranked_ids is not None and ranked_ids != []:
             p["failed"] += 1
             p["violations"].append(
-                "manifest_missing with non-empty ranked_ids"
+                _vio("output.ranked_ids",
+                     "manifest_missing with non-empty ranked_ids",
+                     "SEL-I-05")
             )
             ok = False
         if error_kind is not None and error_kind not in _VALID_ERROR_KINDS:
             p["failed"] += 1
             p["violations"].append(
-                f"invalid error_kind {error_kind!r}"
+                _vio("output.gap.core.error_kind",
+                     f"invalid error_kind {error_kind!r}", "SEL-I-05")
             )
             ok = False
         if ok and not p["failed"]:
@@ -417,11 +490,17 @@ def _run_fail_closed(env):
 
     if gap_type == "partial" and ranked_ids == []:
         p["failed"] += 1
-        p["violations"].append("partial without results")
+        p["violations"].append(
+            _vio("output.ranked_ids", "partial without results",
+                 "SEL-I-05")
+        )
 
     if error_kind is not None and error_kind not in _VALID_ERROR_KINDS:
         p["failed"] += 1
-        p["violations"].append(f"invalid error_kind {error_kind!r}")
+        p["violations"].append(
+            _vio("output.gap.core.error_kind",
+                 f"invalid error_kind {error_kind!r}", "SEL-I-05")
+        )
 
     if gap_type == "none" or (gap_type and gap_type not in
                                ("manifest_missing", "partial")):

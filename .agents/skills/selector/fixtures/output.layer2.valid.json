@@ -1,5 +1,5 @@
 {
-  "task_summary": "Index-only discovery for selector specification: 2 relevant documents found with evidence.",
+  "task_summary": "Document-body discovery for selector specification: 2 relevant documents found with evidence.",
   "ranked_ids": {
     "selector-spec": {
       "id": "selector-spec",

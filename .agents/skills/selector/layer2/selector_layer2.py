@@ -512,7 +512,7 @@ def run_query(
         )
     else:
         task_summary = (
-            f"Index-only discovery for {clean_query}: "
+            f"Document-body discovery for {clean_query}: "
             f"{n_covered} relevant documents found with evidence."
         )
 
