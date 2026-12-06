@@ -1,3 +1,4 @@
+<!-- CHANGES v0.12.0: BLG-sess-fix-5 (consensus sess-v3-win1-backlog): economy_skip added to skip_reason enum, reserved until code-Moderator economy-skip producer exists -->
 <!-- CHANGES v0.11.0: extend escalation_reason enum with infrastructure-error (system-raised class) per consensus sess-v3-d4-lock-contract -->
 <!-- CHANGES v0.10.0: CA-3 trace contract fix (sess-fix-ca3-trace-schema, BLG-sess-doc-5): de-claim sequence_id gap-validation; configuration_source decoupled from ca-run.jsonl -->
 <!-- CHANGES v0.9.0: Action Item scope + provenance fields, Consensus Document two-zone structure and backlog footer mention (consensus sess-out-of-scope-findings-channel) -->

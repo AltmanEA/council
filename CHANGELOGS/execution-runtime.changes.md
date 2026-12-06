@@ -1,3 +1,4 @@
+<!-- CHANGES v0.9.0: BLG-sess-fix-2 (consensus sess-v3-win1-backlog): corrupt ca3-clarify.jsonl read-guardrail fixed in prose before code read-path activation -->
 <!-- CHANGES v0.8.0: Conditional admission of v9fs/9p/virtiofs in the filesystem pre-flight on a passing runtime durability probe (operator decision 2026-12-05, moderator-CLI cycle) -->
 <!-- CHANGES v0.7.0: stale .lock contract: flock-only no-cleanup, timeout stop-and-escalate, fs pre-flight whitelist per consensus sess-v3-d4-lock-contract -->
 <!-- CHANGES v0.6.0: CA-3 clarification gate rows in phase state machine; pre-phase artifact assembly order; pre-phase crash-resume rules (consensus sess-pre-council-grill-impl) -->

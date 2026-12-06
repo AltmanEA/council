@@ -28,7 +28,7 @@
 - related_subjects: SUBJ-001
 - severity: medium
 - impact: orphaned trace contract may rot as claim-vs-truth case
-- status: open
+- status: resolved
 - justification_hash: sha256:136b1dcdfb98d959457c3a7d43d2d4516b416e35b385af33336b62276bda410f
 
 ## BLG-sess-fix-2
@@ -37,7 +37,7 @@
 - related_subjects: SUBJ-004
 - severity: medium
 - impact: Moderator resume behavior ambiguous on artifact corruption
-- status: open
+- status: resolved
 - justification_hash: sha256:31fbcf571e42ffa9264f3e51d08c5e30f2073e84dfd953222c56ec2450a343fc
 
 ## BLG-sess-fix-4
@@ -58,7 +58,7 @@
 - related_subjects: SUBJ-004
 - severity: low
 - impact: future code-Moderator cannot log planned economy skip
-- status: open
+- status: resolved
 - justification_hash: sha256:9d854c2689af71e055dc647faad900379dd500f476918b594e2bc19c8af0c9d0
 
 ## BLG-sess-fix-6
@@ -67,7 +67,7 @@
 - related_subjects: SUBJ-002, SUBJ-005
 - severity: low
 - impact: ritual mandate unenforced in fallback; no JSON verdict
-- status: open
+- status: resolved
 - justification_hash: sha256:5dfd9a47f6e01471b30dbdae4e5bffc9a590bd4e6b561996416a5460ea6fce00
 
 ## BLG-sess-fix-7
@@ -76,7 +76,7 @@
 - related_subjects: SUBJ-006
 - severity: low
 - impact: pointer-деградация может обрасти пересказами
-- status: open
+- status: resolved
 - justification_hash: sha256:6ded458522327134e7873495123caf3d8d328d8bb2b37424f50cc73d8ad84734
 
 ## BLG-sess-swi-1
@@ -103,9 +103,12 @@
 - related_subjects: SUBJ-003
 - severity: medium
 - impact: future amendments repeat today's registered-vs-enforced gap
-- status: open
+- status: deferred
 - justification_hash: sha256:16731826c0591b161af3be667a53251facbb94b57983801baebdc3c7dc457636
 
+- reopen_criteria: first production (non-dev) activation of the code-Moderator taking over amendment enforcement (consensus sess-v3-win1-backlog; document-norm must EXTEND the sel-1 marker vocabulary, not duplicate it; amend-flow volume post-freeze may bump severity)
+- deferral_expires: 2027-03-07 (+90d)
+- note: current mitigation is operator manual verification of each amendment (fallback)
 ## BLG-sess-sel-1
 - summary: Prose-only guarantees mislead as enforced; mark machine vs prose
 - origin: sess-selector-documenter-implementation-strategy/reliability-security
@@ -164,27 +167,32 @@
 - related_subjects: SUBJ-001
 - severity: low
 - impact: Missed human check propagates silently across invariants
-- status: open
+- status: deferred
 - justification_hash: sha256:e130f32977d02785fba56daba3367838b70c7e5eb24e31c63aaceb2810d543dd
 
 
+- reopen_criteria: first tool automatically checking at least one consistency invariant (linked-deferral pair with BLG-sess-v3--4 consumption; consensus sess-v3-win1-backlog)
+- deferral_expires: 2027-03-07 (+90d)
+- note: human check is a known fallback-mode characteristic; Starter Ritual lines give detectability
 ## BLG-sess-v3--3
 - summary: Candidates requiring a new component are gate-blocking by default
 - origin: sess-v3-opening-consilium/architect
 - related_subjects: SUBJ-001
 - severity: medium
 - impact: Silent scope growth via new services breaks simplicity
-- status: open
+- status: superseded
+- superseded_by: docs/spec/documenter-service/index.md §Principles (Maximum simplicity) + arbiter-gate-rules.md rule 6 — canonical carriers per consensus sess-v3-win1-backlog (rejected as redundant; a backlog entry implied the principle needs a formal record to act)
 - justification_hash: sha256:ab80b76501bf08b5f951ccae16ef28a733c8b5beef010e311a8aada56bc82f0f
 
 
+- note: rejected as redundant (consensus sess-v3-win1-backlog) — covered by the Maximum simplicity principle (docs/spec/documenter-service/index.md §Principles) plus arbiter-gate-rules.md rule 6; a backlog entry implied the principle needs a formal record to act
 ## BLG-sess-v3--4
 - summary: Selector V1 validation evidence ledger (consilium 1/3, normal load)
 - origin: sess-v3-opening-consilium/orchestrator
 - related_subjects: SUBJ-004
 - severity: low
 - impact: A6 code decision requires V1-V3 evidence chain
-- status: open
+- status: resolved
 - justification_hash: sha256:d418a0f05cb1da11d4c704485673b6207c0adcda3c5649ffd922a6802e1030f7
 - annotation: sess-v3-opening-consilium (2026-12-01) — V1 evidence (consilium 1/3, normal load, piggyback): 2 selector calls, Layer 2 docs-only. Telemetry: SEL-V1-001 tokens_used=4218 files_read=12 audits_written=1 manifest_sha256_verified=true(claimed); call-2 tokens~2900 files_read=14 audits_written=1 manifest_sha256=N/A(honest prose-mode). wrong-source=0 (all sections verified). INCIDENT fabricated fact=1: SEL-V1-001 manifest_sha256 placeholder 8a7c4d2b.. != actual d5e30bbf.. (sha256sum) => verified-claim false; secondary miscount 49 vs 38 entries (call-2, low). Budgets within 8K/40 both calls; no manifest drift. Status: PASS-with-defect; hash-fabrication guard (skill/role prose) required before/during V2; A6 rights only via V3 (operator Q5).
 - annotation: sess-v3-dogfood-v2 (2026-12-01) — V2 evidence (first fresh dogfood on v3 draft, Mode B, engine draft@3f1fa67, normal load, piggyback): 2 selector calls, Layer 2. Telemetry (honest): SEL-V2-001 tokens~6500(self-monitored est.) files_read=18 audits_written=1 manifest_sha256_verified=true; SEL-V2-002 tokens~7500(self-monitored est.) files_read=26 audits_written=1 manifest_sha256_verified=true; both hashes verbatim from `sha256sum docs-manifest.yaml` (ba43a08f.., no drift across session; command+output line in each audit). Hash-fabrication guard verdict: PASS — fabricated facts=0 (stop-criterion), zero placeholders. wrong-source=1 (DEFECT): SEL-V2-001 F14 cited non-existent path tools/selector/runtime/selector_runtime.py (counter names corroborated elsewhere; detected by orchestrator post-call, honest audit note appended); SEL-V2-002 citations spot-verified wrong-source=0. Budgets within 8K/40 both calls. Incidents: kickoff-doc phantom reference .engine/<pin>/roles/ (kickoff template defect, not engine; D5 fix pending). Cross-checks: Starter Ritual first live run PASS (PRE-FLIGHT line + synthetic WAL pair; wal-vs-guard clean for this session dir, 24 legacy mediums background unchanged); ca3-skipguard clean (ca3_skipped meta line). Session consensus Resolved 3/3, clarifications 3/3 (Q1=B/Q2=A/Q3=B), no downgrades, no escalations. R4 contract landed change-commit 1c797ed (operator approve). Status: PASS-with-defect (wrong-source=1 vs V1 bar 0; fabricated-facts criterion passed); defect class distinct from V1 (citation-path fabrication in prose facts, not manifest hash); no unresolved medium+ selector backlog findings across last 2 sessions. V3 stress-test next (deep queries + reveal_code=True) — only V3 unlocks A6.

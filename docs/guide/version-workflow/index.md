@@ -7,7 +7,7 @@ Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/version-workflow.changes.md
 spec_refs:
-  - {id: "documentation-rules", version: "0.15.0"}
+  - {id: "documentation-rules", version: "0.16.0"}
 
 ---
 

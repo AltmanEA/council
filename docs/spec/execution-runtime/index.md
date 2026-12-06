@@ -1,7 +1,7 @@
 # Execution Runtime & Session Lifecycle
 
 id: execution-runtime
-Version: 0.8.0
+Version: 0.9.0
 Status: draft
 Abstraction: protocol
 references: [service-contract, operator-ingress]
@@ -126,6 +126,9 @@ Pre-Phase 0 clarification gate adds three resume rules, driven by `SessionManife
 1. `pre_phase_0.state == complete` → skip the whole pre-phase block (no CA-2/CA-3 replay).
 2. Role signals present but `ca3-clarify.jsonl` synthesized records missing or corrupt → re-collect nothing; re-run synthesis only.
 3. Synthesized records present (already presented) → re-present the persisted questions verbatim; never regenerate (LLM non-determinism must not change a question set already shown to the operator). If the brief archive copy `brief-archive/v<N>.md` exists while `task-brief.md` still hashes to the pre-amend `brief_snapshot_hash`, the overwrite was interrupted — re-apply it deterministically.
+4. **Corrupt-artifact guardrail (BLG-sess-fix-2, consensus `sess-v3-win1-backlog`; fixed in prose before the code read-path is activated):** every `ca3-clarify.jsonl` read at resume MUST validate each line as parseable JSON with a recognized `type` before use; a failing line is treated as corruption under rule 2 (re-run synthesis), NEVER skipped silently — the runtime MUST NOT proceed on partially-parsed clarify state. Fallback-mode sessions apply the equivalent human check (validate JSON before using the artifact).
+
+
 
 ## Namespace Rule
 

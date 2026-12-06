@@ -7,7 +7,7 @@ Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/session-scenarios.changes.md
 spec_refs:
-  - {id: "protocol-core", version: "0.13.1"}
+  - {id: "protocol-core", version: "0.14.0"}
   - {id: "scenario", version: "0.5.1"}
   - {id: "project-concept", version: "0.4.0"}
 
