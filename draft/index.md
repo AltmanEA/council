@@ -64,10 +64,11 @@ support / oppose / null
 `session-consolidation-prompt.md` Step 1 — see `service-contract` Finding stance requirement)
 
 ## Status
-agree / concerns / blocked-in-scope / blocked-escalation
-
-## Escalation Reason
-(if status == blocked-escalation) information-gap / irresolvable-conflict / risk-threshold-breach
+**Phase:** <2 or 3 — the phase this review belongs to>
+**Review:** <unique review id: `rev-` + lowercase letters/digits/hyphens, e.g. `rev-arch-p2`>
+**Status:** agree / concerns / blocked-in-scope / blocked-escalation
+**Escalation reason:** (present ONLY when status == blocked-escalation)
+information-gap / irresolvable-conflict / risk-threshold-breach
 
 ## Session Terms
 [Required closing block: terms/abbreviations/identifiers first introduced in THIS review,

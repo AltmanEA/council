@@ -96,8 +96,25 @@ parts = re.split(r"^##\s+(.+?)\s*$", res, flags=re.M)
 body = {parts[i].strip(): parts[i + 1].strip() for i in range(1, len(parts) - 1, 2)}
 if any(not body.get(name) for name in SECTIONS):
     sys.exit(1)
-if body["Status"].splitlines()[0].strip().strip("*_` ") not in STATUSES:
+# Machine-readable markers inside ## Status (Layer-0 extract contract:
+# **Key:** value, one space after colon; see moderator/layer0/extract.py).
+m_status = re.search(r"^\s*\*\*Status:\*\* (\S+)\s*$", body["Status"], re.M)
+m_phase  = re.search(r"^\s*\*\*Phase:\*\* (\S+)\s*$", body["Status"], re.M)
+m_review = re.search(r"^\s*\*\*Review:\*\* (\S+)\s*$", body["Status"], re.M)
+if not m_status or m_status.group(1) not in STATUSES:
     sys.exit(1)                      # canonical value only: "**agreed**" is not "agree"
+if not m_phase or m_phase.group(1) not in {"2", "3"}:
+    sys.exit(1)                      # VALID_PHASES: reviews belong to phases 2-3
+if not m_review or not re.fullmatch(r"rev-[a-z0-9][a-z0-9-]{2,63}", m_review.group(1)):
+    sys.exit(1)                      # REVIEW_ID_RE shape
+if m_status.group(1) == "blocked-escalation":
+    if not re.search(r"^\s*\*\*Escalation reason:\*\* "
+                     r"(information-gap|irresolvable-conflict|risk-threshold-breach)\s*$",
+                     body["Status"], re.M):
+        sys.exit(1)                  # lower-case r — Layer-0 marker key exactly
+else:
+    if re.search(r"^\s*\*\*Escalation reason:\*\*", body["Status"], re.M):
+        sys.exit(1)                  # non-blocked status must not carry the marker
 open(out, "w").write(res + "\n")
 PY
 ```
@@ -123,7 +140,8 @@ Parts of the contract:
 5. **Turn budget.** `--max-turns 2` for review turns. A higher limit is only for a role explicitly
    instructed to inspect named files, and then the prompt must list those exact paths.
 6. **Structured output.** Acceptance requires `stop_reason == "final"`, non-empty `result`, and a
-   `## Status` heading; anything else is a failure, not a partial success.
+   `## Status` heading carrying the Layer-0 marker lines (`**Status:**`, `**Phase:**`,
+   `**Review:**`); anything else is a failure, not a partial success.
 7. **Canonical slugs** (fixes naming drift across `sessions/`): `Architect`,
    `ReliabilitySecurity`, `HumanCentricDesigner`, `OperationsEngineer`, extended roles in the same
    PascalCase style. File names: `review-<slug>.md`.
@@ -190,7 +208,7 @@ with `prompts/` per the lifecycle rules in `fallback/index.md`.
 | Turn budget exhausted, empty `result` | `stop_reason == "limit turns"`, empty `result`, `is_error: false` | Do **not** raise `--max-turns`. Reinstate the prompt-level no-tools instruction, keep `--max-turns 2`, retry once |
 | Non-zero exit / `is_error: true` | exit code, JSON field | Retry once with a stricter format reminder appended |
 | Empty or truncated `result` | empty string with `stop_reason == "final"` | Retry once; on second failure mark `DEGRADED` |
-| Malformed structure (no `## Status`) | heading check | One format-only retry, no re-review |
+| Malformed structure (no `## Status` heading or missing Layer-0 markers) | heading + marker check | One format-only retry, no re-review |
 | Role hangs | orchestrator command timeout | Kill the process group, treat as failure, retry once |
 | Fewer than all roles surviving after retries | count of accepted reviews | Continue with the survivors, record the gap in `consensus-doc.md` §Open Questions |
 | Zero surviving roles, or no Core role left | count | **Abort** the session; report to the operator |
