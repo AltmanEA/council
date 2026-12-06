@@ -144,13 +144,11 @@
     "integrity": {
       "type": "object",
       "properties": {
-        "manifest_sha256": {"type": "string", "minLength": 64},
         "sources_verified": {"type": "boolean"},
         "injection_detected": {"type": "boolean"},
         "injection_count": {"type": "integer", "minimum": 0}
       },
       "required": [
-        "manifest_sha256",
         "sources_verified",
         "injection_detected",
         "injection_count"

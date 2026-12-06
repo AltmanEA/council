@@ -365,7 +365,6 @@ def run_query(
                 "excluded_paths": [],
             },
             "integrity": {
-                "manifest_sha256": manifest_sha,
                 "sources_verified": False,
                 "injection_detected": raw_injected,
                 "injection_count": raw_inj_count,
@@ -598,7 +597,6 @@ def run_query(
             "excluded_paths": hints.get("excluded_paths", []) if hints else [],
         },
         "integrity": {
-            "manifest_sha256": manifest_sha,
             "sources_verified": len(valid_sources) > 0 and not injection_detected,
             "injection_detected": injection_detected,
             "injection_count": total_injections,

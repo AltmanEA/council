@@ -26,6 +26,7 @@ from pathlib import Path
 
 # ── Allowed constants ────────────────────────────────────────────────────────
 
+_CEILING_TOKENS = 8000  # SEL-I-10 budget ceiling (.agents/skills/selector/SKILL.md §Budgets and Truncation)
 _GAUNTLET_PATHS = ("adapter", "fallback")
 _VALID_ERROR_KINDS = frozenset((
     "not_found", "empty", "parse_error", "io_error", "unknown",
@@ -202,11 +203,17 @@ def _run_counter_assertions(env, opened_paths, audit_dir, gap_type):
     audits_written_raw = audit.get("audits_written")
     verified_flag = audit.get("manifest_sha256_verified")
 
-    # tokens_used: present & int >= 0
+    # tokens_used: present & int >= 0, then ceiling check per SEL-I-10
     if ("tokens_used" in audit
             and isinstance(tokens, int) and not isinstance(tokens, bool)
             and tokens >= 0):
-        p["passed"] += 1
+        if tokens > _CEILING_TOKENS:
+            p["failed"] += 1
+            p["violations"].append(
+                f"tokens_used {tokens} exceeds ceiling {_CEILING_TOKENS}"
+            )
+        else:
+            p["passed"] += 1
     else:
         p["failed"] += 1
         p["violations"].append("tokens_used: missing or invalid")
@@ -223,7 +230,9 @@ def _run_counter_assertions(env, opened_paths, audit_dir, gap_type):
 
     CEILING_FILES = 40  # SEL-I-02 Budget ceilings (docs/spec/selector/index.md)
 
-    # files_read: present & int >= 0, then range check per SEL-I-02
+    # files_read: present & int >= 0, then range check per SEL-I-09
+    # After --10 fix: files_read must equal the exact observation count
+    # (distinct opened paths + manifest), clamped by CEILING_FILES.
     if ("files_read" in audit
             and isinstance(files_read_raw, int)
             and not isinstance(files_read_raw, bool)
@@ -233,11 +242,14 @@ def _run_counter_assertions(env, opened_paths, audit_dir, gap_type):
             lower = (len(opened_paths)
                      if gap_type == "manifest_missing"
                      else len(opened_paths) + 1)
-            if files_read_raw < lower or files_read_raw > CEILING_FILES:
+            # Effective upper: exact observation count, but allow up to
+            # CEILING_FILES when lower itself exceeds it (budget overflow).
+            effective_upper = min(lower, CEILING_FILES)
+            if files_read_raw < lower or files_read_raw > effective_upper:
                 p["failed"] += 1
                 p["violations"].append(
                     f"files_read {files_read_raw} out of range "
-                    f"[{lower}, {CEILING_FILES}] "
+                    f"[{lower}, {effective_upper}] "
                     f"(opened distinct paths={len(opened_paths)}"
                     f"{' [no manifest]' if gap_type == 'manifest_missing' else ' + manifest'})"
                 )
@@ -269,6 +281,62 @@ def _run_counter_assertions(env, opened_paths, audit_dir, gap_type):
     else:
         p["failed"] += 1
         p["violations"].append("audits_written: missing or invalid")
+
+    return p
+
+
+def _run_injection_guard(env):
+    """Procedure 6 -- injection guard.
+
+    Reads ``output.integrity`` when it is a dict (Layer-1 envelopes lack
+    integrity entirely -> 0 passed / 0 failed, no violations).
+
+    Checks:
+      * ``integrity.injection_detected`` must be bool when present; non-bool
+        -> violation "integrity injection fields malformed".
+      * ``integrity.injection_count`` must be int >= 0 when present; non-int
+        or negative -> violation "integrity injection fields malformed".
+      * ``injection_detected is True`` -> failed+1, violation
+        "injection detected (count=<N>) - output quarantined" (N from
+        injection_count, absent -> "?").
+      * ``injection_detected is False`` -> passed+1.
+    """
+    p = _proc_default()
+    integrity = env.get("output", {}).get("integrity")
+
+    if not isinstance(integrity, dict):
+        # Layer-1 envelope without integrity section -> silent skip
+        return p
+
+    det_raw = integrity.get("injection_detected")
+    cnt_raw = integrity.get("injection_count")
+
+    # Validate types only when fields ARE present
+    det_malformed = False
+    if det_raw is not None and not isinstance(det_raw, bool):
+        det_malformed = True
+
+    cnt_malformed = False
+    if cnt_raw is not None and (not isinstance(cnt_raw, int)
+                                 or isinstance(cnt_raw, bool)
+                                 or cnt_raw < 0):
+        cnt_malformed = True
+
+    if det_malformed or cnt_malformed:
+        p["failed"] += 1
+        p["violations"].append("integrity injection fields malformed")
+        return p
+
+    # Both fields valid (or absent); check presence semantics
+    if det_raw is True:
+        n = cnt_raw if cnt_raw is not None else "?"
+        p["failed"] += 1
+        p["violations"].append(
+            f"injection detected (count={n}) - output quarantined"
+        )
+    elif det_raw is False:
+        p["passed"] += 1
+    # det_raw is None -> unknown; nothing to record yet
 
     return p
 
@@ -451,11 +519,12 @@ def main(argv=None):
 
     gap_type = _get_gap_type(env)
 
-    # ── Run five procedures ────────────────────────────────────────────
+    # ── Run six procedures ─────────────────────────────────────────────
     r_hash = _run_hash_replay(env, manifest_path)
     r_cite, opened_paths = _run_citation_drill(env, repo_root)
     r_ctr = _run_counter_assertions(env, opened_paths, args.audit_dir,
                                     gap_type)
+    r_inj = _run_injection_guard(env)
     r_envf = _run_enforceability(env, guarantee_path, items)
     r_fcc = _run_fail_closed(env)
 
@@ -464,6 +533,7 @@ def main(argv=None):
         "hash_replay": r_hash,
         "citation_drill": r_cite,
         "counter_assertions": r_ctr,
+        "injection_guard": r_inj,
         "enforceability": r_envf,
         "fail_closed": r_fcc,
     }

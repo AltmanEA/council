@@ -91,7 +91,7 @@ Produce a structured response following the Selector Layer 2 output contract:
    `covered_items`, `omitted_items`.
 7. **V2 fields** — `facts[]` (evidence-based claims from sources),
    `sources[]` (verifiable references with SHA-256 path and hash),
-   `integrity{}` (manifest and source verification).
+   `integrity{}` (source verification + injection flags).
 8. **Modes** — `docs: "default"`, `code: "off"|"on"`, `excluded_paths: [...]`.
 9. **Hint acknowledgement** — whether hints were applied, not fully applied, or
    not provided.

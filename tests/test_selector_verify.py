@@ -638,11 +638,11 @@ class TestCountersAuditsWrittenMismatch(unittest.TestCase):
 # ════════════════════════════════════════════════════════════════════════════
 
 class TestEnforceabilityAdapter(unittest.TestCase):
-    """enforceability: adapter path on 18 ids --> pass, ME=14, LS=4."""
+    """enforceability: adapter path on 18 ids --> pass, ME=16, LS=2."""
 
     def test_adapter_passes_with_expected_class_distribution(self):
         """Using real inventory with --guarantee-path adapter yields
-        guarantee_classes == {ME:14, PP:0, LS:4}."""
+        guarantee_classes == {ME:16, PP:0, LS:2}."""
         vfy = _vfy()
 
         with open(_INVENTORY_PATH, "r") as f:
@@ -688,9 +688,9 @@ class TestEnforceabilityAdapter(unittest.TestCase):
             self.assertEqual(result["verdict"], "pass")
             self.assertEqual(result["guarantee_path"], "adapter")
             gc = result["guarantee_classes"]
-            self.assertEqual(gc.get("MACHINE ENFORCED"), 14)
+            self.assertEqual(gc.get("MACHINE ENFORCED"), 16)
             self.assertEqual(gc.get("PROSE POLICY"), 0)
-            self.assertEqual(gc.get("LLM SELF-MONITORED"), 4)
+            self.assertEqual(gc.get("LLM SELF-MONITORED"), 2)
 
             proc = result["procedures"]["enforceability"]
             self.assertGreater(proc["passed"], 0)
@@ -977,8 +977,8 @@ class TestFailClosedInvalidErrorKind(unittest.TestCase):
 class TestVerdictStructure(unittest.TestCase):
     """Verdict schema: 5 procedures, correct keys, totals coherent."""
 
-    def test_five_procedures_with_required_keys(self):
-        """Every verdict carries exactly 5 procedure entries, each with
+    def test_six_procedures_with_required_keys(self):
+        """Every verdict carries exactly 6 procedure entries, each with
         passed, failed, violations."""
         vfy = _vfy()
 
@@ -1022,7 +1022,7 @@ class TestVerdictStructure(unittest.TestCase):
 
             expected_procs = {
                 "hash_replay", "citation_drill", "counter_assertions",
-                "enforceability", "fail_closed",
+                "injection_guard", "enforceability", "fail_closed",
             }
             self.assertEqual(set(result["procedures"].keys()), expected_procs)
 
@@ -1096,8 +1096,8 @@ class TestCountersCeilingRange(unittest.TestCase):
     cited_paths + manifest <= files_read <= CEILING_FILES(40)."""
 
     def test_files_read_at_ceiling_with_many_sources_passes(self):
-        """RED DRIVER: 20 real source files + manifest → files_read=40 must
-        pass (current implementation is stricter and will fail)."""
+        """20 real source files + manifest → files_read=21 must
+        pass (spec-precise expected value after --10 fix)."""
         vfy = _vfy()
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -1118,7 +1118,7 @@ class TestCountersCeilingRange(unittest.TestCase):
                 output__manifest_sha256=actual_hash,
                 output__gap__core__gap_type="none",
                 output__sources=sources,
-                audit__files_read=40,  # at ceiling
+                audit__files_read=21,  # exactly 20 sources + 1 manifest
             )
             with open(env_path, "w") as f:
                 json.dump(env, f)

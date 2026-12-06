@@ -125,22 +125,27 @@
 - related_subjects: SUBJ-001
 - severity: high
 - impact: premature code wastes effort before runtime consumer
-- status: open
+- status: deferred
 - annotation: sess-v3-sel-2-markers (2026-12-02, operator approve of packet B) — output-surface markers + PRESENCE-ONLY `guarantee-marker` predicate activated via the first live-marker dogfood (operator Q2=C "earlier of the two"; consumer-event = sessions/sess-v3-sel-2-markers/selector-SEL-SEL2-001.md), discharged the deferred_by: BLG-sess-sel-1 link. Entry REMAINS OPEN: class-correctness validation + honestly-computed (ME) tokens still require the deterministic code consumer (code-Moderator or equivalent programmatic caller); stagnation rule inherited (2 operational council cycles).
 - justification_hash: sha256:b93d4e2d3800c301c3f92c4fcedc8dfd7c04f57f3fb0f28f7c937feb587fb9b4
 
+- reopen_criteria: first deterministic caller of the selector (code-Moderator cycle 4 or equivalent); re-evaluate mandatorily at deferral_expires
+- deferral_expires: 2027-03-02 (+90d)
+- note: output-surface markers part already delivered via consensus sess-v3-sel-2-markers (BLG-sess-sel-1 closure annotation); residual = class-correctness consumer
 ## BLG-sess-sel-3
 - summary: Selector adapter needs binding output-shape guarantee contract, consumer-gated
 - origin: sess-selector-guarantee-contract/reliability-security
 - related_subjects: SUBJ-001, SUBJ-002, SUBJ-003
 - severity: high
 - impact: future adapter drift or premature coding before consumer
-- status: open
+- status: deferred
 - annotation: sess-v3-sel-2-markers (2026-12-02, operator approve of packet B) — deferred_by link to BLG-sess-sel-1 discharged (prose layer landed via first live-marker dogfood); contract activation for the non-fallback runtime remains gated on the code consumer shared with BLG-sess-sel-2 (unchanged).
 - annotation: sess-selector-guarantee-contract (2026-11-30) — contract = required output-packet fields + invariants, no module names: facts[], sources[].sha256, integrity{}, audit record with call_id + budget counters. Binds on Selector invoked as Supporting Service by code-based Moderator or equivalent programmatic caller; fallback skill invocation excluded. SHA-256 minimum viable shape: manifest_sha256 (hex64) input pre-condition, sources[].sha256 output post-condition; storage lifecycle deferred_to: code-Moderator. Telemetry counters are observational, never coercive. Enforceable core: [budget clamp] [SHA-256 verify] [validators postcondition] [telemetry emit]. Consumer-gated: obligation activates on code-Moderator appearance; do not implement adapter prematurely (BLG-sess-sel-2). Stagnation: if code-Moderator not materially planned within 2 operational council cycles → status deferred pending reassessment (precedent BLG-sess-fix-4). Stopping criterion for coding (verbatim, parent consensus sess-selector-documenter-implementation-strategy): ≥3 validation councils with zero fabricated-fact/wrong-source incidents; no unresolved medium+ findings in last 2 sessions; third council is stress-test (deep queries, reveal_code).
 - justification_hash: sha256:ace381683b09f19d4568b6daf40daf1941e49c84eff012769db5963b2a3d3bc8
 
 
+- reopen_criteria: code-Moderator cycle 4 activation (Selector Layer-2 adapter dispatch) — binding output-shape guarantee contract; re-evaluate mandatorily at deferral_expires
+- deferral_expires: 2027-03-02 (+90d)
 ## BLG-sess-v3--1
 - summary: Four finding-classes discussed in parallel overload solo operator at intake
 - origin: sess-v3-opening-consilium/human-centric-designer
@@ -217,7 +222,7 @@
 - related_subjects: SUBJ-001
 - severity: medium
 - impact: guarantee matrix misstates enforcement of real ME checks
-- status: open
+- status: resolved
 - justification_hash: sha256:dff2624557b25d926e549ef7328c30daf53b4ecbd1c1514172d71cd6e41bb045
 
 
@@ -227,7 +232,7 @@
 - related_subjects: SUBJ-002
 - severity: medium
 - impact: budget guarantee claimed ME passes 999999 tokens unflagged
-- status: open
+- status: resolved
 - justification_hash: sha256:fb6e08e852121c20646370df2994cbcb0713a03498f7a51612088fa7fe51bc27
 
 
@@ -237,7 +242,7 @@
 - related_subjects: SUBJ-002
 - severity: medium
 - impact: injection detection promised, unverified by post-call gate
-- status: open
+- status: resolved
 - justification_hash: sha256:32211e71aef4d5f818ab000655f8c6a664e77bafb45acf92464a99c424ccd192
 
 
@@ -247,7 +252,7 @@
 - related_subjects: SUBJ-002
 - severity: medium
 - impact: telemetry honesty bound not machine-verified for inflation
-- status: open
+- status: resolved
 - justification_hash: sha256:19382cde88031c8711bd9fd6f9bdb0d15bad81052be4bf89e34eefe36542d522
 
 
@@ -267,7 +272,7 @@
 - related_subjects: SUBJ-002
 - severity: low
 - impact: duplicate hash field creates silent-pass tamper target
-- status: open
+- status: resolved
 - justification_hash: sha256:445471d94fd14057b95e5b7c45b03e2cf1090708d9b62a7c6dd1387d630b2505
 
 
@@ -287,7 +292,7 @@
 - related_subjects: SUBJ-002
 - severity: medium
 - impact: regressions in gates can silently return
-- status: open
+- status: resolved
 - justification_hash: sha256:cd02d63150681e946386a1ee911d896cbe3ce69d9b97dc7b454fd0bf9d933766
 
 

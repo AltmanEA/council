@@ -417,7 +417,8 @@ class TestLayer2Output(unittest.TestCase):
         self.assertIn("code", modes)
 
     def test_integrity_present(self):
-        """Output must contain integrity{} with manifest_sha256."""
+        """Output must contain integrity{} with sources_verified,
+        injection_detected and injection_count (manifest_sha256 removed)."""
         if self.adapter is None or self.layer2 is None:
             self.fail("Module not found")
         with tempfile.TemporaryDirectory() as audit_dir:
@@ -427,7 +428,10 @@ class TestLayer2Output(unittest.TestCase):
                 audit_dir=audit_dir, call_id="l2-010",
             )
         integrity = result["output"].get("integrity", {})
-        self.assertIn("manifest_sha256", integrity)
+        self.assertNotIn("manifest_sha256", integrity)
+        self.assertIn("sources_verified", integrity)
+        self.assertIn("injection_detected", integrity)
+        self.assertIn("injection_count", integrity)
 
 
 # ============================================================================

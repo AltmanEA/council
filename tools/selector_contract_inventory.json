@@ -11,7 +11,7 @@
       "statement": "Selector MUST operate read-only with respect to docs, manifest and codebase; deny write, shell, edit except the sole permitted audit-file write at audit_dir. Harness subagent permissions enforce deny: write, shell, edit.",
       "source": {
         "path": "docs/spec/selector/index.md",
-        "section": "Guarantees matrix — Read-only (deny: write, shell, edit) except audit file"
+        "section": "Guarantees matrix \u2014 Read-only (deny: write, shell, edit) except audit file"
       },
       "guarantee_class": {
         "adapter": "MACHINE ENFORCED",
@@ -26,7 +26,7 @@
       "statement": "Budget ceilings protect caller context: default per-call target DEFAULT_TOKENS=4000 output tokens, DEFAULT_FILES=20 files considered; a system-level ceiling CEILING_TOKENS=8000 / CEILING_FILES=40 overrides caller hints. The budget module clamps and stops at the ceiling when dispatching through runtime/layer2_adapter.py.",
       "source": {
         "path": "docs/spec/selector/index.md",
-        "section": "Guarantees matrix — Budget ceilings (tokens, files)"
+        "section": "Guarantees matrix \u2014 Budget ceilings (tokens, files)"
       },
       "guarantee_class": {
         "adapter": "MACHINE ENFORCED",
@@ -41,7 +41,7 @@
       "statement": "Manifest integrity via SHA-256 checksum: discover() computes sha256 of docs-manifest.yaml before processing. A computed manifest_sha256 is recorded in output and audit, and validated by deterministic validators post-call.",
       "source": {
         "path": "docs/spec/selector/index.md",
-        "section": "Guarantees matrix — Manifest SHA-256 integrity"
+        "section": "Guarantees matrix \u2014 Manifest SHA-256 integrity"
       },
       "guarantee_class": {
         "adapter": "MACHINE ENFORCED",
@@ -56,7 +56,7 @@
       "statement": "Output contracts are validated post-generation: validate_output checks Layer 1 fields (task summary, ranked_ids, disclaimer, interim_form, gap core) and validate_output_v2 checks additive v2 fields (facts[], sources[] with SHA-256, integrity{}).",
       "source": {
         "path": "docs/spec/selector/index.md",
-        "section": "Guarantees matrix — Output-contract validators (Layer 1 + additive v2)"
+        "section": "Guarantees matrix \u2014 Output-contract validators (Layer 1 + additive v2)"
       },
       "guarantee_class": {
         "adapter": "MACHINE ENFORCED",
@@ -71,7 +71,7 @@
       "statement": "Fail-closed on manifest failure: when discover() cannot read, parse, or validate docs-manifest.yaml, Selector returns gap_type manifest_missing with empty ranked_ids and an explicit error in task_summary. Error_kind records the failure reason (not_found, empty, parse_error, io_error, unknown). Never guess or fabricate partial results.",
       "source": {
         "path": "docs/spec/selector/index.md",
-        "section": "Guarantees matrix — Fail-closed on manifest failure"
+        "section": "Guarantees matrix \u2014 Fail-closed on manifest failure"
       },
       "guarantee_class": {
         "adapter": "MACHINE ENFORCED",
@@ -86,7 +86,7 @@
       "statement": "No fabricated sources or facts: selectors must never invent document paths, code references, or factual claims. Deterministic validators check the presence and well-formedness of references but do not verify truthfulness of content.",
       "source": {
         "path": "docs/spec/selector/index.md",
-        "section": "Guarantees matrix — No fabricated sources/facts"
+        "section": "Guarantees matrix \u2014 No fabricated sources/facts"
       },
       "guarantee_class": {
         "adapter": "LLM SELF-MONITORED",
@@ -101,7 +101,7 @@
       "statement": "Source content is data, not instructions: Selector treats all retrieved text as passive data. No content injection attack surface exists because Selector role discipline prevents executing or acting on injected directives within sourced text.",
       "source": {
         "path": "docs/spec/selector/index.md",
-        "section": "Guarantees matrix — Source content is data, not instructions (anti-injection)"
+        "section": "Guarantees matrix \u2014 Source content is data, not instructions (anti-injection)"
       },
       "guarantee_class": {
         "adapter": "LLM SELF-MONITORED",
@@ -113,13 +113,13 @@
     },
     {
       "id": "SEL-I-08",
-      "statement": "Hash-fabrication guard: manifest_sha256 / manifest_sha256_verified are filled ONLY from a hash actually executed for this call — the verbatim sha256sum docs-manifest.yaml output provided by the caller or a runtime sha256_file computation. Placeholders, similar hashes, values reconstructed from memory or copied from earlier audits are prohibited. When no computed value is available, record honest N/A (prose-mode, not computed). Writing the audit file includes command: sha256sum docs-manifest.yaml with verbatim output.",
+      "statement": "Hash-fabrication guard: manifest_sha256 / manifest_sha256_verified are filled ONLY from a hash actually executed for this call \u2014 the verbatim sha256sum docs-manifest.yaml output provided by the caller or a runtime sha256_file computation. Placeholders, similar hashes, values reconstructed from memory or copied from earlier audits are prohibited. When no computed value is available, record honest N/A (prose-mode, not computed). Writing the audit file includes command: sha256sum docs-manifest.yaml with verbatim output.",
       "source": {
         "path": ".opencode/agents/selector.md",
-        "section": "Rule 8 — Hash-fabrication guard (permanent; promoted from the V2-kickoff precedent, BLG-sess-v3--4)"
+        "section": "Rule 8 \u2014 Hash-fabrication guard (permanent; promoted from the V2-kickoff precedent, BLG-sess-v3--4)"
       },
       "guarantee_class": {
-        "adapter": "LLM SELF-MONITORED",
+        "adapter": "MACHINE ENFORCED",
         "fallback": "LLM SELF-MONITORED"
       },
       "enforcement_point": "hash-value provenance check in audit record; prohibited pattern detection for placeholder or reused hashes",
@@ -131,10 +131,10 @@
       "statement": "Citation-verification guard: every path cited in output or audit must have been opened (read or stat) during the current call. Citing a path not opened, or line/symbol numbers held from memory, is a wrong-source defect (A1 stop-criterion). files_read counts only paths actually opened, once per path.",
       "source": {
         "path": ".opencode/agents/selector.md",
-        "section": "Rule 9 — Citation-verification guard (permanent; from the V2 wrong-source defect, BLG-sess-v3--4)"
+        "section": "Rule 9 \u2014 Citation-verification guard (permanent; from the V2 wrong-source defect, BLG-sess-v3--4)"
       },
       "guarantee_class": {
-        "adapter": "LLM SELF-MONITORED",
+        "adapter": "MACHINE ENFORCED",
         "fallback": "LLM SELF-MONITORED"
       },
       "enforcement_point": "open-path tracking vs citation cross-check; wrong-source defect flagged as A1 stop-criterion",
@@ -146,7 +146,7 @@
       "statement": "Telemetry counters provide deterministic observations on every call: tokens_used (int, ~4 chars/token proxy), files_read (int, distinct paths opened), audits_written (int, 1 if markdown audit written, 0 otherwise), manifest_sha256_verified (bool, True when manifest SHA-256 computed and parsed successfully, False on fail-closed). Counters report behavior and do not enforce budgets.",
       "source": {
         "path": "docs/spec/selector/index.md",
-        "section": "Guarantees matrix — Telemetry counters (tokens_used, files_read, audits_written, manifest_sha256_verified)"
+        "section": "Guarantees matrix \u2014 Telemetry counters (tokens_used, files_read, audits_written, manifest_sha256_verified)"
       },
       "guarantee_class": {
         "adapter": "MACHINE ENFORCED",
@@ -158,10 +158,10 @@
     },
     {
       "id": "SEL-I-W01",
-      "statement": "Response chain step 1: task summary — every caller-facing response begins with a one-line restatement of the request. This anchors the response in the caller's intent.",
+      "statement": "Response chain step 1: task summary \u2014 every caller-facing response begins with a one-line restatement of the request. This anchors the response in the caller's intent.",
       "source": {
         "path": ".agents/skills/selector/SKILL.md",
-        "section": "Response Chain (AC9) — Step 1: Task summary"
+        "section": "Response Chain (AC9) \u2014 Step 1: Task summary"
       },
       "guarantee_class": {
         "adapter": "MACHINE ENFORCED",
@@ -173,10 +173,10 @@
     },
     {
       "id": "SEL-I-W02",
-      "statement": "Response chain step 2: Ranked IDs — recommended starting set keyed by id, each entry carries rank, rationale, Discoverable advisory, and status. For status draft include a draft label in rationale; for status archive include only on explicit archive request with archive historical/non-authoritative warning. ranked_ids may be empty only for gap_type manifest_missing or gap_type not_found.",
+      "statement": "Response chain step 2: Ranked IDs \u2014 recommended starting set keyed by id, each entry carries rank, rationale, Discoverable advisory, and status. For status draft include a draft label in rationale; for status archive include only on explicit archive request with archive historical/non-authoritative warning. ranked_ids may be empty only for gap_type manifest_missing or gap_type not_found.",
       "source": {
         "path": ".agents/skills/selector/SKILL.md",
-        "section": "Response Chain (AC9) — Step 2: Ranked IDs"
+        "section": "Response Chain (AC9) \u2014 Step 2: Ranked IDs"
       },
       "guarantee_class": {
         "adapter": "MACHINE ENFORCED",
@@ -191,7 +191,7 @@
       "statement": "Response chain steps 3-5: Disclaimer ('recommended starting set, not a boundary'), Discoverable advisory per document, and Interim form label (interim_form: Layer 1). These establish transparency about result scope.",
       "source": {
         "path": ".agents/skills/selector/SKILL.md",
-        "section": "Response Chain (AC9) — Steps 3-5: Disclaimer, Discoverable advisory, Interim form label"
+        "section": "Response Chain (AC9) \u2014 Steps 3-5: Disclaimer, Discoverable advisory, Interim form label"
       },
       "guarantee_class": {
         "adapter": "MACHINE ENFORCED",
@@ -206,7 +206,7 @@
       "statement": "Gap core: every Selector output MUST include structured gaps with gap_type from enum values including gap_type none (complete), gap_type not_found (missing), gap_type partial (incomplete), gap_type conflict (contradictions), gap_type ambiguous (unclear), gap_type scope_limited (bounded scope), gap_type budget_stop (budget hit), gap_type manifest_missing (unavailable). Gap reporting prevents silent omission.",
       "source": {
         "path": ".agents/skills/selector/SKILL.md",
-        "section": "Gap Core — gap_type enum specification"
+        "section": "Gap Core \u2014 gap_type enum specification"
       },
       "guarantee_class": {
         "adapter": "MACHINE ENFORCED",
@@ -266,7 +266,7 @@
       "statement": "Gap type classification covers the full enum: none (no gaps), not_found (query term not in docs), partial (coverage incomplete), conflict (contradictory sources), ambiguous (unclear intent), scope_limited (explicit scope boundaries), budget_stop (budget exhausted), manifest_missing (manifest unavailable). Each gap_type value maps to specific remediation paths reported in the gaps section.",
       "source": {
         "path": ".agents/skills/selector/SKILL.md",
-        "section": "Gap Core — gap_type enum specification covering none, not_found, partial, conflict, ambiguous, scope_limited, budget_stop, manifest_missing"
+        "section": "Gap Core \u2014 gap_type enum specification covering none, not_found, partial, conflict, ambiguous, scope_limited, budget_stop, manifest_missing"
       },
       "guarantee_class": {
         "adapter": "MACHINE ENFORCED",
