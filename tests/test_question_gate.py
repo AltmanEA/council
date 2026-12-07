@@ -15,6 +15,7 @@ Old checks (terms-block, gloss, options-pros-cons) are retired — REMOVED.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -22,6 +23,8 @@ import unittest
 # ── sys.path‑preparation ────────────────────────────────────────────
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
+
+import question_gate  # noqa: E402
 
 
 def _make_pass_etalon_1():
@@ -46,7 +49,7 @@ def _make_pass_etalon_2():
     """PASS-эталон 2: прозаический компактный вид. Реальный канонический маркер [AWAITING OPERATOR ACTION]."""
     question = (
         "[AWAITING OPERATOR ACTION] — что требуется от тебя:\n"
-        "1. «да» (подтверждение) — коммит. Плюсы: один атомарный шаг. Минусы: откат потом.\n"
+        "1. «да» (подтверждение) — фиксация изменений. Плюсы: один атомарный шаг. Минусы: откат потом.\n"
         "2. «нет» (отказ) — доработка. Плюсы: качество выше. Минусы: ещё один цикл.\n"
         "Рекомендую: 1: шаг атомарен.\n"
         "Вес: рутинный\n"
@@ -239,13 +242,13 @@ class TestTypeErrorEdges(unittest.TestCase):
 
 
 # ===================================================================
-# T1 — cyrillic-share (порог не меняется, MIN_CYRILLIC_SHARE = 0.30)
+# T1 — cyrillic-share (единый канон MIN_CYRILLIC_SHARE = 0.55)
 # ===================================================================
 
 class TestCyrillicShareCheck(unittest.TestCase):
 
     def test_pass_russian_majority(self):
-        """Русскоязычный текст с >30 % кириллицы → PASS."""
+        """Русскоязычный текст с >55 % кириллицы → PASS."""
         q, opts = _make_pass_etalon_1()
         from question_gate import evaluate_question  # noqa: E402
         result = evaluate_question(q, opts)
@@ -261,15 +264,15 @@ class TestCyrillicShareCheck(unittest.TestCase):
         self.assertTrue(any(r["check"] == "cyrillic-share" for r in result["reasons"]))
 
     def test_boundary_share_exactly_threshold(self):
-        """Доля ровно 30/(30+70)=0.30 → PASS (< порога = FAIL)."""
-        q = "а" * 30 + "b" * 70
+        """Доля ровно 55/(55+45)=0.55 → PASS (не строго меньше порога)."""
+        q = "а" * 55 + "b" * 45
         from question_gate import evaluate_question  # noqa: E402
         result = evaluate_question(q, [])
         self.assertFalse(any(r["check"] == "cyrillic-share" for r in result["reasons"]))
 
     def test_share_slightly_below_threshold(self):
-        """Доля 299/(299+701)=0.299 < 0.30 → FAIL cyrillic-share."""
-        q = "а" * 299 + "b" * 701
+        """Доля ~0.40 < 0.55 → FAIL cyrillic-share."""
+        q = "а" * 40 + "b" * 60
         from question_gate import evaluate_question  # noqa: E402
         result = evaluate_question(q, [])
         self.assertTrue(any(r["check"] == "cyrillic-share" for r in result["reasons"]))
@@ -284,6 +287,20 @@ class TestCyrillicShareCheck(unittest.TestCase):
         opts = [{"label": "a", "description": "..."}]
         from question_gate import evaluate_question  # noqa: E402
         result = evaluate_question(q, opts)
+        self.assertFalse(any(r["check"] == "cyrillic-share" for r in result["reasons"]))
+
+    def test_share_029_below_threshold(self):
+        """Доля 299/(299+701)=0.299 < 0.55 → FAIL."""
+        q = "а" * 299 + "b" * 701
+        from question_gate import evaluate_question  # noqa: E402
+        result = evaluate_question(q, [])
+        self.assertTrue(any(r["check"] == "cyrillic-share" for r in result["reasons"]))
+
+    def test_share_060_above_threshold(self):
+        """Доля 60/(60+40)=0.60 >= 0.55 → PASS."""
+        q = "а" * 60 + "b" * 40
+        from question_gate import evaluate_question  # noqa: E402
+        result = evaluate_question(q, [])
         self.assertFalse(any(r["check"] == "cyrillic-share" for r in result["reasons"]))
 
 
@@ -793,5 +810,859 @@ class TestReasonStructure(unittest.TestCase):
             self.assertTrue(len(r["detail"]) > 0, f"detail is empty for check={r['check']}")
 
 
+# ===================================================================
+# T8 — latin-words (Л1): латинские слова без кириллического глосса
+# ===================================================================
+
+class TestLatinWordsBase(unittest.TestCase):
+    """Живая фикстура D1: «Выбери вариант: gate или отложи. Нужно approve оператора.»"""
+
+    def test_d1_latin_words_gate_and_approve(self):
+        """D1: gate и approve без глоссов → reasons latin-words на оба токена."""
+        from question_gate import evaluate_question  # noqa: E402
+        q, opts = _make_fail_f1()
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        tokens_found = {r.get("token") for r in latin_reasons}
+        self.assertIn("gate", tokens_found)
+        self.assertIn("approve", tokens_found)
+
+    def test_d1_hint_present(self):
+        """Причина latin-words содержит hint."""
+        from question_gate import evaluate_question  # noqa: E402
+        q, opts = _make_fail_f1()
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertIn("hint", r)
+
+    def test_d1_line_number(self):
+        """Причина latin-words содержит line ≥ 1."""
+        from question_gate import evaluate_question  # noqa: E402
+        q, opts = _make_fail_f1()
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertIsInstance(r.get("line"), int)
+            self.assertGreaterEqual(r["line"], 1)
+
+    def test_d1_detail_format(self):
+        """Detail содержит токен и строку."""
+        from question_gate import evaluate_question  # noqa: E402
+        q, opts = _make_fail_f1()
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        details = [r.get("detail", "") for r in latin_reasons]
+        combined_details = " ".join(details)
+        self.assertIn("gate", combined_details.lower())
+        self.assertIn("approve", combined_details.lower())
+
+
+class TestLatinWhitelistPatterns(unittest.TestCase):
+    """Белый список паттернов: sess-/BLG-/SEL-I-/evt-/impl-run-, пути с расширением,
+    sha256:, 40-hex, версии x.y.z, NAME=value, flock(2), URL, origin/master."""
+
+    def test_sess_token_whitelisted(self):
+        """sess-v3-x → в белом списке паттернов, 0 причин latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Проверяем sess-v3-x.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        # Должна быть причина options-blank, но не latin-words на sess-v3-x
+        for r in latin_reasons:
+            self.assertNotIn("sess-v3", r.get("token", ""))
+
+    def test_blg_token_whitelisted(self):
+        """BLG-a-1 → белый список, 0 причин latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Проверяем BLG-a-1.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("BLG-a-", r.get("token", ""))
+
+    def test_sha256_hash_whitelisted(self):
+        """sha256:f70b…40hex → белый список."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "SHA: sha256:f70b3c8d2e1a9f4b5c6d7e8f9a0b1c2d3e4f5a6b.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("sha256:", r.get("token", ""))
+
+    def test_version_whitelisted(self):
+        """Версия 0.30.0 → белый список."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Версия 0.30.0.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("0.30.0", r.get("token", ""))
+
+    def test_tools_path_whitelisted(self):
+        """tools/check_all.py → путь с расширением, 0 латин-слов."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Путь tools/check_all.py.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn(".py", r.get("token", ""))
+
+    def test_json_acronym_whitelisted(self):
+        """JSON из белого перечня → 0 причин latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Вывод JSON для анализа.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotEqual(r.get("token", "").upper(), "JSON")
+
+    def test_readme_acronym_whitelisted(self):
+        """README из белого перечня → 0 причин latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "См. README.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotEqual(r.get("token", "").upper(), "README")
+
+    def test_pass_acronym_whitelisted(self):
+        """PASS из белого перечня → 0 причин latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Результат PASS.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotEqual(r.get("token", "").upper(), "PASS")
+
+    def test_flock2_whitelisted(self):
+        """flock(2) → whitelist pattern word(2)."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Вызов flock(2).\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("flock", r.get("token", ""))
+
+    def test_url_in_text_whitelisted(self):
+        """URL → маскируется, 0 причин latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "https://example.com/path/file.py.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("http", r.get("token", ""))
+
+    def test_origin_slash_whitelisted(self):
+        """origin/master → git form whitelisted."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Ветка origin/master.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("origin/", r.get("token", ""))
+
+    def test_hex_40_chars_whitelisted(self):
+        """40-значный hex-хеш → белый список."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Хеш f70b3c8d2e1a9f4b5c6d7e8f9a0b1c2d3e4f5a6b.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("f70b3c8d", r.get("token", ""))
+
+
+class TestLatinCompositTokens(unittest.TestCase):
+    """Композитные слова: ^[A-Za-z][A-Za-z0-9+#._-]*"""
+
+    def test_composite_latin_word_without_gloss_flagged(self):
+        """Композитное слово из латиницы без глосса → причина."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Используем flaskweb для фронтенда.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        tokens = [r.get("token", "") for r in latin_reasons]
+        self.assertIn("flaskweb", tokens)
+
+    def test_t1_t2_tokens_not_flagged_by_latin_words(self):
+        """Токены T1/T2 (sess-/BLG-/≥4 caps) НЕ дают latin-words; только inline-gloss."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Проверяем BLG-check-latin и PASS status.\n"
+             "Что требуется от тебя:\n"
+             "1. «да» (подтверждение). Плюсы: надёжный результат. Минусы: лишняя проверка.\n"
+             "Рекомендую: 1: шаг атомарен.\nВес: рутинный\n")
+        opts = [{"label": "да", "description": "..."}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("BLG-check-latin", r.get("token", ""))
+            self.assertNotEqual(r.get("token", ""), "PASS")
+
+
+class TestLatinCalqueValues(unittest.TestCase):
+    """Значения контрактных enum (agree, consensus, disagree) требуют глосс как проза;
+    PASS/FAIL свободны."""
+
+    def test_agree_as_free_word_needs_gloss(self):
+        """«agree» свободным текстом → требует глосс, иначе latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Все роли agreed.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        # agree — НЕ в белом перечне → должен ловиться
+        tokens_found = [r.get("token", "") for r in latin_reasons]
+        self.assertIn("agreed", tokens_found)
+
+    def test_consensus_as_free_word_needs_gloss(self):
+        """«consensus» (строчными) как прозаическое слово → требует глосс."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Достигли consensus.\n"
+             "Что требуется от тебя:\n"
+             "1. «да» (подтверждение). Плюсы: надёжный результат. Минусы: лишняя проверка.\n"
+             "Рекомендую: 1: шаг атомарен.\nВес: рутинный\n")
+        opts = [{"label": "да", "description": "..."}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        glos_reasons = [r for r in result["reasons"] if r["check"] == "glossary-terms"]
+        # consenus строчными — латин-слово без глосса; Т2-аббревиатура CAPS ловится inline-gloss, не latin-words
+        self.assertTrue(any(r.get("token").lower() == "consensus" for r in latin_reasons))
+        self.assertTrue(any(r.get("token").lower() == "consensus" for r in glos_reasons))
+
+    def test_pass_okay_as_prose(self):
+        """PASS в прозе свободен (в белом перечне)."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Статус PASS.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotEqual(r.get("token", "").upper(), "PASS")
+
+
+class TestLatinFirstMentionVsAnywhere(unittest.TestCase):
+    """Глосс на втором вхождении НЕ спасает: проверяется только первое."""
+
+    def test_gloss_on_second_mention_doesnt_save(self):
+        """Латинское слово оглоссировано на втором вхождении → FAIL на первом."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Пакет flask нужен сразу.\n"
+             "flask (веб-фреймворк) — повтор.\n"
+             "Что требуется от тебя:\n"
+             "1. «да» (подтверждение). Плюсы: надёжный результат. Минусы: лишняя проверка.\n"
+             "Рекомендую: 1: шаг атомарен.\nВес: рутинный\n")
+        opts = [{"label": "да", "description": "..."}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        self.assertEqual(len(latin_reasons), 1)
+        self.assertEqual(latin_reasons[0]["token"], "flask")
+        self.assertEqual(latin_reasons[0]["line"], 1)
+
+
+# ===================================================================
+# T9 — calques (Л2): кальки из чёрного списка
+# ===================================================================
+
+class TestCalquesBasic(unittest.TestCase):
+    """Кальки: основы из чёрного списка (регистр не важен, префиксное совпадение)."""
+
+    def test_committing_calque(self):
+        """«коммит» → причина calques token=коммит."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Нужно сделать коммит.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertTrue(len(calq_reasons) > 0)
+        self.assertEqual(calq_reasons[0]["token"], "коммит")
+
+    def test_push_form_calque(self):
+        """«запушить» (словоформа пуш) → calques."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Нужно запушить изменения.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertTrue(len(calq_reasons) > 0)
+
+    def test_skip_form_calque(self):
+        """«отскипнуть» (словоформа скип) → calques."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Можно отскипнуть этот шаг.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertTrue(len(calq_reasons) > 0)
+
+    def test_fallback_calque(self):
+        """«фолбэк» → calques."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Используем фолбэк при ошибке.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertTrue(len(calq_reasons) > 0)
+
+    def test_merge_calque(self):
+        """«мердж» → calques."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Нужен мердж ветки.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertTrue(len(calq_reasons) > 0)
+
+    def test_bug_calque(self):
+        """«баг» → calques."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Найдено два бага.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertTrue(len(calq_reasons) > 0)
+
+    def test_feature_calque(self):
+        """«фича» → calques."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Добавили новую фичу.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertTrue(len(calq_reasons) > 0)
+
+    def test_cache_calque(self):
+        """«кэш» → calques."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Очистить кэш.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertTrue(len(calq_reasons) > 0)
+
+    def test_pull_calque(self):
+        """«пул» → calques."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Открыть пул запросов.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertTrue(len(calq_reasons) > 0)
+
+    def test_thread_calque(self):
+        """«тред» → calques."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Читай тред обсуждений.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertTrue(len(calq_reasons) > 0)
+
+    def test_debug_calque(self):
+        """«дебаг» → calques."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Запустить дебаг режим.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertTrue(len(calq_reasons) > 0)
+
+
+class TestCalquesNotFalse(unittest.TestCase):
+    """Слова, НЕ попадающие в список кальк (файл, сессия, документ, код)."""
+
+    def test_file_not_calque(self):
+        """«файл» — НЕ ловится (мертвое заимствование)."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Прочитай файл.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertFalse(any("файл" in r.get("token", "").lower() for r in calq_reasons))
+
+    def test_session_not_calque(self):
+        """«сессия» — НЕ ловится."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Анализ сессии завершён.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertFalse(any("сессия" in r.get("token", "").lower() for r in calq_reasons))
+
+    def test_document_not_calque(self):
+        """«документ» — НЕ ловится."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Обнови документ.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertFalse(any("документ" in r.get("token", "").lower() for r in calq_reasons))
+
+    def test_code_not_calque(self):
+        """«код» — НЕ ловится."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Напиши код.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertFalse(any("код" in r.get("token", "").lower() for r in calq_reasons))
+
+
+class TestCalquesHint(unittest.TestCase):
+    """Причина calques содержит hint с русской заменой."""
+
+    def test_calque_hint_present(self):
+        """Причина calques содержит hint."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Нужно сделать коммит.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        for r in calq_reasons:
+            self.assertIn("hint", r)
+
+    def test_calque_detail_contains_replacement(self):
+        """Detail причины calques содержит русскую замену."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Нужно сделать коммит.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        detail_lower = calq_reasons[0].get("detail", "").lower()
+        self.assertTrue("калька" in detail_lower or "по-русски" in detail_lower or "замена" in detail_lower or "заменя" in detail_lower)
+
+    def test_calque_line_number(self):
+        """Причина calques содержит line ≥ 1."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Нужно сделать коммит.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        for r in calq_reasons:
+            self.assertIsInstance(r.get("line"), int)
+            self.assertGreaterEqual(r["line"], 1)
+
+
+# ===================================================================
+# T10 — glossary-terms (Л3): термин глоссария без русского эквивалента
+# ===================================================================
+
+class TestGlossaryTermsMissing(unittest.TestCase):
+    """Латинская форма термина глоссария без кириллического глосса → причина."""
+
+    def _load_glossary(self):
+        try:
+            import check_all  # noqa: E402
+            return check_all.parse_glossary(
+                os.path.join(os.path.dirname(__file__), "..", "docs", "spec", "glossary", "index.md"))
+        except (ImportError, AttributeError):
+            return {}
+
+    def test_subagent_without_gloss_flagged(self):
+        """Subagent без глосса → reason glossary-terms."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Subagent выполнил задачу.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        glos_reasons = [r for r in result["reasons"] if r["check"] == "glossary-terms"]
+        self.assertTrue(any(r.get("token", "").lower() == "subagent" for r in glos_reasons))
+
+    def test_scenario_without_gloss_flagged(self):
+        """Scenario без глосса — reasons glossary-terms И latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Используем Scenario для настройки.\n"
+             "Что требуется от тебя:\n"
+             "1. «да» (подтверждение). Плюсы: надёжный результат. Минусы: лишняя проверка.\n"
+             "Рекомендую: 1: шаг атомарен.\nВес: рутинный\n")
+        opts = [{"label": "да", "description": "..."}]
+        result = evaluate_question(q, opts)
+        glos_reasons = [r for r in result["reasons"] if r["check"] == "glossary-terms"]
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        self.assertTrue(any(r.get("token", "").lower() == "scenario" for r in glos_reasons))
+        self.assertTrue(any(r.get("token", "").lower() == "scenario" for r in latin_reasons))
+        # Пара: с глоссом «Сценарий» → НЕТ причин на Scenario
+        q2 = ("Используем Scenario (сценарий) для настройки.\n"
+              "Что требуется от тебя:\n"
+              "1. «да» (подтверждение). Плюсы: надёжный результат. Минусы: лишняя проверка.\n"
+              "Рекомендую: 1: шаг атомарен.\nВес: рутинный\n")
+        result2 = evaluate_question(q2, opts)
+        glos_reasons2 = [r for r in result2["reasons"] if r["check"] == "glossary-terms"]
+        latin_reasons2 = [r for r in result2["reasons"] if r["check"] == "latin-words"]
+        self.assertFalse(any(r.get("token", "").lower() == "scenario" for r in glos_reasons2))
+        self.assertFalse(any(r.get("token", "").lower() == "scenario" for r in latin_reasons2))
+
+    def test_glossed_term_no_reason(self):
+        """Term с кириллическим глоссом при первом упоминании → нет причины."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Subagent (Подагент) выполнил задачу.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        glos_reasons = [r for r in result["reasons"] if r["check"] == "glossary-terms"]
+        for r in glos_reasons:
+            self.assertNotEqual(r.get("token", "").lower(), "subagent")
+
+    def test_glossary_terms_hint_equals_russian_equiv(self):
+        """Hint причины = русский эквивалент из глоссария."""
+        glossary = self._load_glossary()
+        if not glossary:
+            self.skipTest("parse_glossary не реализован — ожидаемо до цикла A3")
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "Subagent выполнил задачу.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        glos_reasons = [r for r in result["reasons"] if r["check"] == "glossary-terms"]
+        subagent_r = next((r for r in glos_reasons if r.get("token", "").lower() == "subagent"), None)
+        if subagent_r:
+            expected_hint = glossary.get("subagent", "Подагент")
+            self.assertEqual(subagent_r["hint"], expected_hint)
+
+
+class TestGlossaryTermsSecondMentionFree(unittest.TestCase):
+    """Повторные вхождения термина свободны; проверяется только первое."""
+
+    def test_second_mention_free(self):
+        """Второе вхождение Subagent без глосса свободно — первая оглоссирована → 0 причин."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Используем Subagent (подагент) один раз.\n"
+             "Subagent ещё раз.\n"
+             "Что требуется от тебя:\n"
+             "1. «да» (подтверждение). Плюсы: надёжный результат. Минусы: лишняя проверка.\n"
+             "Рекомендую: 1: шаг атомарен.\nВес: рутинный\n")
+        opts = [{"label": "да", "description": "..."}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        glos_reasons = [r for r in result["reasons"] if r["check"] == "glossary-terms"]
+        self.assertFalse(any(r.get("token", "").lower() == "subagent" for r in latin_reasons))
+        self.assertFalse(any(r.get("token", "").lower() == "subagent" for r in glos_reasons))
+        self.assertEqual(len(result["reasons"]), 0)
+
+
+class TestGlossaryTermsCaseInsensitive(unittest.TestCase):
+    """Совпадение регистра не важно."""
+
+    def test_subagent_uppercase_same(self):
+        """SUBAGENT, SubAgent, subagent → одно и то же."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "SUBAGENT выполнил.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        glos_reasons = [r for r in result["reasons"] if r["check"] == "glossary-terms"]
+        self.assertTrue(any(r.get("token", "").lower() == "subagent" for r in glos_reasons))
+
+    def test_subagent_mixed_case(self):
+        """SubAgent также совпадает."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = ("Что требуется:\n"
+             "SubAgent выполнил.\n"
+             "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+             "Рекомендую: 1: да.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        glos_reasons = [r for r in result["reasons"] if r["check"] == "glossary-terms"]
+        self.assertTrue(any(r.get("token", "").lower() == "subagent" for r in glos_reasons))
+
+
+# ===================================================================
+# T11 — reason-order со всеми новыми языковыми группами
+# ===================================================================
+
+class TestFullReasonOrder(unittest.TestCase):
+    """Порядок: cyrillic-share → latin-words → calques → glossary-terms → структура → термины."""
+
+    def test_full_order_all_groups(self):
+        """Тяжёлый англоязычный абзац → порядок первых вхождений групп: cs < lw < cq < gt."""
+        from question_gate import evaluate_question  # noqa: E402
+        # ~90 латинских слов → доля кириллицы <0.30 + Subagent(глоссарий) + коммит+фолбэк(кальки)
+        q = (" ".join(["the"] * 10 + ["quick"] * 10 + ["brown"] * 10 +
+                      ["fox"] * 5 + ["jumps"] * 5 + ["over"] * 5 +
+                      ["lazy"] * 3 + ["dog"] * 3 + ["and"] * 5 +
+                      ["very"] * 3 + ["long"] * 3 + ["text"] * 3 +
+                      ["here"] * 3 + ["is"] * 5 + ["some"] * 3 +
+                      ["random"] * 3 + ["english"] * 3 + ["words"] * 3)
+             + "\nИспользуем Subagent, нужен коммит и фолбэк.\n"
+             "Что требуется от тебя:\n"
+             "1. «да» (подтверждение). Плюсы: надёжный результат. Минусы: лишняя проверка.\n"
+             "Рекомендую: 1: шаг атомарен.\nВес: рутинный\n")
+        opts = [{"label": "да", "description": "..."}]
+        result = evaluate_question(q, opts)
+        checks = [r["check"] for r in result["reasons"]]
+        self.assertIn("cyrillic-share", checks)
+        self.assertIn("latin-words", checks)
+        self.assertIn("calques", checks)
+        self.assertIn("glossary-terms", checks)
+        # Извлекаем УНИКАЛЬНЫЕ группы в порядке их первого появления
+        lang_group_names = ["cyrillic-share","latin-words","calques","glossary-terms"]
+        seen_set = set()
+        unique_lang = []
+        for c in checks:
+            if c in lang_group_names and c not in seen_set:
+                seen_set.add(c)
+                unique_lang.append(c)
+        self.assertEqual(unique_lang, ["cyrillic-share","latin-words","calques","glossary-terms"])
+
+
+# ===================================================================
+# T12 — PASS-эталон с новыми правилами (проверка чистоты фикстур)
+# ===================================================================
+
+class TestEtalonCleanliness(unittest.TestCase):
+    """Эталоны 1/2/F8 — PASS на верном коде. Новая PASS-фикстура:
+    ни одного свободного слова из calque-списка и латинских токенов вне белого списка."""
+
+    def test_etalon_1_has_glosses_for_gate_and_proceed(self):
+        """Etalon 1: proceed/gate имеют глоссы → PASS, не latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q, opts = _make_pass_etalon_1()
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        # Ни один токен latin-words — не proceed, не gate
+        tokens = [r.get("token", "") for r in latin_reasons]
+        self.assertNotIn("proceed", tokens)
+        self.assertNotIn("gate", tokens)
+
+    def test_etalon_1_no_calques(self):
+        """Etalon 1: нет кальк-слов в фиксации."""
+        from question_gate import evaluate_question  # noqa: E402
+        q, opts = _make_pass_etalon_1()
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertEqual(len(calq_reasons), 0, "Etalon 1 не содержит кальк")
+
+    def test_etalon_2_no_calques(self):
+        """Etalon 2: нет кальк-слов."""
+        from question_gate import evaluate_question  # noqa: E402
+        q, opts = _make_pass_etalon_2()
+        result = evaluate_question(q, opts)
+        calq_reasons = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertEqual(len(calq_reasons), 0, "Etalon 2 не содержит кальк")
+
+
+# ===================================================================
+# T9 — calques guards (Л2): защитный список + longest-root wins
+# ===================================================================
+
+class TestCalquesGuards(unittest.TestCase):
+    """Защитный список _CALQUE_GUARDS: guard-слова не флажатся; длинное основание побеждает."""
+
+    def test_guards_not_flagged(self):
+        """Guard-слова из _CALQUE_GUARDS → 0 причин calques."""
+        from question_gate import evaluate_question  # noqa: E402
+        base = ("Что требуется от тебя:\n"
+                "1. «да» (подтверждение). Плюсы: надёжный результат. Минусы: лишняя проверка.\n"
+                "Рекомендую: 1: шаг атомарен.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        for w in ["багаж", "пушка", "популярный", "пуловер", "пулемёт", "скипидар", "пуля"]:
+            q = f"{w} тут.\n" + base
+            result = evaluate_question(q, opts)
+            calq = [r for r in result["reasons"] if r["check"] == "calques"]
+            self.assertEqual(len(calq), 0, f"{w} должен быть в guard-списке, но сработал")
+
+    def test_real_calques_flagged(self):
+        """Real calque prefixes → ровно одна calques-причина, token непустой."""
+        from question_gate import evaluate_question  # noqa: E402
+        base = ("Что требуется от тебя:\n"
+                "1. «да» (подтверждение). Плюсы: надёжный результат. Минусы: лишняя проверка.\n"
+                "Рекомендую: 1: шаг атомарен.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        for w in ["баг", "коммит", "коммитить", "запушить", "скипнуть", "фолбэк", "фичу", "кэш", "тред"]:
+            q = f"{w} тут.\n" + base
+            result = evaluate_question(q, opts)
+            calq = [r for r in result["reasons"] if r["check"] == "calques"]
+            self.assertEqual(len(calq), 1, f"{w}: ожидалась ровно одна calques-причина, получено {len(calq)}")
+            self.assertTrue(bool(calq[0].get("token")), f"{w}: токен пуст")
+
+    def test_longest_root_wins(self):
+        """"дебаг" → ровно одна calques-причина, token == "дебаг"."""
+        from question_gate import evaluate_question  # noqa: E402
+        base = ("Что требуется от тебя:\n"
+                "1. «да» (подтверждение). Плюсы: надёжный результат. Минусы: лишняя проверка.\n"
+                "Рекомендую: 1: шаг атомарен.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        q = "дебаг тут.\n" + base
+        result = evaluate_question(q, opts)
+        calq = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertEqual(len(calq), 1)
+        self.assertEqual(calq[0]["token"], "дебаг")
+
+    def test_hint_present(self):
+        """У calques-причины ключ hint непустая строка."""
+        from question_gate import evaluate_question  # noqa: E402
+        base = ("Что требуется от тебя:\n"
+                "1. «да» (подтверждение). Плюсы: надёжный результат. Минусы: лишняя проверка.\n"
+                "Рекомендую: 1: шаг атомарен.\nВес: рутинный\n")
+        opts = [{"label": "да"}]
+        q = "фолбэк тут.\n" + base
+        result = evaluate_question(q, opts)
+        calq = [r for r in result["reasons"] if r["check"] == "calques"]
+        self.assertEqual(len(calq), 1)
+        self.assertIsInstance(calq[0].get("hint"), str)
+        self.assertTrue(len(calq[0]["hint"]) > 0)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+# ===================================================================
+# README ≡ constants parity contract (orchestrator-written, consensus
+# sess-v3-qgate-lang D1 README-контракт; prose-contract sync §1.7 AGENTS.md)
+# ===================================================================
+
+class TestReadmeParity(unittest.TestCase):
+    """tools/README.md «Question-gate language tables» must list every constant."""
+
+    @classmethod
+    def setUpClass(cls):
+        import os
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        readme = os.path.join(root, "tools", "README.md")
+        if not os.path.exists(readme):
+            raise unittest.SkipTest("tools/README.md not found")
+        text = open(readme, encoding="utf-8").read()
+        try:
+            start = text.index("## Question-gate language tables")
+            end = text.index("## Scope and boundaries", start)
+        except ValueError:
+            raise AssertionError("README missing 'Question-gate language tables' section")
+        cls.section = text[start:end]
+
+    def test_all_whitelist_patterns_in_readme(self):
+        for pat in question_gate._WHITELIST_PATTERNS:
+            self.assertIn(pat, self.section, f"pattern not in README: {pat}")
+
+    def test_all_whitelist_tokens_in_readme(self):
+        for tok in question_gate._LATIN_WHITELIST_TOKENS:
+            self.assertIsNotNone(
+                re.search(r"\b" + tok + r"\b", self.section, re.I),
+                f"token not in README: {tok}")
+
+    def test_all_calque_roots_in_readme(self):
+        for root in {r for (r, rx, h) in question_gate._CALQUE_ROOTS_COMP}:
+            self.assertIn(root, self.section, f"calque root not in README: {root}")
+
+    def test_all_calque_guards_in_readme(self):
+        for g in question_gate._CALQUE_GUARDS:
+            self.assertIn(g, self.section, f"guard not in README: {g}")
