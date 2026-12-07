@@ -1666,3 +1666,348 @@ class TestReadmeParity(unittest.TestCase):
     def test_all_calque_guards_in_readme(self):
         for g in question_gate._CALQUE_GUARDS:
             self.assertIn(g, self.section, f"guard not in README: {g}")
+
+
+# ===================================================================
+# A3 — _WHITELIST_PATTERNS: белые списки идентификаторов кода (В1)
+# ===================================================================
+
+class TestWhitelistCodeIdentifiers(unittest.TestCase):
+    """Цикл A3 барьера активации: проверка маскирующих и защитных паттернов.
+
+    Анти-перевёрнутый TDD: маскирующие тесты КРАСНЫЕ до реализации (новые паттерны
+    ещё не в _WHITELIST_PATTERNS, поэтому токены будут ложно flag'иться latin-words);
+    защитные тесты зелёные до и после реализации.
+    """
+
+    # ── а) Маскировка: snake_case / dotted / kebab / hex-hesh не latin-слова ──
+
+    def test_mask_snake_case_evaluate_question(self):
+        """evaluate_question (snake_case) -> белый список, 0 причин latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Вызови evaluate_question для проверки.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("evaluate_question", r.get("token", ""))
+
+    def test_mask_dotted_tool_execute_before(self):
+        """tool.execute.before (dotted, 3 сегмента) -> белый список, 0 причин latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "После вызова tool.execute.before продолжай.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("tool.execute.before", r.get("token", ""))
+
+    def test_mask_kebab_terms_block(self):
+        """terms-block (kebab) -> белый список, 0 причин latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Обработай terms-block перед записью.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("terms-block", r.get("token", ""))
+
+    def test_mask_kebab_inline_gloss(self):
+        """inline-gloss (kebab) -> белый список."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Используй inline-gloss при первом упоминании.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("inline-gloss", r.get("token", ""))
+
+    def test_mask_kebab_operator_gate(self):
+        """operator_gate (kebab) -> белый список."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Пройди operator_gate перед фиксацией.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("operator_gate", r.get("token", ""))
+
+    def test_mask_short_hash_1923adf(self):
+        """1923adf в «коммит 1923adf»: до починки флагился ФРАГМЕНТ «adf» (триаж барьера).
+        После маски короткий хеш целиком — ни latin-words на 'adf', ни на '1923adf'."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Коммит 1923adf содержит исправление.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn(r.get("token", ""), ("1923adf", "adf"))
+
+    def test_mask_check_all(self):
+        """check_all (snake_case) -> белый список."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Запусти check_all для аудита.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("check_all", r.get("token", ""))
+
+    def test_mask_inline_gloss_first_mention(self):
+        """inline-gloss-first-mention (kebab, длинный) -> белый список."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Проверь inline-gloss-first-mention правило.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("inline-gloss-first-mention", r.get("token", ""))
+
+    # ── b) Защита: свободные слова ДОЛЖНЫ давать latin-words ──
+
+    def test_protect_edits_flagged(self):
+        """«edits» свободное слово -> латин-слово без глосса."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Все edits должны быть согласованы.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        self.assertTrue(any(r.get("token") == "edits" for r in latin_reasons))
+
+    def test_protect_consensus_flagged(self):
+        """«consensus» строчными -> латин-слово без глосса."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Достигли consensus по тексту.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        self.assertTrue(any(r.get("token").lower() == "consensus" for r in latin_reasons))
+
+    def test_protect_gate_flagged(self):
+        """«gate» как свободное слово -> латин-слово без глосса."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Пройди приёмный gate до фиксации.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        self.assertTrue(any(r.get("token") == "gate" for r in latin_reasons))
+
+    def test_protect_proceed_flagged(self):
+        """«proceed» свободное слово -> латин-слово без глосса."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Решено proceed к реализации.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        self.assertTrue(any(r.get("token") == "proceed" for r in latin_reasons))
+
+    def test_protect_approve_flagged(self):
+        """«approve» свободное слово -> латин-слово без глосса."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Нужно approve оператора.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        self.assertTrue(any(r.get("token") == "approve" for r in latin_reasons))
+
+    def test_protect_eg_dot_flagged(self):
+        """«e.g.» каждая часть >=2 -> латин-слово e.g без глосса."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Например, e.g. это сокращение.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        tokens_found = [r.get("token", "") for r in latin_reasons]
+        self.assertIn("e.g", tokens_found)
+
+    def test_protect_defaced_hex_only_letters(self):
+        """defaced — hex-буквы без цифр -> помечается latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Текст defaced содержит только hex-буквы.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        tokens_found = [r.get("token", "") for r in latin_reasons]
+        self.assertIn("defaced", tokens_found)
+
+    # ── c) Смешанная строка: terms-block замаскирован, edits нет ──
+
+    def test_mixed_line_terms_block_hidden_edits_flagged(self):
+        """"Проверь terms-block перед edits." — terms-block замаскирован, edits is latin-words."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Проверь terms-block перед edits.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        tokens_found = {r.get("token", "") for r in latin_reasons}
+        # terms-block НЕ должен быть среди латин-слов (замаскирован шаблонами)
+        self.assertNotIn("terms-block", tokens_found)
+        # edits ДОЛЖЕН быть среди латин-слов (не замаскирован)
+        self.assertIn("edits", tokens_found)
+
+    # ── d) T1 без глосса: inline-gloss-first-mention сохраняется ──
+
+    def test_t1_without_bracket_gloss_inline_gloss_fail(self):
+        """sess-v3-qgate-lang без скобочного пояснения -> inline-gloss-first-mention FAIL."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Консенсус sess-v3-qgate-lang определён выше.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        tg_reasons = [r for r in result["reasons"] if r["check"] == "inline-gloss-first-mention"]
+        self.assertTrue(len(tg_reasons) > 0)
+        self.assertTrue(any("sess-v3-qgate-lang" in r.get("detail", "") for r in tg_reasons))
+
+    # ── e) Паритет README: каждый новый шаблон есть в таблице ──
+
+    def test_readme_has_snake_case_pattern(self):
+        """Новый snake_case шаблон присутствует в README секции таблицы."""
+        import os
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        readme = os.path.join(root, "tools", "README.md")
+        if not os.path.exists(readme):
+            self.skipTest("tools/README.md not found")
+        text = open(readme, encoding="utf-8").read()
+        try:
+            start = text.index("## Question-gate language tables")
+            end = text.index("## Scope and boundaries", start)
+        except ValueError:
+            self.skipTest("README missing 'Question-gate language tables' section")
+        section = text[start:end]
+        pat = r"[a-z][a-z0-9]*(?:_[a-z0-9]+)+"
+        self.assertIn(pat, section, f"pattern not in README: {pat}")
+
+    def test_readme_has_dotted_pattern(self):
+        """Новый dotted шаблон присутствует в README секции таблицы."""
+        import os
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        readme = os.path.join(root, "tools", "README.md")
+        if not os.path.exists(readme):
+            self.skipTest("tools/README.md not found")
+        text = open(readme, encoding="utf-8").read()
+        try:
+            start = text.index("## Question-gate language tables")
+            end = text.index("## Scope and boundaries", start)
+        except ValueError:
+            self.skipTest("README missing 'Question-gate language tables' section")
+        section = text[start:end]
+        pat = r"[a-z][a-z0-9]+(?:\.[a-z][a-z0-9]+)+"
+        self.assertIn(pat, section, f"pattern not in README: {pat}")
+
+    def test_readme_has_kebab_pattern(self):
+        """Новый kebab шаблон присутствует в README секции таблицы."""
+        import os
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        readme = os.path.join(root, "tools", "README.md")
+        if not os.path.exists(readme):
+            self.skipTest("tools/README.md not found")
+        text = open(readme, encoding="utf-8").read()
+        try:
+            start = text.index("## Question-gate language tables")
+            end = text.index("## Scope and boundaries", start)
+        except ValueError:
+            self.skipTest("README missing 'Question-gate language tables' section")
+        section = text[start:end]
+        pat = r"[a-z]+(?:-[a-z0-9]+)+"
+        self.assertIn(pat, section, f"pattern not in README: {pat}")
+
+    def test_readme_has_short_hash_pattern(self):
+        """Новый short-hex-hesh шаблон присутствует в README секции таблицы."""
+        import os
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        readme = os.path.join(root, "tools", "README.md")
+        if not os.path.exists(readme):
+            self.skipTest("tools/README.md not found")
+        text = open(readme, encoding="utf-8").read()
+        try:
+            start = text.index("## Question-gate language tables")
+            end = text.index("## Scope and boundaries", start)
+        except ValueError:
+            self.skipTest("README missing 'Question-gate language tables' section")
+        section = text[start:end]
+        pat = r"\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]+\b"
+        self.assertIn(pat, section, f"short-hash pattern not in README: {pat}")

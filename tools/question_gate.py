@@ -27,6 +27,10 @@ _WHITELIST_PATTERNS = [
     r"\bv?\d+\.\d+(?:\.[A-Za-z0-9.-]+)?\b",   # Version numbers v1.2.3 etc.
     r"[A-Za-z_][A-Za-z0-9_]*=\S*",            # NAME=value (env-style)
     r"SEL-I-\d+",                               # Identifier IDs (SEL-I-1, SEL-I-42…)
+    r"[a-z][a-z0-9]*(?:_[a-z0-9]+)+",           # snake_case code identifiers (evaluate_question)
+    r"[a-z][a-z0-9]+(?:\.[a-z][a-z0-9]+)+",     # dotted identifiers (tool.execute.before); single-char segments (e.g.) stay flagged
+    r"[a-z]+(?:-[a-z0-9]+)+",                   # kebab-case identifiers (terms-block); also frees hyphenated English (well-known) — accepted limitation, judge covers (judge-terms/judge-clarity)
+    r"\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]+\b",  # short commit hashes (1923adf) — digits AND letters required
 ]
 _WHITELIST_COMPILED = [re.compile(p) for p in _WHITELIST_PATTERNS]
 
