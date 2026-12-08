@@ -110,6 +110,29 @@ The current work state lives in `WIP.md` (repository root, implementation file, 
 - Completed tasks move to a trailing `## Archived` section as one-line entries (`YYYY-MM-DD: <task title>`); the operator prunes periodically (target: quarterly or when the main body exceeds ~50 entries); agents never prune automatically. When `## Archived` grows beyond ~50 entries, the operator moves it to `WIP-ARCHIVE.md` (repository root, implementation file, same §2 exemption); until that threshold the archive remains a trailing section of `WIP.md` (operator decision 2026-11-25).
 - `WIP.md` is an implementation file: edited directly by the orchestrating agent, never routed through the Documentation Worker (§2 Write Rule exemption). Routine item updates need no approval; changes to the §1.9 rules themselves do (**Instant operator approval**).
 
+### 1.10 Operator-Request Marker (operator_dialog directive)
+
+When an agent needs operator action to continue (a clarification the agent cannot
+self-resolve), it MUST end its turn with a standalone marker line:
+
+```
+[OP-GATE] требуется действие оператора
+```
+
+This is the two-sided contract of the `operator_dialog` plugin
+(`.opencode/plugins/operator_dialog/`, architecture
+`sessions/sess-v3-opplugin-council/architecture.md`, consensus
+`sess-v3-opplugin-council`): the plugin's detector watches
+`session.execution.succeeded` on the main session and, on this marker, opens an
+operator-dialog cycle (the plugin forms an RU request, gates it via
+`tools/question_gate.py`, asks the operator through a native form, and returns a
+single «Результат уточнения» block). The marker must be **its own line** (exact
+match, or a line starting with the `[OP-GATE]` prefix); the literal is owned by
+`tools/operator_dialog_core.py` `OPERATOR_REQUEST_MARKER` — keep it, the plugin's
+TS mirror, and this directive in sync (§1.7 prose-contract). If the marker is
+absent, the plugin does not intervene (never-gating, OP-3). The marker is a
+turn-final signal only — it is not a gate verdict and never blocks the agent.
+
 ---
 
 ## Cross-References

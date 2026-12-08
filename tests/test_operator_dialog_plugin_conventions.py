@@ -99,6 +99,57 @@ class TestPluginStaticConventions(unittest.TestCase):
         self.assertIn("ctx.storage.get", self.ts)
         self.assertIn("ctx.storage.set", self.ts)
 
+    # ── С3: синхрон констант детектора с python-ядром (§1.7 prose-contract) ──
+    def test_marker_constant_sync(self):
+        # OPERATOR_REQUEST_MARKER обязан совпадать с python OPERATOR_REQUEST_MARKER.
+        py = re.search(
+            r'OPERATOR_REQUEST_MARKER\s*=\s*"([^"]+)"', self.core
+        )
+        self.assertIsNotNone(py, "в ядре не найден OPERATOR_REQUEST_MARKER")
+        ts = re.search(
+            r'OPERATOR_REQUEST_MARKER\s*=\s*"([^"]+)"', self.ts
+        )
+        self.assertIsNotNone(ts, "в TS не найден OPERATOR_REQUEST_MARKER")
+        self.assertEqual(py.group(1), ts.group(1))
+
+    def test_prefix_constant_sync(self):
+        # Python parse_marker использует startswith("[OP-GATE]"); TS-зеркало —
+        # тот же префикс.
+        self.assertIn('startswith("[OP-GATE]")', self.core)
+        self.assertIn('"[OP-GATE]"', self.ts)
+
+    def test_execution_event_constant(self):
+        # Детектор опирается на session.execution.succeeded (idle не испускается).
+        self.assertIn("session.execution.succeeded", self.ts)
+        self.assertNotIn(
+            '"session.idle"',
+            self.ts,
+            "детектор не должен подписываться на session.idle (баг #55358)",
+        )
+
+    def test_no_gate_predicate_duplication_still_holds(self):
+        # С3 добавляет зеркало parse_marker (константа-маркер) — но НЕ предикат
+        # гейта. Проверяем, что проверки RU-блока не переехали в TS.
+        for marker in ("def run_checks", "checks_passed", "_build_composite_lines"):
+            self.assertNotIn(marker, self.ts)
+
+    def test_agents_md_directive_sync(self):
+        # Двусторонний контракт (architecture C2): AGENTS.md директива обязана
+        # содержать буквальный маркер, совпадающий с python OPERATOR_REQUEST_MARKER.
+        # AGENTS.md — exempt-файл (§1.9/§1.10), вне правила единственного писателя.
+        agents_path = os.path.join(REPO, "AGENTS.md")
+        if not os.path.isfile(agents_path):
+            self.skipTest("AGENTS.md не найден")
+        with open(agents_path, encoding="utf-8") as fh:
+            agents = fh.read()
+        py = re.search(r'OPERATOR_REQUEST_MARKER\s*=\s*"([^"]+)"', self.core)
+        self.assertIsNotNone(py)
+        literal = py.group(1)
+        self.assertIn(literal, agents, "AGENTS.md директива не содержит буквальный маркер")
+        # Директива обязана ссылаться на плагин и называть событие-кандидат.
+        self.assertIn("operator_dialog", agents)
+        self.assertIn("session.execution.succeeded", agents)
+
 
 class TestPluginBehavior(unittest.TestCase):
     """Чистые хелперы TS прогоняются в node и ведут себя по контракту."""
@@ -314,6 +365,121 @@ class TestPluginBehavior(unittest.TestCase):
         )
         r = self._expect(body)
         self.assertEqual(r, [False], "setup выпрыгнул при ошибке storage — нарушен fail-open")
+
+    # ── С3: behavior детектора processEvent ──────────────────────────────────
+
+    def test_process_event_non_matching_type_noop(self):
+        body = (
+            "let called=false;M.setCycleHandler(async()=>{called=true});"
+            "const log=()=>{};const seen=new Set();"
+            "const r=await M.processEvent({}, {type:'session.idle',data:{sessionID:'s'}}, seen, log);"
+            "console.log(JSON.stringify([r,called]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [False, False])
+
+    def test_process_event_full_detect_triggers_handler(self):
+        body = (
+            "const calls=[];"
+            "M.setCycleHandler(async(info)=>{calls.push(info.sessionID+':'+(info.finalText.length>0))});"
+            "const storage={};const ctx={"
+            "session:{get:async()=>({title:'main'}),"
+            "context:async()=>[{role:'assistant',content:[{type:'text',text:'итог работы\\n[OP-GATE] требуется действие оператора'}],finish:'stop'}]},"
+            "storage:{get:async k=>storage[k],set:async(k,v)=>{storage[k]=v}}};"
+            "const seen=new Set();const log=()=>{};"
+            "const r=await M.processEvent(ctx,"
+            "{type:'session.execution.succeeded',data:{sessionID:'ses_1'}},seen,log);"
+            "console.log(JSON.stringify([r,calls,storage['operator_dialog:cycle']]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r[0], True, "детект не подтверждён")
+        self.assertEqual(r[1], ["ses_1:true"], "handler не вызван с финальным текстом")
+        self.assertEqual(r[2], 1, "счётчик циклов не инкрементирован")
+
+    def test_process_event_no_marker_no_trigger(self):
+        body = (
+            "let called=false;M.setCycleHandler(async()=>{called=true});"
+            "const ctx={"
+            "session:{get:async()=>({title:'main'}),"
+            "context:async()=>[{role:'assistant',content:[{type:'text',text:'обычный ответ без маркера'}],finish:'stop'}]},"
+            "storage:{get:async()=>0,set:async()=>{}}};"
+            "const seen=new Set();const log=()=>{};"
+            "const r=await M.processEvent(ctx,"
+            "{type:'session.execution.succeeded',data:{sessionID:'ses_1'}},seen,log);"
+            "console.log(JSON.stringify([r,called]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [False, False])
+
+    def test_process_event_side_session_filtered(self):
+        # Сессия с parentID → side → не обслуживается, handler не вызван.
+        body = (
+            "let called=false;M.setCycleHandler(async()=>{called=true});"
+            "const ctx={"
+            "session:{get:async()=>({title:'operator_dialog: x',parentID:'p'}),"
+            "context:async()=>[{role:'assistant',content:[{type:'text',text:'[OP-GATE] да'}],finish:'stop'}]},"
+            "storage:{get:async()=>0,set:async()=>{}}};"
+            "const seen=new Set();const log=()=>{};"
+            "const r=await M.processEvent(ctx,"
+            "{type:'session.execution.succeeded',data:{sessionID:'ses_side'}},seen,log);"
+            "console.log(JSON.stringify([r,called]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [False, False], "side-сессия не отфильтрована")
+
+    def test_process_event_dedupe_same_key(self):
+        # Повторное событие с тем же sessionID+turn+текстом → второй раз noop.
+        body = (
+            "let calls=0;M.setCycleHandler(async()=>{calls++});"
+            "const ctx={"
+            "session:{get:async()=>({title:'main'}),"
+            "context:async()=>[{role:'assistant',content:[{type:'text',text:'[OP-GATE] раз'}],finish:'stop'}]},"
+            "storage:{get:async()=>0,set:async()=>{}}};"
+            "const seen=new Set();const log=()=>{};"
+            "const ev=()=>({type:'session.execution.succeeded',data:{sessionID:'s',turnID:'t1'}});"
+            "const a=await M.processEvent(ctx,ev(),seen,log);"
+            "const b=await M.processEvent(ctx,ev(),seen,log);"
+            "console.log(JSON.stringify([a,b,calls]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, False, 1], f"дедуп не сработал: {r}")
+
+    def test_process_event_failopen_on_throw(self):
+        # ctx.session.context бросает → processEvent возвращает false, не выпрыгивает.
+        body = (
+            "let threw=false;"
+            "const ctx={session:{get:async()=>({title:'main'}),"
+            "context:async()=>{throw new Error('boom')}},"
+            "storage:{get:async()=>0,set:async()=>{}}};"
+            "const seen=new Set();const log=()=>{};"
+            "let r;"
+            "try{r=await M.processEvent(ctx,{type:'session.execution.succeeded',data:{sessionID:'s'}},seen,log)}"
+            "catch(e){threw=true}"
+            "console.log(JSON.stringify([threw,r]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [False, False], "processEvent выпрыгнул — нарушен fail-open")
+
+    def test_start_detector_subscribes_and_processes(self):
+        # startDetector читает async-итератор ctx.event.subscribe и вызывает
+        # processEvent на кандидате (внутренний seen-набор — проверяем косвенно:
+        # цикл открыт, т.е. cycle-счётчик вырос).
+        body = (
+            "let handled=0;M.setCycleHandler(async()=>{handled++});"
+            "const evs=[{type:'session.execution.succeeded',data:{sessionID:'s'}},{type:'x'}];"
+            "const storage={};const ctx={"
+            "event:{subscribe:async function*({signal}){for(const e of evs){yield e}}},"
+            "session:{get:async()=>({title:'main'}),"
+            "context:async()=>[{role:'assistant',content:[{type:'text',text:'[OP-GATE] go'}],finish:'stop'}]},"
+            "storage:{get:async k=>storage[k],set:async(k,v)=>{storage[k]=v}}};"
+            "const log=()=>{};"
+            "const d=M.startDetector(ctx,log);"
+            # ждём завершения loop
+            "await d.done;"
+            "console.log(JSON.stringify([handled,storage['operator_dialog:cycle']]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [1, 1], f"start-detector не обработал кандидата: {r}")
 
 
 if __name__ == "__main__":

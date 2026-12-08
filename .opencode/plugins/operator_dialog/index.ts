@@ -88,6 +88,117 @@ export function isPendingArtifact(obj: Record<string, unknown>): boolean {
   return obj["delivered"] !== true
 }
 
+// ── C1/C2 — детектор запроса оператора (С3) ──────────────────────────────────
+// Предикат маркера — зеркало tools/operator_dialog_core.parse_marker (точный
+// маркер на отдельной строке ИЛИ строка с префиксом `[OP-GATE]`; никакой
+// композиционной фильтрации остатка — контракт В1 «маркер обязателен»). Это
+// НЕ предикат гейта (проверки RU-блока остаются в tools/question_gate.py —
+// единый владелец предикатов §1.7); зеркалится только константа-маркер,
+// синхрон закреплён оркестраторским харнесом.
+
+// Идентичен Python OPERATOR_REQUEST_MARKER (синхрон закреплены харнесом).
+export const OPERATOR_REQUEST_MARKER = "[OP-GATE] требуется действие оператора"
+export const OP_GATE_PREFIX = "[OP-GATE]"
+
+// Зеркало parse_marker: True ⇔ есть отдельная строка == маркер или с префиксом.
+export function parseMarker(finalText: string): boolean {
+  if (typeof finalText !== "string") return false
+  for (const line of finalText.split(/\r?\n/)) {
+    const s = line.trim()
+    if (s === OPERATOR_REQUEST_MARKER) return true
+    if (s.startsWith(OP_GATE_PREFIX)) return true
+  }
+  return false
+}
+
+// Событие-кандидат финала хода (session.idle не испускается — баг #55358).
+export const EXECUTION_SUCCEEDED_TYPE = "session.execution.succeeded"
+
+export function isExecutionSucceededEvent(ev: unknown): boolean {
+  return (ev as any)?.type === EXECUTION_SUCCEEDED_TYPE
+}
+
+// ID сессии из формы payload события — устойчиво к нескольким известным формам
+// (точная форма payload — открытый риск С3/С6, снимается дампом).
+export function extractEventSessionId(ev: unknown): string | undefined {
+  const d = (ev as any)?.data
+  const id = d?.sessionID ?? d?.id ?? (ev as any)?.sessionID
+  return typeof id === "string" && id ? id : undefined
+}
+
+// Кандидат = сессия НЕ side (детектор обслуживает только основную сессию):
+// side-сессии плагина помечаются title-префиксом (конвенция С4) и всегда
+// имеют parentID. Двойной фильтр — parentID сам по себе недостаточен (у
+// дочерних сессий он тоже есть), title-префикс наш собственный контроль.
+export const SIDE_TITLE_PREFIX = "operator_dialog:"
+
+export function isSideSession(sess: unknown): boolean {
+  const s = sess as any
+  if (!s || typeof s !== "object") return false
+  if (typeof s.parentID === "string" && s.parentID) return true
+  if (typeof s.title === "string" && s.title.startsWith(SIDE_TITLE_PREFIX)) return true
+  return false
+}
+
+// Текст финальной ассистентской реплики из дампа сообщений — устойчиво к
+// формам context-вызова (content[] c text / content string / text string);
+// последний assistant с finish:"stop" (факт зондов — гонка до completed).
+export function lastAssistantText(messages: unknown): string {
+  const arr: any[] = Array.isArray(messages) ? messages : (messages as any)?.data ?? []
+  let best = ""
+  for (const m of arr) {
+    const role = m?.role ?? m?.info?.role ?? m?.type
+    if (role !== "assistant") continue
+    const finish = m?.finish ?? m?.info?.finish
+    if (finish !== undefined && finish !== "stop") continue
+    let text = ""
+    if (Array.isArray(m?.content)) {
+      text = m.content
+        .filter((p: any) => p?.type === "text" && typeof p.text === "string")
+        .map((p: any) => p.text)
+        .join("")
+    } else if (typeof m?.content === "string") {
+      text = m.content
+    } else if (typeof m?.text === "string") {
+      text = m.text
+    }
+    if (text.trim()) best = text
+  }
+  return best
+}
+
+// Ключ дедупликации цикла обращения (FNV-1a от финального текста + сессия +
+// turn) — защита от повторного срабатывания на том же событии при повторной
+// подписке; переиспользуется С4 как признак «цикл уже открыт».
+export function buildDedupeKey(sessionId: string, turnId: string | undefined, finalText: string): string {
+  const basis = `${sessionId}|${turnId ?? ""}|${finalText}`
+  let h = 0x811c9dc5
+  for (let i = 0; i < basis.length; i++) {
+    h ^= basis.charCodeAt(i)
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  return `${sessionId}:${turnId ?? "t"}:${h.toString(16)}`
+}
+
+// Повторный сигнал по уже виденному ключу игнорируется; новый — принимается.
+export function shouldProcess(seen: Set<string>, key: string): boolean {
+  if (seen.has(key)) return false
+  seen.add(key)
+  return true
+}
+
+// Сокращённый дамп события в JSON-строку (для payload-дампа — риск №1
+// архитектуры: точная форма session.execution.succeeded уточняется по log).
+export function dumpEvent(ev: unknown): string {
+  const cap = 4000
+  try {
+    const s = JSON.stringify(ev, (_k, v) => (typeof v === "string" && v.length > 800 ? v.slice(0, 800) + "…" : v))
+    return s && s.length > cap ? s.slice(0, cap) + "…(truncated)" : String(s)
+  } catch {
+    return `<unserializable>`
+  }
+}
+
 // Сканирует responses-каталог base и возвращает необработанные артефакты
 // (файл + id + разобранный объект). Повреждённые файлы пропускаются с причиной
 // в поле error (не роняют replay). Ничего не создаёт.
@@ -217,6 +328,124 @@ export function replayPendingArtifacts(base: string, log: (...p: unknown[]) => v
   return pending.length
 }
 
+// ── C1/C2 — детектор (С3): подписка на финалы хода основной сессии ───────────
+// Ловит `session.execution.succeeded`, фильтрует side-сессии плагина, читает
+// финальную ассистентскую реплику и по маркеру (зеркало parse_marker) открывает
+// цикл обращения. С3 фиксирует детект (лог + storage-запись + счётчик циклов);
+// тело цикла (обращение к оператору) подключает С4 через setCycleHandler.
+
+// Hook С4: вызывается на подтверждённом детекте {sessionID, key, finalText}.
+// По умолчанию no-op (С3). setCycleHandler позволяет подменить и в тестах.
+type CycleHandler = (info: { sessionID: string; key: string; finalText: string; log: (...p: unknown[]) => void }) => Promise<void> | void
+let cycleHandler: CycleHandler = async () => {}
+
+export function setCycleHandler(fn: CycleHandler): void {
+  cycleHandler = fn
+}
+
+// Сколько сырых payload-дампов события писать в log (риск №1 архитектуры —
+// точная форма session.execution.succeeded уточняется по этим дампам).
+const PAYLOAD_DUMP_CAP = 20
+
+// Обрабатывает ОДНО событие подписки. Возвращает true, если детект подтверждён
+// и цикл открыт (handler вызван). Все ошибки проглатываются (fail-open).
+export async function processEvent(
+  ctx: any,
+  ev: unknown,
+  seen: Set<string>,
+  log: (...p: unknown[]) => void,
+  dumpBudget = { left: PAYLOAD_DUMP_CAP },
+): Promise<boolean> {
+  try {
+    if (!isExecutionSucceededEvent(ev)) return false
+    if (dumpBudget.left > 0) {
+      dumpBudget.left--
+      log("event-dump", dumpEvent(ev))
+    }
+    const sessionID = extractEventSessionId(ev)
+    if (!sessionID) {
+      log("detect — событие без sessionID, пропускаю")
+      return false
+    }
+    // Фильтр side-сессий: форма в событии может не быть — дотягиваем get'ом.
+    let sess: any = (ev as any)?.data?.session ?? (ev as any)?.session
+    if (!sess) {
+      try {
+        sess = await ctx.session.get({ sessionID })
+      } catch (e) {
+        log("detect — session.get не дал форму (fail-open):", String(e))
+        return false
+      }
+    }
+    if (isSideSession(sess)) {
+      log("detect — side-сессия, пропускаю:", sessionID)
+      return false
+    }
+    // Финальный текст: форма в событии или дотягиваем context'ом (факт зондов:
+    // устойчивое чтение — по finish:"stop" после wait).
+    let finalText: string | undefined
+    if (typeof (ev as any)?.data?.text === "string") {
+      finalText = (ev as any).data.text
+    } else {
+      try {
+        const msgs = await ctx.session.context({ sessionID })
+        finalText = lastAssistantText(msgs)
+      } catch (e) {
+        log("detect — session.context не дал текст (fail-open):", String(e))
+        return false
+      }
+    }
+    if (!finalText || !parseMarker(finalText)) return false
+    const turnId = (ev as any)?.data?.turnID ?? (ev as any)?.data?.messageID
+    const key = buildDedupeKey(sessionID, typeof turnId === "string" ? turnId : undefined, finalText)
+    if (!shouldProcess(seen, key)) {
+      log("detect — дедуп (ключ уже виден):", key)
+      return false
+    }
+    log("detect — МАРКЕР ПОДТВЕРЖДЁН:", sessionID, "key=", key)
+    // Счётчик циклов (state, прецедент W-D5) — детект открывает цикл.
+    try {
+      const cur = await ctx.storage.get("operator_dialog:cycle")
+      const next = (typeof cur === "number" ? cur : 0) + 1
+      await ctx.storage.set("operator_dialog:cycle", next)
+      await ctx.storage.set(`operator_dialog:trigger:${key}`, {
+        sessionID,
+        at: new Date().toISOString(),
+      })
+    } catch (e) {
+      log("detect — storage-ошибка фиксации (fail-open):", String(e))
+    }
+    await cycleHandler({ sessionID, key, finalText, log })
+    return true
+  } catch (e) {
+    // Fail-open: детектор никогда не роняет подписку/агента.
+    log("detect FATAL (fail-open):", String((e as any)?.stack ?? e))
+    return false
+  }
+}
+
+// Запускает бесконечную read-loop подписки (прецедент зондов: for-await c
+// AbortController). Возвращает контроллер для снятия и множество seen-ключей.
+export function startDetector(
+  ctx: any,
+  log: (...p: unknown[]) => void,
+): { controller: AbortController; seen: Set<string>; done: Promise<void> } {
+  const controller = new AbortController()
+  const seen = new Set<string>()
+  const dumpBudget = { left: PAYLOAD_DUMP_CAP }
+  const done = (async () => {
+    try {
+      for await (const ev of ctx.event.subscribe({ signal: controller.signal })) {
+        await processEvent(ctx, ev, seen, log, dumpBudget)
+      }
+    } catch (e) {
+      // Закрытие подписки — нормально; иная ошибка — fail-open в лог.
+      log("detect — подписка закрыта/ошибка:", String(e))
+    }
+  })()
+  return { controller, seen, done }
+}
+
 // ── Инициализация state на ctx.storage (idempotent, прецедент W-D5) ───────────
 
 export async function ensureState(ctx: any, log: (...p: unknown[]) => void): Promise<void> {
@@ -265,6 +494,15 @@ export default Plugin.define({
         log("boot — replay завершён, необработанных артефактов:", n)
       } finally {
         releaseLock(base)
+      }
+      // C1/C2 — детектор (С3): read-loop подписки на финалы хода. Запускается
+      // после boot-replay; ошибки внутри processEvent проглатываются (fail-open).
+      // Контроллер храним на ctx-обёртке, чтобы не было утечки при перезапуске.
+      try {
+        startDetector(ctx, log)
+        log("boot — детектор запущен")
+      } catch (e) {
+        log("boot — детектор не стартовал (fail-open):", String((e as any)?.stack ?? e))
       }
     } catch (e) {
       // Fail-open: никогда не блокируем загрузку/агента.
