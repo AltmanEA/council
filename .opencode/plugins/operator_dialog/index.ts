@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin"
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { spawnSync } from "node:child_process"
 
 // operator_dialog — плагин операторского диалога (В2, архитектура
 // sessions/sess-v3-opplugin-council/architecture.md, консенсус
@@ -471,6 +472,355 @@ export async function ensureState(ctx: any, log: (...p: unknown[]) => void): Pro
   }
 }
 
+// ── C3/C4 — цикл формирования (С4): side-сессия, RU-обращение, гейт, cap ─────
+// Механика (architecture §3 п.3–5, §4 D4): детект открывает цикл — берётся
+// lock-файл (serialize гонок), создаётся side-сессия (title-префикс
+// SIDE_TITLE_PREFIX, parentID основной, location основной; дешёвая модель —
+// референс принимается, при отказе повтор без model — прецедент зонда (а)),
+// в ней промпт-сценарий строит RU-обращение по бланку В1, обращение
+// проверяется ПОДПРОЦЕССОМ tools/question_gate.py (предикаты НЕ дублируются),
+// FAIL → причины в ту же side-сессию → переписать; cap FORMATION_CAP
+// итераций; пересбор cap или любая внутренняя ошибка → fail-open: обращение
+// уходит с видимым статусом «НЕ ВЫПОЛЯЛСЯ» (OP-3, never-gating). Опционально
+// судья ctx.experimental.generate.decisions (архитектура C4); при отсутствии
+// — чисто гейт. Доставка form — С5; здесь результат возвращается структурой.
+
+// cap переписываний (architecture C4: «cap 3 итерации»).
+export const FORMATION_CAP = 3
+// Таймаут подпроцесса гейта, мс (подпроцесс локальный; завис — fail-open).
+export const GATE_TIMEOUT_MS = 20_000
+// Side-сессия — архив (D4): session.remove не вызывается никогда.
+
+// Дешёвая модель формирования/судьи — референс в том же формате, что
+// PROBE_MODEL зонда (а) ({providerID,id}); ctx.session.create принимает.
+export const CHEAP_MODEL = { providerID: "neuraldeep", id: "qwen3.6-35b-a3b-noreason" }
+
+// Зеркало python gate_status_line (три состояния, причины через "; ").
+// Реальный вывод формата пишет python-ядро; здесь — тот же контракт для
+// fail-open-веток и для проверяемости в харнесе (расхождение ловит static).
+export function gateStatusLine(verdict: string, reasons?: unknown[]): string {
+  if (verdict === "PASS") return "Статус гейта: PASS"
+  if (verdict === "NOT_RUN") return "Статус гейта: НЕ ВЫПОЛЯЛСЯ"
+  if (verdict !== "FAIL") throw new Error(`Unknown verdict: ${verdict}`)
+  if (!reasons || reasons.length === 0) return "Статус гейта: FAIL: (причины не указаны)"
+  const parts = reasons.map((r: any) =>
+    r && typeof r === "object" && typeof r.detail === "string" ? r.detail : String(r),
+  )
+  return "Статус гейта: FAIL: " + parts.join("; ")
+}
+
+// Форма payload для question_gate.py --json. КРИТИЧНО (проверено живым
+// гейтом): question_gate НЕ умеет PASS при пустом options — он требует строку
+// «Рекомендую: N» со ссылкой на реальный вариант и пометку «Вес:» для
+// непустого набора вариантов. Поэтому options выводятся из пронумерованных
+// блоков самого RU-обращения (тот же бланк В1, что требует гейт; гейт матчит
+// вариант с блоком по label — метки обязаны совпадать). Это НЕ предикат гейта
+// (единый владелец §1.7): разбор формы, вердикт целиком в question_gate.py.
+export function extractGateOptions(ruText: string): { label: string; description: string }[] {
+  const opts: { label: string; description: string }[] = []
+  for (const line of (ruText || "").split(/\r?\n/)) {
+    const m = line.match(/^\s*(\d+)[.)]\s+(.*)$/)
+    if (!m) continue
+    // Метка — текст строки до первого пояснения (« — », «: », «(»). Метка
+    // остаётся подстрокой строки, поэтому гейт находит её блок по label.
+    const label = m[2]
+      .trim()
+      .split(/\s+[—–-]\s+|\s*[:（(]/, 1)[0]
+      .trim()
+    if (label) opts.push({ label, description: "" })
+  }
+  return opts
+}
+
+export function buildGateInput(ruText: string): { question_text: string; options: unknown[] } {
+  return { question_text: ruText, options: extractGateOptions(ruText) }
+}
+
+// Разбор stdout гейта: {verdict:"PASS"|"FAIL", reasons:[...]} (CLI-контракт
+// question_gate.py). Любая неожиданность — null (вызывающий трактовает как
+// НЕ ВЫПОЛЯЛСЯ, fail-open).
+export function parseGateReply(stdout: string): { verdict: string; reasons: unknown[] } | null {
+  try {
+    const d = JSON.parse(stdout)
+    if (!d || typeof d !== "object") return null
+    if (d.verdict !== "PASS" && d.verdict !== "FAIL") return null
+    const reasons = Array.isArray(d.reasons) ? d.reasons : []
+    return { verdict: d.verdict, reasons }
+  } catch {
+    return null
+  }
+}
+
+// Переписывать ли обращение: только FAIL и только пока cap не исчерпан.
+// PASS / null (НЕ ВЫПОЛЯЛСЯ) / cap → нет (fail-open, never-gating).
+export function shouldRewrite(g: { verdict: string; reasons: unknown[] } | null, attempts: number): boolean {
+  return attempts < FORMATION_CAP && g !== null && g.verdict === "FAIL"
+}
+
+// Краткий заголовок side-сессии из финального текста основной (первая
+// содержательная строка, обрезанная) — для различения архивов в TUI-пикере.
+export function sideTitleFromFinalText(finalText: string): string {
+  const line = (finalText || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("[OP-GATE]"))
+    .pop()
+  const brief = (line ?? "").slice(0, 60).trim()
+  return `${SIDE_TITLE_PREFIX} ${brief || "уточнение"}`
+}
+
+// Инструкция построения RU-обращения (первый промпт side-сессии). Бланк В1 —
+// ровно тот, что проверяет question_gate (иначе обращение никогда не пройдёт
+// гейт и цикл уйдёт в cap): пронумерованные варианты с обязательными строками
+// «Плюсы:»/«Минусы:», строка «Рекомендую: <№>: <причина>» (№ ссылается на
+// реальный вариант), строка «Вес: рутинный» или «Вес: решающий», блок
+// «Термины:» и строка «Что требуется от оператора:». Первый символ — кириллица.
+export function buildBuildPrompt(mainFinalText: string): string {
+  return (
+    "[ПЛАГИН] Цикл операторского диалога. Ты помогаешь сформулировать обращение " +
+    "к оператору проекта. Ниже — финальная реплика агента, остановившегося с " +
+    "меткой запроса оператора.\n\n" +
+    "ТРЕБОВАНИЕ: ответь ровно ОДНИМ текстовым обращением к оператору на русском " +
+    "языке (первый символ — кириллица) строго по бланку (гейт отклонит любое " +
+    "отступление):\n" +
+    "1. Краткий вопрос: что нужно решить оператору.\n" +
+    "2. Пронумерованные варианты решения, каждый на отдельной строке вида " +
+    "«1. <Краткая метка варианта>», и под ним две обязательные строки: " +
+    "«Плюсы: <содержательно>» и «Минусы: <содержательно>» (не заглушки).\n" +
+    "3. Отдельная строка «Рекомендую: <номер>: <причина>», где <номер> — номер " +
+    "одного из перечисленных вариантов.\n" +
+    "4. Отдельная строка «Вес: рутинный» либо «Вес: решающий».\n" +
+    "5. Блок «Термины:» с пояснением каждого специального термина при первом " +
+    "упоминании.\n" +
+    "6. Строка «Что требуется от оператора:» с явным перечнем ожидаемых действий " +
+    "(свободный ответ оператора принимается).\n" +
+    "Не задавай вопросов обратно, не добавляй пояснений вне бланка.\n\n" +
+    `ФИНАЛЬНАЯ РЕПЛИКА АГЕНТА:\n${mainFinalText}`
+  )
+}
+
+// Инструкция переписывания после FAIL: причины гейта подаются дословно.
+export function buildRewritePrompt(reasons: unknown[]): string {
+  const lines = (reasons ?? []).map((r: any) =>
+    r && typeof r === "object" && typeof r.detail === "string" ? `- ${r.detail}` : `- ${String(r)}`,
+  )
+  return (
+    "[ПЛАГИН] Гейт качества RU-обращения отклонил предыдущий текст по причинам:\n" +
+    (lines.join("\n") || "- (причины не указаны)") +
+    "\n\nПЕРЕПИШИ обращение, устранив ВСЕ причины, строго сохранив бланк " +
+    "(пронумерованные варианты со строками «Плюсы:»/«Минусы:»; строка " +
+    "«Рекомендую: <номер>: <причина>»; строка «Вес: рутинный|решающий»; блок " +
+    "«Термины:»; строка «Что требуется от оператора:»). Первый символ — " +
+    "кириллица. Ответь только исправленным обращением, без пояснений."
+  )
+}
+
+// Типы инжектируемых зависимостей (харнес подставляет заглушки; прод — реальные).
+export type Deps = {
+  runGate: (input: unknown) => Promise<{ code: number | null; stdout: string }>
+  decide?: (prompt: string) => Promise<string> // ctx.experimental.generate.decisions
+  spawnSide: (title: string, parentID: string, directory: string, model: unknown) => Promise<any>
+  askSide: (sideId: string, promptText: string) => Promise<string>
+  getMainDir: (mainId: string) => Promise<string | undefined>
+  heartbeat: () => void
+}
+
+export type FormationResult = {
+  ruText: string
+  gateVerdict: string // PASS | FAIL | NOT_RUN
+  gateReasons: unknown[]
+  gateRuns: number
+  sideId: string | null
+  failOpenReason: string | undefined
+  // Пересбор cap (architecture C4 «пересбор cap → fail-open»): обращение
+  // уходит как есть с видимым признаком — С5 обязан добавить строку
+  // `[ПЛАГИН] СБОЙ: cap переписываний…` к статусу гейта (§4 fail-open).
+  capExhausted: boolean
+}
+
+// Реальный запуск question_gate.py --json (stdin→stdout). Путь к репо —
+// от корня workspace плагина. Ошибка запуска/таймаут → code:null (НЕ ВЫПОЛЯЛСЯ).
+export function makeRealGateRunner(repoRoot: string): Deps["runGate"] {
+  return async (input) => {
+    try {
+      const r = spawnSync("python3", [join(repoRoot, "tools", "question_gate.py"), "--json"], {
+        input: JSON.stringify(input),
+        encoding: "utf-8",
+        timeout: GATE_TIMEOUT_MS,
+      })
+      if (typeof r.status === "number") return { code: r.status, stdout: r.stdout ?? "" }
+      return { code: null, stdout: "" } // сигнал/таймаут
+    } catch {
+      return { code: null, stdout: "" }
+    }
+  }
+}
+
+// Реальные ctx-зависимости (формы API — подтверждённые зонды D6: create с
+// model + повтор без model; prompt→wait→context с чтением по finish:"stop").
+export function makeCtxDeps(
+  ctx: any,
+  model: unknown,
+  heartbeat: () => void = () => {},
+): Omit<Deps, "runGate"> {
+  return {
+    async spawnSide(title, parentID, directory, mdl) {
+      const baseArgs = { title, parentID, location: { directory } }
+      try {
+        return await ctx.session.create({ ...baseArgs, model: mdl })
+      } catch {
+        return await ctx.session.create(baseArgs)
+      }
+    },
+    async askSide(sideId, promptText) {
+      await ctx.session.prompt({ sessionID: sideId, text: promptText })
+      try {
+        await ctx.session.wait({ sessionID: sideId })
+      } catch {
+        // wait не завершился — читаем как есть (fail-open)
+      }
+      const msgs = await ctx.session.context({ sessionID: sideId })
+      return lastAssistantText(msgs)
+    },
+    async getMainDir(mainId) {
+      try {
+        const s = await ctx.session.get({ sessionID: mainId })
+        return s?.location?.directory ?? s?.directory
+      } catch {
+        return undefined
+      }
+    },
+    async decide(prompt) {
+      try {
+        const out = await ctx.experimental?.generate?.decisions?.({ prompt })
+        return typeof out === "string" ? out : (out?.text ?? String(out ?? ""))
+      } catch {
+        return ""
+      }
+    },
+    heartbeat,
+  }
+}
+
+// Один цикл формирования (architecture §3 п.3–5). ВСЕГО не бросает: любая
+// внутренняя ошибка → fail-open-результат (OP-3). Не доставляет в основную
+// сессию — это С5; возвращает структурированный результат.
+export async function runFormationCycle(
+  deps: Deps,
+  mainId: string,
+  finalText: string,
+  log: (...p: unknown[]) => void = () => {},
+): Promise<FormationResult> {
+  let sideId: string | null = null
+  try {
+    const directory = (await deps.getMainDir(mainId)) ?? process.cwd()
+    const side = await deps.spawnSide(
+      sideTitleFromFinalText(finalText),
+      mainId,
+      directory,
+      CHEAP_MODEL,
+    )
+    sideId = side?.id ?? side?.sessionID ?? null
+    if (!sideId) throw new Error("side-сессия не создалась (нет id)")
+    log("cycle — side-сессия:", sideId)
+
+    let ruText = (await deps.askSide(sideId, buildBuildPrompt(finalText))).trim()
+    let attempts = 0
+    let gate: { verdict: string; reasons: unknown[] } | null = null
+    let gateRuns = 0
+    while (true) {
+      deps.heartbeat()
+      if (!ruText) {
+        // Side-сессия не дала текста — fail-open с тем, что есть (пустое —
+        // тоже доставка с статусом, решение оператора: не молчать).
+        gate = null
+        break
+      }
+      const g = await deps.runGate(buildGateInput(ruText))
+      deps.heartbeat()
+      gateRuns++
+      gate = g.code === 0 ? parseGateReply(g.stdout) : null
+      if (!shouldRewrite(gate, attempts)) break
+      attempts++
+      log("cycle — гейт FAIL, переписывание", attempts, "из", FORMATION_CAP)
+      // Опциональный судья (generate.decisions) — дешёвая подсказка перед
+      // переписыванием; отсутствие/ошибка — чисто гейт (fail-open).
+      let hint = ""
+      if (deps.decide) {
+        const d = await deps.decide(
+          `Проверь RU-обращение к оператору на понятность и полноту; верни одно короткое замечание, если оно непонятно, иначе пустую строку.\n\n${ruText}`,
+        )
+        if (d && d.trim()) hint = `\n\nДополнительное замечание судьи: ${d.trim()}`
+      }
+      ruText = (await deps.askSide(sideId, buildRewritePrompt(gate!.reasons) + hint)).trim()
+    }
+    const verdict = gate ? gate.verdict : "NOT_RUN"
+    const reasons = gate ? gate.reasons : []
+    const capExhausted = gate !== null && gate.verdict === "FAIL" && attempts >= FORMATION_CAP
+    log("cycle — готово:", verdict, "прогонов гейта:", gateRuns, capExhausted ? "(cap исчерпан)" : "")
+    return { ruText, gateVerdict: verdict, gateReasons: reasons, gateRuns, sideId, failOpenReason: undefined, capExhausted }
+  } catch (e) {
+    const reason = String((e as any)?.stack ?? e)
+    log("cycle FATAL (fail-open):", reason)
+    // Fail-open: обращение уходит как есть (последний известный текст или
+    // заготовка), статус НЕ ВЫПОЛЯЛСЯ виден оператору (OP-3).
+    return {
+      ruText: `[ПЛАГИН] СБОЙ: ${reason}\n\nИсходный финал агента:\n${finalText}`,
+      gateVerdict: "NOT_RUN",
+      gateReasons: [],
+      gateRuns: 0,
+      sideId,
+      failOpenReason: reason,
+      capExhausted: false,
+    }
+  }
+}
+
+// Сборка реального обработчика цикла (прод-путь). setup вызывает его для
+// детектов; lock-сериализация — вокруг цикла; lock занят другой гонкой →
+// цикл пропускается с логом (prompt-адмиссия D4 — очередь на стороне агента).
+export function makeCycleHandler(ctx: any, base: string, log: (...p: unknown[]) => void) {
+  return async (info: { sessionID: string; key: string; finalText: string }) => {
+    const lock = tryAcquireLock(base)
+    if (!lock.acquired) {
+      log("cycle — lock занят (другая гонка), пропускаю:", info.key)
+      return
+    }
+    try {
+      const beat = () => {
+        try {
+          writeFileSync(join(lock.path, LOCK_HEARTBEAT), String(Date.now()), "utf-8")
+        } catch {
+          /* heartbeat best-effort */
+        }
+      }
+      const deps: Deps = {
+        ...makeCtxDeps(ctx, CHEAP_MODEL, beat),
+        runGate: makeRealGateRunner(process.cwd()),
+      }
+      const res = await runFormationCycle(deps, info.sessionID, info.finalText, log)
+      // Фиксация результата в storage (С5 заберёт для доставки form).
+      try {
+        await ctx.storage.set(`operator_dialog:pending-form:${info.key}`, {
+          mainId: info.sessionID,
+          ruText: res.ruText,
+          gateVerdict: res.gateVerdict,
+          gateReasons: res.gateReasons,
+          capExhausted: res.capExhausted,
+          sideId: res.sideId,
+          status: "awaiting-delivery",
+          at: new Date().toISOString(),
+        })
+        log("cycle — результат зафиксирован, ожидает доставки (С5):", info.key)
+      } catch (e) {
+        log("cycle — storage-ошибка фиксации (fail-open):", String(e))
+      }
+    } finally {
+      releaseLock(base)
+    }
+  }
+}
+
 // ── Точка входа плагина ───────────────────────────────────────────────────────
 
 export default Plugin.define({
@@ -495,6 +845,9 @@ export default Plugin.define({
       } finally {
         releaseLock(base)
       }
+      // C3/C4 — обработчик цикла (С4): подменяет no-op хук детектора реальной
+      // машиной формирования. Хук вызывается из processEvent на детекте.
+      setCycleHandler(makeCycleHandler(ctx, base, log))
       // C1/C2 — детектор (С3): read-loop подписки на финалы хода. Запускается
       // после boot-replay; ошибки внутри processEvent проглатываются (fail-open).
       // Контроллер храним на ctx-обёртке, чтобы не было утечки при перезапуске.

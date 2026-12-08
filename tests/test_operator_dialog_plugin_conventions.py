@@ -150,6 +150,73 @@ class TestPluginStaticConventions(unittest.TestCase):
         self.assertIn("operator_dialog", agents)
         self.assertIn("session.execution.succeeded", agents)
 
+    # ── С4: цикл формирования (architecture C4) ──────────────────────────────
+
+    def test_formation_cap_constant(self):
+        # cap 3 итерации (architecture C4).
+        m = re.search(r"FORMATION_CAP\s*=\s*(\d+)", self.ts)
+        self.assertIsNotNone(m, "FORMATION_CAP не найден")
+        self.assertEqual(m.group(1), "3")
+
+    def test_gate_invoked_as_subprocess_not_reimplemented(self):
+        # Единый владелец предикатов (§1.7): TS обязан звать
+        # tools/question_gate.py подпроцессом и НЕ реимплементировать проверки.
+        self.assertIn("question_gate.py", self.ts)
+        self.assertIn("spawnSync", self.ts)
+        for forbidden in (
+            "def run_checks",
+            "_build_composite_lines",
+            "_check_inline_gloss_first_mention",
+            "_check_options_blank",
+            "_check_recommend",
+        ):
+            self.assertNotIn(forbidden, self.ts)
+
+    def test_gate_input_shape_matches_cli_contract(self):
+        # CLI question_gate.py требует КЛЮЧИ question_text/options (exit 2 иначе).
+        self.assertIn("question_text", self.ts)
+        self.assertIn("options", self.ts)
+        # --json флаг передачи stdin-режима.
+        self.assertIn('"--json"', self.ts)
+
+    def test_formation_gate_status_three_states(self):
+        # Три состояния статуса всегда видны (D4): PASS / FAIL / НЕ ВЫПОЛЯЛСЯ.
+        self.assertIn("Статус гейта: PASS", self.ts)
+        self.assertIn("Статус гейта: FAIL", self.ts)
+        self.assertIn("Статус гейта: НЕ ВЫПОЛЯЛСЯ", self.ts)
+
+    def test_gate_status_sync_with_python(self):
+        # Синхрон строки статуса с python gate_status_line (§1.7 prose-contract):
+        # литералы трёх состояний обязаны совпадать в ядре и TS.
+        for lit in ("Статус гейта: PASS", "Статус гейта: НЕ ВЫПОЛЯЛСЯ", "Статус гейта: FAIL"):
+            self.assertIn(lit, self.core)
+            self.assertIn(lit, self.ts)
+
+    def test_fail_open_sboi_marker(self):
+        # Fail-open (OP-3): внутренняя ошибка → видимый [ПЛАГИН] СБОЙ.
+        self.assertIn("[ПЛАГИН] СБОЙ", self.ts)
+        # Атрибуция (D4): метка плагина первой строкой в RU-текстах.
+        self.assertIn("[ПЛАГИН]", self.ts)
+
+    def test_side_session_archive_never_removed(self):
+        # D4: side-сессия = архив — ВЫЗОВ session.remove( отсутствует
+        # (упоминание правила в комментариях допустимо — проверяем вызов).
+        self.assertNotIn(".remove(", self.ts)
+        # Создаётся с title-префиксом, parentID и model (прецедент зонда (а)).
+        self.assertIn("SIDE_TITLE_PREFIX", self.ts)
+        self.assertIn("parentID", self.ts)
+        self.assertIn("CHEAP_MODEL", self.ts)
+
+    def test_blanks_v1_present_in_prompts(self):
+        # Бланк В1 (проверяется гейтом): Термины + «Что требуется от оператора».
+        self.assertIn("Термины", self.ts)
+        self.assertIn("Что требуется от оператора", self.ts)
+
+    def test_model_resolve_hook_via_experts(self):
+        # Судья через ctx.experimental.generate.decisions (architecture C4).
+        self.assertIn("experimental", self.ts)
+        self.assertIn("decisions", self.ts)
+
 
 class TestPluginBehavior(unittest.TestCase):
     """Чистые хелперы TS прогоняются в node и ведут себя по контракту."""
@@ -480,6 +547,193 @@ class TestPluginBehavior(unittest.TestCase):
         )
         r = self._expect(body)
         self.assertEqual(r, [1, 1], f"start-detector не обработал кандидата: {r}")
+
+    # ── С4: behavior цикла формирования ──────────────────────────────────────
+
+    def _cycle_setup(self):
+        # Общий каркас: side-сессия + спрайты. Возвращает строку-обёртку,
+        # подставляемую перед console.log в body.
+        return (
+            "const mk=(o)=>({runGate:o.gate??(async()=>({code:0,stdout:'{\"verdict\":\"PASS\",\"reasons\":[]}'})),"
+            "spawnSide:async()=>({id:'ses_side1'}),"
+            "askSide:o.ask??(async()=>'Уважаемый оператор, прошу решения. Термины: гейт — проверка.'),"
+            "getMainDir:async()=>'/repo',heartbeat:()=>{}});"
+        )
+
+    def test_formation_gate_status_three_states(self):
+        body = (
+            "console.log(JSON.stringify(["
+            "M.gateStatusLine('PASS'),"
+            "M.gateStatusLine('FAIL',[{check:'a',detail:'причина одна'},'вторая']),"
+            "M.gateStatusLine('NOT_RUN'),"
+            "(function(){try{M.gateStatusLine('X');return false}catch{return true}})()"
+            "]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(
+            r,
+            ["Статус гейта: PASS", "Статус гейта: FAIL: причина одна; вторая", "Статус гейта: НЕ ВЫПОЛЯЛСЯ", True],
+        )
+
+    def test_build_gate_input_shape(self):
+        # buildGateInput обязан доставлять КЛЮЧИ question_text/options и
+        # ВЫВОДИТЬ options из нумерованных блоков (гейт не PASS при options=[]).
+        body = (
+            "const t='Вопрос.\\n\\n1. Первый вариант\\n   Плюсы: а.\\n   Минусы: б.\\n\\n"
+            "2. Второй\\n   Плюсы: в.\\n   Минусы: г.\\n\\nРекомендую: 1: раз.\\nВес: решающий\\n\\n"
+            "Термины: к — т.\\n\\nЧто требуется от оператора: да.\\n';"
+            "const gi=M.buildGateInput(t);"
+            "console.log(JSON.stringify([Object.keys(gi).sort(),"
+            "gi.options.map(o=>o.label),M.extractGateOptions('нет номеров здесь')]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [["options", "question_text"], ["Первый вариант", "Второй"], []])
+
+    def test_build_gate_input_real_gate_pass(self):
+        # Сквозная проверка живым гейтом (единый предикат): корректное по бланку
+        # В1 обращение через buildGateInput → real runner → PASS. Ловит уход
+        # контракта формы входа (options=[] никогда не PASS).
+        body = (
+            "const repo=" + json.dumps(REPO) + ";"
+            "const t='Прошу решения.\\n\\n1. Вариант один\\n   Плюсы: полезно и надёжно.\\n   Минусы: сложно внедрить.\\n\\n"
+            "2. Вариант два\\n   Плюсы: просто сделать.\\n   Минусы: рискованно.\\n\\n"
+            "Рекомендую: 1: польза важнее.\\nВес: рутинный\\n\\n"
+            "Термины: гейт — проверка.\\n\\nЧто требуется от оператора: выбрать вариант 1.\\n';"
+            "const res=await M.makeRealGateRunner(repo)(M.buildGateInput(t));"
+            "const p=M.parseGateReply(res.stdout);"
+            "console.log(JSON.stringify([res.code,p&&p.verdict]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [0, "PASS"], f"сквозной гейт не PASS: {r}")
+
+    def test_parse_gate_reply(self):
+        body = (
+            "console.log(JSON.stringify(["
+            "M.parseGateReply('{\"verdict\":\"PASS\",\"reasons\":[]}'),"
+            "M.parseGateReply('{\"verdict\":\"FAIL\",\"reasons\":[1]}'),"
+            "M.parseGateReply('не json'),"
+            "M.parseGateReply('{\"foo\":1}')"
+            "]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [{"verdict": "PASS", "reasons": []}, {"verdict": "FAIL", "reasons": [1]}, None, None])
+
+    def test_should_rewrite_table(self):
+        body = (
+            "console.log(JSON.stringify(["
+            "M.shouldRewrite({verdict:'FAIL',reasons:[]},0),"
+            "M.shouldRewrite({verdict:'FAIL',reasons:[]},2),"
+            "M.shouldRewrite({verdict:'FAIL',reasons:[]},3),"
+            "M.shouldRewrite({verdict:'PASS',reasons:[]},0),"
+            "M.shouldRewrite(null,0)"
+            "]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True, False, False, False])
+
+    def test_side_title_excludes_marker(self):
+        body = (
+            "console.log(M.sideTitleFromFinalText("
+            "'Делаю X\\nРабота приостановлена\\n[OP-GATE] требуется действие оператора'))"
+        )
+        r = self._run(body).strip()
+        self.assertTrue(r.startswith("operator_dialog:"))
+        self.assertIn("Работа приостановлена", r)
+        self.assertNotIn("OP-GATE", r)
+
+    def test_prompts_contain_blank_v1(self):
+        body = (
+            "const bp=M.buildBuildPrompt('итог [OP-GATE]');"
+            "const rp=M.buildRewritePrompt([{check:'x',detail:'нет глоссы'},'просто строка']);"
+            "console.log(JSON.stringify(["
+            "bp.includes('Термины')&&bp.includes('Что требуется от оператора')&&bp.includes('итог [OP-GATE]'),"
+            "rp.includes('нет глоссы')&&rp.includes('просто строка')&&rp.includes('ПЕРЕПИШИ')"
+            "]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True])
+
+    def test_cycle_pass_first_attempt(self):
+        body = (
+            self._cycle_setup()
+            + "const res=await M.runFormationCycle(mk({}),'ses_main','итог [OP-GATE]');"
+            "console.log(JSON.stringify([res.gateVerdict,res.gateRuns,res.sideId,res.failOpenReason===undefined,res.capExhausted]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["PASS", 1, "ses_side1", True, False])
+
+    def test_cycle_fail_then_pass(self):
+        body = (
+            self._cycle_setup()
+            + "let n=0;"
+            "const res=await M.runFormationCycle(mk({gate:async()=>{n++;"
+            "return n===1?{code:0,stdout:'{\"verdict\":\"FAIL\",\"reasons\":[{\"check\":\"g\",\"detail\":\"плохо\"}]}'}"
+            ":{code:0,stdout:'{\"verdict\":\"PASS\",\"reasons\":[]}'}}}), 'ses_main','x [OP-GATE]');"
+            "console.log(JSON.stringify([res.gateVerdict,res.gateRuns,res.failOpenReason===undefined,res.capExhausted]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["PASS", 2, True, False])
+
+    def test_cycle_cap_exhausted_visible(self):
+        # Всегда FAIL: прогонов = cap+1 (проверка до каждой переписки), вердикт
+        # FAIL остаётся видимым, capExhausted=true (С5 добавит СБОЙ-строку).
+        body = (
+            "const G=(v,rs)=>async()=>({code:0,stdout:JSON.stringify({verdict:v,reasons:rs})});"
+            "const deps={runGate:G('FAIL',[{check:'g',detail:'всё плохо'}]),"
+            "spawnSide:async()=>({id:'s1'}),askSide:async()=>'текст обращения',"
+            "getMainDir:async()=>'/repo',heartbeat:()=>{}};"
+            "const res=await M.runFormationCycle(deps,'ses_main','x [OP-GATE]');"
+            "console.log(JSON.stringify([res.gateVerdict,res.gateRuns,res.capExhausted]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["FAIL", 4, True])
+
+    def test_cycle_gate_down_failopen(self):
+        # Подпроцесс гейта упал (code null) → NOT_RUN, обращение уходит (OP-3).
+        body = (
+            self._cycle_setup()
+            + "const res=await M.runFormationCycle(mk({gate:async()=>({code:null,stdout:''})}),"
+            "'ses_main','x [OP-GATE]');"
+            "console.log(JSON.stringify([res.gateVerdict,res.gateRuns,res.failOpenReason===undefined]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["NOT_RUN", 1, True])
+
+    def test_cycle_side_crash_failopen_preserves_original(self):
+        # side-сессия не создалась → fail-open, исходник агента сохранён, СБОЙ виден.
+        body = (
+            "const deps={runGate:async()=>({code:0,stdout:'{}'}),"
+            "spawnSide:async()=>{throw new Error('create boom')},"
+            "askSide:async()=>'',getMainDir:async()=>'/repo',heartbeat:()=>{}};"
+            "const res=await M.runFormationCycle(deps,'ses_main','оригинал агента');"
+            "console.log(JSON.stringify([res.gateVerdict,res.ruText.includes('СБОЙ'),"
+            "res.ruText.includes('оригинал агента'),res.failOpenReason!==undefined]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["NOT_RUN", True, True, True])
+
+    def test_cycle_empty_side_text_not_silent(self):
+        # Side не дала текста → NOT_RUN, прогонов 0 (не молчим, доставка с статусом).
+        body = (
+            self._cycle_setup()
+            + "const res=await M.runFormationCycle(mk({ask:async()=>'   '}),'ses_main','x [OP-GATE]');"
+            "console.log(JSON.stringify([res.gateVerdict,res.gateRuns]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["NOT_RUN", 0])
+
+    def test_cycle_judge_hook_invoked(self):
+        # При FAIL-переписывании опциональный судья (decisions) вызывается.
+        body = (
+            "const deps={runGate:async()=>({code:0,stdout:JSON.stringify({verdict:'FAIL',reasons:[{check:'g',detail:'r'}]})}),"
+            "spawnSide:async()=>({id:'s1'}),askSide:async()=>'текст обращения',"
+            "getMainDir:async()=>'/repo',heartbeat:()=>{},"
+            "decide:async()=>{deps._d=(deps._d||0)+1;return 'уточни термины'}};"
+            "const res=await M.runFormationCycle(deps,'ses_main','x [OP-GATE]');"
+            "console.log(JSON.stringify([deps._d>0,res.gateVerdict]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, "FAIL"])
 
 
 if __name__ == "__main__":
