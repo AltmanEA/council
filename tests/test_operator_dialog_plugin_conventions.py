@@ -217,6 +217,60 @@ class TestPluginStaticConventions(unittest.TestCase):
         self.assertIn("experimental", self.ts)
         self.assertIn("decisions", self.ts)
 
+    # ── С5: доставка form + durable + возврат (architecture C5/C6/C7) ────────
+
+    def test_result_block_literal_sync(self):
+        # §1.7 prose-contract: формат блока «Результат уточнения» принадлежит
+        # python-ядру (build_result_block); TS-зеркало обязано нести те же
+        # литералы секций. Расхождение ловится здесь (behavior-тест сверяет
+        # байты полностью).
+        for lit in (
+            "[ПЛАГИН] Результат уточнения",
+            "Вопрос: ",
+            "Выяснено: ",
+            "Решение: ",
+            "Источник: ",
+            "Ответ оператора (дословно):",
+        ):
+            self.assertIn(lit, self.core, f"литерал ядра потерян: {lit!r}")
+            self.assertIn(lit, self.ts, f"TS-зеркало разошлось с ядром: {lit!r}")
+
+    def test_form_api_used_with_poll_fallback(self):
+        # C5: form.create на основную сессию; ответ — событие form.replied +
+        # poll-fallback form.get (устойчивость к перезапуску подписки).
+        self.assertIn("form.create", self.ts)
+        self.assertIn("form.replied", self.ts)
+        self.assertIn("form.get", self.ts)
+        self.assertIn("setInterval", self.ts)
+
+    def test_form_string_fields_only_no_coercion(self):
+        # D4 + риск №2 (решение оператора): только строковые поля, свободный
+        # ответ обязателен, выбора из вариантов нет.
+        self.assertIn('"string"', self.ts)
+        self.assertIn("required: true", self.ts)
+        self.assertIn("required: false", self.ts)
+        # richer-типы (выпадашки/чекбоксы) запрещены решением оператора.
+        for forbidden in ('type: "enum"', 'type: "boolean"', 'type: "number"', 'type: "variant"'):
+            self.assertNotIn(forbidden, self.ts)
+
+    def test_durable_written_before_return(self):
+        # C7 (§4): durable-артефакт с ответом пишется ДО возврата prompt в
+        # основную сессию. Статический порядок внутри runDeliveryCycle.
+        start = self.ts.index("export async function runDeliveryCycle")
+        end = self.ts.index("export function firstLine", start)
+        body = self.ts[start:end]
+        i_write = body.index("deps.writeArtifact(artifactId, record)")
+        i_prompt = body.index("deps.promptMain(mainId, block)")
+        self.assertLess(i_write, i_prompt, "durable-запись обязана предшествовать возврату")
+
+    def test_delivery_text_carries_gate_status(self):
+        # D4: статус гейта включён в реплику доставки; fail-open cap — виден.
+        start = self.ts.index("export function buildDeliveryText")
+        end = self.ts.index("export function extractOperatorAnswer", start)
+        body = self.ts[start:end]
+        self.assertIn("gateStatusLine(gateVerdict)", body)
+        self.assertIn("[ПЛАГИН] СБОЙ", body)
+
 
 class TestPluginBehavior(unittest.TestCase):
     """Чистые хелперы TS прогоняются в node и ведут себя по контракту."""
@@ -734,6 +788,167 @@ class TestPluginBehavior(unittest.TestCase):
         )
         r = self._expect(body)
         self.assertEqual(r, [True, "FAIL"])
+
+    # ── С5: доставка form + durable + возврат (behavior) ─────────────────────
+
+    def test_build_form_fields_shape(self):
+        # D4/риск №2: только строковые поля, свободный ответ обязателен.
+        r = self._expect("console.log(JSON.stringify(M.buildFormFields()))")
+        self.assertEqual(
+            r,
+            [
+                {"key": "Ответ", "type": "string", "required": True},
+                {"key": "Уточнение", "type": "string", "required": False},
+            ],
+        )
+
+    def test_build_delivery_text_status_and_sboi(self):
+        # [ПЛАГИН] первой строкой, статус гейта виден, cap→[ПЛАГИН] СБОЙ,
+        # PASS без СБОЙ.
+        body = (
+            "const a=M.buildDeliveryText('RU-обращение','FAIL',true);"
+            "const b=M.buildDeliveryText('RU','PASS',false);"
+            "const c=M.buildDeliveryText('RU','NOT_RUN',false);"
+            "console.log(JSON.stringify(["
+            "a.startsWith('[ПЛАГИН]'),a.includes('RU-обращение'),"
+            "a.includes('Статус гейта: FAIL'),a.includes('[ПЛАГИН] СБОЙ'),"
+            "b.includes('Статус гейта: PASS')&&!b.includes('СБОЙ'),"
+            "c.includes('[ПЛАГИН] СБОЙ')"
+            "]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True, True, True, True, True])
+
+    def test_response_id_from_key_sanitizes_colons(self):
+        body = (
+            "const k='ses_1:msg_a:deadbeef';"
+            "const id=M.responseIdFromKey(k);"
+            "console.log(JSON.stringify([id,M.isValidResponseId(id),"
+            "M.responseIdFromKey('a/b!c')===undefined||M.isValidResponseId(M.responseIdFromKey('a/b!c'))]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["ses_1_msg_a_deadbeef", True, True])
+
+    def test_extract_recommendation_and_answer(self):
+        body = (
+            "console.log(JSON.stringify(["
+            "M.extractRecommendation('Вопрос.\\nРекомендую: 1: польза важнее.\\nВес: рутинный'),"
+            "M.extractRecommendation('без рекомендации'),"
+            "M.extractOperatorAnswer({type:'form.replied',data:{answer:{Ответ:'Да',Уточнение:'ок'}}}),"
+            "M.extractOperatorAnswer({answer:'просто строка'}),"
+            "M.extractOperatorAnswer(null),"
+            "M.isFormAnswered({status:'replied'}),M.isFormAnswered({status:'open'})"
+            "]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["1: польза важнее.", "", "Да", "просто строка", "", True, False])
+
+    def test_build_result_block_mirror_matches_python(self):
+        # §1.7: формат блока принадлежит python-ядру — TS-зеркало обязано давать
+        # БАЙТ-В-БАЙТ то же, что build_result_block (включая вербатим без trim).
+        import sys
+        sys.path.insert(0, os.path.join(REPO, "tools"))
+        from operator_dialog_core import build_result_block
+        cases = [
+            ["Вопрос?", "выяснено", "решение", "ист", "ответ\nдословно"],
+            ["   ", "  ", " ", "  ", "вербатим  без trim  "],
+            ["q", "f", "d", "s", ""],
+        ]
+        body = (
+            "const cases=" + json.dumps(cases) + ";"
+            "console.log(JSON.stringify(cases.map(c=>M.buildResultBlockMirror(c[0],c[1],c[2],c[3],c[4]))))"
+        )
+        ts_out = self._expect(body)
+        py_out = [build_result_block(*c) for c in cases]
+        self.assertEqual(ts_out, py_out, "TS-зеркало разошлось с python-ядром")
+
+    def test_write_read_artifact_atomic_roundtrip(self):
+        # Атомарная запись temp+rename: на диске только .json (без .tmp-),
+        # читается, root-объект.
+        with tempfile.TemporaryDirectory() as d:
+            body = (
+                f"const dir={json.dumps(d)};"
+                "M.writeArtifactAtomic(dir,'k_1',{id:'k_1',operatorAnswer:'ответ',delivered:false});"
+                "const {readdirSync}=await import('node:fs');"
+                "const r=M.readArtifactAtomic(dir,'k_1');"
+                "console.log(JSON.stringify([readdirSync(dir).filter(n=>n.includes('.tmp-')).length,"
+                "r&&r.operatorAnswer,r&&r.delivered,M.readArtifactAtomic(dir,'bad/id')]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [0, "ответ", False, None])
+
+    def test_delivery_cycle_full_path(self):
+        # form.create→awaitReply(ответ)→durable(delivered:false ДО prompt)→
+        # prompt «Результат уточнения»→пометка delivered:true.
+        with tempfile.TemporaryDirectory() as d:
+            body = (
+                f"const dir={json.dumps(d)};"
+                "const order=[];"
+                "const deps={"
+                "createForm:async(s,t,f)=>{order.push(['form',s,t.slice(0,8),f.length]);return{id:'frm_1'}},"
+                "getForm:async()=>({status:'open'}),listForms:async()=>[],"
+                "awaitReply:async()=>({answered:true,answer:'Да, вариант 1'}),"
+                "promptMain:async(s,t)=>{order.push(['prompt',t.startsWith('[ПЛАГИН] Результат уточнения')])},"
+                "writeArtifact:(id,o)=>{order.push(['write',o.delivered]);M.writeArtifactAtomic(dir,id,o)},"
+                "readArtifact:(id)=>M.readArtifactAtomic(dir,id),heartbeat:()=>{}};"
+                "const res=await M.runDeliveryCycle(deps,'ses_main','ses_main:t1:ab12',"
+                "{ruText:'Прошу.\\n1. Вар\\nРекомендую: 1: полезно.\\nВес: рутинный',"
+                "gateVerdict:'PASS',gateReasons:[],capExhausted:false,sideId:'ses_side1'});"
+                "const art=M.readArtifactAtomic(dir,'ses_main_t1_ab12');"
+                "console.log(JSON.stringify([res.delivered,res.answer,art&&art.delivered,"
+                "art&&art.operatorAnswer,order.map(o=>o[0])]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(
+            r,
+            [True, "Да, вариант 1", True, "Да, вариант 1", ["form", "write", "prompt", "write"]],
+            "порядок delivery: form→durable(false)→prompt→durable(true)",
+        )
+
+    def test_delivery_form_create_failopen(self):
+        # form.create без id → fail-open, delivered:false, агента не роняем.
+        body = (
+            "const deps={createForm:async()=>({}),getForm:async()=>null,listForms:async()=>[],"
+            "awaitReply:async()=>({answered:true,answer:'x'}),promptMain:async()=>{},"
+            "writeArtifact:()=>{},readArtifact:()=>null,heartbeat:()=>{}};"
+            "const res=await M.runDeliveryCycle(deps,'m','k',{ruText:'x',gateVerdict:'PASS',gateReasons:[],capExhausted:false});"
+            "console.log(JSON.stringify([res.delivered,res.reason!==undefined]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [False, True])
+
+    def test_delivery_reply_timeout_failopen(self):
+        # awaitReply не дождался ответа → delivered:false (форма открыта).
+        body = (
+            "const deps={createForm:async()=>({id:'f'}),getForm:async()=>null,listForms:async()=>[],"
+            "awaitReply:async()=>({answered:false,answer:''}),promptMain:async()=>{throw new Error('не должен вызываться')},"
+            "writeArtifact:()=>{throw new Error('не должен вызываться')},readArtifact:()=>null,heartbeat:()=>{}};"
+            "const res=await M.runDeliveryCycle(deps,'m','k',{ruText:'x',gateVerdict:'PASS',gateReasons:[],capExhausted:false});"
+            "console.log(JSON.stringify([res.delivered,res.answer===undefined]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [False, True])
+
+    def test_replay_returns_answered_artifact(self):
+        # Boot-replay: артефакт с ответом и delivered:false → prompt «Результат
+        # уточнения» + пометка delivered:true; артефакт без ответа → пропуск.
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                f"const base={json.dumps(base)};"
+                "const dir=M.responsesDirFor(base);"
+                "M.writeArtifactAtomic(dir,'ans1',{mainId:'ses_m',question:'q',findings:'PASS',"
+                "decision:'d',source:'s',operatorAnswer:'ответ оператора',delivered:false});"
+                "M.writeArtifactAtomic(dir,'noans1',{mainId:'ses_m',question:'q',operatorAnswer:'',delivered:false});"
+                "const calls=[];"
+                "const n=M.replayPendingArtifacts(base,()=>{},async(s,t)=>{calls.push([s,t])});"
+                # ждём fire-and-forget возврата
+                "await new Promise(r=>setTimeout(r,200));"
+                "const a=M.readArtifactAtomic(dir,'ans1');const b=M.readArtifactAtomic(dir,'noans1');"
+                "console.log(JSON.stringify([n,calls.length,calls[0][0],calls[0][1].startsWith('[ПЛАГИН] Результат уточнения'),"
+                "calls[0][1].includes('ответ оператора'),a.delivered,b.delivered===undefined||b.delivered===false]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [1, 1, "ses_m", True, True, True, True], f"replay некорректен: {r}")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 import { Plugin } from "@opencode/plugin"
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync, statSync } from "node:fs"
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync, statSync, renameSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { spawnSync } from "node:child_process"
@@ -62,6 +62,16 @@ export function isResponseArtifactFile(name: string): boolean {
 // Валидация response_id — зеркало Python durable_response_path.
 export function isValidResponseId(id: string): boolean {
   return typeof id === "string" && RESPONSE_ID_RE.test(id)
+}
+
+// durable-артефакт должен иметь id по ^[A-Za-z0-9._-]+$ (валидация ядра). Ключ
+// цикла (buildDedupeKey) содержит ':' (`ses…:turn:hash`) — недопустимо для id.
+// Детерминированно приводим к допустимому виду (':'→'_'); часть 'ses…'/'hash'
+// сами по себе допустимы, поэтому замена сохраняет уникальность и обратимость
+// по хешу. Хранилище (ctx.storage) использует исходный key — не id.
+export function responseIdFromKey(key: string): string {
+  const id = String(key ?? "").replace(/:/g, "_")
+  return isValidResponseId(id) ? id : `key_${id.replace(/[^A-Za-z0-9._-]/g, "_")}`
 }
 
 export type ParseResult =
@@ -312,21 +322,60 @@ function safeJson(v: unknown): string {
 }
 
 // ── Boot-replay: необработанные durable-артефакты (крах между «оператор
-//    ответил» и доставкой в основную сессию). С5 подключит фактическую доставку;
-//    С2 фиксирует находку и помечает обработанные. ─────────────────────────────
+//    ответил» и доставкой в основную сессию). С5: артефакт с ответом оператора
+//    (delivered:false) возвращается в основную сессию ОДНИМ prompt и помечается
+//    delivered:true; артефакт без ответа (крах до ответа) пропускается — форма
+//    ещё открыта, оператор ответит через живой цикл. ──────────────────────────
 
-export function replayPendingArtifacts(base: string, log: (...p: unknown[]) => void): number {
+export function replayPendingArtifacts(
+  base: string,
+  log: (...p: unknown[]) => void,
+  promptMain?: (sessionID: string, text: string) => Promise<void>,
+): number {
   const pending = readPendingArtifacts(base)
+  let handled = 0
   for (const p of pending) {
     if (p.error) {
       log("replay-skip", p.id, p.error)
       continue
     }
-    // TODO(С5): доставить p.obj в основную сессию (prompt «Результат уточнения»),
-    // затем поставить delivered:true через Python-ядро. С2 только находит.
-    log("replay-pending", p.id, safeJson(p.obj))
+    const obj = p.obj as Record<string, unknown>
+    const answer = typeof obj["operatorAnswer"] === "string" ? (obj["operatorAnswer"] as string) : ""
+    if (!answer) {
+      // Ответа нет — оператор ещё не отвечал; форма открыта, живой цикл
+      // (awaitReply) закроет его. Replay трогает только «ответил, но не
+      // вернулся» (архитектура §4: между «оператор ответил» и доставкой).
+      log("replay-skip (нет ответа, форма открыта):", p.id)
+      continue
+    }
+    if (!promptMain) {
+      log("replay — нет promptMain, не могу вернуть:", p.id)
+      continue
+    }
+    const mainId = typeof obj["mainId"] === "string" ? (obj["mainId"] as string) : ""
+    const block = buildResultBlockMirror(
+      String(obj["question"] ?? ""),
+      String(obj["findings"] ?? ""),
+      String(obj["decision"] ?? ""),
+      String(obj["source"] ?? ""),
+      answer,
+    )
+    // Синхронно-безопасно: fire-and-forget c логом (fail-open). Возврат
+    // помечает артефакт через writeArtifactAtomic на том же id.
+    ;(async () => {
+      try {
+        await promptMain(mainId, block)
+        obj.delivered = true
+        obj.deliveredAt = new Date().toISOString()
+        writeArtifactAtomic(responsesDirFor(base), p.id, obj)
+        log("replay — результат возвращён, артефакт delivered:true:", p.id)
+      } catch (e) {
+        log("replay — возврат не состоялся (fail-open):", p.id, String(e))
+      }
+    })()
+    handled++
   }
-  return pending.length
+  return handled
 }
 
 // ── C1/C2 — детектор (С3): подписка на финалы хода основной сессии ───────────
@@ -799,25 +848,400 @@ export function makeCycleHandler(ctx: any, base: string, log: (...p: unknown[]) 
         runGate: makeRealGateRunner(process.cwd()),
       }
       const res = await runFormationCycle(deps, info.sessionID, info.finalText, log)
-      // Фиксация результата в storage (С5 заберёт для доставки form).
+      // Фиксация результата в storage (признак доставки; идемпотентно — переживает
+      // крах между формированием и доставкой для boot-replay).
+      const pending = {
+        mainId: info.sessionID,
+        ruText: res.ruText,
+        gateVerdict: res.gateVerdict,
+        gateReasons: res.gateReasons,
+        capExhausted: res.capExhausted,
+        failOpenReason: res.failOpenReason,
+        sideId: res.sideId,
+        status: "awaiting-delivery",
+        delivered: false,
+        at: new Date().toISOString(),
+      }
       try {
-        await ctx.storage.set(`operator_dialog:pending-form:${info.key}`, {
-          mainId: info.sessionID,
-          ruText: res.ruText,
-          gateVerdict: res.gateVerdict,
-          gateReasons: res.gateReasons,
-          capExhausted: res.capExhausted,
-          sideId: res.sideId,
-          status: "awaiting-delivery",
-          at: new Date().toISOString(),
-        })
-        log("cycle — результат зафиксирован, ожидает доставки (С5):", info.key)
+        await ctx.storage.set(`operator_dialog:pending-form:${info.key}`, pending)
+        log("cycle — результат зафиксирован, переходим к доставке (С5):", info.key)
       } catch (e) {
         log("cycle — storage-ошибка фиксации (fail-open):", String(e))
+      }
+      // C5/C6/C7 — доставка form на основную сессию + durable + возврат. Lock
+      // держим и во время доставки (serialize гонок, D4 «ответ во время
+      // исполнения → очередь»); fail-open внутри runDeliveryCycle.
+      try {
+        const ddeps = makeDeliveryCtxDeps(ctx, base, FORM_POLL_MAX_MS, beat)
+        const out = await runDeliveryCycle(ddeps, info.sessionID, info.key, res, log)
+        if (out.delivered) {
+          try {
+            await ctx.storage.set(`operator_dialog:pending-form:${info.key}`, {
+              ...pending,
+              delivered: true,
+              deliveredAt: new Date().toISOString(),
+            })
+          } catch (e) {
+            log("delivery — storage-пометка delivered (fail-open):", String(e))
+          }
+        }
+      } catch (e) {
+        log("delivery — необработанное исключение доставки (fail-open):", String((e as any)?.stack ?? e))
       }
     } finally {
       releaseLock(base)
     }
+  }
+}
+
+// ── C5/C6/C7 — доставка form + durable + возврат результата (С5) ──────────────
+// Механика (architecture §3 п.6–9, §4 D4, C5/C6/C7): сформированное RU-обращение
+// доставляется на ОСНОВНУЮ сессию через form.create (нативный TUI-ридер —
+// гарантированная видимость). Форма структурирует, не принуждает (D4): одно
+// обязательное свободное поле «Ответ» + опциональное «Уточнение» (решение
+// оператора: только строковые поля — риск №2). Ответ ловится событием
+// form.replied + poll form.list fallback (устойчивость к перезапуску подписки).
+// ДО возврата в основную сессию пишется durable-артефакт (delivered:false) —
+// crash между «оператор ответил» и возвратом закрывает replay (§4). Возврат —
+// ровно ОДИН prompt плагина: блок «Результат уточнения» (4 секции + ВЕРБАТИМ
+// ответа, D3) — зеркало python build_result_block (единый владелец §1.7; здесь
+// только тонкое зеркало для доставки, синхрон литералов закреплён харнесом).
+// После успешного возврата артефакт помечается delivered:true (C7). Любая
+// внутренняя ошибка → fail-open (OP-3, never-gating): форма доставлена — не
+// молчим; возврат не состоялся — артефакт остался pending → replay.
+
+// Имена ключей формы (только строковые поля — решение оператора, риск №2).
+export const FORM_ANSWER_KEY = "Ответ"
+export const FORM_CLARIFY_KEY = "Уточнение"
+
+// Поля формы: свободный ответ обязателен, уточнение опционально. Выбор из
+// вариантов ОТСУТСТВУЕТ — форма структурирует, не принуждает (D4).
+export function buildFormFields(): { key: string; type: string; required: boolean }[] {
+  return [
+    { key: FORM_ANSWER_KEY, type: "string", required: true },
+    { key: FORM_CLARIFY_KEY, type: "string", required: false },
+  ]
+}
+
+// Текст, который оператор видит в форме: RU-обращение из C4 + СТАТУС ГЕЙТА
+// (всегда виден — D4, три состояния) + видимый [ПЛАГИН] СБОЙ при cap/внутреннем
+// сбое (fail-open, OP-3 — никогда не молчим и не маскируем недосмотр под PASS).
+// Метка [ПЛАГИН] — первой строкой (атрибуция D4).
+export function buildDeliveryText(ruText: string, gateVerdict: string, capExhausted = false, failOpenReason?: string): string {
+  const head = `[ПЛАГИН] Оператор требуетесь — обращение к оператору\n`
+  const status = gateStatusLine(gateVerdict)
+  const flags: string[] = []
+  if (capExhausted) flags.push("[ПЛАГИН] СБОЙ: cap переписываний исчерпан — обращение отправлено как есть")
+  else if (gateVerdict === "NOT_RUN") flags.push("[ПЛАГИН] СБОЙ: гейт не смог проверить обращение — отправлено как есть")
+  else if (gateVerdict === "FAIL") flags.push("[ПЛАГИН] СБОЙ: обращение не прошло гейт — отправлено как есть")
+  if (failOpenReason) flags.push(`[ПЛАГИН] СБОЙ: ${failOpenReason}`)
+  const body = [head, status, flags.length ? flags.join("\n") : "", ruText ?? ""]
+    .filter((s) => s !== "")
+    .join("\n")
+  return body
+}
+
+// Дословное извлечение ответа оператора из payload события form.replied /
+// результата form.get. Устойчиво к формам: answer = строка | объект по ключам
+// полей | поле text/value. Пустой ответ → "" (оператор обязан ответить; пустое
+// вербатимом сохраняется как есть — не подделываем).
+export function extractOperatorAnswer(payload: unknown): string {
+  const p = payload as any
+  if (!p) return ""
+  const ans = p.answer ?? p?.data?.answer ?? p?.reply ?? p?.data?.reply
+  if (typeof ans === "string") return ans
+  if (ans && typeof ans === "object") {
+    const main = ans[FORM_ANSWER_KEY]
+    if (typeof main === "string") return main
+    const parts: string[] = []
+    for (const k of Object.keys(ans)) {
+      const v = ans[k]
+      if (typeof v === "string" && v.trim()) parts.push(`${k}: ${v}`)
+    }
+    return parts.join("\n")
+  }
+  if (typeof p.text === "string") return p.text
+  if (typeof p.value === "string") return p.value
+  return ""
+}
+
+// Рекомендация (секция «Решение») извлекается из RU-обращения строкой
+// «Рекомендую: …» (бланк В1), без реимплементации проверок гейта.
+export function extractRecommendation(ruText: string): string {
+  for (const line of (ruText || "").split(/\r?\n/)) {
+    const m = line.match(/^\s*Рекомендую[:：]\s*(.*)$/)
+    if (m && m[1].trim()) return m[1].trim()
+  }
+  return ""
+}
+
+// Зеркало python build_result_block (tools/operator_dialog_core.py). ТОНКОЕ:
+// формат блока принадлежит ядру, здесь только копия для доставки; синхрон
+// литералов закреплён оркестраторским харнесом (§1.7). Вербатим ответа
+// оператора сохраняется ДОСЛОВНО (без trim) — D3.
+export function buildResultBlockMirror(
+  question: string,
+  findings: string,
+  decision: string,
+  source: string,
+  operatorAnswer: string,
+): string {
+  const dash = "—"
+  const coerce = (v: string) => (String(v ?? "").trim() === "" ? dash : String(v))
+  return (
+    `[ПЛАГИН] Результат уточнения\n` +
+    `Вопрос: ${coerce(question)}\n` +
+    `Выяснено: ${coerce(findings)}\n` +
+    `Решение: ${coerce(decision)}\n` +
+    `Источник: ${coerce(source)}\n` +
+    `Ответ оператора (дословно):\n` +
+    `${operatorAnswer}`
+  )
+}
+
+// Атомарная запись артефакта: temp+rename — зеркало python
+// write_durable_response (temp `.tmp-` в том же каталоге → rename; корень
+// обязан быть объектом). Пустой/не-объект payload не пишем (fail-safe).
+export function writeArtifactAtomic(dir: string, id: string, obj: Record<string, unknown>): string {
+  if (!isValidResponseId(id)) throw new Error(`Invalid response_id: ${id}`)
+  if (obj === null || typeof obj !== "object" || Array.isArray(obj)) throw new Error("payload must be object")
+  mkdirSync(dir, { recursive: true })
+  const path = join(dir, `${id}.json`)
+  const tmp = `${path}.tmp-${process.pid}`
+  writeFileSync(tmp, JSON.stringify(obj), "utf-8")
+  renameSync(tmp, path)
+  return path
+}
+
+export function readArtifactAtomic(dir: string, id: string): Record<string, unknown> | null {
+  if (!isValidResponseId(id)) return null
+  try {
+    const text = readFileSync(join(dir, `${id}.json`), "utf-8")
+    const parsed = parseArtifact(text)
+    return parsed.ok ? parsed.obj : null
+  } catch {
+    return null
+  }
+}
+
+// Читаем pending-form-результат цикла из storage (С4 зафиксировал поле-признак
+// `status:"awaiting-delivery"`; С5 после доставки помечает `delivered:true`).
+export function isDeliverablePendingForm(v: unknown): v is Record<string, unknown> {
+  const o = v as any
+  return !!o && typeof o === "object" && o.status === "awaiting-delivery" && o.delivered !== true
+}
+
+// Таймауты poll-fallback формы (мс) — устойчивость к перезапуску подписки.
+const FORM_POLL_INTERVAL_MS = 1_000
+const FORM_POLL_MAX_MS = 30 * 60_000
+
+// Форма «закрыта» по данным form.get: оператор ответил (status replied/closed
+// или есть answer). Устойчиво к точной форме (риск №2 — уточняется пилотом).
+export function isFormAnswered(detail: unknown): boolean {
+  const d = detail as any
+  if (!d) return false
+  const st = typeof d.status === "string" ? d.status : d?.state?.status
+  if (typeof st === "string" && (st === "replied" || st === "closed" || st === "answered")) return true
+  return extractOperatorAnswer(d) !== ""
+}
+
+export type DeliveryDeps = {
+  createForm: (sessionID: string, title: string, fields: unknown[]) => Promise<{ id?: string } | null>
+  getForm: (sessionID: string, formID: string) => Promise<unknown>
+  listForms: (sessionID: string) => Promise<any[]>
+  // Ответ оператора: резолвится на form.replied (событие) ИЛИ на poll form.get.
+  // Харнес подставляет мгновенную заглушку.
+  awaitReply: (sessionID: string, formID: string) => Promise<{ answered: boolean; answer: string }>
+  promptMain: (sessionID: string, text: string) => Promise<void>
+  writeArtifact: (id: string, obj: Record<string, unknown>) => void
+  readArtifact: (id: string) => Record<string, unknown> | null
+  heartbeat: () => void
+}
+
+// Один цикл доставки+возврата (architecture §3 п.6–9). НИЧЕГО не бросает:
+// любая ошибка → fail-open (доставленная форма не роняется; невозвращённый
+// результат остаётся pending-артефактом → replay на boot). Возвращает итог для
+// логов/тестов.
+export async function runDeliveryCycle(
+  deps: DeliveryDeps,
+  mainId: string,
+  key: string,
+  formed: { ruText: string; gateVerdict: string; gateReasons: unknown[]; capExhausted: boolean; failOpenReason?: string; sideId?: string | null },
+  log: (...p: unknown[]) => void = () => {},
+): Promise<{ delivered: boolean; reason?: string; answer?: string }> {
+  try {
+    // Оператор обязан ВИДЕТЬ RU-обращение со статусом гейта: у формы есть
+    // только title + поля (проб (б)), поэтому текст доставки = заголовок формы
+    // (architecture §3 п.6 «текст = RU-обращение из C4, статус гейта включён»).
+    const deliveryText = buildDeliveryText(formed.ruText, formed.gateVerdict, formed.capExhausted, formed.failOpenReason)
+    const form = await deps.createForm(mainId, deliveryText, buildFormFields())
+    const formID = form?.id
+    if (!formID) {
+      // Форма не создалась — fail-open: НЕ блокируем агента; результат не
+      // доставлен (нет durable-артефакта с ответом — оператор не отвечал).
+      log("delivery — form.create не дал id (fail-open)")
+      return { delivered: false, reason: "form.create вернул пустой id" }
+    }
+    log("delivery — форма создана:", formID)
+    deps.heartbeat()
+
+    const reply = await deps.awaitReply(mainId, formID)
+    deps.heartbeat()
+    if (!reply || !reply.answered) {
+      // Таймаут ожидания ответа — fail-open: форма осталась открытой
+      // (оператор ответит позже; события/poll закроют цикл). Не молчим — уже
+      // доставили форму; возврата результата нет (ответа нет).
+      log("delivery — ожидание ответа прервано (fail-open), форма открыта:", formID)
+      return { delivered: false, reason: "ожидание ответа прервано" }
+    }
+
+    const answer = reply.answer
+    const artifactId = responseIdFromKey(key)
+    // C7: durable-артефакт пишется ДО возврата в основную сессию (delivered:
+    // false). Крах между записью и возвратом → replay вернёт результат.
+    const record: Record<string, unknown> = {
+      id: artifactId,
+      mainId,
+      formID,
+      sideId: formed.sideId ?? null,
+      question: firstLine(formed.ruText),
+      findings: formed.gateVerdict,
+      decision: extractRecommendation(formed.ruText),
+      source: formed.sideId ?? mainId,
+      operatorAnswer: answer,
+      delivered: false,
+      at: new Date().toISOString(),
+    }
+    deps.writeArtifact(artifactId, record)
+    log("delivery — durable-артефакт записан (delivered:false):", artifactId)
+    deps.heartbeat()
+
+    // C6: ровно ОДИН prompt плагина в основную сессию — 4 секции + вербатим.
+    const block = buildResultBlockMirror(
+      String(record.question),
+      String(record.findings),
+      String(record.decision),
+      String(record.source),
+      answer,
+    )
+    await deps.promptMain(mainId, block)
+    deps.heartbeat()
+
+    // C7: успех — помечаем доставленным (replay больше не трогает).
+    const cur = deps.readArtifact(artifactId) ?? record
+    cur.delivered = true
+    cur.deliveredAt = new Date().toISOString()
+    deps.writeArtifact(artifactId, cur)
+    log("delivery — результат возвращён, артефакт delivered:true:", artifactId)
+    return { delivered: true, answer }
+  } catch (e) {
+    const reason = String((e as any)?.stack ?? e)
+    log("delivery FATAL (fail-open):", reason)
+    return { delivered: false, reason }
+  }
+}
+
+// Первая содержательная строка RU-обращения — краткий «Вопрос» блока результата.
+export function firstLine(text: string): string {
+  for (const line of (text || "").split(/\r?\n/)) {
+    const s = line.trim()
+    if (s && !s.startsWith("[ПЛАГИН]") && !s.startsWith("Статус гейта")) return s.slice(0, 200)
+  }
+  return (text || "").trim().slice(0, 200)
+}
+
+// Реальные ctx-зависимости доставки (формы API — подтверждённые зондом (б):
+// form.create → {id}; form.get → detail; form.list → []; form.replied событие).
+export function makeDeliveryCtxDeps(
+  ctx: any,
+  base: string,
+  replyWaitMs = FORM_POLL_MAX_MS,
+  heartbeat: () => void = () => {},
+): DeliveryDeps {
+  return {
+    async createForm(sessionID, title, fields) {
+      try {
+        return await ctx.session.form.create({ sessionID, title, fields })
+      } catch (e) {
+        return null
+      }
+    },
+    async getForm(sessionID, formID) {
+      try {
+        return await ctx.session.form.get({ sessionID, formID })
+      } catch {
+        return null
+      }
+    },
+    async listForms(sessionID) {
+      try {
+        const r = await ctx.session.form.list({ sessionID })
+        return Array.isArray(r) ? r : (r as any)?.data ?? []
+      } catch {
+        return []
+      }
+    },
+    async awaitReply(sessionID, formID) {
+      // Событие form.replied (главный путь) + poll form.get fallback (§5,
+      // устойчивость к перезапуску подписки). Кто первый — тот и закрыл цикл.
+      return await new Promise<{ answered: boolean; answer: string }>((resolve) => {
+        let settled = false
+        let controller: AbortController | null = null
+        let timer: ReturnType<typeof setInterval> | null = null
+        const finish = (answered: boolean, answer: string) => {
+          if (settled) return
+          settled = true
+          if (timer) clearInterval(timer)
+          try {
+            controller?.abort()
+          } catch {
+            /* ignore */
+          }
+          resolve({ answered, answer })
+        }
+        // poll-fallback (главный при перезапуске подписки): form.get до ответа
+        // или таймаута.
+        const started = Date.now()
+        timer = setInterval(async () => {
+          if (settled) return
+          try {
+            const d = await ctx.session.form.get({ sessionID, formID })
+            if (isFormAnswered(d)) finish(true, extractOperatorAnswer(d))
+          } catch {
+            /* fail-open: продолжим polling до таймаута */
+          }
+          if (Date.now() - started > replyWaitMs) finish(false, "")
+        }, FORM_POLL_INTERVAL_MS)
+        // событийный путь (быстрый): form.replied по нашей форме.
+        ;(async () => {
+          try {
+            controller = new AbortController()
+            for await (const ev of ctx.event.subscribe({ signal: controller.signal })) {
+              if (settled) break
+              if ((ev as any)?.type !== "form.replied") continue
+              const evFormId = (ev as any)?.data?.formID ?? (ev as any)?.formID
+              const evSessionId = (ev as any)?.data?.sessionID ?? (ev as any)?.sessionID
+              if (evFormId && evFormId !== formID) continue
+              if (evSessionId && evSessionId !== sessionID) continue
+              finish(true, extractOperatorAnswer((ev as any)?.data ?? ev))
+              return
+            }
+          } catch {
+            /* подписка закрыта — poll-фолбэк продолжит */
+          }
+        })()
+      })
+    },
+    async promptMain(sessionID, text) {
+      await ctx.session.prompt({ sessionID, text })
+    },
+    writeArtifact(id, obj) {
+      writeArtifactAtomic(responsesDirFor(base), id, obj)
+    },
+    readArtifact(id) {
+      return readArtifactAtomic(responsesDirFor(base), id)
+    },
+    heartbeat,
   }
 }
 
@@ -840,8 +1264,10 @@ export default Plugin.define({
       }
       try {
         await ensureState(ctx, log)
-        const n = replayPendingArtifacts(base, log)
-        log("boot — replay завершён, необработанных артефактов:", n)
+        const n = replayPendingArtifacts(base, log, async (sessionID, text) => {
+          await ctx.session.prompt({ sessionID, text })
+        })
+        log("boot — replay завершён, возвращено необработанных артефактов:", n)
       } finally {
         releaseLock(base)
       }
