@@ -2,6 +2,7 @@ import { Plugin } from "@opencode/plugin"
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync, statSync, renameSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { spawnSync } from "node:child_process"
 
 // operator_dialog — плагин операторского диалога (В2, архитектура
@@ -687,12 +688,46 @@ export type FormationResult = {
   capExhausted: boolean
 }
 
-// Реальный запуск question_gate.py --json (stdin→stdout). Путь к репо —
-// от корня workspace плагина. Ошибка запуска/таймаут → code:null (НЕ ВЫПОЛЯЛСЯ).
+// Реальный запуск question_gate.py --json (stdin→stdout). Путь к репо — ОТ
+// ФАЙЛА ПЛАГИНА (import.meta.url → …/.opencode/plugins/operator_dialog/index.ts,
+// репо = три уровня вверх), а НЕ от process.cwd(): пилот С6 показал, что воркер
+// общего фоновового сервиса живёт с cwd домашнего каталога — cwd-путь не находил
+// гейт, и каждый цикл падал в NOT_RUN. Кандидаты проверяются existence'ом
+// (первый существующий), последний — cwd (совместимость с харнесом/тестами).
+// Ошибка запуска/таймаут → code:null (НЕ ВЫПОЛЯЛСЯ).
+export function gateScriptCandidates(fromUrl?: string, cwd?: string): string[] {
+  const cands: string[] = []
+  const push = (p: string | undefined) => {
+    if (p && !cands.includes(p)) cands.push(p)
+  }
+  try {
+    if (fromUrl && fromUrl.startsWith("file://")) {
+      const here = fileURLToPath(fromUrl) // …/<repo>/.opencode/plugins/operator_dialog/index.ts
+      push(join(here, "..", "..", "..", "..", "tools", "question_gate.py"))
+    }
+  } catch {
+    /* fail-open: формат url нетипичен */
+  }
+  push(join(cwd ?? process.cwd(), "tools", "question_gate.py"))
+  return cands
+}
+
 export function makeRealGateRunner(repoRoot: string): Deps["runGate"] {
   return async (input) => {
     try {
-      const r = spawnSync("python3", [join(repoRoot, "tools", "question_gate.py"), "--json"], {
+      // явный repoRoot (харнес) — приоритетный кандидат; затем файловый и cwd.
+      const scripts = [
+        join(repoRoot, "tools", "question_gate.py"),
+        ...gateScriptCandidates(import.meta.url),
+      ].filter((p) => {
+        try {
+          return existsSync(p)
+        } catch {
+          return false
+        }
+      })
+      if (!scripts.length) return { code: null, stdout: "" }
+      const r = spawnSync("python3", [scripts[0], "--json"], {
         input: JSON.stringify(input),
         encoding: "utf-8",
         timeout: GATE_TIMEOUT_MS,
@@ -714,7 +749,13 @@ export function makeCtxDeps(
 ): Omit<Deps, "runGate"> {
   return {
     async spawnSide(title, parentID, directory, mdl) {
-      const baseArgs = { title, parentID, location: { directory } }
+      // ВАЖНО (пилот С6): parentID НЕ передаём — сессия с parentID трактуется
+      // OpenCode как subagent, и по завершении движок сам инжектирует
+      // <background-result kind="subagent"> в родительскую сессию. Это утечка
+      // RU-обращения основной сессии ДО ответа оператора (нарушение C6 «ровно
+      // один prompt»). Фильтрация side-сессий держится на title-префиксе
+      // (isSideSession), parentID для неё не нужен.
+      const baseArgs = { title, location: { directory } }
       try {
         return await ctx.session.create({ ...baseArgs, model: mdl })
       } catch {
@@ -928,7 +969,7 @@ export function buildFormFields(): { key: string; type: string; required: boolea
 // сбое (fail-open, OP-3 — никогда не молчим и не маскируем недосмотр под PASS).
 // Метка [ПЛАГИН] — первой строкой (атрибуция D4).
 export function buildDeliveryText(ruText: string, gateVerdict: string, capExhausted = false, failOpenReason?: string): string {
-  const head = `[ПЛАГИН] Оператор требуетесь — обращение к оператору\n`
+  const head = `[ПЛАГИН] Требуется ответ оператора — обращение к оператору\n`
   const status = gateStatusLine(gateVerdict)
   const flags: string[] = []
   if (capExhausted) flags.push("[ПЛАГИН] СБОЙ: cap переписываний исчерпан — обращение отправлено как есть")

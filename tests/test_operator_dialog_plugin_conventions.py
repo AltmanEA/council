@@ -202,10 +202,20 @@ class TestPluginStaticConventions(unittest.TestCase):
         # D4: side-сессия = архив — ВЫЗОВ session.remove( отсутствует
         # (упоминание правила в комментариях допустимо — проверяем вызов).
         self.assertNotIn(".remove(", self.ts)
-        # Создаётся с title-префиксом, parentID и model (прецедент зонда (а)).
+        # Создаётся с title-префиксом и model (прецедент зонда (а)). parentID
+        # НЕ передаётся в session.create (пилот С6: parentID → subagent →
+        # авто-инжект <background-result> в основную сессию = утечка RU-текста
+        # до ответа оператора). Боковой фильтр держится на title-префиксе.
         self.assertIn("SIDE_TITLE_PREFIX", self.ts)
-        self.assertIn("parentID", self.ts)
         self.assertIn("CHEAP_MODEL", self.ts)
+        # тело spawnSide: baseArgs = { title, location } БЕЗ parentID
+        s0 = self.ts.index("async spawnSide(")
+        s1 = self.ts.index("async askSide(", s0)
+        side_body = self.ts[s0:s1]
+        self.assertIn("const baseArgs = { title, location: { directory } }", side_body)
+        # в create-аргументах parentID быть не должно (после строки сигнатуры)
+        create_part = side_body[side_body.index("const baseArgs"):]
+        self.assertNotIn("parentID", create_part, "parentID просочился в create side-сессии")
 
     def test_blanks_v1_present_in_prompts(self):
         # Бланк В1 (проверяется гейтом): Термины + «Что требуется от оператора».
@@ -659,6 +669,61 @@ class TestPluginBehavior(unittest.TestCase):
         )
         r = self._expect(body)
         self.assertEqual(r, [0, "PASS"], f"сквозной гейт не PASS: {r}")
+
+    # ── С6 (пилот): резолвинг пути гейта от файла плагина (находка пилота) ────
+
+    def test_gate_candidates_anchor_on_plugin_file(self):
+        # Пилот С6: воркер общего сервиса живёт с cwd=дом (/home/pn) — cwd-путь
+        # не находил question_gate.py (каждый цикл → NOT_RUN). Кандидаты обязаны
+        # включать путь от file-URL плагина (<repo>/tools/question_gate.py), а
+        # cwd-кандидат — последним.
+        body = (
+            "const url='file:///home/pn/projects/council-dev/.opencode/plugins/operator_dialog/index.ts';"
+            "const c=M.gateScriptCandidates(url,'/home/pn');"
+            "console.log(JSON.stringify([c[0],c[c.length-1],c.length>=2]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r[0], os.path.join(REPO, "tools", "question_gate.py").replace(os.sep, "/"))
+        self.assertEqual(r[1], "/home/pn/tools/question_gate.py")
+        self.assertTrue(r[2])
+
+    def test_gate_runner_survives_bogus_repoRoot(self):
+        # Пилотная регрессия (реальная раскладка): плагин лежит в
+        # <root>/.opencode/plugins/operator_dialog/index.ts, гейт — <root>/tools,
+        # процесс запущен из cwd БЕЗ tools/ (как воркер общего сервиса, cwd=дом).
+        # Передаваемый repoRoot заведомо bogus → найтись гейт обязан по
+        # file-URL плагина (code 0, verdict PASS), а не уйти в NOT_RUN.
+        with tempfile.TemporaryDirectory() as d:
+            pkg = os.path.join(d, ".opencode", "plugins", "operator_dialog")
+            os.makedirs(pkg)
+            src = _read(TS_PATH).replace(
+                'from "@opencode/plugin"', 'from "./stub_plugin.ts"'
+            )
+            with open(os.path.join(pkg, "index.ts"), "w", encoding="utf-8") as fh:
+                fh.write(src)
+            with open(os.path.join(pkg, "stub_plugin.ts"), "w", encoding="utf-8") as fh:
+                fh.write("export const Plugin = { define: (p) => p }\n")
+            os.symlink(os.path.join(REPO, "tools"), os.path.join(d, "tools"))
+            body = (
+                "const t='Прошу решения.\\n\\n1. Вариант один\\n   Плюсы: полезно и надёжно.\\n   Минусы: сложно внедрить.\\n\\n"
+                "2. Вариант два\\n   Плюсы: просто сделать.\\n   Минусы: рискованно.\\n\\n"
+                "Рекомендую: 1: польза важнее.\\nВес: рутинный\\n\\n"
+                "Термины: гейт — проверка.\\n\\nЧто требуется от оператора: выбрать вариант 1.\\n';"
+                "const res=await M.makeRealGateRunner('/nonexistent-dir-xyz')(M.buildGateInput(t));"
+                "const p=M.parseGateReply(res.stdout);"
+                "console.log(JSON.stringify([res.code,p&&p.verdict]))"
+            )
+            with open(os.path.join(d, "harness.ts"), "w", encoding="utf-8") as fh:
+                fh.write('import * as M from "./.opencode/plugins/operator_dialog/index.ts"\n' + body + "\n")
+            proc = subprocess.run(
+                [self.node, os.path.join(d, "harness.ts")],
+                capture_output=True, text=True, timeout=60,
+                cwd=os.path.dirname(REPO),  # /home/pn — там tools/ НЕТ
+            )
+            if proc.returncode != 0:
+                self.fail(f"node: {proc.stderr[-500:]}")
+            out = json.loads(proc.stdout.strip().splitlines()[-1])
+            self.assertEqual(out, [0, "PASS"], f"file-URL anchoring не сработал: {out}")
 
     def test_parse_gate_reply(self):
         body = (
