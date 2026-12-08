@@ -1803,6 +1803,52 @@ class TestWhitelistCodeIdentifiers(unittest.TestCase):
         for r in latin_reasons:
             self.assertNotIn("inline-gloss-first-mention", r.get("token", ""))
 
+    def test_mask_dir_path_tools(self):
+        """D8: одиночный путь каталога tools/ -> белый список, не latin-слово."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Обнови файлы в tools/ каталоге.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("tools", r.get("token", ""))
+
+    def test_mask_dir_path_tests(self):
+        """D8: одиночный путь каталога tests/ -> белый список, не latin-слово."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Тесты лежат в tests/ каталоге.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        for r in latin_reasons:
+            self.assertNotIn("tests", r.get("token", ""))
+
+    def test_mask_uppercase_pass_fail(self):
+        """D8: регистронезависимость — PASS/FAIL заглавными не дают latin-слов."""
+        from question_gate import evaluate_question  # noqa: E402
+        q = (
+            "Что требуется от тебя:\n"
+            "Гейт вернул PASS, но проверка может дать FAIL.\n"
+            "1. «да» (ок). Плюсы: всё готово. Минусы: мало.\n"
+            "Рекомендую: 1: да.\nВес: рутинный\n"
+        )
+        opts = [{"label": "да"}]
+        result = evaluate_question(q, opts)
+        latin_reasons = [r for r in result["reasons"] if r["check"] == "latin-words"]
+        toks = {r.get("token", "").lower() for r in latin_reasons}
+        self.assertNotIn("pass", toks)
+        self.assertNotIn("fail", toks)
+
     # ── b) Защита: свободные слова ДОЛЖНЫ давать latin-words ──
 
     def test_protect_edits_flagged(self):

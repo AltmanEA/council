@@ -49,10 +49,13 @@ table here is a documentation defect.
 `\b[A-Z][A-Z0-9]{3,}\b` · `\b\d{1,3}(?:\.\d{1,3}){3}\b` ·
 `\bv?\d+\.\d+(?:\.[A-Za-z0-9.-]+)?\b` · `[A-Za-z_][A-Za-z0-9_]*=\S*` · `SEL-I-\d+` ·
 `[a-z][a-z0-9]*(?:_[a-z0-9]+)+` · `[a-z][a-z0-9]+(?:\.[a-z][a-z0-9]+)+` ·
-`[a-z]+(?:-[a-z0-9]+)+` · `\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]+\b`
+`[a-z]+(?:-[a-z0-9]+)+` · `\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]+\b` ·
+`\b(?:tools|tests)/`
 (snake_case / dotted (сегменты ≥2 знака; `e.g.` остаётся под проверкой) / kebab (освобождает и
 дефисные английские словосочетания — принятое ограничение, контроль на судье judge-terms/
-judge-clarity) / короткие хеши коммитов — цикл `impl-run-2026-12-07T15-55-1`, барьер активации)
+judge-clarity) / короткие хеши коммитов — цикл `impl-run-2026-12-07T15-55-1`, барьер активации /
+одиночные пути каталогов `tools/`, `tests/` (обязателен слэш на конце — свободные слова
+«tools»/«tests» без слэша остаются под проверкой) — мелкий цикл D8, `sess-v3-qgate-sysreview`)
 
 **Л1 `_LATIN_WHITELIST_TOKENS` (exact, case-insensitive):** pass, fail, ok, cli, api,
 json, url, http, https, stdin, stdout, stderr, readme, wip, tdd, mcp, llm.

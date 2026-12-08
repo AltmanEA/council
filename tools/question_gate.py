@@ -31,6 +31,7 @@ _WHITELIST_PATTERNS = [
     r"[a-z][a-z0-9]+(?:\.[a-z][a-z0-9]+)+",     # dotted identifiers (tool.execute.before); single-char segments (e.g.) stay flagged
     r"[a-z]+(?:-[a-z0-9]+)+",                   # kebab-case identifiers (terms-block); also frees hyphenated English (well-known) — accepted limitation, judge covers (judge-terms/judge-clarity)
     r"\b(?=[0-9a-f]{7,40}\b)(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]+\b",  # short commit hashes (1923adf) — digits AND letters required
+    r"\b(?:tools|tests)/",                       # D8: single repo directory paths tools/, tests/ (trailing slash required, so free words «tools»/«tests» stay flagged)
 ]
 _WHITELIST_COMPILED = [re.compile(p) for p in _WHITELIST_PATTERNS]
 
