@@ -1266,6 +1266,21 @@ export async function runCompletion(
   const synthetic = deps.synthetic ?? (async () => {})
   let status = input.status
   try {
+    // Пилот С12 (live-находка 2): межэкземплярный дедуп доставки отчёта.
+    // несколько экземпляров плагина (локации × загрузки) подписаны на одну
+    // шину — без durable-маркера каждый шлёт свой synthetic (троекратная
+    // доставка подтверждена живьём). Ключ 'operator_dialog:completion:<key>'
+    // пишется ДО доставки; повтор в окне дедупа → тихий пропуск.
+    const completionKey = `operator_dialog:completion:${key}`
+    try {
+      const prior = await getStorage(completionKey)
+      if (prior && typeof prior === "object") {
+        log("completion — дедуп (отчёт уже зафиксирован для", key, "), пропускаю")
+        return { delivered: false, status: (prior as any).status ?? status, artifactId: undefined }
+      }
+    } catch {
+      /* fail-open: без маркера — как раньше (возможна повторная доставка) */
+    }
     // «почему решил что готово»: при живой готовности (не cap) можно попросить
     // side-модель сформулировать; cap-случай формулируется детерминированно.
     let whyReady = input.whyReady
@@ -1314,12 +1329,12 @@ export async function runCompletion(
     // один synthetic-отчёт в чат (resume:false — модель не будится).
     if (status === STATUS_AGENT) {
       // Тишина плагина: агент закончил сам — чат молчит, статус уже в trace.
-      await setStorage(`operator_dialog:completion:${key}`, { status, at: new Date(nowMs).toISOString() })
+      await setStorage(completionKey, { status, at: new Date(nowMs).toISOString() })
       log("completion — terminal:", status, "(чат молчит), артефакт:", artifactRef ?? "нет")
       return { delivered: false, status, artifactId: artifactRef }
     }
     await synthetic(input.sessionID, renderCompletionReport(report, artifactRef))
-    await setStorage(`operator_dialog:completion:${key}`, { status, at: new Date(nowMs).toISOString() })
+    await setStorage(completionKey, { status, at: new Date(nowMs).toISOString() })
     log("completion — отчёт доставлен (synthetic), terminal:", status, "артефакт:", artifactRef ?? "нет")
     return { delivered: true, status, artifactId: artifactRef }
   } catch (e) {
