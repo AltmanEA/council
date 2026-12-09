@@ -133,22 +133,29 @@ class TestPluginStaticConventions(unittest.TestCase):
         for marker in ("def run_checks", "checks_passed", "_build_composite_lines"):
             self.assertNotIn(marker, self.ts)
 
-    def test_agents_md_directive_sync(self):
-        # Двусторонний контракт (architecture C2): AGENTS.md директива обязана
-        # содержать буквальный маркер, совпадающий с python OPERATOR_REQUEST_MARKER.
-        # AGENTS.md — exempt-файл (§1.9/§1.10), вне правила единственного писателя.
+    def test_agents_md_no_marker_directive(self):
+        # Операторское решение 2026-12-09 (sess-v3-opplugin-secretary): директива
+        # о маркере [OP-GATE] и запрет нативной формы УДАЛЕНЫ из AGENTS.md —
+        # секретарь классифицирует остановку по финальному тексту, агент маркер
+        # не ставит. AGENTS.md — exempt-файл (§1.9/§1.10), вне правила
+        # единственного писателя. Харнес гарантирует, что маркерная норма НЕ
+        # воскресла: AGENTS.md не требует обязательной маркерной строки.
         agents_path = os.path.join(REPO, "AGENTS.md")
         if not os.path.isfile(agents_path):
             self.skipTest("AGENTS.md не найден")
         with open(agents_path, encoding="utf-8") as fh:
             agents = fh.read()
-        py = re.search(r'OPERATOR_REQUEST_MARKER\s*=\s*"([^"]+)"', self.core)
-        self.assertIsNotNone(py)
-        literal = py.group(1)
-        self.assertIn(literal, agents, "AGENTS.md директива не содержит буквальный маркер")
-        # Директива обязана ссылаться на плагин и называть событие-кандидат.
+        # Буквальный маркер-литерал не должен предписываться агенту как обязательный.
+        self.assertNotIn(
+            "[OP-GATE] требуется действие оператора",
+            agents,
+            "AGENTS.md снова предписывает обязательный маркер (удалён 2026-12-09)",
+        )
+        # Запрет нативной формы снят: AGENTS.md не должен запрещать question-инструмент.
+        self.assertNotIn("MUST NOT route such a", agents)
+        # Директива остаётся ссылкой-указателем на контракт плагина (не копирует доктрину).
         self.assertIn("operator_dialog", agents)
-        self.assertIn("session.execution.succeeded", agents)
+        self.assertIn("never-gating", agents)
 
     # ── С4: цикл формирования (architecture C4) ──────────────────────────────
 

@@ -1,5 +1,5 @@
 # Documentation Agent Instructions (AGENTS.md)
-Version: 3.7.0
+Version: 3.8.0
 Status: active
 changelog-path: CHANGELOGS/agents.changes.md
 
@@ -110,45 +110,21 @@ The current work state lives in `WIP.md` (repository root, implementation file, 
 - Completed tasks move to a trailing `## Archived` section as one-line entries (`YYYY-MM-DD: <task title>`); the operator prunes periodically (target: quarterly or when the main body exceeds ~50 entries); agents never prune automatically. When `## Archived` grows beyond ~50 entries, the operator moves it to `WIP-ARCHIVE.md` (repository root, implementation file, same §2 exemption); until that threshold the archive remains a trailing section of `WIP.md` (operator decision 2026-11-25).
 - `WIP.md` is an implementation file: edited directly by the orchestrating agent, never routed through the Documentation Worker (§2 Write Rule exemption). Routine item updates need no approval; changes to the §1.9 rules themselves do (**Instant operator approval**).
 
-### 1.10 Operator-Request Marker (operator_dialog directive)
+### 1.10 Operator Dialog (operator_plugin directive)
 
-When an agent needs operator action to continue (a clarification the agent cannot
-self-resolve), it MUST end its turn with a standalone marker line:
-
-```
-[OP-GATE] требуется действие оператора
-```
-
-This is the two-sided contract of the `operator_dialog` plugin
-(`.opencode/plugins/operator_dialog/`, architecture
+The `operator_dialog` plugin (`.opencode/plugins/operator_dialog/`, architecture
 `sessions/sess-v3-opplugin-council/architecture.md`, consensus
-`sess-v3-opplugin-council`): the plugin's detector watches
-`session.execution.succeeded` on the main session and, on this marker, opens an
-operator-dialog cycle (the plugin forms an RU request, gates it via
-`tools/question_gate.py`, delivers it to the operator in the session **chat**
-(the native form channel does not render for out-of-turn plugin forms), and
-returns a single «Результат уточнения» block injected as a synthetic message;
-the RU request and the operator's reply are stripped from the model context by
-a session `context` hook). The marker must be **its own line** (exact
-match, or a line starting with the `[OP-GATE]` prefix); the literal is owned by
-`tools/operator_dialog_core.py` `OPERATOR_REQUEST_MARKER` — keep it, the plugin's
-TS mirror, and this directive in sync (§1.7 prose-contract). If the marker is
-absent, the plugin does not intervene (never-gating, OP-3). The marker is a
-turn-final signal only — it is not a gate verdict and never blocks the agent.
-
-**Channel default (operator decision 2026-12-09).** The operator-dialog plugin is
-the *only* channel for a clarification the agent must obtain from the **operator**
-(an action/decision the agent cannot self-resolve). An agent MUST NOT route such a
-clarification through the native `question` tool or any native form/choice UI: that
-path bypasses the request-quality gate (`tools/question_gate.py`), the RU blank, the
-verbatim guarantee, and the side-session + durable archive, so the exchange is
-recorded nowhere. End the turn with the marker instead; the plugin forms, gates,
-and delivers the request and returns the single «Результат уточнения» block. The
-native `question` tool stays available only for choices that do **not** require the
-operator's authority (in-session technical disambiguation the agent could itself
-settle). A native `question` used to ask the operator is a routing defect (root
-cause observed sess-v3-opplugin-routing, 2026-12-09). The marker path is always
-correct.
+`sess-v3-opplugin-council`; specification of the secretary redesign
+`sessions/sess-v3-opplugin-secretary/consensus-doc.md`) observes every
+turn-final of the main session (`session.execution.succeeded`) and classifies
+the stop from the final text plus observable harness signals — no agent-side
+marker is required, emitted, or checked (operator decision 2026-12-09,
+verbatim: «Маркер не смотрим, агенты забывают его ставить, анализ должен идти
+исключительно по тексту»; superseded: the earlier `[OP-GATE]` marker directive
+and the native-`question` channel ban, both removed from this file — the
+native `question` tool is unrestricted again). The plugin is never-gating
+(Commit audit as primary error control): it never blocks the agent; its
+contract owner is the architecture document above, not this file.
 
 ---
 
