@@ -340,6 +340,23 @@ Step-by-step instructions for the operator acting as Moderator during the Phase 
 
 See also: `docs/spec/protocol-core/index.md` §4–5 (consensus check and resolution formation).
 
+### Operator Dialog (marker-gated clarification)
+
+When an agent cannot continue without operator action (a clarification it cannot
+self-resolve), it MUST end its turn with the standalone marker line
+`[OP-GATE] требуется действие оператора`. The operator-dialog plugin detects the
+marker at turn end, renders a structured Russian request validated by the
+question gate, delivers it to the operator in the session chat, and returns to
+the model exactly one «Результат уточнения» block; the raw Russian dialogue
+(request and operator reply) is stripped from model context by plugin hooks, so
+the model-visible surface of the cycle is the marker and the result block only.
+The marker is a turn-final signal — never a gate verdict, and it never blocks
+the agent. The binding marker contract is mirrored in `AGENTS.md` §1.10; the
+plugin contract owner is `sessions/sess-v3-opplugin-council/architecture.md`
+(consensus `sess-v3-opplugin-council`; live pilot passed 2026-12-09). This is a
+reference-by-path norm — no mechanism copy (precedent
+`sess-fix-doctrine-duplication`).
+
 ### Mode — Programmatic Moderator (`dev-moderator`)
 
 A dogfood session may run Phase 4 (Consensus Check) under the code-based
