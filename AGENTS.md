@@ -1,5 +1,5 @@
 # Documentation Agent Instructions (AGENTS.md)
-Version: 3.6.0
+Version: 3.7.0
 Status: active
 changelog-path: CHANGELOGS/agents.changes.md
 
@@ -135,6 +135,20 @@ match, or a line starting with the `[OP-GATE]` prefix); the literal is owned by
 TS mirror, and this directive in sync (§1.7 prose-contract). If the marker is
 absent, the plugin does not intervene (never-gating, OP-3). The marker is a
 turn-final signal only — it is not a gate verdict and never blocks the agent.
+
+**Channel default (operator decision 2026-12-09).** The operator-dialog plugin is
+the *only* channel for a clarification the agent must obtain from the **operator**
+(an action/decision the agent cannot self-resolve). An agent MUST NOT route such a
+clarification through the native `question` tool or any native form/choice UI: that
+path bypasses the request-quality gate (`tools/question_gate.py`), the RU blank, the
+verbatim guarantee, and the side-session + durable archive, so the exchange is
+recorded nowhere. End the turn with the marker instead; the plugin forms, gates,
+and delivers the request and returns the single «Результат уточнения» block. The
+native `question` tool stays available only for choices that do **not** require the
+operator's authority (in-session technical disambiguation the agent could itself
+settle). A native `question` used to ask the operator is a routing defect (root
+cause observed sess-v3-opplugin-routing, 2026-12-09). The marker path is always
+correct.
 
 ---
 
