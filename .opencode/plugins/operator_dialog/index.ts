@@ -61,6 +61,12 @@ import { spawnSync } from "node:child_process"
 //
 // Fail-open (OP-3, never-gating): любая внутренняя ошибка плагина логируется и
 // НЕ выпрыгивает за setup — плагин никогда не блокирует агента.
+//
+// RUNBOOK (D8): апгрейд плагина = рестарт сервиса (`opencode service restart`)
+// + проверка reconcile-строк «[ПЛАГИН] RECONCILE» в plugin.log (<tmp>/
+// opencode-operator-dialog/plugin.log, ротация >1МБ на boot). Владелец
+// операции — оператор по факту рестарта; несовмещённые цепочки обозваны в
+// сессиях итерационными synthetic-строками (boot-reconcile, D7).
 
 // ── Согласованные с tools/operator_dialog_core.py константы (не менять врозь) ──
 const TMP_ROOT_NAME = "opencode-operator-dialog" // tmpdir/opencode-operator-dialog
@@ -302,8 +308,10 @@ export async function buildClassifyFacts(input: ClassifyFactsInput): Promise<Rec
   } catch {
     facts.awaiting = false
   }
-  // Стоп-слово: predicate появится в С11 (prompt-admission guard); здесь нейтрально.
-  facts.stop_word = false
+  // Стоп-слово (С11/D6): prompt-admission guard выставил opt-out (durable +
+  // зеркало) → факт true → ядро даёт ДИАЛОГ (правило 2) для всех последующих
+  // остановок сессии; ветвь АВТОПРОДОЛЖЕНИЕ для сессии выключена.
+  facts.stop_word = isOptOutSync(input.sessionID)
   // Наблюдаемые сигналы: вызывающий мог передать готовые счётчики; иначе читаем ctx.
   let pending = input.pendingPermissions
   if (pending === undefined && input.ctx) {
@@ -800,8 +808,7 @@ export async function writeDecisionTrace(
   key: string,
   obj: Record<string, unknown>,
   log: (...p: unknown[]) => void = () => {},
-): Promise<boolean> {
-  const nowMs = Date.now()
+): Promise<boolean> {  const nowMs = Date.now()
   try {
     mkdirSync(decisionsDirFor(base), { recursive: true })
     const path = join(decisionsDirFor(base), decisionTraceFile(key, Number(obj?.iteration ?? 0), nowMs))
@@ -813,6 +820,40 @@ export async function writeDecisionTrace(
     // trace durable по смыслу, но его отсутствие не имеет права будить/ронять
     // агента — видимый лог (OP-3).
     log("ac-trace — запись не удалась (fail-open):", String(e))
+    return false
+  }
+}
+
+// Финализация trace-записи цепочки (D7): после успешной доставки итерации
+// помечаем запись finished:true + stage deliver/report — reconcile на boot не
+// должен репортить завершённые итерации. Ищем файл по префиксу ключа и номера
+// итерации (имя несёт nowMs записи), последний по имени.
+export function finalizeDecisionTrace(
+  base: string,
+  key: string,
+  n: number,
+  log: (...p: unknown[]) => void = () => {},
+): boolean {
+  try {
+    const dir = decisionsDirFor(base)
+    if (!existsSync(dir)) return false
+    const prefix = `${key}-iter${n}-`
+    const names = readdirSync(dir)
+      .filter((f) => f.startsWith(prefix) && f.endsWith(".json"))
+      .sort()
+    if (!names.length) return false
+    const path = join(dir, names[names.length - 1])
+    const obj = JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>
+    if (obj.finished === true) return true
+    obj.finished = true
+    obj.stage = "deliver/report"
+    obj.finishedAt = new Date().toISOString()
+    const tmp = path + `.tmp-${process.pid}`
+    writeFileSync(tmp, JSON.stringify(obj), "utf-8")
+    renameSync(tmp, path)
+    return true
+  } catch (e) {
+    log("ac-trace — финализация не удалась (fail-open):", String(e))
     return false
   }
 }
@@ -929,6 +970,9 @@ export async function runAutocontinue(
       // Обязательная видимая строка решения ДО факта итерации (D3).
       log(`[ПЛАГИН] Автопродолжение ${n}/${AUTOCONTINUE_CAP}: ${signalText}`)
       // Durable trace ДО prompt'а (post-hoc диагностика + boot-reconcile).
+      // С11 (D7): stage branch-decision / finished:false — типизированная метка
+      // реестра; после успешной доставки finalizeDecisionTrace поднимает её до
+      // deliver/report + finished:true (reconcile репортит только unfinished).
       await writeDecisionTrace(
         decisionBaseDir(),
         key,
@@ -938,6 +982,8 @@ export async function runAutocontinue(
           sessionKey: key,
           iteration: n,
           branch: BRANCH_AUTOCONTINUE,
+          stage: "branch-decision",
+          finished: false,
           signals,
           elapsedMs: re.elapsedMs,
           at: new Date(now()).toISOString(),
@@ -957,6 +1003,8 @@ export async function runAutocontinue(
       await promptContinue(sessionID, `[ПЛАГИН] Автопродолжение ${n}/${AUTOCONTINUE_CAP}: ${signalText}`, n)
       markChainActive(key, now())
       await setStorage(autocontinueKey(key), { ...st, lastAt: now() })
+      // D7: доставка состоялась — помечаем trace finished (reconcile не трогает).
+      finalizeDecisionTrace(decisionBaseDir(), key, n, log)
       // Успешная итерация живой серии — оконная подсказка (D3, synthetic —
       // виден модели, не виден в чате; resume:false не будит агента повторно).
       try {
@@ -1400,6 +1448,305 @@ export function hasActiveStep(sessionID: string): boolean {
   return !!set && set.size > 0
 }
 
+// Полный сброс in-memory-трекинга (step-окна, активные цепочки) — вызывается
+// на boot ПЕРЕД чтением реестра: after restart карты уже пусты при честном
+// процессе, но при горячей перезагрузке плагина без рестарта сервера в них
+// осталась ложная «живость» — reconcile обязан видеть durable-состояние, а не
+// фантомные окна (D7).
+export function resetChainTracking(): void {
+  stepWindows.clear()
+  activeSteps.clear()
+  activeChains.clear()
+}
+
+// ── С11 — consent-out (D6), стоп-слово, boot-reconcile реестра (D7), ротация
+//    лога (D8) ─────────────────────────────────────────────────────────────────
+
+// Раскрытие при первичном включении: [ПЛАГИН] Секретарь активен: ...
+// Оптимизация: per-session раскрытие через prompt resume:false (тот же канал
+// C5 «видно оператору») с тегом, скрытым от модели.
+export const CONSENT_TEXT =
+  "[ПЛАГИН] Секретарь активен: автопродолжение вкл., " +
+  "отключить словом «стоп секретарь» на эту сессию"
+
+// Состояние opt-out: durable-файл `<base>/.opd-optout/<sessionKey>` + зеркало
+// storage (для чтения). Флаг в памяти для синхронного isOptOutSync (buildClassifyFacts
+// не может ждать I/O). Заполняется на boot-reconcile (scan dir) и при writeOptOut.
+const optOutDirName = ".opd-optout"
+export function optOutDirFor(base: string): string {
+  return join(base, optOutDirName)
+}
+export function optOutPathFor(base: string, key: string): string {
+  return join(optOutDirFor(base), chainSessionKey(key) + ".json")
+}
+export function optOutStorageKey(sessionID: string): string {
+  return `operator_dialog:opt-out:${sessionID}`
+}
+// Синхронный флаг opt-out (заполняется writeOptOut и boot-reconcile).
+const optOutFlags = new Set<string>()
+export function setOptOutSyncFlag(key: string, on: boolean): void {
+  if (on) optOutFlags.add(key)
+  else optOutFlags.delete(key)
+}
+export function isOptOutSync(key: string): boolean {
+  return optOutFlags.has(chainSessionKey(key))
+}
+// Boot: восстановление флагов из durable-директории `.opd-optout/` (файлы —
+// источник истины D6; storage-зеркало только для чтения).
+export function loadOptOutFlags(base: string): number {
+  let n = 0
+  try {
+    const dir = optOutDirFor(base)
+    if (!existsSync(dir)) return 0
+    for (const name of readdirSync(dir)) {
+      if (!name.endsWith(".json")) continue
+      optOutFlags.add(name.slice(0, -".json".length))
+      n++
+    }
+  } catch {
+    /* fail-open: без флагов — opt-out деградирует до невидимого, не до сбоя */
+  }
+  return n
+}
+
+// Запись opt-out: durable-файл (temp+rename) + зеркало storage + флаг.
+export async function writeOptOut(
+  base: string,
+  key: string,
+  obj: { at: string; text: string },
+  setStorage: (k: string, v: unknown) => Promise<void>,
+): Promise<string> {
+  const file = optOutPathFor(base, key)
+  mkdirSync(optOutDirFor(base), { recursive: true })
+  const tmp = file + `.tmp-${process.pid}`
+  writeFileSync(tmp, JSON.stringify(obj), "utf-8")
+  renameSync(tmp, file)
+  await setStorage(optOutStorageKey(key), obj)
+  setOptOutSyncFlag(key, true)
+  return file
+}
+
+export async function removeOptOut(
+  base: string,
+  key: string,
+  removeStorage: (k: string) => Promise<void>,
+): Promise<void> {
+  const file = optOutPathFor(base, key)
+  try {
+    rmSync(file)
+  } catch {
+    /* файл мог отсутствовать (durable-состояние рассинхронизировано) */
+  }
+  await removeStorage(optOutStorageKey(key))
+  setOptOutSyncFlag(key, false)
+}
+
+export async function isOptOut(
+  key: string,
+  getStorage: (k: string) => Promise<unknown>,
+): Promise<boolean> {
+  if (optOutFlags.has(chainSessionKey(key))) return true
+  const mirror = await getStorage(optOutStorageKey(key))
+  if (mirror && typeof mirror === "object") return true
+  return false
+}
+
+// Стоп-слово: точное совпадение в начале реплики, case/whitespace-insensitive.
+export const STOP_WORD = "стоп секретарь"
+export function isStopWordCommand(text: unknown): boolean {
+  if (typeof text !== "string" || !text.trim()) return false
+  const t = text.trim().toLowerCase()
+  if (t === STOP_WORD) return true
+  if (t.startsWith(STOP_WORD + " ")) return true
+  if (t.startsWith(STOP_WORD + ",")) return true
+  return false
+}
+
+// Consent per-session: флаг в памяти (сброс на boot) + durable-реестр
+// `<base>/consented/<sessionKey>.json` — «первая итерация» переживает рестарт
+// (иначе после каждого boot шло бы повторное раскрытие в той же сессии).
+const consentDisclosed = new Set<string>()
+export function consentedDirFor(base: string): string {
+  return join(base, "consented")
+}
+export function resetConsentDisclosed(): void {
+  consentDisclosed.clear()
+}
+export function consumeConsentDisclosed(key: string, base?: string): boolean {
+  const k = chainSessionKey(key)
+  if (consentDisclosed.has(k)) return false
+  consentDisclosed.add(k)
+  if (base) {
+    try {
+      mkdirSync(consentedDirFor(base), { recursive: true })
+      writeFileSync(join(consentedDirFor(base), k + ".json"), JSON.stringify({ at: new Date().toISOString() }), "utf-8")
+    } catch {
+      /* fail-open: без durable-зеркала — максимум повторное раскрытие после boot */
+    }
+  }
+  return true
+}
+// Boot: восстановление per-session флага из durable-реестра.
+export function loadConsentedFlags(base: string): number {
+  let n = 0
+  try {
+    const dir = consentedDirFor(base)
+    if (!existsSync(dir)) return 0
+    for (const name of readdirSync(dir)) {
+      if (!name.endsWith(".json")) continue
+      consentDisclosed.add(name.slice(0, -".json".length))
+      n++
+    }
+  } catch (e) {
+    void e
+  }
+  return n
+}
+
+// Раскрытие consent (D6): первая ветвящаяся итерация сессии. Prompt resume:false
+// (виден оператору, не будит модель) + тег, скрытый от draft.
+export async function maybeDiscloseConsent(
+  ctx: any,
+  sessionID: string,
+  log: (...p: unknown[]) => void = () => {},
+): Promise<void> {
+  try {
+    if (!consumeConsentDisclosed(sessionID)) return
+    await ctx.session.prompt({
+      sessionID,
+      text: CONSENT_TEXT,
+      resume: false,
+      metadata: { operator_dialog: OPD_TAG_CONSENT },
+    })
+    log("consent — раскрытие доставлено (per-session):", sessionID)
+  } catch (e) {
+    log("consent — раскрытие не доставлено (fail-open):", String(e))
+  }
+}
+
+// Ротация plugin.log (D8/F5): >maxBytes → temp+rename на boot. Если `.1` занят
+// (повторный boot до разбора), уводим старый с суффиксом времени (без потери).
+export const LOG_MAX_BYTES = 1_000_000
+export function rotateLogIfNeeded(
+  base: string,
+  log: (...p: unknown[]) => void = () => {},
+  maxBytes: number = LOG_MAX_BYTES,
+): boolean {
+  try {
+    const path = logPathFor(base)
+    if (!existsSync(path)) return false
+    const st = statSync(path)
+    if (st.size <= maxBytes) return false
+    const bak = path + ".1"
+    if (existsSync(bak)) {
+      const overflow = path + ".2-" + Date.now()
+      renameSync(bak, overflow)
+      log("log-rotation — .1 переполнен, уводим старый:", overflow)
+    }
+    renameSync(path, bak)
+    log("log-rotation — plugin.log перемещён:", bak)
+    return true
+  } catch (e) {
+    log("log-rotation FATAL (fail-open):", String(e))
+    return false
+  }
+}
+
+// D7: типизированный реестр (стадии маркеров цикла в durable decision trace).
+export const CHAIN_STAGES = [
+  "detect",
+  "classify",
+  "branch-decision",
+  "deliver/report",
+] as const
+export type ChainStage = (typeof CHAIN_STAGES)[number]
+
+// Boot-reconcile (D7): читаем unfinished decision-трейсы (stage < deliver/report
+// или finished!==true), для каждой живой цепочки именованное synthetic-уведомление
+// в сессию «цепочка оборвалась на <stage>» (resume:false) + опционально снимаем
+// awaiting-маркер (через opts.clearAwaiting, которая сама уведомляет).
+// Файлы не удаляем — trace пишется temp+rename, после reconcile переписываем
+// finished:true (иначе boot-за-ботом репортится одна и та же запись).
+export const OPD_TAG_RECONCILE = "reconcile"
+export async function runBootReconcile(
+  ctx: any,
+  log: (...p: unknown[]) => void = () => {},
+  opts: {
+    base: string
+    clearAwaiting?: () => Promise<void>
+  } = { base: "" },
+): Promise<{ found: number; handled: number }> {
+  let found = 0
+  let handled = 0
+  try {
+    const dir = decisionsDirFor(opts.base)
+    if (!existsSync(dir)) return { found: 0, handled: 0 }
+    const names = readdirSync(dir)
+    for (const name of names) {
+      if (!name.endsWith(".json")) continue
+      try {
+        const path = join(dir, name)
+        const text = readFileSync(path, "utf-8")
+        const obj = JSON.parse(text) as Record<string, unknown>
+        // kind completion — терминальный (уже отработал), не our subject.
+        if (obj.kind === "completion") continue
+        if (obj.finished === true) continue
+        const sessionID = obj.sessionID
+        if (typeof sessionID !== "string") continue
+        const branch = obj.branch
+        const stage = typeof obj.stage === "string" ? obj.stage : "branch-decision"
+        found++
+        // Для opt-out mid-chain — указание, что серия НЕ возобновляется (D7).
+        const key = typeof obj.sessionKey === "string" ? obj.sessionKey : chainSessionKey(sessionID)
+        let optOutHint = ""
+        if (isOptOutSync(key)) {
+          optOutHint = "; для этой сессии opt-out — серия не возобновляется"
+        }
+        const notice =
+          `[ПЛАГИН] RECONCILE: цепочка сессии ${sessionID} (ветвь ${branch}) оборвалась` +
+          ` на стадии ${stage}${optOutHint}.`
+        try {
+          await ctx.session.synthetic({
+            sessionID,
+            text: notice,
+            resume: false,
+            metadata: { operator_dialog: OPD_TAG_RECONCILE },
+          })
+          log("reconcile — уведомление доставлено:", sessionID, stage)
+        } catch (e) {
+          log("reconcile — synthetic не доставлен (fail-open):", String(e))
+        }
+        handled++
+        // Переписываем файл с finished:true (best-effort).
+        try {
+          obj.finished = true
+          obj.reconciledAt = new Date().toISOString()
+          const tmp = path + `.tmp-${process.pid}`
+          writeFileSync(tmp, JSON.stringify(obj), "utf-8")
+          renameSync(tmp, path)
+        } catch (e) {
+          log("reconcile — trace не помечен finished (fail-open):", String(e))
+        }
+      } catch (e) {
+        log("reconcile — trace не разобран (fail-open):", name, String(e))
+      }
+    }
+    // Опционально снимаем awaiting-маркер (если передан колбэк, вызываем).
+    if (opts.clearAwaiting) {
+      try {
+        await opts.clearAwaiting()
+      } catch (e) {
+        log("reconcile — clearAwaiting FATAL (fail-open):", String(e))
+      }
+    }
+    log("reconcile — реестр обработан, найдено:", found, "уведомлено:", handled)
+    return { found, handled }
+  } catch (e) {
+    log("reconcile FATAL (fail-open):", String((e as any)?.stack ?? e))
+    return { found, handled }
+  }
+}
+
 // Зеркало запуска judge-side через makeCtxDeps.askSide (prompt→wait→context);
 // wait обёрнут в общий таймаут (зонд-факт: висящий permission вешает wait).
 export function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
@@ -1655,6 +2002,11 @@ export async function processEvent(
       return true
     }
     if (classified.branch === BRANCH_AUTOCONTINUE) {
+      // С11 (D6): consent-out раскрытие — на первой ветвящейся (автопродолжающей)
+      // итерации сессии, ДО факта итерации. Prompt resume:false с тегом consent
+      // (виден оператору, вырезается из model draft); per-session (durable-реестр
+      // переживает boot). Fail-open: ошибка раскрытия не блокирует итерацию.
+      await maybeDiscloseConsent(ctx, sessionID, log)
       // С9: tagged-prompt + persistent counter/budget под коротким lock (D3/D4).
       // Дедуп-ключ итерации (D3): повторный финал той же цепочки с новым
       // текстом — новое событие; проглоченный дедупом продолжение было бы
@@ -2252,6 +2604,11 @@ export function makeCycleHandler(ctx: any, base: string, log: (...p: unknown[]) 
 export const OPD_TAG_REQUEST = "request"
 export const OPD_TAG_ANSWER = "answer"
 export const OPD_TAG_ANSWER_EN = "answer_en"
+// С11 (D6): тег перехваченной реплики-стоп-слова (не уходит модели) и тег
+// consent-out/stop-word подтверждений (prompt resume:false — виден оператору,
+// вырезается из model draft, как request/answer).
+export const OPD_TAG_STOPWORD = "stop_word"
+export const OPD_TAG_CONSENT = "consent"
 
 // Признак «это служебное RU-сообщение оператора-диалога» для context hook'а.
 // Возвращает тег строкой либо "" (не служебное). Формы metadata устойчивы к
@@ -2267,7 +2624,12 @@ export function opdTag(msg: unknown): string {
 // answer_en (EN-synthetic) и не-служебных. Чистая функция, тестируется в харнесe.
 export function isModelHiddenMessage(msg: unknown): boolean {
   const tag = opdTag(msg)
-  return tag === OPD_TAG_REQUEST || tag === OPD_TAG_ANSWER
+  return (
+    tag === OPD_TAG_REQUEST ||
+    tag === OPD_TAG_ANSWER ||
+    tag === OPD_TAG_STOPWORD ||
+    tag === OPD_TAG_CONSENT
+  )
 }
 
 // Фильтр draft'а context-hook'а: вырезает служебные RU-сообщения, оставляет всё
@@ -2707,27 +3069,77 @@ export function getAwaitWindow(sessionID: string): AwaitWindow | undefined {
 export async function handlePromptAdmission(
   event: any,
   log: (...p: unknown[]) => void = () => {},
-): Promise<void> {
+  // С11: guard стоп-слова требует base (durable-файл) и ctx (зеркало storage
+  // + видимое подтверждение). Без них guard пропускается (harness-совместимость).
+  opts?: { base?: string; ctx?: any },
+): Promise<boolean> {
   try {
     const sessionID = event?.sessionID
-    if (typeof sessionID !== "string" || !sessionID) return
+    if (typeof sessionID !== "string" || !sessionID) return false
     const md = (event?.metadata ?? {}) as Record<string, unknown>
-    if (typeof md.operator_dialog === "string") return // уже служебное (наше)
+    if (typeof md.operator_dialog === "string") return false // уже служебное (наше)
+    // С11 prompt-admission guard (D6): реплика-стоп-слово захватывается ДО
+    // окна ожидания и ДО interrupt-пути — точное совпадение в начале реплики;
+    // текст модели репликой не является (hook только prompt-admission), поэтому
+    // ложных срабатываний от модели нет. Захваченная реплика метится тегом
+    // stop_word → context-hook вырезает её из draft (модель не видит ввод).
+    const ptext = typeof event?.prompt?.text === "string" ? event.prompt.text : ""
+    if (opts?.base && isStopWordCommand(ptext)) {
+      event.metadata = { ...md, operator_dialog: OPD_TAG_STOPWORD }
+      const key = chainSessionKey(sessionID)
+      if (opts.ctx) {
+        try {
+          await writeOptOut(opts.base, key, { at: new Date().toISOString(), text: ptext.slice(0, 200) }, (k, v) =>
+            opts.ctx.storage.set(k, v),
+          )
+        } catch (e) {
+          log("stop-word — durable-запись не удалась (fail-open):", String(e))
+        }
+        try {
+          await opts.ctx.storage.set(autocontinueAbortKey(key), {
+            at: new Date().toISOString(),
+            text: "opt-out by stop word",
+          })
+        } catch (e) {
+          log("stop-word — abort серии не записан (fail-open):", String(e))
+        }
+        // Видимое подтверждение оператору: prompt resume:false (канал C5 —
+        // видно в чате, модель не будится; реплика с тегом consent вырезается
+        // из model draft).
+        try {
+          await opts.ctx.session.prompt({
+            sessionID,
+            text:
+              "[ПЛАГИН] Секретарь отключён для этой сессии. Реплика «" +
+              ptext.slice(0, 40) +
+              "» не передана модели.",
+            resume: false,
+            metadata: { operator_dialog: OPD_TAG_CONSENT },
+          })
+        } catch (e) {
+          log("stop-word — подтверждение не доставлено (fail-open):", String(e))
+        }
+      }
+      log("stop-word — секретарь отключён для сессии (opt-out):", key)
+      return true
+    }
     const win = getAwaitWindow(sessionID)
-    if (!win) return
+    if (!win) return false
     const text = typeof event?.prompt?.text === "string" ? event.prompt.text : ""
-    if (!text) return
+    if (!text) return false
     if (text === win.requestText) {
       // Страховка от самозахвата: prompt-API metadata мог не доехать до draft —
       // перетегиваем наше обращение явно (тот же тег, что в API-параметре).
       event.metadata = { ...md, operator_dialog: OPD_TAG_REQUEST, opdKey: win.key }
-      return
+      return false
     }
     event.metadata = { ...md, operator_dialog: OPD_TAG_ANSWER, opdKey: win.key }
     log("prompt-hook — ответ оператора захвачен, key=", win.key)
     win.resolve(text)
+    return false
   } catch (e) {
     log("prompt-hook FATAL (fail-open):", String((e as any)?.stack ?? e))
+    return false
   }
 }
 
@@ -2840,10 +3252,20 @@ export default Plugin.define({
   id: "operator-dialog",
   async setup(ctx: any) {
     const base = baseDir()
+    // С11 (D8): ротация plugin.log >1МБ temp+rename ДО первой записи boot-лога.
     const log = makeLogger(base)
+    rotateLogIfNeeded(base, log)
     setDecisionBaseDir(base) // С9: durable decision trace пишется под base плагина
     try {
       mkdirSync(responsesDirFor(base), { recursive: true })
+      // С11 boot-состояние: восстановление durable-флагов (opt-out per D6 —
+      // источник истины `.opd-optout/`; consent per-session реестр) и полный
+      // сброс in-memory-трекинга (D7 — reconcile обязан читать durable-реестр,
+      // а не фантомные окна прошлого процесса).
+      resetConsentDisclosed()
+      loadConsentedFlags(base)
+      loadOptOutFlags(base)
+      resetChainTracking()
       log("boot", "pid=", process.pid, "base=", base)
 
       // С5-ревизия — хуки изоляции (регистрируются ДО boot-lock и до раннего
@@ -2853,10 +3275,11 @@ export default Plugin.define({
       try {
         await ctx.session.hook("prompt", (event: any) =>
           (async () => {
-            await handlePromptAdmission(event, log)
+            const stopped = await handlePromptAdmission(event, log, { base, ctx })
             // С9 interrupt-and-serve: если диалог-окно не забрало реплику
             // (тег не выставлен) и цепочка автопродолжения жива — обрыв серии.
-            if (typeof (event?.metadata ?? {})?.operator_dialog !== "string") {
+            // С11: захваченное стоп-слово (stopped) уже само выставило abort.
+            if (!stopped && typeof (event?.metadata ?? {})?.operator_dialog !== "string") {
               await handleAutocontinueInterrupt(
                 event,
                 (k) => ctx.storage.get(k),
@@ -2884,8 +3307,17 @@ export default Plugin.define({
         // (resume:false) блокирует ход агента — replay-возврат (resume по
         // умолчанию) становится его продолжением. Иначе replay разбудил бы
         // агента, а уведомление догнало бы уже новый финал.
-        const rec = await reconcileAwaitingMarker(ctx, log)
-        log("boot — reconcile окна ожидания:", rec ? "выполнен" : "маркера нет")
+        // С11 (D7): типизированный реестр — именованные reconcile-строки по
+        // unfinished decision-trace (на какой стадии оборвалась цепочка) +
+        // снятие awaiting-маркера (прежний С5-путь) как подшаг.
+        const rec = await runBootReconcile(ctx, log, {
+          base,
+          clearAwaiting: async () => {
+            const r = await reconcileAwaitingMarker(ctx, log)
+            return r
+          },
+        })
+        log("boot — reconcile реестра: найдено", rec.found, "уведомлено", rec.handled)
         const n = replayPendingArtifacts(base, log, async (sessionID, text) => {
           await ctx.session.prompt({ sessionID, text })
         })

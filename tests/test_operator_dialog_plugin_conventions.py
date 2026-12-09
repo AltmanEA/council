@@ -537,6 +537,91 @@ class TestPluginStaticConventions(unittest.TestCase):
         self.assertIn("СБОЙ ПЛАГИНА", body)
         self.assertIn("completion FATAL", body)
 
+    # ── С11 — consent-out, стоп-слово, boot-reconcile реестра, ротация лога ────
+
+    def test_c11_stop_word_exact_prefix(self):
+        # Стоп-слово — точное совпадение в начале реплики (тот же класс
+        # предиката, что [OP-GATE]); текст модели стоп-слово не активирует.
+        self.assertIn('export const STOP_WORD = "стоп секретарь"', self.ts)
+        body = self.ts[self.ts.index("export function isStopWordCommand") :][:700]
+        self.assertIn("STOP_WORD", body)
+        self.assertIn("trim", body)
+        self.assertIn("toLowerCase", body)
+
+    def test_c11_optout_durable_file(self):
+        # D6: opt-out — durable-файл `.opd-optout/<sessionKey>` + зеркало storage.
+        self.assertIn(".opd-optout", self.ts)
+        for fn in ("optOutDirFor", "optOutPathFor", "optOutStorageKey", "writeOptOut",
+                   "removeOptOut", "isOptOut", "loadOptOutFlags"):
+            self.assertIn("function " + fn, self.ts)
+        self.assertIn("operator_dialog:opt-out:", self.ts)
+
+    def test_c11_stopword_tag_hidden_from_model(self):
+        # Реплика-стоп-слово НЕ уходит модели: тег stop_word входит в фильтр
+        # isModelHiddenMessage (вырезается из draft вместе с request/answer).
+        start = self.ts.index("export function isModelHiddenMessage")
+        body = self.ts[start : start + 400]
+        self.assertIn("OPD_TAG_STOPWORD", body)
+        self.assertIn('export const OPD_TAG_STOPWORD = "stop_word"', self.ts)
+
+    def test_c11_consent_once_per_session(self):
+        # Раскрытие per-session (D6/HCD): первая ветвящаяся итерация сессии;
+        # per-session переживает boot через durable-реестр consented/.
+        start = self.ts.index("export function consumeConsentDisclosed")
+        body = self.ts[start : start + 900]
+        self.assertIn("consentDisclosed", body)
+        self.assertIn("consentedDirFor", body)
+        self.assertIn("export function loadConsentedFlags", self.ts)
+        self.assertIn("[ПЛАГИН] Секретарь активен", self.ts)
+        self.assertIn("стоп секретарь", self.ts)
+
+    def test_c11_log_rotation_constants(self):
+        # Ротация plugin.log >1МБ temp+rename на boot (D8/F5).
+        m = re.search(r"export const LOG_MAX_BYTES\s*=\s*([\d_]+)", self.ts)
+        self.assertIsNotNone(m, "константа порога ротации потеряна")
+        self.assertEqual(int(m.group(1).replace("_", "")), 1_000_000)
+        start = self.ts.index("export function rotateLogIfNeeded")
+        body = self.ts[start : start + 900]
+        self.assertIn("renameSync", body)
+        self.assertIn("statSync", body)
+        self.assertIn(".1", body)
+
+    def test_c11_boot_registry_stage_literals(self):
+        # D7: типизированный реестр — стадии detect→classify→branch-decision→
+        # deliver/report; reconcile именованной строкой в synthetic resume:false.
+        start = self.ts.index("export const CHAIN_STAGES")
+        body = self.ts[start : start + 300]
+        for stage in ("detect", "classify", "branch-decision", "deliver/report"):
+            self.assertIn(stage, body)
+        start = self.ts.index("export async function runBootReconcile")
+        body = self.ts[start : start + 2800]
+        self.assertIn("resume: false", body)
+        self.assertIn("[ПЛАГИН] RECONCILE", self.ts)
+
+    def test_c11_setup_wires_boot_reconcile_rotation_consent(self):
+        # Boot: ротация до log('boot'); reconcile реестра в lock-секции;
+        # consent/flag-сброс + восстановление на boot; prompt-hook передаёт
+        # {base,ctx} в admission-guard (stop-word wired через opts).
+        start = self.ts.index("export default Plugin.define")
+        body = self.ts[start:]
+        self.assertIn("rotateLogIfNeeded(", body)
+        self.assertIn("runBootReconcile(", body)
+        self.assertIn("resetConsentDisclosed()", body)
+        self.assertIn("loadConsentedFlags(", body)
+        self.assertIn("loadOptOutFlags(", body)
+        self.assertIn("resetChainTracking()", body)
+        self.assertIn("handlePromptAdmission(event, log, { base, ctx })", body)
+        i_rot = body.index("rotateLogIfNeeded(")
+        i_log = body.index('log("boot"')
+        self.assertLess(i_rot, i_log, "ротация обязана предшествовать записи boot-лога")
+
+    def test_c11_runbook_line(self):
+        # D8: runbook-строка апгрейда (рестарт + проверка reconcile-строк в
+        # plugin.log, владелец — оператор) — в заголовке файла.
+        self.assertIn("RUNBOOK", self.ts[:6000])
+        self.assertIn("opencode service restart", self.ts[:6000])
+        self.assertIn("[ПЛАГИН] RECONCILE", self.ts[:6000])
+
 
 class TestPluginBehavior(unittest.TestCase):
     """Чистые хелперы TS прогоняются в node и ведут себя по контракту."""
@@ -2204,6 +2289,266 @@ class TestPluginBehavior(unittest.TestCase):
             )
             r = self._expect(body)
         self.assertEqual(r, [True, True, True], f"why-ready через side не подключён: {r}")
+
+    # ── С11 — поведение: стоп-слово, opt-out, consent, reconcile, ротация ──────
+
+    def test_c11_is_stop_word(self):
+        body = (
+            "const f=M.isStopWordCommand;"
+            "console.log(JSON.stringify(["
+            "f('стоп секретарь'),f('  Стоп Секретарь  '),f('стоп секретарь, пожалуйста'),"
+            "f('стоп секретар'),f('секретарь стоп'),f('стоп'),f(''),"
+            "f('надо стоп секретарь'),f(null),f(5)]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(
+            r, [True, True, True, False, False, False, False, False, False, False],
+            f"стоп-слово: точное совпадение в начале (case/whitespace-insensitive): {r}",
+        )
+
+    def test_c11_optout_write_read_remove(self):
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";"
+                "const storage={};const dir=M.optOutDirFor(base);"
+                "const w=await M.writeOptOut(base,'ses_a',"
+                "{at:'2026-12-09T00:00:00Z',text:'стоп секретарь'},"
+                "(k,v)=>{storage[k]=v});"
+                "const fs=await import('node:fs');"
+                "const file=M.optOutPathFor(base,'ses_a');"
+                "const obj=JSON.parse(fs.readFileSync(file,'utf-8'));"
+                "const on=await M.isOptOut('ses_a',async k=>storage[k]);"
+                "const miss=await M.isOptOut('ses_z',async k=>storage[k]);"
+                "const syncSet=M.isOptOutSync('ses_a');"
+                "await M.removeOptOut(base,'ses_a',async k=>{delete storage[k]});"
+                "console.log(JSON.stringify([w===file,file.startsWith(dir),"
+                "obj.text==='стоп секретарь',on,miss===false,syncSet,"
+                "fs.existsSync(file)===false,storage[M.optOutStorageKey('ses_a')]===undefined,"
+                "M.isOptOutSync('ses_a')===false]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True] * 9, f"opt-out durable: {r}")
+
+    def test_c11_prompt_guard_stopword_captures_reply(self):
+        # Держатель окна отсутствует (win undefined) → guard обязан сработать ДО
+        # раннего возврата handlePromptAdmission: durable-файл + зеркало + тег
+        # (реплика не уходит модели как обычный ввод) + видимое подтверждение
+        # оператору (prompt resume:false — канал C5 «видно оператору») + abort
+        # живой серии.
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";M.setDecisionBaseDir(base);"
+                "M.markChainActive('ses_sw',Date.now());"
+                "const storage={};const prompts=[];"
+                "const ctx={storage:{get:async k=>storage[k],set:async(k,v)=>{storage[k]=v}},"
+                "session:{prompt:async a=>{prompts.push(a)}}};"
+                "const logs=[];const log=(...p)=>logs.push(p.map(String).join(' '));"
+                "const ev={sessionID:'ses_sw',prompt:{text:'стоп секретарь'},metadata:{}};"
+                "const hit=await M.handlePromptAdmission(ev,log,{base,ctx});"
+                "const fs=await import('node:fs');"
+                "console.log(JSON.stringify([hit===true,"
+                "ev.metadata.operator_dialog===M.OPD_TAG_STOPWORD,"
+                "fs.existsSync(M.optOutPathFor(base,'ses_sw')),"
+                "storage[M.optOutStorageKey('ses_sw')].text==='стоп секретарь',"
+                "storage['operator_dialog:autocontinue-abort:ses_sw']!==undefined,"
+                "prompts.length===1&&prompts[0].text.includes('Секретарь отключён для этой сессии'),"
+                "prompts[0].text.includes('не передана модели'),"
+                "prompts[0].resume===false,"
+                "prompts[0].metadata.operator_dialog===M.OPD_TAG_CONSENT]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True] * 9, f"стоп-слово не перехвачено guard'ом: {r}")
+
+    def test_c11_prompt_guard_otherwise_untouched(self):
+        # Обычная реплика при живом окне: guard не трогает metadata, окно
+        # резолвится (регрессия C5-поведения); без окна — ничего не происходит.
+        body = (
+            "let resolved=null;"
+            "M.openAwaitWindow('ses_ok',{key:'k1',requestText:'rq',"
+            "resolve:(t)=>{resolved=t}});"
+            "const storage={};const logs=[];"
+            "const ev={sessionID:'ses_ok',prompt:{text:'да, делай'},metadata:{}};"
+            "const hit=await M.handlePromptAdmission(ev,()=>{},{base:'/nope',ctx:"
+            "{storage:{get:async k=>storage[k],set:async(k,v)=>{storage[k]=v}},"
+            "session:{synthetic:async()=>{}}}});"
+            "const ev2={sessionID:'ses_ok2',prompt:{text:'стоп секретар!'},metadata:{}};"
+            "const hit2=await M.handlePromptAdmission(ev2,()=>{},{base:'/nope',ctx:"
+            "{storage:{get:async()=>undefined,set:async()=>{}},session:{synthetic:async()=>{}}}});"
+            "console.log(JSON.stringify([hit===false,resolved==='да, делай',"
+            "ev.metadata.operator_dialog===M.OPD_TAG_ANSWER,"
+            "hit2===false,ev2.metadata.operator_dialog===undefined,"
+            "Object.keys(storage).length===0]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True, True, True, True, True], f"guard изменил чужую реплику: {r}")
+
+    def test_c11_consent_once_per_session(self):
+        body = (
+            "M.resetConsentDisclosed();"
+            "const a=M.consumeConsentDisclosed('s1');"
+            "const b=M.consumeConsentDisclosed('s1');"
+            "const c=M.consumeConsentDisclosed('s2');"
+            "M.resetConsentDisclosed();"
+            "console.log(JSON.stringify([a,b,c,M.consumeConsentDisclosed('s1')]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, False, True, True], f"consent per-session: {r}")
+
+    def test_c11_consent_visible_channel_prompt_resume_false(self):
+        # Раскрытие D6 видно оператору: канал — prompt resume:false (тот же
+        # проверенный канал C5), тег consent вырезается из model draft.
+        body = (
+            "let prompts=[];"
+            "const ctx={session:{prompt:async a=>{prompts.push(a)}}};"
+            "M.resetConsentDisclosed();"
+            "await M.maybeDiscloseConsent(ctx,'s1',()=>{});"
+            "await M.maybeDiscloseConsent(ctx,'s1',()=>{});"
+            "await M.maybeDiscloseConsent(ctx,'s2',()=>{});"
+            "const hidden=M.isModelHiddenMessage("
+            "{metadata:{operator_dialog:M.OPD_TAG_CONSENT}});"
+            "console.log(JSON.stringify([prompts.length===2,"
+            "prompts[0].text.includes('[ПЛАГИН] Секретарь активен'),"
+            "prompts[0].text.includes('стоп секретарь'),"
+            "prompts[0].resume===false,"
+            "prompts[0].metadata.operator_dialog===M.OPD_TAG_CONSENT,hidden]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True] * 6, f"consent-out раскрытие: {r}")
+
+    def test_c11_consent_dispatched_on_branch(self):
+        # Диспетчер: перед АВТОПРОДОЛЖЕНИЕМ раскрывается consent (даже когда
+        # stub-автопродолжение отказало) — ровно одно раскрытие на сессию.
+        body = (
+            "let prompts=[];"
+            "const ctx={session:{prompt:async a=>{prompts.push(a)},"
+            "get:async()=>({title:'main'}),"
+            "context:async()=>[{role:'assistant',content:[{type:'text',text:'х'}],finish:'stop'}]},"
+            "storage:{get:async()=>undefined,set:async()=>{}}};"
+            "M.resetConsentDisclosed();"
+            "const seen=new Set();const logs=[];"
+            "for(let i=0;i<2;i++){"
+            "await M.processEvent(ctx,{type:'session.execution.succeeded',"
+            "data:{sessionID:'s'+i}},seen,(...p)=>logs.push(p.map(String).join(' ')),{left:20},"
+            "{judgeFn:async()=>'АВТОПРОДОЛЖЕНИЕ',"
+            "classifyFn:async()=>({branch:'АВТОПРОДОЛЖЕНИЕ',rule:3,signals:{active_step:true}}),"
+            "autocontinueFn:async()=>({continued:false,refusal:'chains-full'})});}"
+            "console.log(JSON.stringify([prompts.length===2,"
+            "prompts[0].text.includes('Секретарь активен')]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True], f"consent не раскрыт на ветвящейся итерации: {r}")
+
+    def test_c11_log_rotation(self):
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";"
+                "const fs=await import('node:fs');"
+                "const path=M.logPathFor(base);"
+                "fs.writeFileSync(path,'x'.repeat(100));"
+                "const r1=M.rotateLogIfNeeded(base,()=>{},1000);"
+                "const before=fs.readFileSync(path,'utf-8').length;"
+                "const r2=M.rotateLogIfNeeded(base,()=>{},50);"
+                "console.log(JSON.stringify([r1===false,before===100,"
+                "r2===true,fs.existsSync(path)===false,"
+                "fs.readFileSync(path+'.1','utf-8').length===100]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True, True, True, True, True], f"ротация лога: {r}")
+
+    def test_c11_log_rotation_overflow_renames_old(self):
+        # .1 уже занят (повторный boot до разбора оператором) — старый уводится
+        # с суффиксом времени, новый бэкап не теряет данных молча.
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const fs=await import('node:fs');"
+                "const base=" + json.dumps(base) + ";"
+                "const path=M.logPathFor(base);"
+                "fs.writeFileSync(path,'new');"
+                "fs.writeFileSync(path+'.1','old');"
+                "const r=M.rotateLogIfNeeded(base,()=>{},1);"
+                "const extras=fs.readdirSync(base).filter(f=>f.startsWith('plugin.log.2'));"
+                "console.log(JSON.stringify([r===true,fs.readFileSync(path+'.1','utf-8')==='new',"
+                "extras.length===1&&fs.readFileSync(base+'/'+extras[0],'utf-8')==='old']))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True, True, True], f"переполнение .1 теряет старый лог: {r}")
+
+    def test_c11_boot_reconcile_reports_named_stages(self):
+        # Реестр: unfinished decision-trace → именованная reconcile-строка в
+        # synthetic (resume:false); finished-записи не репортятся; опционально
+        # снимается awaiting-маркер.
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";M.setDecisionBaseDir(base);"
+                "const fs=await import('node:fs');"
+                "const dir=M.decisionsDirFor(base);fs.mkdirSync(dir,{recursive:true});"
+                "fs.writeFileSync(dir+'/ses_live_turn.json',JSON.stringify("
+                "{kind:'autocontinue',sessionID:'ses_live',sessionKey:'ses_live',"
+                "sessionKind:'main',branch:'АВТОПРОДОЛЖЕНИЕ',stage:'branch-decision',finished:false,at:'t'}));"
+                "fs.writeFileSync(dir+'/ses_done_turn.json',JSON.stringify("
+                "{kind:'autocontinue',sessionID:'ses_done',sessionKey:'ses_done',"
+                "sessionKind:'main',stage:'deliver/report',finished:true,at:'t'}));"
+                "const synths=[];const storage={};const logs=[];"
+                "const res=await M.runBootReconcile("
+                "{storage:{get:async k=>storage[k],set:async(k,v)=>{storage[k]=v},remove:async k=>{delete storage[k]}},"
+                "session:{synthetic:async a=>synths.push(a)}},"
+                "(...p)=>logs.push(p.map(String).join(' ')),{base,"
+                "clearAwaiting:async()=>{storage['cleared']=true}});"
+                "console.log(JSON.stringify([res.found===1,res.handled===1,"
+                "synths.length===1,synths[0].text.includes('[ПЛАГИН] RECONCILE'),"
+                "synths[0].text.includes('branch-decision'),synths[0].text.includes('АВТОПРОДОЛЖЕНИЕ'),"
+                "synths[0].text.includes('ses_live'),synths[0].resume===false,"
+                "storage['cleared']===true]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True] * 9, f"boot-reconcile реестра: {r}")
+
+    def test_c11_boot_reconcile_optout_midchain(self):
+        # Opt-out mid-chain: в reconcile-строке — указание, что серия НЕ
+        # возобновляется (D7).
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";M.setDecisionBaseDir(base);"
+                "await M.writeOptOut(base,'ses_o',{at:'t',text:'стоп секретарь'},async()=>{});"
+                "const fs=await import('node:fs');"
+                "const dir=M.decisionsDirFor(base);fs.mkdirSync(dir,{recursive:true});"
+                "fs.writeFileSync(dir+'/ses_o_turn.json',JSON.stringify("
+                "{kind:'autocontinue',sessionID:'ses_o',sessionKey:'ses_o',sessionKind:'main',"
+                "branch:'АВТОПРОДОЛЖЕНИЕ',stage:'deliver/report',finished:false,at:'t'}));"
+                "const synths=[];"
+                "const res=await M.runBootReconcile("
+                "{storage:{get:async()=>undefined,set:async()=>{},remove:async()=>{}},"
+                "session:{synthetic:async a=>synths.push(a)}},()=>{},{base});"
+                "console.log(JSON.stringify([res.found===1,synths.length===1,"
+                "synths[0].text.includes('opt-out'),synths[0].text.includes('не возобновляется')]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True, True, True, True], f"opt-out mid-chain в reconcile потерян: {r}")
+
+    def test_c11_build_classify_facts_stop_word(self):
+        # facts.stop_word читает isOptOutSync (prompt-admission guard выставил
+        # флаг на стоп-слово) → ядро даст ДИАЛОГ (правило 2).
+        body = (
+            "M.setOptOutSyncFlag('ses_f',true);"
+            "const f=await M.buildClassifyFacts({sessionID:'ses_f',finalText:'х'});"
+            "M.setOptOutSyncFlag('ses_f',false);"
+            "const g=await M.buildClassifyFacts({sessionID:'ses_f',finalText:'х'});"
+            "console.log(JSON.stringify([f.stop_word===true,g.stop_word===false]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True], f"facts.stop_word не читает opt-out-флаг: {r}")
+
+    def test_c11_reconcile_clears_step_windows(self):
+        # Типизированный реестр закрывает хвост С9: in-memory step-окна/цепочки
+        # сбрасываются до чтения реестра (иначе hasChainActive врёт после boot).
+        body = (
+            "M.noteStepStarted('s1','m1');M.markChainActive('s1',Date.now());"
+            "M.resetChainTracking();"
+            "console.log(JSON.stringify([M.hasActiveStep('s1')===false,"
+            "M.hasChainActive('s1')===false,M.activeChainCount()===0]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True, True], f"step-окна не сбрасываются на boot: {r}")
 
 
 if __name__ == "__main__":
