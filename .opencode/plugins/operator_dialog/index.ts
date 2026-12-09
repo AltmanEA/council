@@ -24,6 +24,22 @@ import { spawnSync } from "node:child_process"
 // Ветки АВТОПРОДОЛЖЕНИЕ/ЗАВЕРШЕНИЕ пока STUB — видимый лог «ветвь в Ступени
 // N» (С9/С10 подключат исполнение); never-gating соблюдён всегда.
 //
+// С9 (ветвь АВТОПРОДОЛЖЕНИЕ, 2026-12-09, консенсус sess-v3-opplugin-secretary
+// D3/D4): tagged-prompt `metadata:{operator_dialog:"continue", n}`; счётчик и
+// deadline цепочки — ctx.storage (`operator_dialog:autocontinue:<key>` =
+// {count, startedAt, lastAt}), читаются ДО промпта и инкрементируются ПОСЛЕ
+// доставки ПОД коротким lock-файлом (переживает рестарт, закрывает обход капа
+// перезапуском и гонку экземпляров — пилот F4); константы AUTOCONTINUE_CAP=3
+// (строгий, без grace-one), AUTOCONTINUE_BUDGET_MS=15мин,
+// MAX_CONCURRENT_CHAINS=2, GLOBAL_DAILY_ITERATIONS=24; дневной bucket
+// `operator_dialog:global-budget` {date, used}. Перед каждой итерацией —
+// видимая decision-line `[ПЛАГИН] Автопродолжение k/K: <сигнал>` + durable
+// decision trace (`<base>/decisions/`, переживает boot-reconcile); после
+// итерации — synthetic-строка окна «ваша реплика прервёт серию».
+// Interrupt-and-serve: неслужебная реплика оператора обрывает серию ЦЕЛИКОМ
+// (chain:{aborted:true}; остаток бюджета не возвращается; классификатор на
+// реплику не влияет). Lock — только вокруг bookkeeping+delivery, НЕ на цепочку.
+//
 // РЕВИЗИЯ С5-доставки (2026-12-09, операторский proceed): нативная form-доставка
 // провалила пилот (form.create вне активного хода сессии создаёт pending-форму на
 // сервере, но передний TUI её не рендерит — канал форм для плагина мёртв,
@@ -307,21 +323,34 @@ export async function buildClassifyFacts(input: ClassifyFactsInput): Promise<Rec
     facts.unfinished_tools = countUnfinishedTools(input.messagesForTools)
   }
   if (typeof input.activeStep === "boolean") facts.active_step = input.activeStep
-  // Бюджет автопродолжения (С9 подключит persistent counter/deadline). До С9:
-  // cap = AUTOCONTINUE_CAP_DEFAULT_C8 = 0 → АВТОПРОДОЛЖЕНИЕ недостижимо без
-  // наблюдаемой живой работы (правило 3 важнее правила 4); это корректно до
-  // подключения persistent-бюджета.
+  // Бюджет автопродолжения (С9): persistent counter/deadline из storage
+  // (D3/D4). Без ctx (харнес/деградация) — cap = AUTOCONTINUE_CAP_DEFAULT_C8 = 0
+  // → АВТОПРОДОЛЖЕНИЕ недостижимо без наблюдаемой живой работы (правило 3
+  // важнее правила 4) — прежняя детерминированная семантика С8.
   facts.autocontinue_count =
     typeof input.autocontinueCount === "number" ? Math.max(0, Math.floor(input.autocontinueCount)) : 0
   facts.autocontinue_cap = AUTOCONTINUE_CAP_DEFAULT_C8
   if (typeof input.elapsedMs === "number" && Number.isFinite(input.elapsedMs)) facts.elapsed_ms = Math.max(0, Math.floor(input.elapsedMs))
   facts.budget_ms = typeof input.budgetMs === "number" && input.budgetMs > 0 ? Math.floor(input.budgetMs) : 0
+  if (input.ctx && typeof input.sessionID === "string") {
+    try {
+      const st = parseChainState(await input.ctx.storage.get(autocontinueKey(chainSessionKey(input.sessionID))))
+      if (st) {
+        facts.autocontinue_count = st.count
+        if (!("elapsed_ms" in facts)) facts.elapsed_ms = Math.max(0, Date.now() - st.startedAt)
+      }
+      facts.autocontinue_cap = AUTOCONTINUE_CAP
+      if (!("budget_ms" in facts) || facts.budget_ms === 0) facts.budget_ms = AUTOCONTINUE_BUDGET_MS
+    } catch (e) {
+      log("facts — autocontinue-state не дан (fail-open, cap остаётся 0):", String(e))
+    }
+  }
   return facts
 }
 
-// До С9 кап автопродолжения физически не ведётся; 0 = ветвь АВТОПРОДОЛЖЕНИЕ
-// недостижима без наблюдаемой живой работы. С9 заменит управление на
-// persistent counter + deadline (D3/D4).
+// Фолбэк С8: без persistent-бюджета (нет ctx/storage) кап = 0 → ветвь
+// АВТОПРОДОЛЖЕНИЕ недостижима без наблюдаемой живой работы. При живом ctx
+// buildClassifyFacts подставляет AUTOCONTINUE_CAP (D4).
 export const AUTOCONTINUE_CAP_DEFAULT_C8 = 0
 
 // Текст финальной ассистентской реплики из дампа сообщений — устойчиво к
@@ -354,8 +383,16 @@ export function lastAssistantText(messages: unknown): string {
 // Ключ дедупликации цикла обращения (FNV-1a от финального текста + сессия +
 // turn) — защита от повторного срабатывания на том же событии при повторной
 // подписке; переиспользуется С4 как признак «цикл уже открыт».
-export function buildDedupeKey(sessionId: string, turnId: string | undefined, finalText: string): string {
-  const basis = `${sessionId}|${turnId ?? ""}|${finalText}`
+export function buildDedupeKey(
+  sessionId: string,
+  turnId: string | undefined,
+  finalText: string,
+  iteration?: number,
+): string {
+  // D3: ключ дедупа включает номер итерации автопродолжения — иначе дедуп по
+  // тексту проглотит финал, следующий за tagged-продолжением (текст может
+  // повториться). iteration==0/undefined → прежняя форма ключа (без суффикса).
+  const basis = `${sessionId}|${turnId ?? ""}|${iteration && iteration > 0 ? `n${iteration}|` : ""}${finalText}`
   let h = 0x811c9dc5
   for (let i = 0; i < basis.length; i++) {
     h ^= basis.charCodeAt(i)
@@ -590,6 +627,418 @@ const PAYLOAD_DUMP_CAP = 20
 // ДИАЛОГ (дешёвая обратимая ошибка).
 export const JUDGE_TIMEOUT_MS = 120_000
 
+// ── С9 — ветвь АВТОПРОДОЛЖЕНИЕ (консенсус sess-v3-opplugin-secretary D3/D4) ───
+// Бюджетные константы — числа спека (D4), не эвристики модели; зеркало в
+// харнесе (tests/test_operator_dialog_plugin_conventions.py).
+
+// итераций на цепочку (зеркало cap гейта); строгий, без grace-one —
+// проверка перед КАЖДОЙ отправкой.
+export const AUTOCONTINUE_CAP = 3
+// wall-clock одной цепочки, мс (15 минут).
+export const AUTOCONTINUE_BUDGET_MS = 15 * 60_000
+// активных цепочек на воркер сервиса (in-process).
+export const MAX_CONCURRENT_CHAINS = 2
+// дневной глобальный лимит итераций (hard-stop → правило 4 ядра).
+export const GLOBAL_DAILY_ITERATIONS = 24
+
+export const OPD_TAG_CONTINUE = "continue"
+export const OPD_TAG_WINDOW_HINT = "window_hint"
+
+// Ключи storage (D3/D4): цепочка = {count, startedAt, lastAt}; глобальный
+// дневной bucket = {date, used}; abort-флаг серии.
+export function autocontinueKey(sessionKey: string): string {
+  return `operator_dialog:autocontinue:${sessionKey}`
+}
+export const GLOBAL_BUDGET_KEY = "operator_dialog:global-budget"
+export function autocontinueAbortKey(sessionKey: string): string {
+  return `operator_dialog:autocontinue-abort:${sessionKey}`
+}
+
+// Ключ цепочки = sessionID + base (side-сессии других base не наследуют
+// цепочку основной; форма safe для имени файла decision-trace).
+export function chainSessionKey(sessionID: string): string {
+  return String(sessionID).replace(/[^A-Za-z0-9._-]/g, "_")
+}
+
+export function utcDateStamp(nowMs: number): string {
+  return new Date(nowMs).toISOString().slice(0, 10)
+}
+
+export type AutocontinueState = { count: number; startedAt: number; lastAt: number }
+
+// Разбор state'а цепочки из storage. Нечисловые/повреждённые формы → null
+// (свежий старт, а не падение).
+export function parseChainState(v: unknown): AutocontinueState | null {
+  const o = v as any
+  if (!o || typeof o !== "object") return null
+  if (
+    typeof o.count === "number" && Number.isFinite(o.count) && o.count >= 0 &&
+    typeof o.startedAt === "number" && Number.isFinite(o.startedAt) &&
+    typeof o.lastAt === "number" && Number.isFinite(o.lastAt)
+  ) {
+    return { count: Math.floor(o.count), startedAt: o.startedAt, lastAt: o.lastAt }
+  }
+  return null
+}
+
+export function freshChainState(nowMs: number): AutocontinueState {
+  return { count: 0, startedAt: nowMs, lastAt: nowMs }
+}
+
+export type BudgetState = { date: string; used: number }
+
+export function parseBudgetState(v: unknown, date: string): BudgetState {
+  const o = v as any
+  if (
+    o && typeof o === "object" && o.date === date &&
+    typeof o.used === "number" && Number.isFinite(o.used) && o.used >= 0
+  ) {
+    return { date, used: Math.floor(o.used) }
+  }
+  return { date, used: 0 }
+}
+
+export type ChainPrecheck = {
+  allowed: boolean
+  reason?: "chains-full" | "cap" | "budget-time" | "global"
+  n: number
+  elapsedMs: number
+  state: AutocontinueState
+}
+
+// Проверка бюджета ПЕРЕД отправкой (строгий кап, без grace-one; D4).
+// `state` — ЭФФЕКТИВНОЕ состояние серии (см. chainForAttempt): wall-clock
+// считается от startedAt текущей серии. count — кап НА СЕССИЮ (persistent,
+// переживает рестарт). time-клауза срабатывает только для живой серии
+// (count>0 и elapsed>=бюджета); возобновлённая после простоя серия приходит с
+// fresh startedAt → elapsed≈0 (см. chainForAttempt). MAX_CONCURRENT_CHAINS —
+// защита воркера (вызывающий передаёт others — активные цепочки БЕЗ этой).
+export function checkChainBudget(
+  state: AutocontinueState | null,
+  nowMs: number,
+  opts: {
+    cap?: number
+    budgetMs?: number
+    globalUsed?: number
+    globalCap?: number
+    activeChains?: number
+    maxChains?: number
+  } = {},
+): ChainPrecheck {
+  const cap = opts.cap ?? AUTOCONTINUE_CAP
+  const budgetMs = opts.budgetMs ?? AUTOCONTINUE_BUDGET_MS
+  const globalUsed = opts.globalUsed ?? 0
+  const globalCap = opts.globalCap ?? GLOBAL_DAILY_ITERATIONS
+  const activeChains = opts.activeChains ?? 0
+  const maxChains = opts.maxChains ?? MAX_CONCURRENT_CHAINS
+  const st = state ?? freshChainState(nowMs)
+  const n = st.count + 1
+  const elapsedMs = Math.max(0, nowMs - st.startedAt)
+  if (activeChains >= maxChains) {
+    return { allowed: false, reason: "chains-full", n, elapsedMs, state: st }
+  }
+  if (n > cap) return { allowed: false, reason: "cap", n, elapsedMs, state: st }
+  // budgetMs==0 глушит ТОЛЬКО time-клаузу (тот же инвариант, что в ядре:
+  // count-клауза через n>cap активна всегда).
+  if (budgetMs > 0 && st.count > 0 && elapsedMs >= budgetMs) {
+    return { allowed: false, reason: "budget-time", n, elapsedMs, state: st }
+  }
+  if (globalUsed >= globalCap) return { allowed: false, reason: "global", n, elapsedMs, state: st }
+  return { allowed: true, n, elapsedMs, state: st }
+}
+
+// Эффективное состояние серии для попытки (D4: «бюджет 15 мин ОДНОЙ цепочки»,
+// «кап 3 НА СЕССИЮ»). Если с последней итерации прошло >= бюджета — серия
+// мертва (оператор отвечал / агент работал долго): возобновление живой работы
+// = НОВАЯ серия со свежим startedAt, но счётчик кап-на-сессию СОХРАНЯЕТСЯ.
+// Живая серия → state как есть (wall-clock продолжает течь).
+export function chainForAttempt(
+  state: AutocontinueState | null,
+  nowMs: number,
+  budgetMs: number = AUTOCONTINUE_BUDGET_MS,
+): AutocontinueState {
+  if (!state) return freshChainState(nowMs)
+  if (nowMs - state.lastAt >= budgetMs) {
+    return { count: state.count, startedAt: nowMs, lastAt: nowMs }
+  }
+  return state
+}
+
+// plainly-формулировка сигнала для decision-line (D3 «незакрытые todo: 2»).
+export function describeSignals(signals: Record<string, unknown> | undefined): string {
+  if (!signals) return "нет сигналов"
+  const words: Record<string, string> = {
+    pending_permissions: "незакрытые permission-запросы",
+    unfinished_tools: "незавершённые tool-вызовы",
+    active_step: "открытый шаг модели",
+    autocontinue_count: "итераций",
+    autocontinue_cap: "кап",
+    elapsed_ms: "истекло мс",
+    budget_ms: "бюджет мс",
+  }
+  const parts: string[] = []
+  for (const [k, v] of Object.entries(signals)) {
+    parts.push(`${words[k] ?? k}: ${String(v)}`)
+  }
+  return parts.length ? parts.join(", ") : "нет сигналов"
+}
+
+// ── Durable decision trace (D3): `<base>/decisions/<file>.json`, атомарно. ────
+
+export function decisionsDirFor(base: string): string {
+  return join(base, "decisions")
+}
+
+// Имя файла переживает фильтр response-артефактов (не .json-коллизия с
+// responses/) и безопасно (только safe-символы).
+export function decisionTraceFile(key: string, n: number, nowMs: number): string {
+  return `${key}-iter${n}-${nowMs}.json`
+}
+
+export async function writeDecisionTrace(
+  base: string,
+  key: string,
+  obj: Record<string, unknown>,
+  log: (...p: unknown[]) => void = () => {},
+): Promise<boolean> {
+  const nowMs = Date.now()
+  try {
+    mkdirSync(decisionsDirFor(base), { recursive: true })
+    const path = join(decisionsDirFor(base), decisionTraceFile(key, Number(obj?.iteration ?? 0), nowMs))
+    const tmp = `${path}.tmp-${process.pid}`
+    writeFileSync(tmp, JSON.stringify(obj), "utf-8")
+    renameSync(tmp, path)
+    return true
+  } catch (e) {
+    // trace durable по смыслу, но его отсутствие не имеет права будить/ронять
+    // агента — видимый лог (OP-3).
+    log("ac-trace — запись не удалась (fail-open):", String(e))
+    return false
+  }
+}
+
+// Активные цепочки этого процесса (MAX_CONCURRENT_CHAINS, in-process реестр).
+// Prompt-API неблокирующий, поэтому «активна» = имела итерацию в пределах
+// wall-clock бюджета (прунится при чтении), а не «прямо сейчас в prompt».
+const activeChains = new Map<string, number>()
+export function markChainActive(key: string, nowMs: number): void {
+  activeChains.set(key, nowMs)
+}
+export function hasChainActive(key: string, nowMs: number = Date.now(), budgetMs: number = AUTOCONTINUE_BUDGET_MS): boolean {
+  const t = activeChains.get(key)
+  if (t === undefined) return false
+  if (nowMs - t >= budgetMs) {
+    activeChains.delete(key)
+    return false
+  }
+  return true
+}
+export function activeChainCount(nowMs: number = Date.now(), budgetMs: number = AUTOCONTINUE_BUDGET_MS): number {
+  for (const [k, t] of activeChains) {
+    if (nowMs - t >= budgetMs) activeChains.delete(k)
+  }
+  return activeChains.size
+}
+
+export type AutocontinueDeps = {
+  getStorage?: (k: string) => Promise<unknown>
+  setStorage?: (k: string, v: unknown) => Promise<void>
+  removeStorage?: (k: string) => Promise<void>
+  promptContinue?: (sessionID: string, text: string, n: number) => Promise<void>
+  synthetic?: (sessionID: string, text: string) => Promise<void>
+  now?: () => number
+  lock?: () => LockToken
+  unlock?: () => void
+}
+
+// Результат попытки итерации: continued=true — prompt доставлен; иначе refusal
+// с причиной. Отказ по бюджету (cap/budget-time/global) диспетчер маршрутирует
+// в ЗАВЕРШЕНИЕ (терминальная семантика правила 4, D4); chains-full/aborted/lock
+// — временные (агент просто остаётся остановленным с видимым логом).
+export type AutocontinueResult = { continued: boolean; refusal?: string; n?: number }
+export const AC_BUDGET_REFUSALS = new Set(["cap", "budget-time", "global"])
+
+// Исполнение одной итерации АВТОПРОДОЛЖЕНИЕ (D3): precheck → decision-line
+// (видимая, ДО факта) → durable trace → lock → pre-increment storage →
+// tagged-prompt → post-delivery commit → synthetic-подсказка окна.
+// Никогда не бросает (OP-3): все отказы — continued:false + видимый лог.
+export async function runAutocontinue(
+  sessionID: string,
+  signals: Record<string, unknown>,
+  deps: AutocontinueDeps,
+  log: (...p: unknown[]) => void = () => {},
+): Promise<AutocontinueResult> {
+  const key = chainSessionKey(sessionID)
+  const getStorage = deps.getStorage ?? (async () => undefined)
+  const setStorage = deps.setStorage ?? (async () => {})
+  const removeStorage = deps.removeStorage ?? (async () => {})
+  const now = deps.now ?? (() => Date.now())
+  const promptContinue =
+    deps.promptContinue ??
+    (async () => {
+      throw new Error("promptContinue не подключён")
+    })
+  const synthetic = deps.synthetic ?? (async () => {})
+  const lock = deps.lock ?? (() => ({ acquired: true, path: "" }))
+  const unlock = deps.unlock ?? (() => {})
+  try {
+    const live = hasChainActive(key, now())
+    if (!live) {
+      // Мёртвая (пережившая idle) серия: возобновление живой работы — НОВАЯ
+      // серия, abort-флаг предыдущей снимается (interrupt гасится истечением
+      // окна серии; D3 обрывает СЕРИЮ, не плагин навсегда).
+      try {
+        await removeStorage(autocontinueAbortKey(key))
+      } catch (e) {
+        log("ac — снятие abort-флага не удалось (fail-open):", String(e))
+      }
+    } else if (await getStorage(autocontinueAbortKey(key))) {
+      log("ac — серия прервана репликой оператора, не продолжаю:", key)
+      return { continued: false, refusal: "aborted" }
+    }
+    const state = chainForAttempt(parseChainState(await getStorage(autocontinueKey(key))), now())
+    const budget = parseBudgetState(await getStorage(GLOBAL_BUDGET_KEY), utcDateStamp(now()))
+    // Своя живая цепочка не блокирует саму себя (count вычитаем).
+    const others = activeChainCount(now()) - (live ? 1 : 0)
+    const pre = checkChainBudget(state, now(), { globalUsed: budget.used, activeChains: others })
+    if (!pre.allowed) {
+      // Кап/бюджет здесь — тот же смысл, что правило 4 ядра; диспетчер обязан
+      // поймать rule 4 раньше, но строгий кап проверяется ПЕРЕД каждой
+      // отправкой и здесь (double-guard, D4).
+      log("ac — отказ по бюджету:", pre.reason, "n=", pre.n, "ключ", key)
+      return { continued: false, refusal: pre.reason, n: pre.n }
+    }
+    const lk = lock()
+    if (!lk.acquired) {
+      log("ac — lock занят (конкурирующий экземпляр), пропускаю:", lk.reason)
+      return { continued: false, refusal: "lock" }
+    }
+    try {
+      // Под lock перечитываем state (гонка двух экземпляров: оба прочитали
+      // count=0 до lock — второй обязан увидеть 1) и заново проверяем кап.
+      const stNow = chainForAttempt(parseChainState(await getStorage(autocontinueKey(key))), now())
+      const gb0 = parseBudgetState(await getStorage(GLOBAL_BUDGET_KEY), utcDateStamp(now()))
+      const othersNow = activeChainCount(now()) - (hasChainActive(key, now()) ? 1 : 0)
+      const re = checkChainBudget(stNow, now(), { globalUsed: gb0.used, activeChains: othersNow })
+      if (!re.allowed) {
+        log("ac — отказ по бюджету (под lock):", re.reason, "n=", re.n, "ключ", key)
+        return { continued: false, refusal: re.reason, n: re.n }
+      }
+      const n = re.n
+      const signalText = describeSignals(signals)
+      // Обязательная видимая строка решения ДО факта итерации (D3).
+      log(`[ПЛАГИН] Автопродолжение ${n}/${AUTOCONTINUE_CAP}: ${signalText}`)
+      // Durable trace ДО prompt'а (post-hoc диагностика + boot-reconcile).
+      await writeDecisionTrace(
+        decisionBaseDir(),
+        key,
+        {
+          kind: "autocontinue",
+          sessionID,
+          sessionKey: key,
+          iteration: n,
+          branch: BRANCH_AUTOCONTINUE,
+          signals,
+          elapsedMs: re.elapsedMs,
+          at: new Date(now()).toISOString(),
+        },
+        log,
+      )
+      // Pre-increment в storage ДО prompt'а: рестарт посреди prompt'а уже
+      // стоит на счётчике — обход капа перезапуском закрыт.
+      const t0 = now()
+      const st: AutocontinueState = stNow
+        ? { count: stNow.count + 1, startedAt: stNow.startedAt, lastAt: t0 }
+        : { count: 1, startedAt: t0, lastAt: t0 }
+      await setStorage(autocontinueKey(key), st)
+      await setStorage(GLOBAL_BUDGET_KEY, { date: gb0.date, used: gb0.used + 1 })
+      // 15-минутное окно НЕ держим lock (иначе одна сессия сериализует
+      // сервис, D3) — фиксируем только bookkeeping+delivery.
+      await promptContinue(sessionID, `[ПЛАГИН] Автопродолжение ${n}/${AUTOCONTINUE_CAP}: ${signalText}`, n)
+      markChainActive(key, now())
+      await setStorage(autocontinueKey(key), { ...st, lastAt: now() })
+      // Успешная итерация живой серии — оконная подсказка (D3, synthetic —
+      // виден модели, не виден в чате; resume:false не будит агента повторно).
+      try {
+        await synthetic(sessionID, "[ПЛАГИН] Окно автопродолжения; ваша реплика прервёт серию")
+      } catch (e) {
+        log("ac — synthetic-подсказка окна не доставлена (fail-open):", String(e))
+      }
+      return { continued: true, n }
+    } finally {
+      unlock()
+    }
+  } catch (e) {
+    log("ac FATAL (fail-open):", String((e as any)?.stack ?? e))
+    return { continued: false, refusal: "fatal" }
+  }
+}
+
+// Прод-зависимости итерации автопродолжения (харнес инжектирует свои).
+// promptContinue — tagged-prompt D3: metadata {operator_dialog:"continue", n}.
+// synthetic — resume:false (оконная подсказка не будит агента повторно).
+// Lock — отдельное пространство `<base>/ac/<key>` (не boot-lock).
+export function makeAutocontinueDeps(ctx: any, base: string): AutocontinueDeps {
+  return {
+    getStorage: async (k) => ctx.storage.get(k),
+    setStorage: async (k, v) => ctx.storage.set(k, v),
+    promptContinue: async (sessionID, text, n) => {
+      await ctx.session.prompt({
+        sessionID,
+        text,
+        metadata: { operator_dialog: OPD_TAG_CONTINUE, n },
+      })
+    },
+    synthetic: async (sessionID, text) => {
+      await ctx.session.synthetic({
+        sessionID,
+        text,
+        resume: false,
+        metadata: { operator_dialog: OPD_TAG_WINDOW_HINT },
+      })
+    },
+    lock: () => tryAcquireLock(join(base, "ac-locks")),
+    unlock: () => releaseLock(join(base, "ac-locks")),
+  }
+}
+
+// base для decision-trace: бэкпендинг на boot-основание (setup пишет).
+let _acBase: string | undefined
+export function setDecisionBaseDir(base: string): void {
+  _acBase = base
+}
+export function decisionBaseDir(): string {
+  return _acBase ?? baseDir()
+}
+
+// Interrupt-and-serve (D3): неслужебная реплика оператора в живом окне
+// автопродолжения обрывает серию ЦЕЛИКОМ. Вызывается из handlePromptAdmission
+// (в окне ожидания диалога приоритет у диалога — он там же и обрабатывается).
+// getStorage — ctx.storage.get-обёртка (injectable для харнеса).
+export async function handleAutocontinueInterrupt(
+  event: any,
+  getStorage: (k: string) => Promise<unknown>,
+  setStorage: (k: string, v: unknown) => Promise<void>,
+  log: (...p: unknown[]) => void = () => {},
+): Promise<boolean> {
+  try {
+    const sessionID = event?.sessionID
+    if (typeof sessionID !== "string" || !sessionID) return false
+    const md = (event?.metadata ?? {}) as Record<string, unknown>
+    if (typeof md.operator_dialog === "string") return false // служебное (наше)
+    const text = typeof event?.prompt?.text === "string" ? event.prompt.text : ""
+    if (!text) return false
+    const key = chainSessionKey(sessionID)
+    if (!hasChainActive(key)) return false
+    await setStorage(autocontinueAbortKey(key), { at: new Date().toISOString(), text: text.slice(0, 200) })
+    log("ac — реплика оператора обрывает серию (interrupt-and-serve):", key)
+    return true
+  } catch (e) {
+    log("ac-interrupt FATAL (fail-open):", String((e as any)?.stack ?? e))
+    return false
+  }
+}
+
 // Окно step-window (active_step): следящая запись session.step.started
 // перетирается session.step.ended/failed по assistantMessageID. Пустое окно =
 // сигнала нет (false). In-memory: переживает только жизнь процесса сервера —
@@ -685,6 +1134,14 @@ export function classifyScriptCandidates(fromUrl?: string, cwd?: string): string
 
 export type ClassifierReply = { branch: string; rule: number; signals: Record<string, unknown> }
 
+// Инжектируемые зависимости processEvent (харнес подменяет судью/классификатор/
+// автопродолжение; прод-путь оставляет их пустыми — используются реальные).
+export type ProcessEventDeps = {
+  classifyFn?: (facts: Record<string, unknown>) => Promise<ClassifierReply | null>
+  judgeFn?: (mainId: string, finalText: string) => Promise<string>
+  autocontinueFn?: (sessionID: string, signals: Record<string, unknown>) => Promise<AutocontinueResult>
+}
+
 export function parseClassifierOutput(stdout: string): ClassifierReply | null {
   try {
     const d = JSON.parse(stdout)
@@ -739,7 +1196,7 @@ export async function processEvent(
   seen: Set<string>,
   log: (...p: unknown[]) => void,
   dumpBudget = { left: PAYLOAD_DUMP_CAP },
-  deps: { classifyFn?: (facts: Record<string, unknown>) => Promise<ClassifierReply | null>; judgeFn?: (mainId: string, finalText: string) => Promise<string> } = {},
+  deps: ProcessEventDeps = {},
 ): Promise<boolean> {
   try {
     if (!isExecutionSucceededEvent(ev)) return false
@@ -782,7 +1239,17 @@ export async function processEvent(
     }
     if (!finalText) return false
     const turnId = (ev as any)?.data?.turnID ?? (ev as any)?.data?.messageID
-    const key = buildDedupeKey(sessionID, typeof turnId === "string" ? turnId : undefined, finalText)
+    // D3: дедуп-ключ включает номер итерации цепочки автопродолжения — иначе
+    // финал, следующий за tagged-продолжением с тем же текстом, проглотится
+    // дедупом. Читаем persistent counter (fail-open: нет storage → без суффикса).
+    let chainIter: number | undefined
+    try {
+      const st = parseChainState(await ctx.storage.get(autocontinueKey(chainSessionKey(sessionID))))
+      if (st && st.count > 0) chainIter = st.count
+    } catch {
+      /* fail-open — ключ без итерации */
+    }
+    const key = buildDedupeKey(sessionID, typeof turnId === "string" ? turnId : undefined, finalText, chainIter)
     if (!shouldProcess(seen, key)) {
       log("detect — дедуп (ключ уже виден):", key)
       return false
@@ -841,8 +1308,26 @@ export async function processEvent(
       return true
     }
     if (classified.branch === BRANCH_AUTOCONTINUE) {
-      // С9 подключит исполнение (tagged-prompt + persistent counter под lock).
-      log("branch — АВТОПРОДОЛЖЕНИЕ: STUB до С9 (исполнение не подключено), ключ", key)
+      // С9: tagged-prompt + persistent counter/budget под коротким lock (D3/D4).
+      // Дедуп-ключ итерации (D3): повторный финал той же цепочки с новым
+      // текстом — новое событие; проглоченный дедупом продолжение было бы
+      // потерянным циклом, поэтому ключ события содержит номер итерации.
+      const acFn =
+        deps.autocontinueFn ??
+        ((sid: string, sigs: Record<string, unknown>) =>
+          runAutocontinue(sid, sigs, makeAutocontinueDeps(ctx, decisionBaseDir()), log))
+      const ac = await acFn(sessionID, classified.signals ?? {})
+      if (ac.continued) {
+        log("branch — АВТОПРОДОЛЖЕНИЕ: итерация", ac.n, "доставлена, ключ", key)
+        return true
+      }
+      if (AC_BUDGET_REFUSALS.has(ac.refusal ?? "")) {
+        // Бюджет исчерпан — та же терминальная семантика, что правило 4:
+        // ЗАВЕРШЕНИЕ. До С10 — видимый STUB (отчёт секретаря не подключён).
+        log("branch — АВТОПРОДОЛЖЕНИЕ → ЗАВЕРШЕНИЕ (бюджет:", ac.refusal, "): STUB до С10, ключ", key)
+        return false
+      }
+      log("branch — АВТОПРОДОЛЖЕНИЕ: отказ", ac.refusal, "(агент остаётся остановлен), ключ", key)
       return false
     }
     if (classified.branch === BRANCH_COMPLETION) {
@@ -867,7 +1352,7 @@ export async function processEvent(
 export function startDetector(
   ctx: any,
   log: (...p: unknown[]) => void,
-  deps: { classifyFn?: (facts: Record<string, unknown>) => Promise<ClassifierReply | null>; judgeFn?: (mainId: string, finalText: string) => Promise<string> } = {},
+  deps: ProcessEventDeps = {},
 ): { controller: AbortController; seen: Set<string>; done: Promise<void> } {
   const controller = new AbortController()
   const seen = new Set<string>()
@@ -1966,6 +2451,7 @@ export default Plugin.define({
   async setup(ctx: any) {
     const base = baseDir()
     const log = makeLogger(base)
+    setDecisionBaseDir(base) // С9: durable decision trace пишется под base плагина
     try {
       mkdirSync(responsesDirFor(base), { recursive: true })
       log("boot", "pid=", process.pid, "base=", base)
@@ -1975,7 +2461,20 @@ export default Plugin.define({
       // экземпляре сервера, даже пассивном). Fail-open: ошибки внутри обработчиков
       // глотаются самими обработчиками; ошибка регистрации — только лог.
       try {
-        await ctx.session.hook("prompt", (event: any) => handlePromptAdmission(event, log))
+        await ctx.session.hook("prompt", (event: any) =>
+          (async () => {
+            await handlePromptAdmission(event, log)
+            // С9 interrupt-and-serve: если диалог-окно не забрало реплику
+            // (тег не выставлен) и цепочка автопродолжения жива — обрыв серии.
+            if (typeof (event?.metadata ?? {})?.operator_dialog !== "string") {
+              await handleAutocontinueInterrupt(
+                event,
+                (k) => ctx.storage.get(k),
+                (k, v) => ctx.storage.set(k, v),
+                log,
+              )
+            }
+          })())
         await ctx.session.hook("context", (event: any) => handleContextDraft(event, log))
         await ctx.session.hook("compaction", (event: any) => handleContextDraft(event, log))
         log("boot — хуки изоляции зарегистрированы (prompt/context/compaction)")

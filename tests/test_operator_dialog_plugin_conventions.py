@@ -398,6 +398,88 @@ class TestPluginStaticConventions(unittest.TestCase):
         self.assertIn('"operator_dialog:awaiting"', self.ts)
         self.assertIn("reconcileAwaitingMarker", self.ts)
 
+    # ── С9 — зеркала бюджетных констант D4 + инварианты tagged-prompt ──────────
+
+    def test_c9_d4_constants_values(self):
+        # D4 — числа спека (не эвристики): кап 3, бюджет 15 мин, цепочек 2.
+        # Расхождение с консенсусом sess-v3-opplugin-secretary = дефект доков/кода.
+        cap = re.search(r"export const AUTOCONTINUE_CAP\s*=\s*(\d+)", self.ts)
+        budget = re.search(r"export const AUTOCONTINUE_BUDGET_MS\s*=\s*(\d+)\s*\*\s*([\d_]+)", self.ts)
+        chains = re.search(r"export const MAX_CONCURRENT_CHAINS\s*=\s*(\d+)", self.ts)
+        self.assertIsNotNone(cap, "AUTOCONTINUE_CAP потерян")
+        self.assertEqual(cap.group(1), "3", "кап обязан быть 3 (D4)")
+        self.assertIsNotNone(budget, "AUTOCONTINUE_BUDGET_MS потерян")
+        self.assertEqual(int(budget.group(1)) * int(budget.group(2).replace("_", "")), 15 * 60_000,
+                         "бюджет обязан быть 15 минут (D4)")
+        self.assertIsNotNone(chains, "MAX_CONCURRENT_CHAINS потерян")
+        self.assertEqual(chains.group(1), "2", "цепочек обязано быть 2 (D4)")
+
+    def test_c9_strict_cap_no_grace(self):
+        # Строгий кап без grace-one: checkChainBudget отказывает при n > cap
+        # (не count >= cap - 1 и не «ещё одна попытка»).
+        start = self.ts.index("export function checkChainBudget")
+        end = self.ts.index("export function chainForAttempt", start)
+        body = self.ts[start:end]
+        self.assertIn("if (n > cap) return", body,
+                      "строгий кап (n > cap) потерян — grace-one недопустим (D4)")
+
+    def test_c9_preincrement_before_prompt(self):
+        # Pre-increment ДО prompt'а (D3): setStorage(autocontinueKey…) обязан
+        # стоять раньше promptContinue в runAutocontinue — иначе рестарт
+        # посреди prompt'а обходит кап.
+        start = self.ts.index("export async function runAutocontinue")
+        end = self.ts.index("export function makeAutocontinueDeps", start)
+        body = self.ts[start:end]
+        i_pre = body.index("await setStorage(autocontinueKey(key), st)")
+        i_prompt = body.index("await promptContinue(")
+        self.assertLess(i_pre, i_prompt,
+                        "pre-increment обязан предшествовать promptContinue (D3)")
+        # …и под lock (lock() до pre-increment, unlock после prompt).
+        self.assertLess(body.index("const lk = lock()"), i_pre,
+                        "pre-increment обязан идти под lock (D3)")
+
+    def test_c9_lock_not_held_over_wait(self):
+        # Lock — только вокруг bookkeeping+delivery, НЕ на всю цепочку (D3).
+        # В makeAutocontinueDeps lock-пространство обязано быть отдельным
+        # (ac-locks), а не boot-lock.
+        start = self.ts.index("export function makeAutocontinueDeps")
+        end = self.ts.index("export async function ensureState", start) if "export async function ensureState" in self.ts[start:] else len(self.ts)
+        body = self.ts[start:end]
+        self.assertIn("ac-locks", body, "отдельное lock-пространство ac-locks потеряно")
+
+    def test_c9_tagged_prompt_metadata(self):
+        # Tagged-prompt D3: promptContinue шлёт metadata {operator_dialog:
+        # "continue", n}; оконная подсказка — synthetic resume:false.
+        start = self.ts.index("export function makeAutocontinueDeps")
+        body = self.ts[start : start + 2500]
+        self.assertIn("metadata: { operator_dialog: OPD_TAG_CONTINUE, n }", body)
+        self.assertIn('export const OPD_TAG_CONTINUE = "continue"', self.ts)
+        self.assertIn("resume: false", body, "оконная подсказка обязана быть resume:false")
+
+    def test_c9_decision_line_format(self):
+        # Видимая строка решения ДО факта итерации (D3): формат
+        # «[ПЛАГИН] Автопродолжение k/K: <сигнал>».
+        self.assertIn("[ПЛАГИН] Автопродолжение ${n}/${AUTOCONTINUE_CAP}", self.ts)
+        self.assertIn("[ПЛАГИН] Окно автопродолжения; ваша реплика прервёт серию", self.ts)
+
+    def test_c9_dedupe_key_includes_iteration(self):
+        # D3: buildDedupeKey принимает номер итерации (иначе дедуп проглотит
+        # финал после tagged-продолжения).
+        start = self.ts.index("export function buildDedupeKey")
+        end = self.ts.index("export function shouldProcess", start)
+        body = self.ts[start:end]
+        self.assertIn("iteration", body)
+        self.assertIn("n${iteration}", body)
+
+    def test_c9_budget_refusals_route_to_completion(self):
+        # Отказ по бюджету (кап/время/глобальный) в диспетчере маршрутируется в
+        # терминальную семантику ЗАВЕРШЕНИЯ (правило 4); не молчит.
+        self.assertIn("AC_BUDGET_REFUSALS", self.ts)
+        start = self.ts.index("if (classified.branch === BRANCH_AUTOCONTINUE)")
+        body = self.ts[start : start + 2200]
+        self.assertIn("AC_BUDGET_REFUSALS.has(ac.refusal", body)
+        self.assertIn("ЗАВЕРШЕНИЕ", body)
+
 
 class TestPluginBehavior(unittest.TestCase):
     """Чистые хелперы TS прогоняются в node и ведут себя по контракту."""
@@ -774,8 +856,9 @@ class TestPluginBehavior(unittest.TestCase):
         self.assertEqual(r[2], 1, "счётчик циклов не инкрементирован")
 
     def test_process_event_autocontinue_stub_branch(self):
-        # classify_stop вернул АВТОПРОДОЛЖЕНИЕ → STUB (С9): handler НЕ вызван,
-        # processEvent возвращает false, в логе видна строка «ветвь в Ступени».
+        # С9: классификатор дал АВТОПРОДОЛЖЕНИЕ → диспетчер зовёт
+        # deps.autocontinueFn (инжект), continued=true → processEvent true,
+        # handler НЕ вызывался, в логе видна decision-line формата D3.
         body = (
             "let called=false;M.setCycleHandler(async()=>{called=true});"
             "const storage={};const ctx={"
@@ -787,17 +870,41 @@ class TestPluginBehavior(unittest.TestCase):
             "const classifyFn=async(facts)=>({"
             "  branch:'АВТОПРОДОЛЖЕНИЕ',rule:3,signals:{active_step:true}"
             "});"
+            "let acArgs=null;"
+            "const autocontinueFn=async(sid,sigs)=>{acArgs=[sid,sigs];return {continued:true,n:1}};"
             "const seen=new Set();"
             "const r=await M.processEvent(ctx,"
             "{type:'session.execution.succeeded',data:{sessionID:'ses_2'}},"
             "seen,log,{left:20},"
-            "{judgeFn,classifyFn});"
-            "console.log(JSON.stringify([r,called,logs.some(l=>l.includes('STUB')&&l.includes('С9'))]))"
+            "{judgeFn,classifyFn,autocontinueFn});"
+            "console.log(JSON.stringify([r,called,acArgs,logs.some(l=>l.includes('итерация 1'))]))"
         )
         r = self._expect(body)
-        self.assertEqual(r[0], False, "STUB-ветвь не должна открывать цикл")
-        self.assertEqual(r[1], False, "handler не должен вызываться на АВТОПРОДОЛЖЕНИЕ до С9")
-        self.assertEqual(r[2], True, "лог обязан содержать видимый stub-маркер «С9»")
+        self.assertEqual(r[0], True, "успешное автопродолжение должно вернуть true")
+        self.assertEqual(r[1], False, "handler не должен вызываться на АВТОПРОДОЛЖЕНИЕ")
+        self.assertEqual(r[2], ["ses_2", {"active_step": True}], "autocontinueFn не получил сигнал")
+        self.assertEqual(r[3], True, "лог обязан зафиксировать итерацию")
+
+    def test_process_event_autocontinue_budget_refusal_to_completion(self):
+        # Отказ по капу (прямая поставка classify rule 3, но ac-пре-чек отказал)
+        # → маршрутизация в ЗАВЕРШЕНИЕ (STUB до С10), false, видимый лог.
+        body = (
+            "let called=false;M.setCycleHandler(async()=>{called=true});"
+            "const ctx={"
+            "session:{get:async()=>({title:'main'}),"
+            "context:async()=>[{role:'assistant',content:[{type:'text',text:'х'}],finish:'stop'}]},"
+            "storage:{get:async()=>undefined,set:async()=>{}}};"
+            "const logs=[];const log=(...p)=>logs.push(p.map(String).join(' '));"
+            "const classifyFn=async()=>({branch:'АВТОПРОДОЛЖЕНИЕ',rule:3,signals:{active_step:true}});"
+            "const autocontinueFn=async()=>({continued:false,refusal:'cap',n:4});"
+            "const seen=new Set();"
+            "const r=await M.processEvent(ctx,"
+            "{type:'session.execution.succeeded',data:{sessionID:'s'}},seen,log,{left:20},"
+            "{judgeFn:async()=>'СОМНЕНИЕ',classifyFn,autocontinueFn});"
+            "console.log(JSON.stringify([r,called,logs.some(l=>l.includes('ЗАВЕРШЕНИЕ')&&l.includes('cap'))]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [False, False, True], f"бюджетный отказ не смаршрутизирован в ЗАВЕРШЕНИЕ: {r}")
 
     def test_process_event_completion_stub_branch(self):
         # classify_stop вернул ЗАВЕРШЕНИЕ → STUB (С10): handler НЕ вызван.
@@ -867,7 +974,8 @@ class TestPluginBehavior(unittest.TestCase):
             "f.unfinished_tools,f.active_step,f.elapsed_ms,f.budget_ms]))"
         )
         r = self._expect(body)
-        self.assertEqual(r, [True, False, True, 0, 7, 2, 1, True, 123, 900000])
+        # С9: с живым ctx cap = AUTOCONTINUE_CAP (3); переданный budgetMs сохраняется.
+        self.assertEqual(r, [True, False, True, 3, 7, 2, 1, True, 123, 900000])
 
     def test_classify_stop_rules_via_ts_runner_real_core(self):
         # Сквозная проверка: TS makeRealClassifierRunner вызывает живое python-ядро.
@@ -914,10 +1022,10 @@ class TestPluginBehavior(unittest.TestCase):
         )
 
     def test_process_event_real_core_end_to_end_dialog(self):
-        # Сквозная(processEvent → живое python-ядро): широкий вход С8 целиком.
-        # Текст БЕЗ маркера; judge='СОМНЕНИЕ'; дефолтные факты (cap=0 до С9) →
-        # ядро выбирает ЗАВЕРШЕНИЕ (правило 4) → STUB-ветвь: handler НЕ вызван,
-        # processEvent возвращает false. Проверяем полный путь TS→python→TS.
+        # Сквозная(processEvent → живое python-ядро): широкий вход С8+С9 целиком.
+        # Текст БЕЗ маркера; judge='СОМНЕНИЕ'; с ctx-бюджетом cap=3 (С9) и
+        # нулевым count — нейтральные факты честно падают в правило 6 (гарантированный
+        # откат ДИАЛОГ) → cycleHandler вызван, счётчик циклов вырос.
         body = (
             "const repo=" + json.dumps(REPO) + ";"
             "const calls=[];"
@@ -936,13 +1044,13 @@ class TestPluginBehavior(unittest.TestCase):
             "{type:'session.execution.succeeded',data:{sessionID:'ses_real'}},"
             "seen,log,{left:20},deps);"
             "console.log(JSON.stringify([r,calls,storage['operator_dialog:cycle'],"
-            "logs.some(l=>l.includes('ЗАВЕРШЕНИЕ')&&l.includes('С10'))]))"
+            "logs.some(l=>l.includes('правило 6'))]))"
         )
         r = self._expect(body)
-        self.assertEqual(r[0], False, "сквозной прогон должен вернуть false (STUB)")
-        self.assertEqual(r[1], [], "handler не должен вызываться на STUB-ветке")
-        self.assertIsNone(r[2], "счётчик циклов не инкрементирован (ветка не ДИАЛОГ)")
-        self.assertEqual(r[3], True, "лог обязан зафиксировать «ЗАВЕРШЕНИЕ: STUB до С10»")
+        self.assertEqual(r[0], True, "сквозной широкий вход не открыл диалог")
+        self.assertEqual(r[1], ["ses_real"], "цикл не вызван на сквозном прогоне")
+        self.assertEqual(r[2], 1)
+        self.assertEqual(r[3], True, "лог не зафиксировал правило 6 (fallback)")
 
     def test_step_window_tracks_started_ended(self):
         # noteStepStarted/noteStepEnded ведут окно active_step: started без ended
@@ -1610,6 +1718,253 @@ class TestPluginBehavior(unittest.TestCase):
             )
             r = self._expect(body)
         self.assertEqual(r, [1, 1, "ses_m", True, True, True, True], f"replay некорректен: {r}")
+
+    # ── С9 — АВТОПРОДОЛЖЕНИЕ: бюджет, кап, tagged-prompt, interrupt ─────────────
+
+    def test_c9_parse_chain_state_forms(self):
+        body = (
+            "const p=M.parseChainState;"
+            "const ok=p({count:2,startedAt:5,lastAt:9});"
+            "console.log(JSON.stringify([ok.count===2,ok.startedAt===5,"
+            "p(null)===null,p({})===null,p({count:-1,startedAt:1,lastAt:1})===null,"
+            "p({count:1.5,startedAt:1,lastAt:1}).count===1,p('x')===null]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True, True, True, True, True, True])
+
+    def test_c9_parse_budget_state_resets_on_date(self):
+        body = (
+            "const p=M.parseBudgetState;"
+            "console.log(JSON.stringify(["
+            "p({date:'2026-12-09',used:5},'2026-12-09'),"
+            "p({date:'2026-12-08',used:5},'2026-12-09'),"
+            "p(undefined,'2026-12-09'),"
+            "p({date:'2026-12-09',used:-2},'2026-12-09')]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [
+            {"date": "2026-12-09", "used": 5},
+            {"date": "2026-12-09", "used": 0},
+            {"date": "2026-12-09", "used": 0},
+            {"date": "2026-12-09", "used": 0},
+        ])
+
+    def test_c9_check_chain_budget_matrix(self):
+        # Строгий кап (n>cap), wall-clock живой серии, глобальный bucket,
+        # chains-full. count=0 — первая итерация новой серии разрешена.
+        body = (
+            "const f=M.checkChainBudget;"
+            "const st=(c,s,l)=>({count:c,startedAt:s,lastAt:l});"
+            "const T=1000000;"
+            "console.log(JSON.stringify(["
+            "f(null,T).allowed===true&&f(null,T).n===1,"                       # fresh → n=1
+            "f(st(0,T,T),T,{cap:3}).allowed===true&&f(st(0,T,T),T,{cap:3}).n===1,"
+            "f(st(2,T,T),T,{cap:3}).allowed===true&&f(st(2,T,T),T,{cap:3}).n===3,"  # 3-я — последняя
+            "f(st(3,T,T),T,{cap:3}).reason==='cap',"                            # 4-я — отказ (grace нет)
+            "f(st(1,T-2000,T-2000),T,{cap:3,budgetMs:1500}).reason==='budget-time',"  # wall-clock жив.серии
+            "f(st(1,T-2000,T-2000),T,{cap:3,budgetMs:0}).allowed===true,"       # budgetMs=0 → time-клауза выкл
+            "f(st(1,T,T),T,{cap:3,globalUsed:24,globalCap:24}).reason==='global',"
+            "f(st(1,T,T),T,{cap:3,activeChains:2,maxChains:2}).reason==='chains-full',"
+            "f(st(1,T,T),T,{cap:3,activeChains:1}).allowed===true"
+            "]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True] * 9, f"матрица бюджета нарушена: {r}")
+
+    def test_c9_chain_for_attempt_fresh_series_after_idle(self):
+        # D4: бюджет — wall-clock ОДНОЙ цепочки. Мёртвая (простой >= бюджета)
+        # серия при возобновлении = новая серия (fresh startedAt), но кап
+        # НА СЕССИЮ (count) сохраняется.
+        body = (
+            "const f=M.chainForAttempt;"
+            "const T=1000000;"
+            "const dead=f({count:2,startedAt:T-99999,lastAt:T-20000},T,15000);"
+            "const live=f({count:2,startedAt:T-5000,lastAt:T-1000},T,15000);"
+            "const none=f(null,T);"
+            "console.log(JSON.stringify(["
+            "dead.count===2&&dead.startedAt===T&&dead.lastAt===T,"
+            "live.count===2&&live.startedAt===T-5000,"
+            "none.count===0&&none.startedAt===T]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True, True], f"семантика серии нарушена: {r}")
+
+    def test_c9_run_autocontinue_drill_cap_exact(self):
+        # Дрель зацикливания (С12-пре): кап срабатывает РОВНО на 4-м вызове
+        # (3 продолжения доставлены), счётчик persistent в storage-стабе,
+        # tagged-промпт с metadata{n}, decision-line в логе, trace durable.
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";"
+                "M.setDecisionBaseDir(base);"
+                "const store={};const prompts=[];"
+                "const deps={"
+                "getStorage:async k=>store[k],"
+                "setStorage:async(k,v)=>{store[k]=JSON.parse(JSON.stringify(v))},"
+                "removeStorage:async k=>{delete store[k]},"
+                "promptContinue:async(sid,text,n)=>{prompts.push([sid,text,n])},"
+                "synthetic:async()=>{},"
+                "now:()=>Date.now()};"
+                "const logs=[];const log=(...p)=>logs.push(p.map(String).join(' '));"
+                "const r1=await M.runAutocontinue('sesA',{active_step:true},deps,log);"
+                "const r2=await M.runAutocontinue('sesA',{active_step:true},deps,log);"
+                "const r3=await M.runAutocontinue('sesA',{active_step:true},deps,log);"
+                "const r4=await M.runAutocontinue('sesA',{active_step:true},deps,log);"
+                "const cnt=store['operator_dialog:autocontinue:sesA'].count;"
+                "const gb=store['operator_dialog:global-budget'].used;"
+                "const fs=await import('node:fs');"
+                "const traces=fs.readdirSync(M.decisionsDirFor(base)).filter(f=>f.startsWith('sesA-iter'));"
+                "console.log(JSON.stringify(["
+                "[r1.continued,r2.continued,r3.continued,r4.continued],"
+                "[r1.n,r2.n,r3.n,r4.refusal],"
+                "prompts.map(p=>p[2]),"
+                "cnt,gb,traces.length,"
+                "logs.some(l=>l.includes('[ПЛАГИН] Автопродолжение 3/3')),"
+                "prompts[0][1].includes('[ПЛАГИН] Автопродолжение 1/3')]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r[0], [True, True, True, False], "кап обязан отсечь ровно 4-й вызов")
+        self.assertEqual(r[1], [1, 2, 3, "cap"], f"номера/refusal неверны: {r[1]}")
+        self.assertEqual(r[2], [1, 2, 3], "tagged-prompt обязан нести n")
+        self.assertEqual(r[3], 3, "persistent счётчик: 3 итерации")
+        self.assertEqual(r[4], 3, "глобальный дневной счётчик")
+        self.assertEqual(r[5], 3, "durable trace на каждую итерацию")
+        self.assertEqual(r[6], True, "decision-line 3/3 в логе")
+        self.assertEqual(r[7], True, "текст промпта с видимой меткой")
+
+    def test_c9_run_autocontinue_persistent_counter_survives_restart(self):
+        # Обход капа перезапуском закрыт: счётчик живёт в storage (не в памяти);
+        # новый «процесс» (чистые activeChains) продолжает с count=3 → отказ.
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";"
+                "M.setDecisionBaseDir(base);"
+                "const store={'operator_dialog:autocontinue:sesR':{'count':3,'startedAt':1,'lastAt':Date.now()}};"
+                "const deps={"
+                "getStorage:async k=>store[k],"
+                "setStorage:async(k,v)=>{store[k]=v},"
+                "removeStorage:async k=>{delete store[k]},"
+                "promptContinue:async()=>{throw new Error('не должен вызываться')},"
+                "synthetic:async()=>{}};"
+                "const r=await M.runAutocontinue('sesR',{active_step:true},deps,()=>{});"
+                "console.log(JSON.stringify([r.continued,r.refusal]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [False, "cap"], "restart-обход капа не закрыт")
+
+    def test_c9_abort_flag_blocks_and_clears_on_new_series(self):
+        # Interrupt-флаг блокирует живую серию; для мёртвой (idle>=бюджета)
+        # серии возобновление снимает флаг (новая серия).
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";"
+                "M.setDecisionBaseDir(base);"
+                "const T=Date.now();"
+                "const store={};const prompted=[];"
+                "const deps={"
+                "getStorage:async k=>store[k],"
+                "setStorage:async(k,v)=>{store[k]=JSON.parse(JSON.stringify(v))},"
+                "removeStorage:async k=>{delete store[k]},"
+                "promptContinue:async()=>{prompted.push(1)},"
+                "synthetic:async()=>{}};"
+                # живая серия + abort-флаг → отказ aborted
+                "store['operator_dialog:autocontinue:sesI']={count:1,startedAt:T,lastAt:T};"
+                "M.markChainActive('sesI',T);"
+                "store['operator_dialog:autocontinue-abort:sesI']={at:'x'};"
+                "const rBlocked=await M.runAutocontinue('sesI',{active_step:true},deps,()=>{});"
+                # та же серия стала мёртвой (lastAt давно) → флаг снят, продолжение
+                "store['operator_dialog:autocontinue:sesI']={count:1,startedAt:T-9e5,lastAt:T-9e5};"
+                "M.markChainActive('sesI',T-M.__b__);"
+                "delete store['operator_dialog:autocontinue-abort:sesI'];"
+                "store['operator_dialog:autocontinue-abort:sesI']={at:'x'};"
+                "const rFresh=await M.runAutocontinue('sesI',{active_step:true},deps,()=>{});"
+                "console.log(JSON.stringify([rBlocked.continued,rBlocked.refusal,"
+                "rFresh.continued,prompted.length,store['operator_dialog:autocontinue-abort:sesI']===undefined]))"
+            )
+            # __b__ = AUTOCONTINUE_BUDGET_MS (цепочка «мёртвая» при idle>=бюджета)
+            r = self._expect(body.replace("M.__b__", "16*60000"))
+        self.assertEqual(r, [False, "aborted", True, 1, True], f"семантика abort нарушена: {r}")
+
+    def test_c9_handle_autocontinue_interrupt(self):
+        # Неслужебная реплика в живой цепочке → abort-флаг записан, true.
+        # Служебная (наш тег) / без цепочки / пустой текст → false, флаг чист.
+        body = (
+            "const store={};const set=(k,v)=>{store[k]=v};const get=async k=>store[k];"
+            "M.markChainActive('sesX',Date.now());"
+            "const a=await M.handleAutocontinueInterrupt("
+            "  {sessionID:'sesX',prompt:{text:'стоп, сделай иначе'},metadata:{}},get,set,()=>{});"
+            "const b=await M.handleAutocontinueInterrupt("
+            "  {sessionID:'sesX',prompt:{text:'x'},metadata:{operator_dialog:'continue'}},get,set,()=>{});"
+            "const c=await M.handleAutocontinueInterrupt("
+            "  {sessionID:'sesY',prompt:{text:'x'},metadata:{}},get,set,()=>{});"
+            "const d=await M.handleAutocontinueInterrupt("
+            "  {sessionID:'sesX',prompt:{text:''},metadata:{}},get,set,()=>{});"
+            "console.log(JSON.stringify([a,b,c,d,"
+            "!!store['operator_dialog:autocontinue-abort:sesX'],"
+            "store['operator_dialog:autocontinue-abort:sesX'].text]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, False, False, False, True, "стоп, сделай иначе"])
+
+    def test_c9_build_classify_facts_reads_persistent_chain(self):
+        # buildClassifyFacts с ctx читает persistent счётчик (С9): count из
+        # storage, cap=3, budget=15мин; elapsed от startedAt серии.
+        body = (
+            "const T=Date.now();"
+            "const store={'operator_dialog:autocontinue:sesF':"
+            "  {count:2,startedAt:T-5000,lastAt:T-1000}};"
+            "const ctx={storage:{get:async k=>store[k]}};"
+            "const f=await M.buildClassifyFacts({ctx,sessionID:'sesF',"
+            "finalText:'работаем',unfinishedTools:2});"
+            "console.log(JSON.stringify([f.autocontinue_count,f.autocontinue_cap,"
+            "f.budget_ms===15*60000,f.elapsed_ms>=0&&f.elapsed_ms<60000,"
+            "f.unfinished_tools]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [2, 3, True, True, 2], f"persistent-бюджет в фактах неверен: {r}")
+
+    def test_c9_build_classify_facts_no_ctx_cap_zero(self):
+        # Без ctx (деградация/харнес) — прежняя детерминированная семантика С8:
+        # cap=0 → АВТОПРОДОЛЖЕНИЕ недостижимо без живой работы.
+        body = (
+            "const f=await M.buildClassifyFacts({sessionID:'s1',finalText:'текст'});"
+            "console.log(JSON.stringify([f.autocontinue_cap,f.autocontinue_count,f.budget_ms]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [0, 0, 0])
+
+    def test_c9_real_core_rule4_after_cap(self):
+        # Сквозная с живым ядром: live-work (active_step) даёт правило 3 РАНЬШЕ
+        # правила 4 (буквальный порядок тотальной таблицы), поэтому кап
+        # перечитывается уже в диспетчере (runAutocontinue double-guard). Ядро
+        # без live-work сигналов при count>=cap честно даёт правило 4.
+        body = (
+            "const repo=" + json.dumps(REPO) + ";"
+            "const runner=M.makeRealClassifierRunner(repo);"
+            "const c1=await runner({active_step:true,autocontinue_count:3,autocontinue_cap:3,budget_ms:900000});"
+            "const c2=await runner({autocontinue_count:3,autocontinue_cap:3,budget_ms:900000});"
+            "console.log(JSON.stringify([[c1.branch,c1.rule],[c2.branch,c2.rule]]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [["АВТОПРОДОЛЖЕНИЕ", 3], ["ЗАВЕРШЕНИЕ", 4]],
+                         f"приоритет правил ядра нарушен: {r}")
+
+    def test_c9_decision_trace_atomic_fields(self):
+        # Durable trace: файл в decisions/, JSON с ветвью/сигналами/номером/elapsed.
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";"
+                "const ok=await M.writeDecisionTrace(base,'sesT',"
+                "{kind:'autocontinue',sessionID:'sesT',sessionKey:'sesT',iteration:2,"
+                "branch:'АВТОПРОДОЛЖЕНИЕ',signals:{active_step:true},elapsedMs:123,at:'x'},()=>{});"
+                "const fs=await import('node:fs');"
+                "const files=fs.readdirSync(M.decisionsDirFor(base)).filter(f=>!f.includes('.tmp-'));"
+                "const o=JSON.parse(fs.readFileSync(M.decisionsDirFor(base)+'/'+files[0],'utf-8'));"
+                "console.log(JSON.stringify([ok,files.length===1,o.iteration===2,o.branch,o.signals.active_step===true,"
+                "o.elapsedMs===123,files[0].startsWith('sesT-iter2-')]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True, True, True, "АВТОПРОДОЛЖЕНИЕ", True, True, True])
 
 
 if __name__ == "__main__":
