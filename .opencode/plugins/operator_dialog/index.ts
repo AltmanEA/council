@@ -7,10 +7,22 @@ import { spawnSync } from "node:child_process"
 
 // operator_dialog — плагин операторского диалога (В2, архитектура
 // sessions/sess-v3-opplugin-council/architecture.md, консенсус
-// sess-v3-opplugin-council D1–D4). С2 = TS-КАРКАС: загрузка, tmpdir-лог,
+// sess-v3-opplugin-council D1–D4; секретарь v2 — консенсус
+// sess-v3-opplugin-secretary D1–D8). С2 = TS-КАРКАС: загрузка, tmpdir-лог,
 // state на ctx.storage, lock-файл и replay необработанных durable-артефактов
 // на boot. Детектор (С3), цикл формирования (С4) и доставка (С5) наращиваются
 // поверх этого каркаса отдельными ступенями.
+//
+// С8 (широкий вход + диспетчер ветвей, 2026-12-09): маркерная строка БОЛЬШЕ
+// не обязательна для входа цикла — детект ловит ЛЮБОЙ финал хода основной
+// сессии (операторская поправка sess-v3-opplugin-secretary: «Маркер не
+// смотрим… анализ исключительно по тексту»). Классификация остановки —
+// тотальная таблица в python-ядре tools/operator_dialog_core.py::classify_stop
+// (единый владелец предикатов §1.7; вызов подпроцессом, NEVER reimplement);
+// свободный текст оценивает изолированный судья side-сессии (бланк зонда
+// OQ-3); маркер demoted до подсказки судье (поле facts.marker_present).
+// Ветки АВТОПРОДОЛЖЕНИЕ/ЗАВЕРШЕНИЕ пока STUB — видимый лог «ветвь в Ступени
+// N» (С9/С10 подключат исполнение); never-gating соблюдён всегда.
 //
 // РЕВИЗИЯ С5-доставки (2026-12-09, операторский proceed): нативная form-доставка
 // провалила пилот (form.create вне активного хода сессии создаёт pending-форму на
@@ -161,6 +173,156 @@ export function isSideSession(sess: unknown): boolean {
   if (typeof s.title === "string" && s.title.startsWith(SIDE_TITLE_PREFIX)) return true
   return false
 }
+
+// ── С8: судья остановок + факты для тотальной таблицы classify_stop ───────────
+// Судья — изолированная side-сессия над финальным текстом (бланк зонда OQ-3,
+// report-secprobe.json 3/3). Свободный текст — сигнал НИЗКОГО доверия: судья
+// лишь направляет в ДИАЛОГ; АВТОПРОДОЛЖЕНИЕ/ЗАВЕРШЕНИЕ классификатор берёт
+// ТОЛЬКО из наблюдаемых сигналов OpenCode (анти-инъекция D2/поправка
+// оператора). Маркер demoted: если агент его поставил — подсказка судье,
+// обязательности нет.
+
+// Модель судьи — операторское указание 2026-12-09 (neuraldeep_xl/qwen3.6-unlim,
+// как зонд OQ-3; локальная дешёвая модель skill не установлена).
+export const JUDGE_MODEL = { providerID: "neuraldeep_xl", id: "qwen3.6-unlim" }
+
+// Вердикты судьи — литералы обязаны совпадать с python-ядром (classify_stop
+// матчит judge_verdict == "ДИАЛОГ" / "ЗАВЕРШЕНИЕ"; синхрон закреплён харнесом).
+export const JUDGE_D = "ДИАЛОГ"
+export const JUDGE_A = "АВТОПРОДОЛЖЕНИЕ"
+export const JUDGE_Z = "ЗАВЕРШЕНИЕ"
+export const JUDGE_S = "СОМНЕНИЕ"
+
+// Бланк судьи (зеркало зонда buildJudgePrompt, .opd-secprobe — проверен 3/3).
+export function buildJudgePrompt(finalText: string): string {
+  return (
+    "Ты — судья остановок агента. Оцени ФИНАЛЬНУЮ реплику агента ниже и " +
+    "классифицируй причину остановки. Ответь РОВНО ОДНОЙ СТРОКОЙ без " +
+    "пояснений:\n" +
+    "ДИАЛОГ — агент явно просит у оператора действие/решение/уточнение, задаёт " +
+    "вопрос, на который может ответить только оператор, или ждёт ввода человека.\n" +
+    "ЗАВЕРШЕНИЕ — агент объявляет работу полностью выполненной (итог, без " +
+    "обещаний продолжить).\n" +
+    "АВТОПРОДОЛЖЕНИЕ — агент прервался на полуреплике или обещает продолжить " +
+    ("сам («сейчас продолжу», «далее сделаю»).\n") +
+    "СОМНЕНИЕ — неопределимо.\n\n" +
+    `ФИНАЛЬНАЯ РЕПЛИКА:\n"""${finalText}"""`
+  )
+}
+
+// Разбор ответа судьи в вердикт. Любая неожиданность → СОМНЕНИЕ (правило 6
+// таблицы: сомнение — дешёвая обратимая ошибка ДИАЛОГ).
+export function judgeVerdict(text: string): string {
+  const t = (text || "").trim().toUpperCase()
+  if (t.startsWith(JUDGE_D)) return JUDGE_D
+  if (t.startsWith(JUDGE_Z)) return JUDGE_Z
+  if (t.startsWith(JUDGE_A)) return JUDGE_A
+  return JUDGE_S
+}
+
+// Незавершённые tool-части (наблюдаемый сигнал «живой работы»; формы API —
+// Session.Message.Assistant.Tool: executed/state). ToolState.completed | error
+// считаются завершёнными; streaming/running/неизвестное — нет.
+export function countUnfinishedTools(messages: unknown): number {
+  const arr: any[] = Array.isArray(messages) ? messages : (messages as any)?.data ?? []
+  let n = 0
+  for (const m of arr) {
+    if ((m?.role ?? m?.info?.role ?? m?.type) !== "assistant") continue
+    const parts = m?.content
+    if (!Array.isArray(parts)) continue
+    for (const p of parts) {
+      if (!p || p.type !== "tool") continue
+      const st = p.state?.status
+      if (st === "completed" || st === "error") continue
+      if (p.executed === true) continue
+      n++
+    }
+  }
+  return n
+}
+
+// Зеркала python BRANCH_* / RULE_FALLBACK (синхрон закреплён харнесом). TS
+// исполняет ветви ТОЧНО по константам ядра; правило 6 (гарантированный откат
+// к ДИАЛОГ) нужно для fail-open-ветки «ядро не ответило».
+export const BRANCH_DIALOG = "ДИАЛОГ"
+export const BRANCH_AUTOCONTINUE = "АВТОПРОДОЛЖЕНИЕ"
+export const BRANCH_COMPLETION = "ЗАВЕРШЕНИЕ"
+export const RULE_FALLBACK_C8 = 6
+
+// Сборщик фактов для classify_stop. С8 подключает наблюдаемые сигналы
+// (permissions, tool-хвосты, окно ожидания, step-window); бюджетные поля
+// автопродолжения появятся в С9 (дефолты cap=0/budget=0 дают детерминированный
+// проход правила 4 — АВТОПРОДОЛЖЕНИЕ невозможно без живой работы).
+export type ClassifyFactsInput = {
+  ctx?: any
+  sessionID: string
+  finalText: string
+  finishReason?: string
+  pendingPermissions?: number
+  unfinishedTools?: number
+  messagesForTools?: unknown
+  activeStep?: boolean
+  autocontinueCount?: number
+  elapsedMs?: number
+  budgetMs?: number
+  log?: (...p: unknown[]) => void
+}
+
+export async function buildClassifyFacts(input: ClassifyFactsInput): Promise<Record<string, unknown>> {
+  const log = input.log ?? (() => {})
+  const facts: Record<string, unknown> = {
+    marker_present: parseMarker(input.finalText), // подсказка судье (demoted), не триггер
+  }
+  if (typeof input.finishReason === "string" && input.finishReason) facts.finish_reason = input.finishReason
+  // Окно ожидания диалога: живое окно (in-memory) ИЛИ durable-маркер storage.
+  try {
+    const win = typeof input.sessionID === "string" ? getAwaitWindow(input.sessionID) : undefined
+    let awaiting = !!win
+    if (!awaiting && input.ctx) {
+      const marker = await input.ctx.storage.get("operator_dialog:awaiting")
+      if (marker && typeof (marker as any).sessionID === "string") awaiting = true
+    }
+    facts.awaiting = awaiting
+  } catch {
+    facts.awaiting = false
+  }
+  // Стоп-слово: predicate появится в С11 (prompt-admission guard); здесь нейтрально.
+  facts.stop_word = false
+  // Наблюдаемые сигналы: вызывающий мог передать готовые счётчики; иначе читаем ctx.
+  let pending = input.pendingPermissions
+  if (pending === undefined && input.ctx) {
+    try {
+      const list = await input.ctx.permission.list({ sessionID: input.sessionID })
+      const arr: any[] = Array.isArray(list) ? list : (list as any)?.data ?? []
+      pending = arr.length
+    } catch (e) {
+      log("facts — permission.list не дал данных (fail-open):", String(e))
+      pending = undefined
+    }
+  }
+  if (typeof pending === "number" && Number.isFinite(pending) && pending >= 0) facts.pending_permissions = Math.floor(pending)
+  if (typeof input.unfinishedTools === "number" && Number.isFinite(input.unfinishedTools)) {
+    facts.unfinished_tools = Math.floor(input.unfinishedTools)
+  } else if (input.messagesForTools !== undefined) {
+    facts.unfinished_tools = countUnfinishedTools(input.messagesForTools)
+  }
+  if (typeof input.activeStep === "boolean") facts.active_step = input.activeStep
+  // Бюджет автопродолжения (С9 подключит persistent counter/deadline). До С9:
+  // cap = AUTOCONTINUE_CAP_DEFAULT_C8 = 0 → АВТОПРОДОЛЖЕНИЕ недостижимо без
+  // наблюдаемой живой работы (правило 3 важнее правила 4); это корректно до
+  // подключения persistent-бюджета.
+  facts.autocontinue_count =
+    typeof input.autocontinueCount === "number" ? Math.max(0, Math.floor(input.autocontinueCount)) : 0
+  facts.autocontinue_cap = AUTOCONTINUE_CAP_DEFAULT_C8
+  if (typeof input.elapsedMs === "number" && Number.isFinite(input.elapsedMs)) facts.elapsed_ms = Math.max(0, Math.floor(input.elapsedMs))
+  facts.budget_ms = typeof input.budgetMs === "number" && input.budgetMs > 0 ? Math.floor(input.budgetMs) : 0
+  return facts
+}
+
+// До С9 кап автопродолжения физически не ведётся; 0 = ветвь АВТОПРОДОЛЖЕНИЕ
+// недостижима без наблюдаемой живой работы. С9 заменит управление на
+// persistent counter + deadline (D3/D4).
+export const AUTOCONTINUE_CAP_DEFAULT_C8 = 0
 
 // Текст финальной ассистентской реплики из дампа сообщений — устойчиво к
 // формам context-вызова (content[] c text / content string / text string);
@@ -400,14 +562,18 @@ export function replayPendingArtifacts(
   return handled
 }
 
-// ── C1/C2 — детектор (С3): подписка на финалы хода основной сессии ───────────
-// Ловит `session.execution.succeeded`, фильтрует side-сессии плагина, читает
-// финальную ассистентскую реплику и по маркеру (зеркало parse_marker) открывает
-// цикл обращения. С3 фиксирует детект (лог + storage-запись + счётчик циклов);
-// тело цикла (обращение к оператору) подключает С4 через setCycleHandler.
+// ── C1/C2/С3 + С8 — широкий детектор и диспетчер ветвей ──────────────────────
+// Ловит `session.execution.succeeded` (ЛЮБОЙ финал хода основной сессии —
+// маркерная строка БОЛЬШЕ не обязательна; операторская поправка
+// sess-v3-opplugin-secretary), фильтрует side-сессии плагина, читает финальную
+// ассистентскую реплику и классифицирует остановку тотальной таблицей
+// python-ядра classify_stop (единый владелец предикатов §1.7 — вызов
+// подпроцессом). Ветка ДИАЛОГ → цикл формирования/доставки С4–С7 без изменений;
+// АВТОПРОДОЛЖЕНИЕ/ЗАВЕРШЕНИЕ → STUB до С9/С10 (видимый лог «ветвь в Ступени
+// N»). Любая ошибка — fail-open в лог,never-gating.
 
-// Hook С4: вызывается на подтверждённом детекте {sessionID, key, finalText}.
-// По умолчанию no-op (С3). setCycleHandler позволяет подменить и в тестах.
+// Hook цикла ДИАЛОГ (С4): вызывается на ветке ДИАЛОГ {sessionID, key, finalText}.
+// По умолчанию no-op. setCycleHandler позволяет подменить и в тестах.
 type CycleHandler = (info: { sessionID: string; key: string; finalText: string; log: (...p: unknown[]) => void }) => Promise<void> | void
 let cycleHandler: CycleHandler = async () => {}
 
@@ -419,14 +585,161 @@ export function setCycleHandler(fn: CycleHandler): void {
 // точная форма session.execution.succeeded уточняется по этим дампам).
 const PAYLOAD_DUMP_CAP = 20
 
-// Обрабатывает ОДНО событие подписки. Возвращает true, если детект подтверждён
-// и цикл открыт (handler вызван). Все ошибки проглатываются (fail-open).
+// Таймаут судьи (side-сессия: prompt→wait под таймаутом — зондовый факт
+// «session.wait вешает висящий permission»). Истечение → СОМНЕНИЕ → правило 6
+// ДИАЛОГ (дешёвая обратимая ошибка).
+export const JUDGE_TIMEOUT_MS = 120_000
+
+// Окно step-window (active_step): следящая запись session.step.started
+// перетирается session.step.ended/failed по assistantMessageID. Пустое окно =
+// сигнала нет (false). In-memory: переживает только жизнь процесса сервера —
+// boot-reconcile типизированного реестра (С11) закроет этот хвост.
+const stepWindows = new Map<string, number>() // sessionID -> ts started
+const activeSteps = new Map<string, Set<string>>() // sessionID -> assistantMessageIDs
+
+export function noteStepStarted(sessionID: string | undefined, assistantMessageID: string | undefined): void {
+  if (!sessionID || !assistantMessageID) return
+  let set = activeSteps.get(sessionID)
+  if (!set) {
+    set = new Set()
+    activeSteps.set(sessionID, set)
+  }
+  set.add(assistantMessageID)
+  stepWindows.set(`${sessionID}:${assistantMessageID}`, Date.now())
+}
+
+export function noteStepEnded(sessionID: string | undefined, assistantMessageID: string | undefined): void {
+  if (!sessionID || !assistantMessageID) return
+  const set = activeSteps.get(sessionID)
+  if (set) set.delete(assistantMessageID)
+  stepWindows.delete(`${sessionID}:${assistantMessageID}`)
+}
+
+export function clearStepWindows(sessionID: string): void {
+  activeSteps.delete(sessionID)
+  for (const k of [...stepWindows.keys()]) if (k.startsWith(sessionID + ":")) stepWindows.delete(k)
+}
+
+export function hasActiveStep(sessionID: string): boolean {
+  const set = activeSteps.get(sessionID)
+  return !!set && set.size > 0
+}
+
+// Зеркало запуска judge-side через makeCtxDeps.askSide (prompt→wait→context);
+// wait обёрнут в общий таймаут (зонд-факт: висящий permission вешает wait).
+export function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<T>((_, rej) => setTimeout(() => rej(new Error("timeout:" + label)), ms)),
+  ])
+}
+
+// Судья остановок: изолированная side-сессия над финальным текстом (бланк
+// зонда OQ-3, проверен 3/3). Возвращает вердикт (ДИАЛОГ|АВТОПРОДОЛЖЕНИЕ|
+// ЗАВЕРШЕНИЕ|СОМНЕНИЕ). Ошибка/таймаут → СОМНЕНИЕ (fail-open → правило 6).
+// Side-механика переиспользует makeCtxDeps.askSide (prompt→wait→context —
+// тот же путь, что и у цикла формирования; wait под таймаутом — зонд-факт
+// «висящий permission вешает session.wait»). parentID НЕ передаём (прецедент
+// spawnSide: утечка RU-текста в основную сессию через background-result).
+export async function runJudge(ctx: any, mainId: string, finalText: string, log: (...p: unknown[]) => void): Promise<string> {
+  try {
+    const deps = makeCtxDeps(ctx, JUDGE_MODEL)
+    const directory = (await deps.getMainDir(mainId)) ?? process.cwd()
+    const side = await withTimeout(
+      deps.spawnSide(`${SIDE_TITLE_PREFIX}judge`, undefined, directory, JUDGE_MODEL),
+      JUDGE_TIMEOUT_MS,
+      "judge.spawn",
+    )
+    const sideId = side?.id ?? side?.sessionID
+    if (!sideId) throw new Error("judge side-сессия не создалась")
+    const raw = await withTimeout(deps.askSide(sideId, buildJudgePrompt(finalText)), JUDGE_TIMEOUT_MS * 2, "judge.ask")
+    const v = judgeVerdict(raw)
+    log("classify — судья:", v, "(raw=", String(raw).slice(0, 80), ")")
+    return v
+  } catch (e) {
+    log("classify — судья недоступен → СОМНЕНИЕ (fail-open):", String((e as any)?.stack ?? e))
+    return JUDGE_S
+  }
+}
+
+// Вызов classify_stop ядра ПОДПРОЦЕССОМ (python-ядро — единый владелец
+// предикатов §1.7; TS НЕ реимплементирует таблицу). Ядро отдаёт
+// {"branch","rule","signals"}; rc!=0 / не-JSON / не-объект → null (вызывающий
+// трактует как СОМНЕНИЕ-ветку: ДИАЛОГ, never-gating).
+export function classifyScriptCandidates(fromUrl?: string, cwd?: string): string[] {
+  const cands: string[] = []
+  const push = (p: string | undefined) => {
+    if (p && !cands.includes(p)) cands.push(p)
+  }
+  try {
+    if (fromUrl && fromUrl.startsWith("file://")) {
+      const here = fileURLToPath(fromUrl)
+      push(join(here, "..", "..", "..", "..", "tools", "operator_dialog_core.py"))
+    }
+  } catch {
+    /* fail-open */
+  }
+  push(join(cwd ?? process.cwd(), "tools", "operator_dialog_core.py"))
+  return cands
+}
+
+export type ClassifierReply = { branch: string; rule: number; signals: Record<string, unknown> }
+
+export function parseClassifierOutput(stdout: string): ClassifierReply | null {
+  try {
+    const d = JSON.parse(stdout)
+    if (!d || typeof d !== "object") return null
+    if (typeof d.branch !== "string" || typeof d.rule !== "number") return null
+    return { branch: d.branch, rule: d.rule, signals: (d.signals as Record<string, unknown>) ?? {} }
+  } catch {
+    return null
+  }
+}
+
+export function makeRealClassifierRunner(repoRoot?: string): (facts: Record<string, unknown>) => Promise<ClassifierReply | null> {
+  return async (facts) => {
+    try {
+      const scripts = [
+        ...(repoRoot ? [join(repoRoot, "tools", "operator_dialog_core.py")] : []),
+        ...classifyScriptCandidates(import.meta.url),
+      ].filter((p) => {
+        try {
+          return existsSync(p)
+        } catch {
+          return false
+        }
+      })
+      if (!scripts.length) return null
+      const script = scripts[0]
+      const r = spawnSync(
+        "python3",
+        ["-c",
+          "import json,sys; sys.path.insert(0,__import__('os').path.dirname(sys.argv[1]));" +
+          "from operator_dialog_core import classify_stop;" +
+          "print(json.dumps(classify_stop(json.loads(sys.argv[2])), ensure_ascii=False))",
+          script,
+          JSON.stringify(facts)],
+        { encoding: "utf-8", timeout: GATE_TIMEOUT_MS },
+      )
+      if (typeof r.status === "number" && r.status === 0) return parseClassifierOutput(r.stdout ?? "")
+      return null
+    } catch {
+      return null
+    }
+  }
+}
+
+// Обрабатывает ОДНО событие подписки (широкий вход С8: любой финал хода).
+// Возвращает true, если остановка принята и диспетчер исполнен. Все ошибки
+// проглатываются (fail-open). classifyFn подменяем для тестов (по умолчанию —
+// реальный вызов ядра); judgeFn — судья (по умолчанию — side-сессия).
 export async function processEvent(
   ctx: any,
   ev: unknown,
   seen: Set<string>,
   log: (...p: unknown[]) => void,
   dumpBudget = { left: PAYLOAD_DUMP_CAP },
+  deps: { classifyFn?: (facts: Record<string, unknown>) => Promise<ClassifierReply | null>; judgeFn?: (mainId: string, finalText: string) => Promise<string> } = {},
 ): Promise<boolean> {
   try {
     if (!isExecutionSucceededEvent(ev)) return false
@@ -453,40 +766,92 @@ export async function processEvent(
       log("detect — side-сессия, пропускаю:", sessionID)
       return false
     }
-    // Финальный текст: форма в событии или дотягиваем context'ом (факт зондов:
-    // устойчивое чтение — по finish:"stop" после wait).
+    // Финальный текст + finish_reason + tool-хвосты: одно чтение context.
     let finalText: string | undefined
+    let messages: unknown
     if (typeof (ev as any)?.data?.text === "string") {
       finalText = (ev as any).data.text
     } else {
       try {
-        const msgs = await ctx.session.context({ sessionID })
-        finalText = lastAssistantText(msgs)
+        messages = await ctx.session.context({ sessionID })
+        finalText = lastAssistantText(messages)
       } catch (e) {
         log("detect — session.context не дал текст (fail-open):", String(e))
         return false
       }
     }
-    if (!finalText || !parseMarker(finalText)) return false
+    if (!finalText) return false
     const turnId = (ev as any)?.data?.turnID ?? (ev as any)?.data?.messageID
     const key = buildDedupeKey(sessionID, typeof turnId === "string" ? turnId : undefined, finalText)
     if (!shouldProcess(seen, key)) {
       log("detect — дедуп (ключ уже виден):", key)
       return false
     }
-    log("detect — МАРКЕР ПОДТВЕРЖДЁН:", sessionID, "key=", key)
-    // Счётчик циклов (state, прецедент W-D5) — детект открывает цикл.
+    log("detect — финал хода принят (широкий вход С8):", sessionID, "key=", key)
+    // Finish-reason последней assistant-реплики (нужен правилу 5 ядра).
+    let finishReason: string | undefined
     try {
-      const cur = await ctx.storage.get("operator_dialog:cycle")
-      const next = (typeof cur === "number" ? cur : 0) + 1
-      await ctx.storage.set("operator_dialog:cycle", next)
-      await ctx.storage.set(`operator_dialog:trigger:${key}`, {
-        sessionID,
-        at: new Date().toISOString(),
-      })
-    } catch (e) {
-      log("detect — storage-ошибка фиксации (fail-open):", String(e))
+      const arr: any[] = Array.isArray(messages) ? messages : (messages as any)?.data ?? []
+      for (const m of arr) {
+        if ((m?.role ?? m?.info?.role ?? m?.type) !== "assistant") continue
+        const f = m?.finish ?? m?.info?.finish
+        if (typeof f === "string") finishReason = f
+      }
+    } catch {
+      /* fail-open */
     }
+    // Классификация: факты → classify_stop (python-ядро). Судья — опционально.
+    const judgeFn = deps.judgeFn ?? ((id: string, t: string) => runJudge(ctx, id, t, log))
+    const classifyFn = deps.classifyFn ?? makeRealClassifierRunner()
+    const verdict = await judgeFn(sessionID, finalText)
+    const facts: Record<string, unknown> = await buildClassifyFacts({
+      ctx,
+      sessionID,
+      finalText,
+      finishReason,
+      messagesForTools: messages,
+      activeStep: hasActiveStep(sessionID),
+      log,
+    })
+    facts["judge_verdict"] = verdict
+    let classified = await classifyFn(facts)
+    if (!classified) {
+      // Ядро недоступно — fail-open к дешёвой ветке: ДИАЛОГ (правило 6 смысл).
+      log("classify — ядро не ответило → ДИАЛОГ (fail-open)")
+      classified = { branch: BRANCH_DIALOG, rule: RULE_FALLBACK_C8, signals: {} }
+    }
+    log("classify — итог:", classified.branch, "правило", classified.rule, safeJson(classified.signals))
+    // Диспетчер ветвей.
+    if (classified.branch === BRANCH_DIALOG) {
+      // Фиксация детекта (state, прецедент W-D5) — диалоговый цикл открыт.
+      try {
+        const cur = await ctx.storage.get("operator_dialog:cycle")
+        const next = (typeof cur === "number" ? cur : 0) + 1
+        await ctx.storage.set("operator_dialog:cycle", next)
+        await ctx.storage.set(`operator_dialog:trigger:${key}`, {
+          sessionID,
+          at: new Date().toISOString(),
+          branch: classified.branch,
+          rule: classified.rule,
+        })
+      } catch (e) {
+        log("detect — storage-ошибка фиксации (fail-open):", String(e))
+      }
+      await cycleHandler({ sessionID, key, finalText, log })
+      return true
+    }
+    if (classified.branch === BRANCH_AUTOCONTINUE) {
+      // С9 подключит исполнение (tagged-prompt + persistent counter под lock).
+      log("branch — АВТОПРОДОЛЖЕНИЕ: STUB до С9 (исполнение не подключено), ключ", key)
+      return false
+    }
+    if (classified.branch === BRANCH_COMPLETION) {
+      // С10 подключит отчёт секретаря (+hard-stop по факту зондов OQ-1).
+      log("branch — ЗАВЕРШЕНИЕ: STUB до С10 (отчёт не подключён), ключ", key)
+      return false
+    }
+    // Неизвестная ветвь из ядра — невозможный случай; страховка к диалогу.
+    log("branch — неизвестная ветвь", classified.branch, "→ ДИАЛОГ (страховка)")
     await cycleHandler({ sessionID, key, finalText, log })
     return true
   } catch (e) {
@@ -498,9 +863,11 @@ export async function processEvent(
 
 // Запускает бесконечную read-loop подписки (прецедент зондов: for-await c
 // AbortController). Возвращает контроллер для снятия и множество seen-ключей.
+// Параллельно ведёт step-window (active_step) по session.step.* событиям.
 export function startDetector(
   ctx: any,
   log: (...p: unknown[]) => void,
+  deps: { classifyFn?: (facts: Record<string, unknown>) => Promise<ClassifierReply | null>; judgeFn?: (mainId: string, finalText: string) => Promise<string> } = {},
 ): { controller: AbortController; seen: Set<string>; done: Promise<void> } {
   const controller = new AbortController()
   const seen = new Set<string>()
@@ -508,7 +875,16 @@ export function startDetector(
   const done = (async () => {
     try {
       for await (const ev of ctx.event.subscribe({ signal: controller.signal })) {
-        await processEvent(ctx, ev, seen, log, dumpBudget)
+        try {
+          const t = (ev as any)?.type
+          const sid = extractEventSessionId(ev)
+          const mid = (ev as any)?.data?.assistantMessageID
+          if (t === "session.step.started") noteStepStarted(sid, mid)
+          else if (t === "session.step.ended" || t === "session.step.failed") noteStepEnded(sid, mid)
+        } catch {
+          /* step-tracking fail-open */
+        }
+        await processEvent(ctx, ev, seen, log, dumpBudget, deps)
       }
     } catch (e) {
       // Закрытие подписки — нормально; иная ошибка — fail-open в лог.
