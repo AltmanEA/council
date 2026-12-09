@@ -1,0 +1,16 @@
+{
+  "pass": true,
+  "level0_pass": true,
+  "progress": "improving",
+  "reasons": [
+    "exit_code==0 for both target modules (44 OK classifier, 65 OK core)",
+    "pass-count grew vs baseline (43 red -> 44 green; regression test added)",
+    "signature grep: classify_stop + BRANCH_* present in tools/operator_dialog_core.py",
+    "diff paths within whitelist: tools/operator_dialog_core.py, tests/test_operator_dialog_classify_stop.py",
+    "no deny-list paths touched; no new imports (json/os/re only); purity tests green",
+    "harmful budget_ms==0 suppression hack removed in iteration 2 (HACK-ABSENT)"
+  ],
+  "next_steps": [],
+  "critical_blocker": false,
+  "hypotheses": []
+}

@@ -1,0 +1,8 @@
+{
+  "files": ["tests/test_operator_dialog_classify_stop.py"],
+  "test_command": "python3 -m unittest tests.test_operator_dialog_classify_stop -v",
+  "baseline_run": {
+    "exit_code": 1,
+    "note": "красные до реализации — ожидание выполнено"
+  }
+}

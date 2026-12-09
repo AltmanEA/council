@@ -2,11 +2,12 @@
 """Core functions for the operator-dialog plugin.
 
 Pure-Python helpers for parsing operator-request markers, building
-result blocks, formatting gate-status lines, and durable JSON persistence.
+result blocks, formatting gate-status lines, durable JSON persistence,
+and classifying a finished model turn into one secretary branch.
 No network, no external tools, no OpenCode imports — called as a library by
 the A3 dialog plugin.
 
-Public API (7 names):
+Public API (17 names):
 
 * OPERATOR_REQUEST_MARKER — literal marker constant
 * parse_marker(final_text) -> bool
@@ -15,6 +16,9 @@ Public API (7 names):
 * durable_response_path(responses_dir, response_id) -> str
 * write_durable_response(responses_dir, response_id, payload) -> str
 * read_durable_response(path) -> dict
+* BRANCH_DIALOG / BRANCH_AUTOCONTINUE / BRANCH_COMPLETION — outcome branches
+* RULE_REQUEST_TO_OPERATOR..RULE_FALLBACK — canonical rule numbers 1..6
+* classify_stop(facts) -> {"branch", "rule", "signals"} — total outcome table
 """
 
 import json
@@ -283,3 +287,183 @@ def read_durable_response(path):
             f"JSON root is not an object: {type(data).__name__}"
         )
     return data
+
+
+# ── С7 — total outcome classifier (operator-dialog v2 secretary) ─────
+
+#: Branch constants (exact RU strings of the canonical outcome table).
+BRANCH_DIALOG = "ДИАЛОГ"
+BRANCH_AUTOCONTINUE = "АВТОПРОДОЛЖЕНИЕ"
+BRANCH_COMPLETION = "ЗАВЕРШЕНИЕ"
+
+#: Rule numbers (int), for trace/diagnostics.
+RULE_REQUEST_TO_OPERATOR = 1
+RULE_AWAITING_OR_STOPWORD = 2
+RULE_LIVE_WORK = 3
+RULE_CAP_EXHAUSTED = 4
+RULE_CONFIRMED_COMPLETION = 5
+RULE_FALLBACK = 6
+
+#: Integer-typed fact fields (bool NOT accepted; integral floats ok; >= 0).
+_CLASSIFY_INT_FIELDS = (
+    "pending_permissions",
+    "unfinished_tools",
+    "autocontinue_count",
+    "autocontinue_cap",
+    "elapsed_ms",
+    "budget_ms",
+)
+
+#: Strictly boolean fact fields.
+_CLASSIFY_BOOL_FIELDS = ("awaiting", "stop_word", "active_step")
+
+
+def _validate_classify_int_field(field, value):
+    """Raise ``ValueError`` unless *value* is a non-negative int or an
+    integral float. ``bool`` is explicitly rejected."""
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be int, got bool")
+    if isinstance(value, int):
+        if value < 0:
+            raise ValueError(f"{field} must be >= 0, got {value!r}")
+        return
+    if isinstance(value, float) and value.is_integer() and value >= 0:
+        return
+    raise ValueError(
+        f"{field} must be a non-negative int (integral float allowed), "
+        f"got {value!r}"
+    )
+
+
+def classify_stop(facts):
+    """Classify the observable facts of a finished model turn into exactly
+    one branch of ``{ДИАЛОГ, АВТОПРОДОЛЖЕНИЕ, ЗАВЕРШЕНИЕ}``.
+
+    Pure signal-to-branch map: rules are evaluated in STRICT literal order
+    1→2→3→4→5→6 and the FIRST match wins (rule 6 is a guaranteed fallback).
+    Note the deliberate precedence between rules 3 and 4: live-work signals
+    are checked BEFORE cap exhaustion, so live work + exhausted cap yields
+    АВТОПРОДОЛЖЕНИЕ (rule 3); the policy enforcement (cap re-check under
+    lock before sending the continue prompt) belongs to the TS caller, not
+    to this pure function.
+
+    Anti-injection consequences of the ordering: a judge verdict of
+    ``"АВТОПРОДОЛЖЕНИЕ"`` never selects АВТОПРОДОЛЖЕНИЕ by itself (only
+    rule 3's observable live-work fields do, else rule 6 ДИАЛОГ); and
+    ``"ЗАВЕРШЕНИЕ"`` alone never selects ЗАВЕРШЕНИЕ (rule 5 requires
+    corroboration by ``finish_reason == "stop"``, and rule 4 is checked
+    first).
+
+    Parameters
+    ----------
+    facts : dict
+        Mapping of optional fact keys (see target task §Accepted facts
+        keys); missing keys use neutral defaults.
+
+    Returns
+    -------
+    dict
+        ``{"branch": str, "rule": int 1..6, "signals": dict}``.
+
+    Raises
+    ------
+    TypeError
+        If *facts* is not a dict.
+    ValueError
+        If any present field has an invalid type or value (negative or
+        non-integral ints; non-bool values in strict-bool fields). All
+        provided fields are validated UP FRONT, before any rule runs.
+    """
+    if not isinstance(facts, dict):
+        raise TypeError("facts must be dict")
+
+    # Validate all provided fields up front (before any rule logic).
+    for field in _CLASSIFY_INT_FIELDS:
+        if field in facts:
+            _validate_classify_int_field(field, facts[field])
+    for field in _CLASSIFY_BOOL_FIELDS:
+        if field in facts and not isinstance(facts[field], bool):
+            raise ValueError(
+                f"{field} must be bool, got {type(facts[field]).__name__}"
+            )
+    # judge_verdict / finish_reason: any type allowed, never validated.
+
+    # Read with defaults.
+    judge_verdict = facts.get("judge_verdict")
+    awaiting = facts.get("awaiting", False)
+    stop_word = facts.get("stop_word", False)
+    pending_permissions = facts.get("pending_permissions", 0)
+    unfinished_tools = facts.get("unfinished_tools", 0)
+    active_step = facts.get("active_step", False)
+    autocontinue_count = facts.get("autocontinue_count", 0)
+    autocontinue_cap = facts.get("autocontinue_cap", 0)
+    elapsed_ms = facts.get("elapsed_ms", 0)
+    budget_ms = facts.get("budget_ms", 0)
+    finish_reason = facts.get("finish_reason")
+
+    # Rule 1 — request-to-operator (judge ДИАЛОГ).
+    if judge_verdict == "ДИАЛОГ":
+        return {
+            "branch": BRANCH_DIALOG,
+            "rule": RULE_REQUEST_TO_OPERATOR,
+            "signals": {"judge_verdict": "ДИАЛОГ"},
+        }
+
+    # Rule 2 — open waiting-window OR operator stop-word.
+    if awaiting is True or stop_word is True:
+        return {
+            "branch": BRANCH_DIALOG,
+            "rule": RULE_AWAITING_OR_STOPWORD,
+            "signals": {"awaiting": awaiting, "stop_word": stop_word},
+        }
+
+    # Rule 3 — observable live-work signals.
+    live_work = {}
+    if pending_permissions > 0:
+        live_work["pending_permissions"] = pending_permissions
+    if unfinished_tools > 0:
+        live_work["unfinished_tools"] = unfinished_tools
+    if active_step is True:
+        live_work["active_step"] = active_step
+    if live_work:
+        return {
+            "branch": BRANCH_AUTOCONTINUE,
+            "rule": RULE_LIVE_WORK,
+            "signals": live_work,
+        }
+
+    # Rule 4 — autocontinue cap / budget exhausted.
+    # budget_ms==0 disables ONLY the time clause (via the `budget_ms > 0`
+    # guard); the count clause `autocontinue_count >= autocontinue_cap`
+    # always applies (cap==0 with count 0 → autocontinue disabled → rule 4 fires).
+    count_fired = autocontinue_count >= autocontinue_cap
+    time_fired = budget_ms > 0 and elapsed_ms >= budget_ms
+    if count_fired or time_fired:
+        signals = {}
+        if count_fired:
+            signals["autocontinue_count"] = autocontinue_count
+            signals["autocontinue_cap"] = autocontinue_cap
+        if time_fired:
+            signals["elapsed_ms"] = elapsed_ms
+            signals["budget_ms"] = budget_ms
+        return {
+            "branch": BRANCH_COMPLETION,
+            "rule": RULE_CAP_EXHAUSTED,
+            "signals": signals,
+        }
+
+    # Rule 5 — confirmed completion (both required).
+    if judge_verdict == "ЗАВЕРШЕНИЕ" and finish_reason == "stop":
+        return {
+            "branch": BRANCH_COMPLETION,
+            "rule": RULE_CONFIRMED_COMPLETION,
+            "signals": {"judge_verdict": "ЗАВЕРШЕНИЕ",
+                        "finish_reason": "stop"},
+        }
+
+    # Rule 6 — guaranteed fallback.
+    return {
+        "branch": BRANCH_DIALOG,
+        "rule": RULE_FALLBACK,
+        "signals": {},
+    }

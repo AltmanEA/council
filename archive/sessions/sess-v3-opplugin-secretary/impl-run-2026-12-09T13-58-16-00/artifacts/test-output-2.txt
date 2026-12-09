@@ -1,0 +1,93 @@
+test_judge_autocontinue_without_live_work_is_dialog_rule_6 (tests.test_operator_dialog_classify_stop.TestAntiInjection.test_judge_autocontinue_without_live_work_is_dialog_rule_6)
+judge_verdict=='АВТОПРОДОЛЖЕНИЕ' без live-work сигналов → ДИАЛОГ rule 6, ... ok
+test_judge_completion_error_finish_reason_is_dialog_rule_6 (tests.test_operator_dialog_classify_stop.TestAntiInjection.test_judge_completion_error_finish_reason_is_dialog_rule_6)
+judge_verdict=='ЗАВЕРШЕНИЕ', finish_reason='error', кап не исчерпан → ... ok
+test_judge_completion_none_finish_reason_is_dialog_rule_6 (tests.test_operator_dialog_classify_stop.TestAntiInjection.test_judge_completion_none_finish_reason_is_dialog_rule_6)
+judge_verdict=='ЗАВЕРШЕНИЕ' без finish_reason (None) → ДИАЛОГ rule 6. ... ok
+test_non_string_judge_verdict_never_raises_and_never_matches (tests.test_operator_dialog_classify_stop.TestAntiInjection.test_non_string_judge_verdict_never_raises_and_never_matches)
+judge_verdict любого типа (не RU-строка) не бросает исключений и не матчит правила. ... ok
+test_branch_constants_exact_ru_values (tests.test_operator_dialog_classify_stop.TestBranchConstants.test_branch_constants_exact_ru_values)
+BRANCH_* константы равны точным RU строкам из контракта. ... ok
+test_rule_constants_values (tests.test_operator_dialog_classify_stop.TestBranchConstants.test_rule_constants_values)
+RULE_* константы — целые 1..6 в каноническом порядке. ... ok
+test_live_work_plus_exhausted_cap_rule_3_wins (tests.test_operator_dialog_classify_stop.TestOrderingGuarantees.test_live_work_plus_exhausted_cap_rule_3_wins)
+Live-work И одновременно кап исчерпан → rule 3 выигрывает (буквальный ... ok
+test_rule_3_beats_rule_5_confirmation_claim (tests.test_operator_dialog_classify_stop.TestOrderingGuarantees.test_rule_3_beats_rule_5_confirmation_claim)
+Live-work + заявка о завершении (без finish_reason='stop') → rule 3 ... ok
+test_all_three_branches_reachable (tests.test_operator_dialog_classify_stop.TestReturnShape.test_all_three_branches_reachable)
+Все три ветки достижимы при подходящих facts (acceptance #1). ... ok
+test_return_dict_with_required_keys_and_types (tests.test_operator_dialog_classify_stop.TestReturnShape.test_return_dict_with_required_keys_and_types)
+Возврат — dict: branch str (одна из BRANCH_*), rule int 1..6, signals dict. ... ok
+test_judge_completion_with_stop_finish_returns_rule_5 (tests.test_operator_dialog_classify_stop.TestRuleFiveConfirmedCompletion.test_judge_completion_with_stop_finish_returns_rule_5)
+judge_verdict=='ЗАВЕРШЕНИЕ' + finish_reason=='stop' → rule 5. ... ok
+test_signals_echo_rule_5 (tests.test_operator_dialog_classify_stop.TestRuleFiveConfirmedCompletion.test_signals_echo_rule_5)
+signals правила 5 — {'judge_verdict': 'ЗАВЕРШЕНИЕ', 'finish_reason': 'stop'}. ... ok
+test_both_clauses_include_all_four_keys (tests.test_operator_dialog_classify_stop.TestRuleFourCapExhausted.test_both_clauses_include_all_four_keys)
+Если сработали обе клаузы — signals содержат все четыре ключа. ... ok
+test_budget_ms_zero_does_not_suppress_count_clause (tests.test_operator_dialog_classify_stop.TestRuleFourCapExhausted.test_budget_ms_zero_does_not_suppress_count_clause)
+budget_ms==0 подавляет только time-клаузу, НЕ count-клаузу капа: ... ok
+test_budget_ms_zero_never_triggers_time_clause (tests.test_operator_dialog_classify_stop.TestRuleFourCapExhausted.test_budget_ms_zero_never_triggers_time_clause)
+budget_ms==0 → time-клауза НИКОГДА не срабатывает, даже при огромном elapsed. ... ok
+test_count_clause_signals_echo (tests.test_operator_dialog_classify_stop.TestRuleFourCapExhausted.test_count_clause_signals_echo)
+signals count-клаузы — {'autocontinue_count': c, 'autocontinue_cap': k}. ... ok
+test_count_gte_cap_returns_completion_rule_4 (tests.test_operator_dialog_classify_stop.TestRuleFourCapExhausted.test_count_gte_cap_returns_completion_rule_4)
+autocontinue_count >= autocontinue_cap → ЗАВЕРШЕНИЕ rule 4. ... ok
+test_elapsed_gte_budget_returns_completion_rule_4 (tests.test_operator_dialog_classify_stop.TestRuleFourCapExhausted.test_elapsed_gte_budget_returns_completion_rule_4)
+elapsed_ms >= budget_ms (при budget_ms>0) → ЗАВЕРШЕНИЕ rule 4. ... ok
+test_time_clause_signals_echo (tests.test_operator_dialog_classify_stop.TestRuleFourCapExhausted.test_time_clause_signals_echo)
+signals time-клаузы — {'elapsed_ms': e, 'budget_ms': b}. ... ok
+test_zero_cap_disables_autocontinue_on_default_count (tests.test_operator_dialog_classify_stop.TestRuleFourCapExhausted.test_zero_cap_disables_autocontinue_on_default_count)
+cap==0 → автопродолжение отключено: rule 4 срабатывает на дефолтном count=0. ... ok
+test_judge_dialog_returns_dialog_rule_1 (tests.test_operator_dialog_classify_stop.TestRuleOneRequestToOperator.test_judge_dialog_returns_dialog_rule_1)
+judge_verdict=='ДИАЛОГ' → ветка ДИАЛОГ, rule 1. ... ok
+test_rule_1_beats_live_work_and_exhausted_cap (tests.test_operator_dialog_classify_stop.TestRuleOneRequestToOperator.test_rule_1_beats_live_work_and_exhausted_cap)
+Правило 1 побеждает live-work И исчерпанный кап → всё равно ДИАЛОГ rule 1. ... ok
+test_rule_1_wins_over_stop_word (tests.test_operator_dialog_classify_stop.TestRuleOneRequestToOperator.test_rule_1_wins_over_stop_word)
+judge ДИАЛОГ + stop_word → по-прежнему rule 1 (первое совпадение выигрывает). ... ok
+test_signals_echo_is_judge_verdict (tests.test_operator_dialog_classify_stop.TestRuleOneRequestToOperator.test_signals_echo_is_judge_verdict)
+signals для правила 1 — {'judge_verdict': 'ДИАЛОГ'}. ... ok
+test_bare_empty_dict_falls_to_rule_4_not_raise (tests.test_operator_dialog_classify_stop.TestRuleSixFallback.test_bare_empty_dict_falls_to_rule_4_not_raise)
+Совсем пустой dict не поднимает исключений; результат корректной формы. ... ok
+test_empty_facts_returns_dialog_rule_6 (tests.test_operator_dialog_classify_stop.TestRuleSixFallback.test_empty_facts_returns_dialog_rule_6)
+Пустые facts {} — но при cap=0 срабатывает rule 4; проверяем fallback ... ok
+test_unknown_judge_verdict_returns_dialog_rule_6 (tests.test_operator_dialog_classify_stop.TestRuleSixFallback.test_unknown_judge_verdict_returns_dialog_rule_6)
+Неизвестное значение judge_verdict → не матчит правила 1/5 → rule 6 ДИАЛОГ. ... ok
+test_active_step_triggers_autocontinue (tests.test_operator_dialog_classify_stop.TestRuleThreeLiveWork.test_active_step_triggers_autocontinue)
+active_step=True → АВТОПРОДОЛЖЕНИЕ rule 3. ... ok
+test_pending_permissions_triggers_autocontinue (tests.test_operator_dialog_classify_stop.TestRuleThreeLiveWork.test_pending_permissions_triggers_autocontinue)
+pending_permissions > 0 → АВТОПРОДОЛЖЕНИЕ rule 3. ... ok
+test_signals_echo_only_truthy_live_work_facts (tests.test_operator_dialog_classify_stop.TestRuleThreeLiveWork.test_signals_echo_only_truthy_live_work_facts)
+signals правила 3 — только truthy live-work факты (subset). ... ok
+test_unfinished_tools_triggers_autocontinue (tests.test_operator_dialog_classify_stop.TestRuleThreeLiveWork.test_unfinished_tools_triggers_autocontinue)
+unfinished_tools > 0 → АВТОПРОДОЛЖЕНИЕ rule 3. ... ok
+test_zero_int_signals_alone_do_not_trigger_rule_3 (tests.test_operator_dialog_classify_stop.TestRuleThreeLiveWork.test_zero_int_signals_alone_do_not_trigger_rule_3)
+Нулевые int-сигналы сами по себе не запускают правило 3. ... ok
+test_awaiting_true_returns_dialog_rule_2 (tests.test_operator_dialog_classify_stop.TestRuleTwoAwaitingOrStopWord.test_awaiting_true_returns_dialog_rule_2)
+awaiting=True (без judge-verdict) → ДИАЛОГ rule 2. ... ok
+test_false_booleans_do_not_trigger_rule_2 (tests.test_operator_dialog_classify_stop.TestRuleTwoAwaitingOrStopWord.test_false_booleans_do_not_trigger_rule_2)
+awaiting=False, stop_word=False — правило 2 НЕ срабатывает. ... ok
+test_rule_2_beats_live_work_and_cap (tests.test_operator_dialog_classify_stop.TestRuleTwoAwaitingOrStopWord.test_rule_2_beats_live_work_and_cap)
+Правило 2 побеждает live-work и истёкший бюджет → ДИАЛОГ rule 2. ... ok
+test_signals_echo_both_facts (tests.test_operator_dialog_classify_stop.TestRuleTwoAwaitingOrStopWord.test_signals_echo_both_facts)
+signals для правила 2 содержат оба факта awaiting и stop_word. ... ok
+test_stop_word_true_returns_dialog_rule_2 (tests.test_operator_dialog_classify_stop.TestRuleTwoAwaitingOrStopWord.test_stop_word_true_returns_dialog_rule_2)
+stop_word=True → ДИАЛОГ rule 2. ... ok
+test_bool_passed_where_int_expected_raises_value_error (tests.test_operator_dialog_classify_stop.TestValidation.test_bool_passed_where_int_expected_raises_value_error)
+bool там, где ожидается int → ValueError (bool НЕ принимается как int). ... ok
+test_facts_not_dict_raises_type_error (tests.test_operator_dialog_classify_stop.TestValidation.test_facts_not_dict_raises_type_error)
+facts не dict (list, str, None, int) → TypeError. ... ok
+test_missing_keys_use_defaults_and_never_raise (tests.test_operator_dialog_classify_stop.TestValidation.test_missing_keys_use_defaults_and_never_raise)
+Пропуск любых ключей использует defaults и никогда не бросает исключений. ... ok
+test_negative_int_fields_raise_value_error (tests.test_operator_dialog_classify_stop.TestValidation.test_negative_int_fields_raise_value_error)
+Отрицательные значения int-полей → ValueError. ... ok
+test_non_bool_in_bool_fields_raises_value_error (tests.test_operator_dialog_classify_stop.TestValidation.test_non_bool_in_bool_fields_raises_value_error)
+Не-bool в bool-полях (awaiting=1, 'yes', None) → ValueError (строгая проверка). ... ok
+test_non_integral_float_int_field_raises_value_error (tests.test_operator_dialog_classify_stop.TestValidation.test_non_integral_float_int_field_raises_value_error)
+Float с дробной частью (2.5) в int-поле → ValueError. ... ok
+test_str_value_in_int_field_raises_value_error (tests.test_operator_dialog_classify_stop.TestValidation.test_str_value_in_int_field_raises_value_error)
+Строковое значение в int-поле → ValueError. ... ok
+
+----------------------------------------------------------------------
+Ran 44 tests in 0.060s
+
+OK
