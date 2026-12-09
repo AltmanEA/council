@@ -320,7 +320,18 @@ export async function buildClassifyFacts(input: ClassifyFactsInput): Promise<Rec
   // Стоп-слово (С11/D6): prompt-admission guard выставил opt-out (durable +
   // зеркало) → факт true → ядро даёт ДИАЛОГ (правило 2) для всех последующих
   // остановок сессии; ветвь АВТОПРОДОЛЖЕНИЕ для сессии выключена.
-  facts.stop_word = isOptOutSync(input.sessionID)
+  // Пилот С12 (live-находка 4): in-memory Set не синхронизирован между
+  // экземплярами плагина (два location-импорта = два независимых модуля).
+  // Читаем через async isOptOut (in-memory OR storage-зеркало) — durable-
+  // файл .opd-optout/ есть источник истины D6, зеркало storage покрывает
+  // экземпляры. Fail-open: ошибка чтения → false (ветка не блокируется).
+  try {
+    facts.stop_word = input.ctx
+      ? await isOptOut(input.sessionID, (k) => input.ctx!.storage.get(k))
+      : isOptOutSync(input.sessionID)
+  } catch {
+    facts.stop_word = false
+  }
   // Наблюдаемые сигналы: вызывающий мог передать готовые счётчики; иначе читаем ctx.
   let pending = input.pendingPermissions
   if (pending === undefined && input.ctx) {

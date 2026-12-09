@@ -2545,6 +2545,25 @@ class TestPluginBehavior(unittest.TestCase):
         r = self._expect(body)
         self.assertEqual(r, [True, True], f"facts.stop_word не читает opt-out-флаг: {r}")
 
+    def test_c11_build_classify_facts_stop_word_storage_mirror(self):
+        # Пилот С12 live-находка 4: два экземпляра плагина = два независимых
+        # in-memory Set. Один захватил стоп-слово (writeOptOut → storage-зеркало),
+        # второй читает facts.stop_word. Без ctx (in-memory) — false.
+        # С ctx (storage-зеркало) — true, даже если Set пуст.
+        body = (
+            "M.setOptOutSyncFlag('ses_g',false);"
+            "const fakeStorage={'operator_dialog:opt-out:ses_g':{at:'2026-01-01',text:'стоп секретарь'}};"
+            "const ctx_g={storage:{get:async k=>fakeStorage[k]}};"
+            "const f=await M.buildClassifyFacts({ctx:ctx_g,sessionID:'ses_g',finalText:'х'});"
+            "const g=await M.buildClassifyFacts({sessionID:'ses_g',finalText:'х'});"
+            "console.log(JSON.stringify([f.stop_word===true,g.stop_word===false]))"
+        )
+        r = self._expect(body)
+        # f.stop_word===true → opt-out через storage-зеркало (ctx).
+        # g.stop_word===false → opt-out НЕ через in-memory Set (без ctx).
+        self.assertEqual(r, [True, True],
+            f"facts.stop_word не читает storage-зеркало при пустом Set: {r}")
+
     def test_c11_reconcile_clears_step_windows(self):
         # Типизированный реестр закрывает хвост С9: in-memory step-окна/цепочки
         # сбрасываются до чтения реестра (иначе hasChainActive врёт после boot).
