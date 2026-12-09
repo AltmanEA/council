@@ -1011,6 +1011,332 @@ export function decisionBaseDir(): string {
   return _acBase ?? baseDir()
 }
 
+// ── С10 — ветвь ЗАВЕРШЕНИЕ: мягкое завершение + отчёт секретаря (D5) ─────────
+//
+// Soft completion (v2): видимый synthetic-отчёт + прекращение автопродолжения;
+// модель НЕ будится (resume:false); убийства процесса НЕТ (в OpenCode 2.4.5
+// stop-примитив из плагина не подтверждён — зонд stop-API задача пилота).
+// ЗАВЕРШЕНИЕ не убивает сессию — это нормально (D5).
+//
+// Молчаливых исходов нет: каждый ход фиксирует terminal-статус в durable-trace;
+// различимы три формы статус-строки (D5 таблица):
+//   ЗАВЕРШЕНО АГЕНТОМ   — тишина плагина (агент закончил сам, секретарь не
+//                         вмешался): статус пишется в trace/лог, чат молчит;
+//   ЗАВЕРШЕНО СЕКРЕТАРЁМ — ветвь В: synthetic-отчёт в чат (resume:false);
+//   СБОЙ ПЛАГИНА: …      — fail-open: synthetic-уведомление (отчёт не собрался).
+
+export const STATUS_AGENT = "ЗАВЕРШЕНО АГЕНТОМ"
+export const STATUS_SECRETARY = "ЗАВЕРШЕНО СЕКРЕТАРЁМ"
+export const OPD_TAG_COMPLETION = "completion"
+// Верхний экран отчёта — не больше этого числа строк (D5, HCD).
+export const COMPLETION_TOP_SCREEN_MAX_LINES = 10
+// Причина остановки ветви для строки «почему решил что готово», когда кап
+// исчерпан (cap/budget-time/global) — формулируется без ссылки на готовность.
+export function capExhaustedWhyReady(refusal: string | undefined, cap: number): string {
+  const what =
+    refusal === "budget-time"
+      ? "бюджет времени цепочки исчерпан"
+      : refusal === "global"
+        ? "дневной бюджет итераций исчерпан"
+        : `cap ${cap} исчерпан`
+  return what
+}
+
+// Длительность в человекочитаемую форму (для секции «Бюджет»).
+export function formatDuration(ms: number): string {
+  const x = Math.max(0, Math.floor(Number.isFinite(ms) ? ms : 0))
+  if (x < 1000) return `${x}мс`
+  const s = Math.floor(x / 1000)
+  if (s < 60) return `${s}с`
+  const m = Math.floor(s / 60)
+  const rs = s % 60
+  if (m < 60) return rs ? `${m}м ${rs}с` : `${m}м`
+  const h = Math.floor(m / 60)
+  const rm = m % 60
+  return rm ? `${h}ч ${rm}м` : `${h}ч`
+}
+
+// Результат в одной фразе — первое предложение финального текста (для
+// верхнего экрана). Пустой/ненормальный текст → нейтральная формулировка.
+export function headlineFromFinalText(text: unknown, maxLen = 160): string {
+  if (typeof text !== "string" || !text.trim()) return "работа остановлена секретарём"
+  const first = text
+    .replace(/\[OP-GATE\][^\n]*/g, "")
+    .split(/(?<=[.!?])\s+|\n+/)[0]
+    .trim()
+  const cut = first.length > maxLen ? first.slice(0, maxLen - 1).trimEnd() + "…" : first
+  return cut || "работа остановлена секретарём"
+}
+
+// Пути/файлы из текста (эвристика: токены, похожие на пути с расширением или
+// ./ | ~ / абсолютные). Для секции «файлы»; пустой список → «нет данных».
+export function extractFilesFromText(text: unknown): string[] {
+  if (typeof text !== "string" || !text) return []
+  const re = /(?:\.{0,2}\/|~\/|\/)?[\w./-]+\.[A-Za-z0-9]{1,8}/g
+  const found = text.match(re) ?? []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const f of found) {
+    const t = f.trim()
+    // отсекаем явные мусорные совпадения (одна точка, слишком короткие)
+    if (t.length < 3 || !t.includes(".")) continue
+    if (!seen.has(t)) {
+      seen.add(t)
+      out.push(t)
+    }
+    if (out.length >= 20) break
+  }
+  return out
+}
+
+// Открытые вопросы из финального текста: предложения с «?» или строки-бюллеты
+// с маркерами вопроса. Для секции «открытые вопросы».
+export function extractOpenQuestions(text: unknown): string[] {
+  if (typeof text !== "string" || !text) return []
+  const out: string[] = []
+  for (const raw of text.split(/\n+/)) {
+    const line = raw.replace(/^[\s>*-]+/, "").trim()
+    if (!line) continue
+    if (line.includes("?") || /вопрос/i.test(line)) out.push(line.slice(0, 200))
+    if (out.length >= 10) break
+  }
+  return out
+}
+
+export type CompletionInput = {
+  sessionID: string
+  status: string
+  // причина в строке завершения «[ПЛАГИН] Завершаю сессию: <причина>»
+  cause: string
+  finalText?: unknown
+  whyReady?: string
+  files?: string[]
+  openQuestions?: string[]
+  budget?: { iter?: number; cap?: number; totalMs?: number; stopReason?: string }
+}
+
+export type CompletionReport = {
+  status: string
+  top: string[]
+  sections: { name: string; lines: string[] }[]
+}
+
+// Чистая сборка отчёта (тестируется в харнесе): верхний экран (≤10 строк) +
+// секции сделано / почему решил что готово / файлы / открытые вопросы / Бюджет.
+export function buildCompletionReport(input: CompletionInput): CompletionReport {
+  const budget = input.budget ?? {}
+  const iter = Number.isFinite(budget.iter) ? Math.max(0, Math.floor(budget.iter as number)) : 0
+  const cap = Number.isFinite(budget.cap) ? Math.max(0, Math.floor(budget.cap as number)) : 0
+  const headline = headlineFromFinalText(input.finalText)
+  const top: string[] = [
+    `[ПЛАГИН] ${input.status}`,
+    `[ПЛАГИН] Завершаю сессию: ${input.cause}`,
+    `Результат: ${headline}`,
+    "Дальше: ничего не требуется; ваша реплика продолжит диалог.",
+  ]
+  const done =
+    typeof input.finalText === "string" && input.finalText.trim()
+      ? input.finalText
+          .split(/\n+/)
+          .map((l) => l.replace(/^[\s>*-]+/, "").trim())
+          .filter((l) => l.length > 0)
+          .slice(0, 8)
+      : ["(нет финального текста)"]
+  const whyReady = input.whyReady ?? "агент объявил работу завершённой"
+  const files = input.files ?? extractFilesFromText(input.finalText)
+  const openQ = input.openQuestions ?? extractOpenQuestions(input.finalText)
+  const budgetLine = `итерации ${iter}/${cap}; суммарное время ${formatDuration(
+    budget.totalMs ?? 0,
+  )}; остановка: ${budget.stopReason ?? "готовность"}`
+  const sections: { name: string; lines: string[] }[] = [
+    { name: "сделано", lines: done },
+    { name: "почему я решил, что готово", lines: [whyReady] },
+    { name: "файлы", lines: files.length ? files : ["нет данных"] },
+    { name: "открытые вопросы", lines: openQ.length ? openQ : ["нет данных"] },
+    { name: "Бюджет", lines: [budgetLine] },
+  ]
+  return { status: input.status, top, sections }
+}
+
+// Рендер отчёта в synthetic-текст: верхний экран (жёстко ≤ COMPLETION_TOP_SCREEN_MAX_LINES
+// строк), затем секции. Идентификаторы/подробности — только в подробной части
+// (ссылка на durable-артефакт).
+export function renderCompletionReport(report: CompletionReport, artifactRef?: string): string {
+  const top = report.top.slice(0, COMPLETION_TOP_SCREEN_MAX_LINES)
+  const parts: string[] = [top.join("\n")]
+  for (const sec of report.sections) {
+    parts.push(`\n## ${sec.name}\n${sec.lines.map((l) => `- ${l}`).join("\n")}`)
+  }
+  if (artifactRef) parts.push(`\nПодробности: ${artifactRef}`)
+  return parts.join("\n")
+}
+
+// Директория durable-артефактов отчётов завершения.
+export function completionsDirFor(base: string): string {
+  return join(base, "completions")
+}
+
+export function completionArtifactFile(sessionKey: string, nowMs: number): string {
+  return `${sessionKey}-done-${nowMs}.json`
+}
+
+export type CompletionDeps = {
+  getStorage?: (k: string) => Promise<unknown>
+  setStorage?: (k: string, v: unknown) => Promise<void>
+  synthetic?: (sessionID: string, text: string) => Promise<void>
+  askSide?: (prompt: string) => Promise<string>
+  now?: () => number
+  base?: string
+}
+
+export type CompletionResult = { delivered: boolean; status: string; artifactId?: string }
+
+// Исполнение ветви ЗАВЕРШЕНИЕ (D5): собирает отчёт → writes durable-артефакт +
+// terminal-status trace → ОДИН synthetic в чат (resume:false, модель не будится).
+// Убийства процесса нет. Никогда не бросает (OP-3): внутренний сбой → видимый
+// synthetic «СБОЙ ПЛАГИНА: …» + terminal-статус в trace (молчаливых исходов нет).
+export async function runCompletion(
+  input: CompletionInput,
+  deps: CompletionDeps,
+  log: (...p: unknown[]) => void = () => {},
+): Promise<CompletionResult> {
+  const base = deps.base ?? decisionBaseDir()
+  const now = deps.now ?? (() => Date.now())
+  const key = chainSessionKey(input.sessionID)
+  const nowMs = now()
+  const getStorage = deps.getStorage ?? (async () => undefined)
+  const setStorage = deps.setStorage ?? (async () => {})
+  const synthetic = deps.synthetic ?? (async () => {})
+  let status = input.status
+  try {
+    // «почему решил что готово»: при живой готовности (не cap) можно попросить
+    // side-модель сформулировать; cap-случай формулируется детерминированно.
+    let whyReady = input.whyReady
+    if (whyReady === undefined && deps.askSide && input.finalText) {
+      try {
+        const phrased = await withTimeout(
+          deps.askSide(buildCompletionWhyPrompt(String(input.finalText))),
+          JUDGE_TIMEOUT_MS,
+          "completion.why",
+        )
+        if (typeof phrased === "string" && phrased.trim()) whyReady = phrased.trim().slice(0, 400)
+      } catch (e) {
+        log("completion — формулировка готовности недоступна (fail-open):", String(e))
+      }
+    }
+    const report = buildCompletionReport({ ...input, whyReady })
+    const artifactId = completionArtifactFile(key, nowMs)
+    // durable-артефакт (переживает boot; diagnostics «вечного секретаря»).
+    let artifactRef: string | undefined
+    try {
+      mkdirSync(completionsDirFor(base), { recursive: true })
+      writeArtifactAtomic(
+        completionsDirFor(base),
+        artifactId,
+        report as unknown as Record<string, unknown>,
+      )
+      artifactRef = `completions/${artifactId}`
+    } catch (e) {
+      log("completion — artifact не записан (fail-open):", String(e))
+    }
+    // terminal-status в decision-trace (молчаливых исходов нет).
+    await writeDecisionTrace(
+      base,
+      key,
+      {
+        kind: "completion",
+        sessionID: input.sessionID,
+        sessionKey: key,
+        status,
+        cause: input.cause,
+        iteration: input.budget?.iter ?? 0,
+        at: new Date(nowMs).toISOString(),
+      },
+      log,
+    ).catch(() => {})
+    // один synthetic-отчёт в чат (resume:false — модель не будится).
+    if (status === STATUS_AGENT) {
+      // Тишина плагина: агент закончил сам — чат молчит, статус уже в trace.
+      await setStorage(`operator_dialog:completion:${key}`, { status, at: new Date(nowMs).toISOString() })
+      log("completion — terminal:", status, "(чат молчит), артефакт:", artifactRef ?? "нет")
+      return { delivered: false, status, artifactId: artifactRef }
+    }
+    await synthetic(input.sessionID, renderCompletionReport(report, artifactRef))
+    await setStorage(`operator_dialog:completion:${key}`, { status, at: new Date(nowMs).toISOString() })
+    log("completion — отчёт доставлен (synthetic), terminal:", status, "артефакт:", artifactRef ?? "нет")
+    return { delivered: true, status, artifactId: artifactRef }
+  } catch (e) {
+    // Fail-open: ветвь ЗАВЕРШЕНИЕ не имеет права ронять агента; молчаливый
+    // провал запрещён → видимый synthetic «СБОЙ ПЛАГИНА».
+    const reason = String((e as any)?.message ?? e).slice(0, 200)
+    status = `СБОЙ ПЛАГИНА: ${reason}`
+    log("completion FATAL (fail-open):", String((e as any)?.stack ?? e))
+    try {
+      await writeDecisionTrace(
+        base,
+        key,
+        { kind: "completion", sessionID: input.sessionID, sessionKey: key, status, at: new Date(nowMs).toISOString() },
+        log,
+      )
+    } catch {
+      /* fail-open */
+    }
+    try {
+      await synthetic(input.sessionID, `[ПЛАГИН] ${status}`)
+      return { delivered: true, status }
+    } catch {
+      return { delivered: false, status }
+    }
+  }
+}
+
+// Промпт side-модели «почему я решил, что готово» (по финальному тексту).
+export function buildCompletionWhyPrompt(finalText: string): string {
+  return (
+    "Оцени финальную реплику агента и ОДНИМ предложением по-русски сформулируй, " +
+    "почему работу можно считать завершённой (или почему её нельзя). Без маркеров.\n\n" +
+    `ФИНАЛ АГЕНТА:\n${finalText.slice(0, 4000)}`
+  )
+}
+
+// Прод-зависимости ветви ЗАВЕРШЕНИЕ (харнес инжектирует свои).
+// synthetic — resume:false (отчёт не будит модель). askSide — side-сессия
+// дешёвой модели для формулировки готовности (опционально, с fail-open).
+export function makeCompletionDeps(ctx: any, base: string, askSide?: (p: string) => Promise<string>): CompletionDeps {
+  return {
+    getStorage: async (k) => ctx.storage.get(k),
+    setStorage: async (k, v) => ctx.storage.set(k, v),
+    synthetic: async (sessionID, text) => {
+      await ctx.session.synthetic({
+        sessionID,
+        text,
+        resume: false,
+        metadata: { operator_dialog: OPD_TAG_COMPLETION },
+      })
+    },
+    askSide,
+    now: () => Date.now(),
+    base,
+  }
+}
+
+// Side-сессия дешёвой модели для формулировки «почему готово» (изолированно,
+// по образцу runJudge: spawn без parentID → askSide под таймаутом). Родитель NOT
+// передаём (прецедент: parentID = subagent → утечка RU-текста в основную сессию).
+export function makeCheapAskSide(ctx: any): (prompt: string) => Promise<string> {
+  return async (prompt: string) => {
+    const deps = makeCtxDeps(ctx, CHEAP_MODEL)
+    const side = await withTimeout(
+      deps.spawnSide(`${SIDE_TITLE_PREFIX}completion-why`, undefined, process.cwd(), CHEAP_MODEL),
+      JUDGE_TIMEOUT_MS,
+      "completion.why.spawn",
+    )
+    const sideId = side?.id ?? side?.sessionID
+    if (!sideId) throw new Error("completion-why side-сессия не создалась")
+    return withTimeout(deps.askSide(sideId, prompt), JUDGE_TIMEOUT_MS, "completion.why.ask")
+  }
+}
+
 // Interrupt-and-serve (D3): неслужебная реплика оператора в живом окне
 // автопродолжения обрывает серию ЦЕЛИКОМ. Вызывается из handlePromptAdmission
 // (в окне ожидания диалога приоритет у диалога — он там же и обрабатывается).
@@ -1077,10 +1403,30 @@ export function hasActiveStep(sessionID: string): boolean {
 // Зеркало запуска judge-side через makeCtxDeps.askSide (prompt→wait→context);
 // wait обёрнут в общий таймаут (зонд-факт: висящий permission вешает wait).
 export function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
-  return Promise.race([
-    p,
-    new Promise<T>((_, rej) => setTimeout(() => rej(new Error("timeout:" + label)), ms)),
-  ])
+  return new Promise<T>((resolve, reject) => {
+    let done = false
+    const t = setTimeout(() => {
+      if (done) return
+      done = true
+      reject(new Error("timeout:" + label))
+    }, ms)
+    // Таймер снимается при settle гонки: иначе победивший p оставляет висящий
+    // таймер на ms (в харнесе node не выходит из процесса до его истечения).
+    p.then(
+      (v) => {
+        if (done) return
+        done = true
+        clearTimeout(t)
+        resolve(v)
+      },
+      (e) => {
+        if (done) return
+        done = true
+        clearTimeout(t)
+        reject(e)
+      },
+    )
+  })
 }
 
 // Судья остановок: изолированная side-сессия над финальным текстом (бланк
@@ -1140,6 +1486,7 @@ export type ProcessEventDeps = {
   classifyFn?: (facts: Record<string, unknown>) => Promise<ClassifierReply | null>
   judgeFn?: (mainId: string, finalText: string) => Promise<string>
   autocontinueFn?: (sessionID: string, signals: Record<string, unknown>) => Promise<AutocontinueResult>
+  completionFn?: (input: CompletionInput) => Promise<CompletionResult>
 }
 
 export function parseClassifierOutput(stdout: string): ClassifierReply | null {
@@ -1323,16 +1670,59 @@ export async function processEvent(
       }
       if (AC_BUDGET_REFUSALS.has(ac.refusal ?? "")) {
         // Бюджет исчерпан — та же терминальная семантика, что правило 4:
-        // ЗАВЕРШЕНИЕ. До С10 — видимый STUB (отчёт секретаря не подключён).
-        log("branch — АВТОПРОДОЛЖЕНИЕ → ЗАВЕРШЕНИЕ (бюджет:", ac.refusal, "): STUB до С10, ключ", key)
+        // ЗАВЕРШЕНИЕ отчётом секретаря (D5). Кап/бюджет → причина остановки
+        // формулируется детерминированно (без ссылки на готовность агента).
+        log("branch — АВТОПРОДОЛЖЕНИЕ → ЗАВЕРШЕНИЕ (бюджет:", ac.refusal, "), ключ", key)
+        const cause = capExhaustedWhyReady(ac.refusal, AUTOCONTINUE_CAP)
+        let totalMs = 0
+        try {
+          const st = parseChainState(await ctx.storage.get(autocontinueKey(chainSessionKey(sessionID))))
+          if (st) totalMs = Math.max(0, Date.now() - st.startedAt)
+        } catch {
+          /* fail-open — без времени цепочки */
+        }
+        const compFn =
+          deps.completionFn ??
+          ((inp: CompletionInput) =>
+            runCompletion(inp, makeCompletionDeps(ctx, decisionBaseDir(), makeCheapAskSide(ctx)), log))
+        const res = await compFn({
+          sessionID,
+          status: STATUS_SECRETARY,
+          cause,
+          finalText,
+          whyReady: cause,
+          budget: { iter: ac.n ?? AUTOCONTINUE_CAP, cap: AUTOCONTINUE_CAP, totalMs, stopReason: ac.refusal },
+        })
+        log("branch — ЗАВЕРШЕНИЕ (бюджет): доставлен", res.delivered, "статус", res.status)
         return false
       }
       log("branch — АВТОПРОДОЛЖЕНИЕ: отказ", ac.refusal, "(агент остаётся остановлен), ключ", key)
       return false
     }
     if (classified.branch === BRANCH_COMPLETION) {
-      // С10 подключит отчёт секретаря (+hard-stop по факту зондов OQ-1).
-      log("branch — ЗАВЕРШЕНИЕ: STUB до С10 (отчёт не подключён), ключ", key)
+      // Ветвь В (правило 4/5): мягкое завершение + отчёт секретаря (D5).
+      // Soft completion: synthetic-отчёт (resume:false), модель не будится,
+      // убийства процесса нет. Terminal-статус — в trace (молчаливых исходов нет).
+      log("branch — ЗАВЕРШЕНИЕ: собираю отчёт секретаря, ключ", key)
+      let totalMs = 0
+      try {
+        const st = parseChainState(await ctx.storage.get(autocontinueKey(chainSessionKey(sessionID))))
+        if (st) totalMs = Math.max(0, Date.now() - st.startedAt)
+      } catch {
+        /* fail-open */
+      }
+      const compFn =
+        deps.completionFn ??
+        ((inp: CompletionInput) =>
+          runCompletion(inp, makeCompletionDeps(ctx, decisionBaseDir(), makeCheapAskSide(ctx)), log))
+      const res = await compFn({
+        sessionID,
+        status: STATUS_SECRETARY,
+        cause: classified.rule === 4 ? capExhaustedWhyReady("cap", AUTOCONTINUE_CAP) : "агент объявил работу завершённой",
+        finalText,
+        budget: { iter: classified.rule === 4 ? AUTOCONTINUE_CAP : 0, cap: AUTOCONTINUE_CAP, totalMs, stopReason: classified.rule === 4 ? "cap" : "готовность" },
+      })
+      log("branch — ЗАВЕРШЕНИЕ: доставлен", res.delivered, "статус", res.status)
       return false
     }
     // Неизвестная ветвь из ядра — невозможный случай; страховка к диалогу.

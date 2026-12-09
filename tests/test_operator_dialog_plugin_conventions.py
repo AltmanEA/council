@@ -480,6 +480,63 @@ class TestPluginStaticConventions(unittest.TestCase):
         self.assertIn("AC_BUDGET_REFUSALS.has(ac.refusal", body)
         self.assertIn("ЗАВЕРШЕНИЕ", body)
 
+    # ── С10 — ветвь ЗАВЕРШЕНИЕ: soft completion + terminal-статусы (D5) ────────
+
+    def test_c10_terminal_status_values(self):
+        # Таблица terminal-статусов D5: три различимые формы, молчаливых нет.
+        self.assertIn('export const STATUS_AGENT = "ЗАВЕРШЕНО АГЕНТОМ"', self.ts)
+        self.assertIn('export const STATUS_SECRETARY = "ЗАВЕРШЕНО СЕКРЕТАРЁМ"', self.ts)
+        self.assertIn("СБОЙ ПЛАГИНА", self.ts, "fail-open-статус потерян")
+
+    def test_c10_top_screen_cap_constant(self):
+        # Верхний экран отчёта жёстко ограничен (D5, HCD): ≤10 строк.
+        m = re.search(r"export const COMPLETION_TOP_SCREEN_MAX_LINES\s*=\s*(\d+)", self.ts)
+        self.assertIsNotNone(m, "константа верхнего экрана потеряна")
+        self.assertEqual(int(m.group(1)), 10, "верхний экран обязан быть ≤10 строк (D5)")
+        # render действительно режет по константе.
+        start = self.ts.index("export function renderCompletionReport")
+        body = self.ts[start : start + 600]
+        self.assertIn("COMPLETION_TOP_SCREEN_MAX_LINES", body)
+        self.assertIn(".slice(0, COMPLETION_TOP_SCREEN_MAX_LINES)", body)
+
+    def test_c10_completion_synthetic_resume_false(self):
+        # Soft completion (D5): отчёт идёт synthetic resume:false (модель не
+        # будится) с тегом completion; убийства процесса нет (нет ctx.session.delete/kill).
+        start = self.ts.index("export function makeCompletionDeps")
+        body = self.ts[start : start + 1200]
+        self.assertIn("resume: false", body, "отчёт обязан быть resume:false")
+        self.assertIn("OPD_TAG_COMPLETION", body)
+        self.assertIn('export const OPD_TAG_COMPLETION = "completion"', self.ts)
+        self.assertNotIn("session.delete", body)
+        self.assertNotIn("session.abort", body)
+
+    def test_c10_completion_sections_present(self):
+        # Секции отчёта D5: сделано / почему решил что готово / файлы /
+        # открытые вопросы / Бюджет.
+        start = self.ts.index("export function buildCompletionReport")
+        body = self.ts[start : start + 1800]
+        for sec in ("сделано", "почему я решил, что готово", "файлы", "открытые вопросы", "Бюджет"):
+            self.assertIn(sec, body, f"секция «{sec}» потеряна (D5)")
+
+    def test_c10_completion_always_writes_trace(self):
+        # Молчаливых исходов нет: runCompletion пишет terminal-статус в trace
+        # и на успехе, и на fail-open.
+        start = self.ts.index("export async function runCompletion")
+        body = self.ts[start : start + 4000]
+        self.assertGreaterEqual(
+            body.count("writeDecisionTrace"), 2,
+            "trace обязан писаться и на успехе, и на fail-open",
+        )
+        self.assertIn("kind: \"completion\"", body)
+
+    def test_c10_completion_never_throws(self):
+        # OP-3: runCompletion перехватывает любой сбой в видимый СБОЙ ПЛАГИНА.
+        start = self.ts.index("export async function runCompletion")
+        body = self.ts[start : start + 4200]
+        self.assertIn("catch (e)", body)
+        self.assertIn("СБОЙ ПЛАГИНА", body)
+        self.assertIn("completion FATAL", body)
+
 
 class TestPluginBehavior(unittest.TestCase):
     """Чистые хелперы TS прогоняются в node и ведут себя по контракту."""
@@ -733,23 +790,27 @@ class TestPluginBehavior(unittest.TestCase):
     def test_process_event_no_marker_still_classifies(self):
         # ПОПРАВКА С8: маркер БОЛЬШЕ НЕ обязательный вход. Любой финал хода
         # классифицируется тотальной таблицей; здесь classify_stub ведёт в
-        # ЗАВЕРШЕНИЕ → STUB-ветвь (С10 ещё не подключена) → handler не вызван.
+        # ЗАВЕРШЕНИЕ → ветвь В (С10): completionFn вызван, handler НЕ вызван,
+        # processEvent false (завершение не открывает диалоговый цикл).
         body = (
             "let called=false;M.setCycleHandler(async()=>{called=true});"
+            "let compCalled=false;"
             "const ctx={"
             "session:{get:async()=>({title:'main'}),"
             "context:async()=>[{role:'assistant',content:[{type:'text',text:'обычный ответ без маркера'}],finish:'stop'}]},"
             "storage:{get:async()=>0,set:async()=>{}}};"
             "const seen=new Set();const log=()=>{};"
             "const deps={judgeFn:async()=>'СОМНЕНИЕ',"
-            "classifyFn:async()=>({branch:'ЗАВЕРШЕНИЕ',rule:5,signals:{}})};"
+            "classifyFn:async()=>({branch:'ЗАВЕРШЕНИЕ',rule:5,signals:{}}),"
+            "completionFn:async()=>{compCalled=true;return {delivered:true,status:M.STATUS_SECRETARY}}};"
             "const r=await M.processEvent(ctx,"
             "{type:'session.execution.succeeded',data:{sessionID:'ses_1'}},seen,log,{left:20},deps);"
-            "console.log(JSON.stringify([r,called]))"
+            "console.log(JSON.stringify([r,called,compCalled]))"
         )
         r = self._expect(body)
-        # ЗАВЕРШЕНИЕ до С10 — STUB: цикл не открывается, false.
-        self.assertEqual(r, [False, False])
+        # ЗАВЕРШЕНИЕ (С10): цикл не открывается (false), handler не вызван,
+        # отчёт секретаря собран (completionFn вызван).
+        self.assertEqual(r, [False, False, True])
 
     def test_process_event_side_session_filtered(self):
         # Сессия с parentID → side → не обслуживается, handler не вызван.
@@ -887,9 +948,11 @@ class TestPluginBehavior(unittest.TestCase):
 
     def test_process_event_autocontinue_budget_refusal_to_completion(self):
         # Отказ по капу (прямая поставка classify rule 3, но ac-пре-чек отказал)
-        # → маршрутизация в ЗАВЕРШЕНИЕ (STUB до С10), false, видимый лог.
+        # → маршрутизация в ЗАВЕРШЕНИЕ (С10): completionFn вызван с cap-причиной,
+        # false, видимый лог.
         body = (
             "let called=false;M.setCycleHandler(async()=>{called=true});"
+            "let compInput=null;"
             "const ctx={"
             "session:{get:async()=>({title:'main'}),"
             "context:async()=>[{role:'assistant',content:[{type:'text',text:'х'}],finish:'stop'}]},"
@@ -900,16 +963,21 @@ class TestPluginBehavior(unittest.TestCase):
             "const seen=new Set();"
             "const r=await M.processEvent(ctx,"
             "{type:'session.execution.succeeded',data:{sessionID:'s'}},seen,log,{left:20},"
-            "{judgeFn:async()=>'СОМНЕНИЕ',classifyFn,autocontinueFn});"
-            "console.log(JSON.stringify([r,called,logs.some(l=>l.includes('ЗАВЕРШЕНИЕ')&&l.includes('cap'))]))"
+            "{judgeFn:async()=>'СОМНЕНИЕ',classifyFn,autocontinueFn,"
+            "completionFn:async(inp)=>{compInput=inp;return {delivered:true,status:M.STATUS_SECRETARY}}});"
+            "console.log(JSON.stringify([r,called,logs.some(l=>l.includes('ЗАВЕРШЕНИЕ')&&l.includes('cap')),"
+            "compInput&&compInput.status===M.STATUS_SECRETARY,"
+            "compInput&&compInput.whyReady&&compInput.whyReady.includes('cap 3')]))"
         )
         r = self._expect(body)
-        self.assertEqual(r, [False, False, True], f"бюджетный отказ не смаршрутизирован в ЗАВЕРШЕНИЕ: {r}")
+        self.assertEqual(r, [False, False, True, True, True], f"бюджетный отказ не смаршрутизирован в ЗАВЕРШЕНИЕ: {r}")
 
-    def test_process_event_completion_stub_branch(self):
-        # classify_stop вернул ЗАВЕРШЕНИЕ → STUB (С10): handler НЕ вызван.
+    def test_process_event_completion_branch_runs_report(self):
+        # С10: classify → ЗАВЕРШЕНИЕ (правило 5) → диспетчер зовёт completionFn
+        # со статусом СЕКРЕТАРЁМ и причиной готовности; handler НЕ вызван, false.
         body = (
             "let called=false;M.setCycleHandler(async()=>{called=true});"
+            "let compInput=null;"
             "const storage={};const ctx={"
             "session:{get:async()=>({title:'main'}),"
             "context:async()=>[{role:'assistant',content:[{type:'text',text:'работа завершена'}],finish:'stop'}]},"
@@ -923,13 +991,70 @@ class TestPluginBehavior(unittest.TestCase):
             "const r=await M.processEvent(ctx,"
             "{type:'session.execution.succeeded',data:{sessionID:'ses_3'}},"
             "seen,log,{left:20},"
-            "{judgeFn,classifyFn});"
-            "console.log(JSON.stringify([r,called,logs.some(l=>l.includes('STUB')&&l.includes('С10'))]))"
+            "{judgeFn,classifyFn,completionFn:async(inp)=>{compInput=inp;return {delivered:true,status:M.STATUS_SECRETARY}}});"
+            "console.log(JSON.stringify([r,called,logs.some(l=>l.includes('ЗАВЕРШЕНИЕ')&&l.includes('отчёт')),"
+            "compInput&&compInput.status===M.STATUS_SECRETARY,"
+            "compInput&&String(compInput.cause).includes('заверш')]))"
         )
         r = self._expect(body)
-        self.assertEqual(r[0], False, "STUB-ветвь ЗАВЕРШЕНИЕ не должна открывать цикл")
-        self.assertEqual(r[1], False, "handler не должен вызываться на ЗАВЕРШЕНИЕ до С10")
-        self.assertEqual(r[2], True, "лог обязан содержать видимый stub-маркер «С10»")
+        self.assertEqual(r, [False, False, True, True, True], f"ветвь ЗАВЕРШЕНИЕ не исполнила отчёт: {r}")
+
+    def test_process_event_completion_production_run(self):
+        # Сквозная без инжекта completionFn: прод-путь runCompletion c синтетическим
+        # ctx — synthetic вызван resume:false с тегом completion, артефакт записан,
+        # статус СЕКРЕТАРЁМ; модель НЕ будится (prompt не вызывался).
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";"
+                "M.setDecisionBaseDir(base);"
+                "let called=false;M.setCycleHandler(async()=>{called=true});"
+                "const synths=[];const prompts=[];"
+                "const storage={};const ctx={"
+                "session:{get:async()=>({title:'main'}),"
+                "context:async()=>[{role:'assistant',content:[{type:'text',text:'Готово. Файл src/app.py создан. Остался вопрос: гонять ли тесты?'}],finish:'stop'}],"
+                "synthetic:async(a)=>{synths.push(a)},prompt:async(a)=>{prompts.push(a)}},"
+                "storage:{get:async k=>storage[k],set:async(k,v)=>{storage[k]=v}}};"
+                "const logs=[];const log=(...p)=>logs.push(p.map(String).join(' '));"
+                "const seen=new Set();"
+                "const r=await M.processEvent(ctx,"
+                "{type:'session.execution.succeeded',data:{sessionID:'ses_prod'}},"
+                "seen,log,{left:20},"
+                "{judgeFn:async()=>'ЗАВЕРШЕНИЕ',classifyFn:async()=>({branch:'ЗАВЕРШЕНИЕ',rule:5,signals:{}})});"
+                "const fs=await import('node:fs');"
+                "const files=fs.readdirSync(M.completionsDirFor(base));"
+                "console.log(JSON.stringify([r,called,prompts.length,synths.length,"
+                "synths[0].resume===false,synths[0].metadata.operator_dialog===M.OPD_TAG_COMPLETION,"
+                "synths[0].text.includes('[ПЛАГИН] Завершаю сессию'),"
+                "synths[0].text.includes('## Бюджет'),files.length===1,"
+                "storage['operator_dialog:completion:ses_prod'].status===M.STATUS_SECRETARY]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(
+            r, [False, False, 0, 1, True, True, True, True, True, True],
+            f"прод-путь ЗАВЕРШЕНИЕ некорректен: {r}",
+        )
+
+    def test_process_event_completion_failure_visible_sborn(self):
+        # Молчаливых исходов нет (D5): если synthetic бросает, процесс не падает
+        # и в чат идёт видимый «СБОЙ ПЛАГИНА» (fail-open terminal-уведомление).
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";"
+                "M.setDecisionBaseDir(base);"
+                "const ctx={"
+                "session:{get:async()=>({title:'main'}),"
+                "context:async()=>[{role:'assistant',content:[{type:'text',text:'х'}],finish:'stop'}],"
+                "synthetic:async()=>{throw new Error('синтетика легла')}},"
+                "storage:{get:async()=>undefined,set:async()=>{}}};"
+                "const logs=[];const log=(...p)=>logs.push(p.map(String).join(' '));"
+                "const res=await M.runCompletion("
+                "{sessionID:'ses_f',status:M.STATUS_SECRETARY,cause:'готов',finalText:'х'},"
+                "M.makeCompletionDeps(ctx,base),log);"
+                "console.log(JSON.stringify([res.status.startsWith('СБОЙ ПЛАГИНА'),"
+                "logs.some(l=>l.includes('completion FATAL'))]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True, True], f"fail-open terminal не виден: {r}")
 
     def test_process_event_unknown_branch_fallback_to_dialog(self):
         # Ядро вернуло неизвестную ветвь → страховка: ДИАЛОГ, handler вызван.
@@ -1949,8 +2074,7 @@ class TestPluginBehavior(unittest.TestCase):
         self.assertEqual(r, [["АВТОПРОДОЛЖЕНИЕ", 3], ["ЗАВЕРШЕНИЕ", 4]],
                          f"приоритет правил ядра нарушен: {r}")
 
-    def test_c9_decision_trace_atomic_fields(self):
-        # Durable trace: файл в decisions/, JSON с ветвью/сигналами/номером/elapsed.
+    def test_c9_decision_trace_atomic_fields(self):        # Durable trace: файл в decisions/, JSON с ветвью/сигналами/номером/elapsed.
         with tempfile.TemporaryDirectory() as base:
             body = (
                 "const base=" + json.dumps(base) + ";"
@@ -1965,6 +2089,121 @@ class TestPluginBehavior(unittest.TestCase):
             )
             r = self._expect(body)
         self.assertEqual(r, [True, True, True, "АВТОПРОДОЛЖЕНИЕ", True, True, True])
+
+    # ── С10 — отчёт секретаря (чистые функции + прод-путь) ─────────────────────
+
+    def test_c10_format_duration(self):
+        body = (
+            "const f=M.formatDuration;"
+            "console.log(JSON.stringify(["
+            "f(500)==='500мс',f(1500)==='1с',"
+            "f(65000)==='1м 5с',f(120000)==='2м',"
+            "f(3600000)==='1ч',f(3660000)==='1ч 1м',f(-5)==='0мс']))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True] * 7, f"formatDuration: {r}")
+
+    def test_c10_headline_first_sentence(self):
+        body = (
+            "const h=M.headlineFromFinalText;"
+            "console.log(JSON.stringify(["
+            "h('Первое предложение. Второе.').startsWith('Первое предложение.'),"
+            "h('[OP-GATE] готов. итог').includes('[OP-GATE]'),"
+            "h('')==='' || h('')!=='',"
+            "h(null).includes('работа остановлена'),"
+            "h('x'.repeat(300)).length<=160]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r[0], True, "первое предложение не извлечено")
+        self.assertEqual(r[1], False, "маркер обязан вырезаться из заголовка")
+        self.assertEqual(r[3], True, "пустой текст → нейтральная формулировка")
+        self.assertEqual(r[4], True, "заголовок обрезан по maxLen")
+
+    def test_c10_extract_files_and_questions(self):
+        body = (
+            "const e=M.extractFilesFromText;const q=M.extractOpenQuestions;"
+            "const t='Правил src/app.py и docs/index.md. Остался вопрос: гонять тесты?\\n- Что с CI?';"
+            "const files=e(t);const qs=q(t);"
+            "console.log(JSON.stringify(["
+            "files.includes('src/app.py'),files.includes('docs/index.md'),"
+            "files.length===new Set(files).size,"
+            "qs.some(s=>s.includes('CI')),"
+            "e('').length===0,q(null).length===0]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True, True, True, True, True], f"извлечение файлов/вопросов: {r}")
+
+    def test_c10_build_report_sections_and_budget(self):
+        body = (
+            "const r=M.buildCompletionReport({sessionID:'s',status:M.STATUS_SECRETARY,"
+            "cause:'кап 3 исчерпан',finalText:'Готово. Файл src/app.py. Вопрос?' ,"
+            "whyReady:'cap 3 исчерпан',budget:{iter:3,cap:3,totalMs:65000,stopReason:'cap'}});"
+            "const names=r.sections.map(s=>s.name);"
+            "const budget=r.sections.find(s=>s.name==='Бюджет').lines[0];"
+            "console.log(JSON.stringify([r.status===M.STATUS_SECRETARY,names,"
+            "budget.includes('3/3'),budget.includes('1м 5с'),budget.includes('cap'),"
+            "r.top[0].includes(M.STATUS_SECRETARY),r.top[1].includes('[ПЛАГИН] Завершаю сессию')]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r[0], True)
+        self.assertEqual(
+            r[1], ["сделано", "почему я решил, что готово", "файлы", "открытые вопросы", "Бюджет"]
+        )
+        self.assertEqual(r[2], True, "бюджет: итерации k/K")
+        self.assertEqual(r[3], True, "бюджет: время")
+        self.assertEqual(r[4], True, "бюджет: причина остановки")
+        self.assertEqual(r[5], True, "верхний экран: статус-строка")
+        self.assertEqual(r[6], True, "верхний экран: строка завершения D5")
+
+    def test_c10_render_top_screen_within_cap(self):
+        # Верхний экран никогда не больше 10 строк, даже если status/cause длинные.
+        body = (
+            "const rep=M.buildCompletionReport({sessionID:'s',status:M.STATUS_SECRETARY,"
+            "cause:'очень '.repeat(50)+'длинная причина',finalText:'x'});"
+            "const txt=M.renderCompletionReport(rep,'completions/a.json');"
+            "const top=txt.split('## ')[0].trim().split('\\n');"
+            "console.log(JSON.stringify([top.length<=10,txt.includes('## сделано'),"
+            "txt.includes('completions/a.json')]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True, True], f"рендер нарушает ≤10 строк: {r}")
+
+    def test_c10_run_completion_agent_status_chat_silent(self):
+        # ЗАВЕРШЕНО АГЕНТОМ (тишина плагина): synthetic НЕ вызывается, статус
+        # в trace/storage — молчаливый исход запрещён, но чат молчит (D5).
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";M.setDecisionBaseDir(base);"
+                "const synths=[];const storage={};"
+                "const res=await M.runCompletion("
+                "{sessionID:'ses_a',status:M.STATUS_AGENT,cause:'тишина',finalText:'готов'},"
+                "{getStorage:async k=>storage[k],setStorage:async(k,v)=>{storage[k]=v},"
+                "synthetic:async(s,t)=>{synths.push(t)},base},()=>{});"
+                "console.log(JSON.stringify([res.delivered===false,res.status===M.STATUS_AGENT,"
+                "synths.length===0,storage['operator_dialog:completion:ses_a'].status===M.STATUS_AGENT]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True, True, True, True], f"тишина плагина не корректна: {r}")
+
+    def test_c10_run_completion_uses_ask_side_for_why(self):
+        # С живой готовности (не cap) секретарь просит side-модель сформулировать
+        # «почему готово»; её ответ попадает в секцию.
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";M.setDecisionBaseDir(base);"
+                "const synths=[];let asked=0;"
+                "const res=await M.runCompletion("
+                "{sessionID:'ses_w',status:M.STATUS_SECRETARY,cause:'готов',"
+                "finalText:'всё сделано, тесты зелёные'},"
+                "{getStorage:async()=>undefined,setStorage:async()=>{},"
+                "synthetic:async(s,t)=>{synths.push(t)},"
+                "askSide:async(p)=>{asked++;return p.includes('почему')?'Все проверки пройдены':''},"
+                "base},()=>{});"
+                "console.log(JSON.stringify([asked===1,res.delivered===true,"
+                "synths[0].includes('Все проверки пройдены')]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True, True, True], f"why-ready через side не подключён: {r}")
 
 
 if __name__ == "__main__":
