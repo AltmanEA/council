@@ -200,8 +200,9 @@ class TestPluginStaticConventions(unittest.TestCase):
 
     def test_side_session_archive_never_removed(self):
         # D4: side-сессия = архив — ВЫЗОВ session.remove( отсутствует
-        # (упоминание правила в комментариях допустимо — проверяем вызов).
-        self.assertNotIn(".remove(", self.ts)
+        # (упоминание правила в комментариях допустимо — проверяем вызов;
+        # ctx.storage.remove — штатный API хранилища, не удаление сессии).
+        self.assertNotIn(".session.remove(", self.ts)
         # Создаётся с title-префиксом и model (прецедент зонда (а)). parentID
         # НЕ передаётся в session.create (пилот С6: parentID → subagent →
         # авто-инжект <background-result> в основную сессию = утечка RU-текста
@@ -227,7 +228,7 @@ class TestPluginStaticConventions(unittest.TestCase):
         self.assertIn("experimental", self.ts)
         self.assertIn("decisions", self.ts)
 
-    # ── С5: доставка form + durable + возврат (architecture C5/C6/C7) ────────
+    # ── С5 (ревизия 2026-12-09): доставка в чат + изоляция контекста + durable ──
 
     def test_result_block_literal_sync(self):
         # §1.7 prose-contract: формат блока «Результат уточнения» принадлежит
@@ -245,41 +246,82 @@ class TestPluginStaticConventions(unittest.TestCase):
             self.assertIn(lit, self.core, f"литерал ядра потерян: {lit!r}")
             self.assertIn(lit, self.ts, f"TS-зеркало разошлось с ядром: {lit!r}")
 
-    def test_form_api_used_with_poll_fallback(self):
-        # C5: form.create на основную сессию; ответ — событие form.replied +
-        # poll-fallback form.get (устойчивость к перезапуску подписки).
-        self.assertIn("form.create", self.ts)
-        self.assertIn("form.replied", self.ts)
-        self.assertIn("form.get", self.ts)
-        self.assertIn("setInterval", self.ts)
+    def test_form_channel_dead_chat_delivery_used(self):
+        # РЕВИЗИЯ С5: form-канал мёртв для плагина (вне активного хода TUI не
+        # рендерит pending-форму — pilot-report). Доставка — session.prompt в чат
+        # (resume:false, metadata-тег) + session.synthetic для EN-возврата.
+        # Вызовы form-API в TS-слое запрещены (ни create, ни reply, ни get).
+        for forbidden in (
+            "session.form.create(",
+            "session.form.reply(",
+            "session.form.get(",
+            "session.form.list(",
+            '"form.replied"',
+            "FORM_POLL",
+        ):
+            self.assertNotIn(forbidden, self.ts, f"мёртвый form-канал вернулся: {forbidden!r}")
+        self.assertIn("resume: false", self.ts, "RU-обращение обязано доставляться resume:false")
+        self.assertIn("ctx.session.synthetic(", self.ts, "EN-возврат обязан идти session.synthetic")
 
-    def test_form_string_fields_only_no_coercion(self):
-        # D4 + риск №2 (решение оператора): только строковые поля, свободный
-        # ответ обязателен, выбора из вариантов нет.
-        self.assertIn('"string"', self.ts)
-        self.assertIn("required: true", self.ts)
-        self.assertIn("required: false", self.ts)
-        # richer-типы (выпадашки/чекбоксы) запрещены решением оператора.
-        for forbidden in ('type: "enum"', 'type: "boolean"', 'type: "number"', 'type: "variant"'):
-            self.assertNotIn(forbidden, self.ts)
+    def test_context_hook_isolation_registered(self):
+        # Изоляция контекста: prompt-hook (тегирование оператора) + context- и
+        # compaction-хуки (вырезание RU, подмена директивой в wake race) —
+        # зарегистрированы в setup.
+        self.assertIn('session.hook("prompt"', self.ts)
+        self.assertIn('session.hook("context"', self.ts)
+        self.assertIn('session.hook("compaction"', self.ts)
+        # Теги metadata — контракт фильтрации.
+        self.assertIn('OPD_TAG_REQUEST = "request"', self.ts)
+        self.assertIn('OPD_TAG_ANSWER = "answer"', self.ts)
+        self.assertIn('OPD_TAG_ANSWER_EN = "answer_en"', self.ts)
+        # EN-synthetic НЕ вырезается (иначе модель не увидит возврат):
+        # isModelHiddenMessage перечисляет request/answer.
+        start = self.ts.index("export function isModelHiddenMessage")
+        end = self.ts.index("\n}\n", start)
+        body = self.ts[start:end]
+        self.assertIn("OPD_TAG_REQUEST", body)
+        self.assertIn("OPD_TAG_ANSWER", body)
+        self.assertNotIn("OPD_TAG_ANSWER_EN", body)
+
+    def test_wake_race_directive_present(self):
+        # Wake race: реплика оператора будит агента ДО EN-перевода; в активном
+        # окне ответ подменяется директивой ожидания (не действует, не видит RU).
+        self.assertIn("WAIT_DIRECTIVE", self.ts)
+        self.assertIn("Результат уточнения", self.ts[self.ts.index("export const WAIT_DIRECTIVE"):self.ts.index("export const WAIT_DIRECTIVE") + 600])
 
     def test_durable_written_before_return(self):
-        # C7 (§4): durable-артефакт с ответом пишется ДО возврата prompt в
+        # C7 (§4): durable-артефакт с ответом пишется ДО возврата synthetic в
         # основную сессию. Статический порядок внутри runDeliveryCycle.
         start = self.ts.index("export async function runDeliveryCycle")
-        end = self.ts.index("export function firstLine", start)
+        end = self.ts.index("export function buildResultBlockWithTranslation", start)
         body = self.ts[start:end]
         i_write = body.index("deps.writeArtifact(artifactId, record)")
-        i_prompt = body.index("deps.promptMain(mainId, block)")
+        i_prompt = body.index("deps.injectResult(mainId, block, key)")
         self.assertLess(i_write, i_prompt, "durable-запись обязана предшествовать возврату")
 
     def test_delivery_text_carries_gate_status(self):
         # D4: статус гейта включён в реплику доставки; fail-open cap — виден.
         start = self.ts.index("export function buildDeliveryText")
-        end = self.ts.index("export function extractOperatorAnswer", start)
+        end = self.ts.index("export function extractRecommendation", start)
         body = self.ts[start:end]
         self.assertIn("gateStatusLine(gateVerdict)", body)
         self.assertIn("[ПЛАГИН] СБОЙ", body)
+
+    def test_delivery_releases_window(self):
+        # Окно ожидания обязано закрываться на любом выходе цикла доставки
+        # (после инжекции EN-блока/ошибки/таймаута) — иначе директива
+        # ожидания подменяла бы реплики оператора вечно.
+        start = self.ts.index("export async function runDeliveryCycle")
+        end = self.ts.index("export function buildResultBlockWithTranslation", start)
+        body = self.ts[start:end]
+        self.assertIn("deps.releaseWindow(mainId)", body)
+        self.assertIn("} finally {", body, "releaseWindow обязан быть в finally")
+
+    def test_awaiting_marker_storage_for_crash_reconcile(self):
+        # Маркер активного окна в ctx.storage — основа boot-reconcile (прерванный
+        # циклом крах: честная строка в чат + очистка маркера).
+        self.assertIn('"operator_dialog:awaiting"', self.ts)
+        self.assertIn("reconcileAwaitingMarker", self.ts)
 
 
 class TestPluginBehavior(unittest.TestCase):
@@ -854,18 +896,7 @@ class TestPluginBehavior(unittest.TestCase):
         r = self._expect(body)
         self.assertEqual(r, [True, "FAIL"])
 
-    # ── С5: доставка form + durable + возврат (behavior) ─────────────────────
-
-    def test_build_form_fields_shape(self):
-        # D4/риск №2: только строковые поля, свободный ответ обязателен.
-        r = self._expect("console.log(JSON.stringify(M.buildFormFields()))")
-        self.assertEqual(
-            r,
-            [
-                {"key": "Ответ", "type": "string", "required": True},
-                {"key": "Уточнение", "type": "string", "required": False},
-            ],
-        )
+    # ── С5 (ревизия): доставка в чат + изоляция контекста + durable (behavior) ─
 
     def test_build_delivery_text_status_and_sboi(self):
         # [ПЛАГИН] первой строкой, статус гейта виден, cap→[ПЛАГИН] СБОЙ,
@@ -894,19 +925,17 @@ class TestPluginBehavior(unittest.TestCase):
         r = self._expect(body)
         self.assertEqual(r, ["ses_1_msg_a_deadbeef", True, True])
 
-    def test_extract_recommendation_and_answer(self):
+    def test_extract_recommendation(self):
+        # form-извлечения (extractOperatorAnswer/isFormAnswered) удалены вместе с
+        # мёртвым form-каналом; остаётся извлечение рекомендации из RU-текста.
         body = (
             "console.log(JSON.stringify(["
             "M.extractRecommendation('Вопрос.\\nРекомендую: 1: польза важнее.\\nВес: рутинный'),"
-            "M.extractRecommendation('без рекомендации'),"
-            "M.extractOperatorAnswer({type:'form.replied',data:{answer:{Ответ:'Да',Уточнение:'ок'}}}),"
-            "M.extractOperatorAnswer({answer:'просто строка'}),"
-            "M.extractOperatorAnswer(null),"
-            "M.isFormAnswered({status:'replied'}),M.isFormAnswered({status:'open'})"
+            "M.extractRecommendation('без рекомендации')"
             "]))"
         )
         r = self._expect(body)
-        self.assertEqual(r, ["1: польза важнее.", "", "Да", "просто строка", "", True, False])
+        self.assertEqual(r, ["1: польза важнее.", ""])
 
     def test_build_result_block_mirror_matches_python(self):
         # §1.7: формат блока принадлежит python-ядру — TS-зеркало обязано давать
@@ -943,56 +972,234 @@ class TestPluginBehavior(unittest.TestCase):
         self.assertEqual(r, [0, "ответ", False, None])
 
     def test_delivery_cycle_full_path(self):
-        # form.create→awaitReply(ответ)→durable(delivered:false ДО prompt)→
-        # prompt «Результат уточнения»→пометка delivered:true.
+        # deliverRequest→awaitReply(ответ)→durable(delivered:false ДО synthetic)→
+        # injectResult «Результат уточнения»→пометка delivered:true→releaseWindow.
         with tempfile.TemporaryDirectory() as d:
             body = (
                 f"const dir={json.dumps(d)};"
                 "const order=[];"
                 "const deps={"
-                "createForm:async(s,t,f)=>{order.push(['form',s,t.slice(0,8),f.length]);return{id:'frm_1'}},"
-                "getForm:async()=>({status:'open'}),listForms:async()=>[],"
-                "awaitReply:async()=>({answered:true,answer:'Да, вариант 1'}),"
-                "promptMain:async(s,t)=>{order.push(['prompt',t.startsWith('[ПЛАГИН] Результат уточнения')])},"
+                "deliverRequest:async(s,t,k)=>{order.push(['req',t.startsWith('[ПЛАГИН]')]);return{id:'inb_1'}},"
+                "awaitReply:async(s,rt,k)=>{order.push(['await',rt.length>0]);return{answered:true,answer:'Да, вариант 1'}},"
+                "translateAnswer:async(a)=>Promise.resolve('Yes, option 1'),"
+                "injectResult:async(s,t,k)=>{order.push(['synth',t.startsWith('[ПЛАГИН] Результат уточнения'),t.includes('Yes, option 1')]);return{id:'syn_1'}},"
                 "writeArtifact:(id,o)=>{order.push(['write',o.delivered]);M.writeArtifactAtomic(dir,id,o)},"
-                "readArtifact:(id)=>M.readArtifactAtomic(dir,id),heartbeat:()=>{}};"
+                "readArtifact:(id)=>M.readArtifactAtomic(dir,id),"
+                "releaseWindow:(s)=>{order.push(['release',s])},heartbeat:()=>{}};"
                 "const res=await M.runDeliveryCycle(deps,'ses_main','ses_main:t1:ab12',"
                 "{ruText:'Прошу.\\n1. Вар\\nРекомендую: 1: полезно.\\nВес: рутинный',"
                 "gateVerdict:'PASS',gateReasons:[],capExhausted:false,sideId:'ses_side1'});"
                 "const art=M.readArtifactAtomic(dir,'ses_main_t1_ab12');"
                 "console.log(JSON.stringify([res.delivered,res.answer,art&&art.delivered,"
-                "art&&art.operatorAnswer,order.map(o=>o[0])]))"
+                "art&&art.operatorAnswerEn,order.map(o=>o[0])]))"
             )
             r = self._expect(body)
         self.assertEqual(
             r,
-            [True, "Да, вариант 1", True, "Да, вариант 1", ["form", "write", "prompt", "write"]],
-            "порядок delivery: form→durable(false)→prompt→durable(true)",
+            [True, "Да, вариант 1", True, "Yes, option 1",
+             ["req", "await", "write", "synth", "write", "release"]],
+            "порядок delivery: req→await→durable(false)→synth→durable(true)→release",
         )
 
-    def test_delivery_form_create_failopen(self):
-        # form.create без id → fail-open, delivered:false, агента не роняем.
+    def test_delivery_translate_falls_back_to_verbatim(self):
+        # Сбой/пусто перевода → верbatim оператора в блоке (fail-open, не молчим).
+        with tempfile.TemporaryDirectory() as d:
+            body = (
+                f"const dir={json.dumps(d)};"
+                "let synthText='';"
+                "const deps={"
+                "deliverRequest:async()=>({id:'i'}),"
+                "awaitReply:async()=>({answered:true,answer:'да, делай'}),"
+                "translateAnswer:async()=>{throw new Error('side down')},"
+                "injectResult:async(s,t,k)=>{synthText=t;return{id:'s'}},"
+                "writeArtifact:(id,o)=>M.writeArtifactAtomic(dir,id,o),"
+                "readArtifact:(id)=>M.readArtifactAtomic(dir,id),"
+                "releaseWindow:()=>{},heartbeat:()=>{}};"
+                "const res=await M.runDeliveryCycle(deps,'m','m_t_ab',{ruText:'Прошу.\\nРекомендую: 1: а.',gateVerdict:'PASS',gateReasons:[],capExhausted:false});"
+                "console.log(JSON.stringify([res.delivered,synthText.includes('да, делай'),!synthText.includes('EN translation')]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True, True, True], "вербатим-фолбэк перевода не сработал")
+
+    def test_delivery_request_failopen(self):
+        # deliverRequest без id → fail-open, delivered:false, окно закрыто, агента не роняем.
         body = (
-            "const deps={createForm:async()=>({}),getForm:async()=>null,listForms:async()=>[],"
-            "awaitReply:async()=>({answered:true,answer:'x'}),promptMain:async()=>{},"
-            "writeArtifact:()=>{},readArtifact:()=>null,heartbeat:()=>{}};"
+            "let released=0;"
+            "const deps={deliverRequest:async()=>({}),awaitReply:async()=>({answered:true,answer:'x'}),"
+            "translateAnswer:async(a)=>a,injectResult:async()=>({id:'s'}),"
+            "writeArtifact:()=>{},readArtifact:()=>null,releaseWindow:()=>{released++},heartbeat:()=>{}};"
             "const res=await M.runDeliveryCycle(deps,'m','k',{ruText:'x',gateVerdict:'PASS',gateReasons:[],capExhausted:false});"
-            "console.log(JSON.stringify([res.delivered,res.reason!==undefined]))"
+            "console.log(JSON.stringify([res.delivered,res.reason!==undefined,released]))"
         )
         r = self._expect(body)
-        self.assertEqual(r, [False, True])
+        self.assertEqual(r, [False, True, 1])
 
     def test_delivery_reply_timeout_failopen(self):
-        # awaitReply не дождался ответа → delivered:false (форма открыта).
+        # awaitReply не дождался ответа → delivered:false, окно закрыто (release).
         body = (
-            "const deps={createForm:async()=>({id:'f'}),getForm:async()=>null,listForms:async()=>[],"
-            "awaitReply:async()=>({answered:false,answer:''}),promptMain:async()=>{throw new Error('не должен вызываться')},"
-            "writeArtifact:()=>{throw new Error('не должен вызываться')},readArtifact:()=>null,heartbeat:()=>{}};"
+            "let released=0;"
+            "const deps={deliverRequest:async()=>({id:'i'}),awaitReply:async()=>({answered:false,answer:''}),"
+            "translateAnswer:async(a)=>{throw new Error('не должен вызываться')},"
+            "injectResult:async()=>{throw new Error('не должен вызываться')},"
+            "writeArtifact:()=>{throw new Error('не должен вызываться')},readArtifact:()=>null,"
+            "releaseWindow:()=>{released++},heartbeat:()=>{}};"
             "const res=await M.runDeliveryCycle(deps,'m','k',{ruText:'x',gateVerdict:'PASS',gateReasons:[],capExhausted:false});"
-            "console.log(JSON.stringify([res.delivered,res.answer===undefined]))"
+            "console.log(JSON.stringify([res.delivered,res.answer===undefined,released]))"
         )
         r = self._expect(body)
-        self.assertEqual(r, [False, True])
+        self.assertEqual(r, [False, True, 1])
+
+    def test_delivery_inject_failopen_keeps_pending(self):
+        # injectResult без id → delivered:false (артефакт остался pending → replay),
+        # окно закрыто.
+        with tempfile.TemporaryDirectory() as d:
+            body = (
+                f"const dir={json.dumps(d)};"
+                "const deps={deliverRequest:async()=>({id:'i'}),awaitReply:async()=>({answered:true,answer:'да'}),"
+                "translateAnswer:async(a)=>a,injectResult:async()=>null,"
+                "writeArtifact:(id,o)=>M.writeArtifactAtomic(dir,id,o),readArtifact:(id)=>M.readArtifactAtomic(dir,id),"
+                "releaseWindow:()=>{},heartbeat:()=>{}};"
+                "const res=await M.runDeliveryCycle(deps,'m','m_t_ab',{ruText:'Прошу.\\nРекомендую: 1: а.',gateVerdict:'PASS',gateReasons:[],capExhausted:false});"
+                "const art=M.readArtifactAtomic(dir,'m_t_ab');"
+                "console.log(JSON.stringify([res.delivered,art&&art.delivered===false]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [False, True], "неинжектированный результат обязан остаться pending")
+
+    # ── С5-ревизия: изоляция контекста (окна + хуки, behavior) ───────────────
+
+    def test_opd_tag_and_hidden_filter(self):
+        body = (
+            "console.log(JSON.stringify(["
+            "M.opdTag({metadata:{operator_dialog:'request'}}),"
+            "M.opdTag({info:{metadata:{operator_dialog:'answer'}}}),"
+            "M.opdTag({metadata:{other:1}}),M.opdTag(null),M.opdTag('x'),"
+            "M.isModelHiddenMessage({metadata:{operator_dialog:'request'}}),"
+            "M.isModelHiddenMessage({metadata:{operator_dialog:'answer'}}),"
+            "M.isModelHiddenMessage({metadata:{operator_dialog:'answer_en'}}),"
+            "M.isModelHiddenMessage({metadata:{}})"
+            "]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["request", "answer", "", "", "", True, True, False, False])
+
+    def test_filter_model_messages(self):
+        body = (
+            "const ms=["
+            "{id:'a',metadata:{}},{id:'b',metadata:{operator_dialog:'request'}},"
+            "{id:'c',metadata:{operator_dialog:'answer'}},{id:'d',metadata:{operator_dialog:'answer_en'}}];"
+            "console.log(JSON.stringify([M.filterModelMessages(ms).map(m=>m.id),M.filterModelMessages(null)]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [["a", "d"], []])
+
+    def test_prompt_hook_tags_operator_and_resolves(self):
+        # Активное окно: реплика оператора → тег answer + resolve окна; повтор —
+        # без повторного resolve (settled).
+        body = (
+            "const seen=[];"
+            "const win={key:'k1',requestText='обращение',resolve:t=>seen.push(t)};"
+            "M.openAwaitWindow('ses_1',win);"
+            "const ev={sessionID:'ses_1',prompt:{text:'Да, вариант 1'},metadata:{}};"
+            "await M.handlePromptAdmission(ev,()=>{});"
+            "await M.handlePromptAdmission({sessionID:'ses_1',prompt:{text:'ещё'},metadata:ev.metadata},()=>{});"
+            "console.log(JSON.stringify([ev.metadata.operator_dialog,seen,M.getAwaitWindow('ses_1')!==undefined]))"
+        )
+        # опечатка в выражении выше намеренно исключена: requestText через двоеточие
+        body = body.replace("requestText='обращение'", "requestText:'обращение'")
+        r = self._expect(body)
+        self.assertEqual(r, ["answer", ["Да, вариант 1"], True], "захват оператора не работает")
+
+    def test_prompt_hook_no_self_capture_of_request(self):
+        # Обращение плагина (совпавший текст, metadata не доехала) НЕ считается
+        # ответом: тег request, окно не резолвится.
+        body = (
+            "let resolved='';"
+            "M.openAwaitWindow('ses_2',{key:'k',requestText:'[ПЛАГИН] обращение',resolve:t=>{resolved=t}});"
+            "const ev={sessionID:'ses_2',prompt:{text:'[ПЛАГИН] обращение'},metadata:{}};"
+            "await M.handlePromptAdmission(ev,()=>{});"
+            "console.log(JSON.stringify([ev.metadata.operator_dialog,resolved]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["request", ""], "самозахват обращения плагина")
+
+    def test_prompt_hook_inactive_and_tagged_untouched(self):
+        # Нет окна — событие не трогаем. Уже тегированное (наше) — не перетираем.
+        body = (
+            "const ev1={sessionID:'ses_x',prompt:{text:'привет'},metadata:{}};"
+            "await M.handlePromptAdmission(ev1,()=>{});"
+            "M.openAwaitWindow('ses_y',{key:'k',requestText:'р',resolve:()=>{}});"
+            "const ev2={sessionID:'ses_y',prompt:{text:'x'},metadata:{operator_dialog:'request'}};"
+            "await M.handlePromptAdmission(ev2,()=>{});"
+            "console.log(JSON.stringify([ev1.metadata.operator_dialog===undefined,ev2.metadata.operator_dialog]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, "request"])
+
+    def test_context_hook_replaces_then_strips(self):
+        # В активном окне: ответ оператора подменён директивой И вырезан;
+        # request вырезан; answer_en и обычные — остались; окно не закрыто.
+        body = (
+            "M.openAwaitWindow('ses_c',{key:'k',requestText:'р',resolve:()=>{}});"
+            "const mk=(tag,txt)=>({id:tag||'plain',content:[{type:'text',text:txt}],metadata:tag?{operator_dialog:tag}:{}});"
+            "const a=mk('request','RU-обращение'),b=mk('answer','RU-ответ'),c=mk('answer_en','EN block'),p=mk(null,'обычное');"
+            "const ev={sessionID:'ses_c',messages:[a,b,c,p]};"
+            "M.handleContextDraft(ev,()=>{});"
+            "console.log(JSON.stringify([ev.messages.map(m=>m.id),b.content[0].text.includes('Результат уточнения')]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [["answer_en", "plain"], True], "context-hook изоляция некорректна")
+
+    def test_context_hook_strips_without_window(self):
+        # Вне окна (перезапуск плагина): окна нет — директивы нет, но вырезание
+        # по тегам работает постоянно (история переживает перезапуск).
+        body = (
+            "const mk=(tag)=>({id:tag,content:[{type:'text',text:'t'}],metadata:{operator_dialog:tag}});"
+            "const ev={sessionID:'ses_none',messages:[mk('request'),mk('answer'),mk('answer_en'),{id:'p'}]};"
+            "M.handleContextDraft(ev,()=>{});"
+            "console.log(JSON.stringify([ev.messages.map(m=>m.id)]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [["answer_en", "p"]])
+
+    def test_await_window_identity_close(self):
+        # close с чужим окном не закрывает текущее; close без окна — no-op.
+        body = (
+            "const w1={key:'1',requestText:'a',resolve:()=>{}};"
+            "const w2={key:'2',requestText:'b',resolve:()=>{}};"
+            "M.openAwaitWindow('s',w1);M.closeAwaitWindow('s',w2);"
+            "const kept=M.getAwaitWindow('s')===w1;"
+            "M.closeAwaitWindow('s',w1);const gone=M.getAwaitWindow('s')===undefined;"
+            "M.closeAwaitWindow('нет-такой');"
+            "console.log(JSON.stringify([kept,gone]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True])
+
+    def test_replace_message_text_forms(self):
+        body = (
+            "const a={content:[{type:'text',text:'x'},{type:'file',uri:'u'}]};"
+            "const b={content:'строка'};const c={content:{weird:1}};"
+            "const ra=M.replaceMessageText(a,'D');const rb=M.replaceMessageText(b,'D');const rc=M.replaceMessageText(c,'D');"
+            "console.log(JSON.stringify([ra,a.content.length===2&&a.content[0].text==='D'&&a.content[1].uri==='u',rb,b.content==='D',rc]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True, True, True, False])
+
+    def test_reconcile_awaiting_marker(self):
+        # Маркер есть → synthetic-уведомление (resume:false) + маркер снят; нет → false.
+        body = (
+            "const calls=[];const store={};const ctx={"
+            "storage:{get:async k=>store[k],set:async(k,v)=>{store[k]=v},remove:async k=>{delete store[k]}},"
+            "session:{synthetic:async o=>{calls.push([o.resume,o.metadata.operator_dialog,o.text.startsWith('[ПЛАГИН] СБОЙ')]);return{id:'s'}}}};"
+            "const none=await M.reconcileAwaitingMarker(ctx,()=>{});"
+            "await ctx.storage.set('operator_dialog:awaiting',{sessionID:'ses_9',at:'x'});"
+            "const done=await M.reconcileAwaitingMarker(ctx,()=>{});"
+            "const after=await ctx.storage.get('operator_dialog:awaiting');"
+            "console.log(JSON.stringify([none,done,calls,after===undefined]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [False, True, [[False, "answer_en", True]], True])
 
     def test_replay_returns_answered_artifact(self):
         # Boot-replay: артефакт с ответом и delivered:false → prompt «Результат

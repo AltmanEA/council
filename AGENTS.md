@@ -125,8 +125,11 @@ This is the two-sided contract of the `operator_dialog` plugin
 `sess-v3-opplugin-council`): the plugin's detector watches
 `session.execution.succeeded` on the main session and, on this marker, opens an
 operator-dialog cycle (the plugin forms an RU request, gates it via
-`tools/question_gate.py`, asks the operator through a native form, and returns a
-single «Результат уточнения» block). The marker must be **its own line** (exact
+`tools/question_gate.py`, delivers it to the operator in the session **chat**
+(the native form channel does not render for out-of-turn plugin forms), and
+returns a single «Результат уточнения» block injected as a synthetic message;
+the RU request and the operator's reply are stripped from the model context by
+a session `context` hook). The marker must be **its own line** (exact
 match, or a line starting with the `[OP-GATE]` prefix); the literal is owned by
 `tools/operator_dialog_core.py` `OPERATOR_REQUEST_MARKER` — keep it, the plugin's
 TS mirror, and this directive in sync (§1.7 prose-contract). If the marker is

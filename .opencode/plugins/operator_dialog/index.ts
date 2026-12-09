@@ -9,8 +9,18 @@ import { spawnSync } from "node:child_process"
 // sessions/sess-v3-opplugin-council/architecture.md, консенсус
 // sess-v3-opplugin-council D1–D4). С2 = TS-КАРКАС: загрузка, tmpdir-лог,
 // state на ctx.storage, lock-файл и replay необработанных durable-артефактов
-// на boot. Детектор (С3), цикл формирования (С4) и доставка form (С5)
-// наращиваются поверх этого каркаса отдельными ступенями.
+// на boot. Детектор (С3), цикл формирования (С4) и доставка (С5) наращиваются
+// поверх этого каркаса отдельными ступенями.
+//
+// РЕВИЗИЯ С5-доставки (2026-12-09, операторский proceed): нативная form-доставка
+// провалила пилот (form.create вне активного хода сессии создаёт pending-форму на
+// сервере, но передний TUI её не рендерит — канал форм для плагина мёртв,
+// pilot-report / WIP В2). Новая доставка: RU-обращение уходит в ЧАТ основной
+// сессии (session.prompt — гарантированно видно оператору); оба RU-сообщения
+// (обращение плагина и ответ оператора) вырезаются из model context контекст-хуком
+// по metadata-тегу; в модель возвращается ОДИН synthetic EN-блок (не видно в чате).
+// Техника фильтрации — context hook (аналог плагинов сжатия контекста): mutable
+// draft сообщений перед каждым model call (docs V2 server — «Model requests»).
 //
 // Границы (D1): служебный файл вне правила единственного писателя; предикаты
 // гейта НЕ дублируются — они в tools/question_gate.py (вызов подпроцессом в
@@ -323,10 +333,11 @@ function safeJson(v: unknown): string {
 }
 
 // ── Boot-replay: необработанные durable-артефакты (крах между «оператор
-//    ответил» и доставкой в основную сессию). С5: артефакт с ответом оператора
-//    (delivered:false) возвращается в основную сессию ОДНИМ prompt и помечается
-//    delivered:true; артефакт без ответа (крах до ответа) пропускается — форма
-//    ещё открыта, оператор ответит через живой цикл. ──────────────────────────
+//    ответил» и доставкой EN-результата). С5-ревизия: артефакт с ответом
+//    оператора (delivered:false) возвращается в основную сессию ОДНИМ synthetic
+//    и помечается delivered:true; артефакт без ответа (крах до ответа)
+//    пропускается — RU-обращение видно в чате, оператор ответит через живой
+//    цикл (повторный детект/новое окно). ───────────────────────────────────────
 
 export function replayPendingArtifacts(
   base: string,
@@ -343,10 +354,10 @@ export function replayPendingArtifacts(
     const obj = p.obj as Record<string, unknown>
     const answer = typeof obj["operatorAnswer"] === "string" ? (obj["operatorAnswer"] as string) : ""
     if (!answer) {
-      // Ответа нет — оператор ещё не отвечал; форма открыта, живой цикл
-      // (awaitReply) закроет его. Replay трогает только «ответил, но не
+      // Ответа нет — оператор ещё не отвечал; RU-обращение видно в чате, живой
+      // цикл (окно ожидания) закроет его. Replay трогает только «ответил, но не
       // вернулся» (архитектура §4: между «оператор ответил» и доставкой).
-      log("replay-skip (нет ответа, форма открыта):", p.id)
+      log("replay-skip (нет ответа, обращение в чате):", p.id)
       continue
     }
     if (!promptMain) {
@@ -354,13 +365,23 @@ export function replayPendingArtifacts(
       continue
     }
     const mainId = typeof obj["mainId"] === "string" ? (obj["mainId"] as string) : ""
-    const block = buildResultBlockMirror(
-      String(obj["question"] ?? ""),
-      String(obj["findings"] ?? ""),
-      String(obj["decision"] ?? ""),
-      String(obj["source"] ?? ""),
-      answer,
-    )
+    const answerEn = typeof obj["operatorAnswerEn"] === "string" ? (obj["operatorAnswerEn"] as string) : ""
+    const block = answerEn
+      ? buildResultBlockWithTranslation(
+          String(obj["question"] ?? ""),
+          String(obj["findings"] ?? ""),
+          String(obj["decision"] ?? ""),
+          String(obj["source"] ?? ""),
+          answer,
+          answerEn,
+        )
+      : buildResultBlockMirror(
+          String(obj["question"] ?? ""),
+          String(obj["findings"] ?? ""),
+          String(obj["decision"] ?? ""),
+          String(obj["source"] ?? ""),
+          answer,
+        )
     // Синхронно-безопасно: fire-and-forget c логом (fail-open). Возврат
     // помечает артефакт через writeArtifactAtomic на том же id.
     ;(async () => {
@@ -909,11 +930,17 @@ export function makeCycleHandler(ctx: any, base: string, log: (...p: unknown[]) 
       } catch (e) {
         log("cycle — storage-ошибка фиксации (fail-open):", String(e))
       }
-      // C5/C6/C7 — доставка form на основную сессию + durable + возврат. Lock
-      // держим и во время доставки (serialize гонок, D4 «ответ во время
-      // исполнения → очередь»); fail-open внутри runDeliveryCycle.
+      // C5/C6/C7 (ревизия) — доставка в чат + ожидание ответа + EN-возврат +
+      // durable. Lock держим и во время доставки (serialize гонок, D4 «ответ во
+      // время исполнения → очередь»); fail-open внутри runDeliveryCycle.
+      // Окно ожидания (awaiting window) закрывается в finally: после возврата или
+      // любой ошибки хук-фильтр перестаёт вставлять директиву «ждём ответ»
+      // (вырезка RU-сообщений по metadata продолжает работать всегда).
       try {
-        const ddeps = makeDeliveryCtxDeps(ctx, base, FORM_POLL_MAX_MS, beat)
+        const sideAsk = res.sideId
+          ? (t: string) => deps.askSide(res.sideId as string, t)
+          : undefined
+        const ddeps = makeDeliveryCtxDeps(ctx, base, sideAsk, REPLY_WAIT_MAX_MS, beat)
         const out = await runDeliveryCycle(ddeps, info.sessionID, info.key, res, log)
         if (out.delivered) {
           try {
@@ -935,40 +962,85 @@ export function makeCycleHandler(ctx: any, base: string, log: (...p: unknown[]) 
   }
 }
 
-// ── C5/C6/C7 — доставка form + durable + возврат результата (С5) ──────────────
-// Механика (architecture §3 п.6–9, §4 D4, C5/C6/C7): сформированное RU-обращение
-// доставляется на ОСНОВНУЮ сессию через form.create (нативный TUI-ридер —
-// гарантированная видимость). Форма структурирует, не принуждает (D4): одно
-// обязательное свободное поле «Ответ» + опциональное «Уточнение» (решение
-// оператора: только строковые поля — риск №2). Ответ ловится событием
-// form.replied + poll form.list fallback (устойчивость к перезапуску подписки).
-// ДО возврата в основную сессию пишется durable-артефакт (delivered:false) —
-// crash между «оператор ответил» и возвратом закрывает replay (§4). Возврат —
-// ровно ОДИН prompt плагина: блок «Результат уточнения» (4 секции + ВЕРБАТИМ
-// ответа, D3) — зеркало python build_result_block (единый владелец §1.7; здесь
-// только тонкое зеркало для доставки, синхрон литералов закреплён харнесом).
-// После успешного возврата артефакт помечается delivered:true (C7). Любая
-// внутренняя ошибка → fail-open (OP-3, never-gating): форма доставлена — не
-// молчим; возврат не состоялся — артефакт остался pending → replay.
+// ── C5/C6/C7 — доставка в чат + изоляция контекста + durable (С5-ревизия) ─────
+// Механика (architecture §3 п.6–9, §4 D4, C5/C6/C7) — РЕВИЗИЯ 2026-12-09:
+// form-канал мёртв для плагина (form.create вне активного хода создаёт
+// pending-форму, которую передний TUI не рендерит — pilot-report). Новая
+// доставка использует единственную гарантированно видимую поверхность — ЧАТ
+// основной сессии — и технику контекст-хука (docs V2 server «Model requests»:
+// event.messages — mutable draft перед каждым model call; правки влияют только
+// на исходящий вызов, не на историю), чтобы убрать служебные RU-реплики из
+// модельного контекста, сохранив их видимыми оператору:
+//
+//  1. RU-обращение (со статусом гейта) уходит в чат через session.prompt
+//     (resume:false — НЕ запускает агента раньше ответа оператора; delivery по
+//     умолчанию steer) с metadata {operator_dialog:"request", key}.
+//  2. Оператор отвечает обычной репликой в чат; плагин ловит её событием
+//     session.inbox.enqueued (user-элемент основной сессии) — захват (а):
+//     любая реплика оператора в окне ожидания считается ответом.
+//  3. EN-ответ строится в side-сессии (перевод вербатима оператора) и
+//     инжектируется ОДНИМ synthetic-сообщением (session.synthetic, не видно в
+//     чате) — зеркало python build_result_block (единый владелец §1.7).
+//  4. Context hook вырезает из модельного контекста ОБА RU-сообщения (request и
+//     ответ оператора) по metadata-тегу operator_dialog:*; synthetic остаётся.
+//     Модель видит единственный служебный блок — EN-«Результат уточнения».
+//  5. Durable (C7) пишется ДО возврата (delivered:false) и помечается
+//     delivered:true после synthetic; крах между ними закрывает boot-replay.
+//
+// Любая внутренняя ошибка → fail-open (OP-3, never-gating): обращение в чате —
+// не молчим; возврат не состоялся — артефакт остался pending → replay.
+//
+// Захват (а) выбран оператором (2026-12-09): первая user-реплика основной
+// сессии в окне ожидания = ответ. Синтетика/обращение плагина (не проходят
+// prompt-hook, не испускают user inbox.enqueued) не самозахватываются.
 
-// Имена ключей формы (только строковые поля — решение оператора, риск №2).
-export const FORM_ANSWER_KEY = "Ответ"
-export const FORM_CLARIFY_KEY = "Уточнение"
+// Тег metadata. Конвенция V2: metadata, выставленная prompt-hook'ом, доезжает до
+// context-hook'а на message.metadata (read-only) — этим держим фильтр без
+// хранения messageID (переживает перезапуск плагина). request/answer — служебные
+// RU-реплики (вырезаются); answer_en — synthetic-возврат (остаётся в контексте).
+export const OPD_TAG_REQUEST = "request"
+export const OPD_TAG_ANSWER = "answer"
+export const OPD_TAG_ANSWER_EN = "answer_en"
 
-// Поля формы: свободный ответ обязателен, уточнение опционально. Выбор из
-// вариантов ОТСУТСТВУЕТ — форма структурирует, не принуждает (D4).
-export function buildFormFields(): { key: string; type: string; required: boolean }[] {
-  return [
-    { key: FORM_ANSWER_KEY, type: "string", required: true },
-    { key: FORM_CLARIFY_KEY, type: "string", required: false },
-  ]
+// Признак «это служебное RU-сообщение оператора-диалога» для context hook'а.
+// Возвращает тег строкой либо "" (не служебное). Формы metadata устойчивы к
+// обёрткам (msg.metadata / msg.info.metadata).
+export function opdTag(msg: unknown): string {
+  const m = msg as any
+  const md = m?.metadata ?? m?.info?.metadata
+  const tag = md?.operator_dialog
+  return typeof tag === "string" ? tag : ""
 }
 
-// Текст, который оператор видит в форме: RU-обращение из C4 + СТАТУС ГЕЙТА
-// (всегда виден — D4, три состояния) + видимый [ПЛАГИН] СБОЙ при cap/внутреннем
-// сбое (fail-open, OP-3 — никогда не молчим и не маскируем недосмотр под PASS).
-// Метка [ПЛАГИН] — первой строкой (атрибуция D4).
-export function buildDeliveryText(ruText: string, gateVerdict: string, capExhausted = false, failOpenReason?: string): string {
+// Чистка «на вырезание» — true для request/answer (RU-реплики), false для
+// answer_en (EN-synthetic) и не-служебных. Чистая функция, тестируется в харнесe.
+export function isModelHiddenMessage(msg: unknown): boolean {
+  const tag = opdTag(msg)
+  return tag === OPD_TAG_REQUEST || tag === OPD_TAG_ANSWER
+}
+
+// Фильтр draft'а context-hook'а: вырезает служебные RU-сообщения, оставляет всё
+// остальное (включая EN-synthetic). Возвращает НОВЫЙ массив (draft mutable, но
+// чистая функция проще тестируется). Не-массив → как есть.
+export function filterModelMessages(messages: unknown): unknown[] {
+  const arr: any[] = Array.isArray(messages) ? messages : (messages as any)?.data ?? []
+  return arr.filter((m) => !isModelHiddenMessage(m))
+}
+
+// Зеркало buildModelDraftFiltered для compaction-hook'а: суммаризация тоже не
+// должна видеть служебный RU-диалог (тот же mutable draft messages).
+export const filterCompactionMessages = filterModelMessages
+
+// Заголовок обращения в чате: метка [ПЛАГИН] первой строкой (атрибуция D4) +
+// статус гейта (всегда виден, три состояния) + видимый [ПЛАГИН] СБОЙ при
+// cap/FAIL/NOT_RUN (fail-open, OP-3 — никогда не маскируем под PASS).
+// Тот же смысл, что в прежней form-доставке: текст = RU-обращение из C4.
+export function buildDeliveryText(
+  ruText: string,
+  gateVerdict: string,
+  capExhausted = false,
+  failOpenReason?: string,
+): string {
   const head = `[ПЛАГИН] Требуется ответ оператора — обращение к оператору\n`
   const status = gateStatusLine(gateVerdict)
   const flags: string[] = []
@@ -976,34 +1048,9 @@ export function buildDeliveryText(ruText: string, gateVerdict: string, capExhaus
   else if (gateVerdict === "NOT_RUN") flags.push("[ПЛАГИН] СБОЙ: гейт не смог проверить обращение — отправлено как есть")
   else if (gateVerdict === "FAIL") flags.push("[ПЛАГИН] СБОЙ: обращение не прошло гейт — отправлено как есть")
   if (failOpenReason) flags.push(`[ПЛАГИН] СБОЙ: ${failOpenReason}`)
-  const body = [head, status, flags.length ? flags.join("\n") : "", ruText ?? ""]
+  return [head, status, flags.length ? flags.join("\n") : "", ruText ?? ""]
     .filter((s) => s !== "")
     .join("\n")
-  return body
-}
-
-// Дословное извлечение ответа оператора из payload события form.replied /
-// результата form.get. Устойчиво к формам: answer = строка | объект по ключам
-// полей | поле text/value. Пустой ответ → "" (оператор обязан ответить; пустое
-// вербатимом сохраняется как есть — не подделываем).
-export function extractOperatorAnswer(payload: unknown): string {
-  const p = payload as any
-  if (!p) return ""
-  const ans = p.answer ?? p?.data?.answer ?? p?.reply ?? p?.data?.reply
-  if (typeof ans === "string") return ans
-  if (ans && typeof ans === "object") {
-    const main = ans[FORM_ANSWER_KEY]
-    if (typeof main === "string") return main
-    const parts: string[] = []
-    for (const k of Object.keys(ans)) {
-      const v = ans[k]
-      if (typeof v === "string" && v.trim()) parts.push(`${k}: ${v}`)
-    }
-    return parts.join("\n")
-  }
-  if (typeof p.text === "string") return p.text
-  if (typeof p.value === "string") return p.value
-  return ""
 }
 
 // Рекомендация (секция «Решение») извлекается из RU-обращения строкой
@@ -1014,6 +1061,18 @@ export function extractRecommendation(ruText: string): string {
     if (m && m[1].trim()) return m[1].trim()
   }
   return ""
+}
+
+// Текст EN-перевода ответа оператора (side-сессия, шаг 3). Инжектируемый блок
+// строится buildResultBlockMirror'ом; здесь side-сессия лишь переводит вербатим
+// (RU→EN) с сохранением смысла — тонкий промпт, формат НЕ дублирует блок ядра.
+export function buildAnswerTranslatePrompt(operatorAnswer: string): string {
+  return (
+    "[ПЛАГИН] Переведи ответ оператора на английский язык точно и кратко, " +
+    "сохранив смысл, решения, номера пунктов и любые команды. Не добавляй " +
+    "пояснений и не отвечай на содержимое — только перевод. Ответ оператора:\n\n" +
+    operatorAnswer
+  )
 }
 
 // Зеркало python build_result_block (tools/operator_dialog_core.py). ТОНКОЕ:
@@ -1065,44 +1124,42 @@ export function readArtifactAtomic(dir: string, id: string): Record<string, unkn
   }
 }
 
-// Читаем pending-form-результат цикла из storage (С4 зафиксировал поле-признак
+// Читаем pending-результат цикла из storage (С4 фиксирует поле-признак
 // `status:"awaiting-delivery"`; С5 после доставки помечает `delivered:true`).
 export function isDeliverablePendingForm(v: unknown): v is Record<string, unknown> {
   const o = v as any
   return !!o && typeof o === "object" && o.status === "awaiting-delivery" && o.delivered !== true
 }
 
-// Таймауты poll-fallback формы (мс) — устойчивость к перезапуску подписки.
-const FORM_POLL_INTERVAL_MS = 1_000
-const FORM_POLL_MAX_MS = 30 * 60_000
-
-// Форма «закрыта» по данным form.get: оператор ответил (status replied/closed
-// или есть answer). Устойчиво к точной форме (риск №2 — уточняется пилотом).
-export function isFormAnswered(detail: unknown): boolean {
-  const d = detail as any
-  if (!d) return false
-  const st = typeof d.status === "string" ? d.status : d?.state?.status
-  if (typeof st === "string" && (st === "replied" || st === "closed" || st === "answered")) return true
-  return extractOperatorAnswer(d) !== ""
-}
+// Таймаут ожидания ответа оператора в чате, мс (страховка; окно закрывается
+// захватом/ошибкой раньше — releaseWindow в finally цикла).
+const REPLY_WAIT_MAX_MS = 60 * 60_000
 
 export type DeliveryDeps = {
-  createForm: (sessionID: string, title: string, fields: unknown[]) => Promise<{ id?: string } | null>
-  getForm: (sessionID: string, formID: string) => Promise<unknown>
-  listForms: (sessionID: string) => Promise<any[]>
-  // Ответ оператора: резолвится на form.replied (событие) ИЛИ на poll form.get.
-  // Харнес подставляет мгновенную заглушку.
-  awaitReply: (sessionID: string, formID: string) => Promise<{ answered: boolean; answer: string }>
-  promptMain: (sessionID: string, text: string) => Promise<void>
+  // Доставка RU-обращения в чат основной сессии (resume:false, metadata-тег
+  // request). Возвращает id inbox-элемента (для логов; фильтрация — по metadata).
+  deliverRequest: (sessionID: string, text: string, key: string) => Promise<{ id?: string } | null>
+  // Ожидание ответа оператора (prompt-admission захват через окно ожидания).
+  // requestText — текст RU-обращения (защита от самозахвата). Харнес
+  // подставляет мгновенную заглушку.
+  awaitReply: (sessionID: string, requestText: string, key: string) => Promise<{ answered: boolean; answer: string }>
+  // Перевод вербатима оператора в EN через side-сессию (DEPS.askSide на той же
+  // side-сессии цикла; при недоступности — вызывающий использует вербатим как есть).
+  translateAnswer: (answer: string) => Promise<string>
+  // Инжекция EN-блока возврата (session.synthetic, metadata-тег answer_en, resume
+  // по умолчанию — будит агента). Возвращает id synthetic-элемента (для логов).
+  injectResult: (sessionID: string, text: string, key: string) => Promise<{ id?: string } | null>
   writeArtifact: (id: string, obj: Record<string, unknown>) => void
   readArtifact: (id: string) => Record<string, unknown> | null
+  // Закрытие окна ожидания (после инжекции EN-блока или на любом выходе цикла):
+  // prompt-hook перестаёт тегить реплики, context-hook перестаёт подменять
+  // директивой (вырезка по тегам — постоянная).
+  releaseWindow: (sessionID: string) => void
   heartbeat: () => void
 }
 
-// Один цикл доставки+возврата (architecture §3 п.6–9). НИЧЕГО не бросает:
-// любая ошибка → fail-open (доставленная форма не роняется; невозвращённый
-// результат остаётся pending-артефактом → replay на boot). Возвращает итог для
-// логов/тестов.
+// Один цикл доставки+перевод+возврата (architecture §3 п.6–9). НИЧЕГО не
+// бросает: любая ошибка → fail-open. Возвращает итог для логов/тестов.
 export async function runDeliveryCycle(
   deps: DeliveryDeps,
   mainId: string,
@@ -1111,45 +1168,54 @@ export async function runDeliveryCycle(
   log: (...p: unknown[]) => void = () => {},
 ): Promise<{ delivered: boolean; reason?: string; answer?: string }> {
   try {
-    // Оператор обязан ВИДЕТЬ RU-обращение со статусом гейта: у формы есть
-    // только title + поля (проб (б)), поэтому текст доставки = заголовок формы
-    // (architecture §3 п.6 «текст = RU-обращение из C4, статус гейта включён»).
+    // 1. RU-обращение со статусом гейта — в чат (гарантированно видно).
     const deliveryText = buildDeliveryText(formed.ruText, formed.gateVerdict, formed.capExhausted, formed.failOpenReason)
-    const form = await deps.createForm(mainId, deliveryText, buildFormFields())
-    const formID = form?.id
-    if (!formID) {
-      // Форма не создалась — fail-open: НЕ блокируем агента; результат не
-      // доставлен (нет durable-артефакта с ответом — оператор не отвечал).
-      log("delivery — form.create не дал id (fail-open)")
-      return { delivered: false, reason: "form.create вернул пустой id" }
+    const req = await deps.deliverRequest(mainId, deliveryText, key)
+    if (!req || !req.id) {
+      // Обращение не доставлено — fail-open: НЕ блокируем агента; результата нет
+      // (оператор не видел обращения). Окно не открывалось — release безвреден.
+      log("delivery — deliverRequest не дал id (fail-open)")
+      return { delivered: false, reason: "deliverRequest вернул пустой id" }
     }
-    log("delivery — форма создана:", formID)
+    log("delivery — RU-обращение доставлено в чат, ждём ответа оператора")
     deps.heartbeat()
 
-    const reply = await deps.awaitReply(mainId, formID)
+    // 2. Ожидание ответа оператора (окно ожидания + prompt-admission захват).
+    const reply = await deps.awaitReply(mainId, deliveryText, key)
     deps.heartbeat()
     if (!reply || !reply.answered) {
-      // Таймаут ожидания ответа — fail-open: форма осталась открытой
-      // (оператор ответит позже; события/poll закроют цикл). Не молчим — уже
-      // доставили форму; возврата результата нет (ответа нет).
-      log("delivery — ожидание ответа прервано (fail-open), форма открыта:", formID)
+      log("delivery — ожидание ответа прервано (fail-open), обращение в чате")
       return { delivered: false, reason: "ожидание ответа прервано" }
     }
 
     const answer = reply.answer
     const artifactId = responseIdFromKey(key)
-    // C7: durable-артефакт пишется ДО возврата в основную сессию (delivered:
-    // false). Крах между записью и возвратом → replay вернёт результат.
+
+    // 3. EN-перевод ответа (side-сессия). При сбое перевода — верbatim как есть
+    //    (fail-open: модель получит дословный ответ, не тишину).
+    let answerEn = answer
+    try {
+      const tr = await deps.translateAnswer(answer)
+      if (tr && tr.trim()) answerEn = tr.trim()
+      else log("delivery — перевод пуст, используем вербатим (fail-open)")
+    } catch (e) {
+      log("delivery — перевод не состоялся, верbatim (fail-open):", String(e))
+    }
+    deps.heartbeat()
+
+    // C7: durable-артефакт ДО возврата (delivered:false). Крах между записью и
+    // synthetic → replay вернёт результат (block строит replay по operatorAnswer).
     const record: Record<string, unknown> = {
       id: artifactId,
       mainId,
-      formID,
+      requestID: req.id,
       sideId: formed.sideId ?? null,
       question: firstLine(formed.ruText),
       findings: formed.gateVerdict,
       decision: extractRecommendation(formed.ruText),
       source: formed.sideId ?? mainId,
       operatorAnswer: answer,
+      operatorAnswerEn: answerEn,
       delivered: false,
       at: new Date().toISOString(),
     }
@@ -1157,15 +1223,23 @@ export async function runDeliveryCycle(
     log("delivery — durable-артефакт записан (delivered:false):", artifactId)
     deps.heartbeat()
 
-    // C6: ровно ОДИН prompt плагина в основную сессию — 4 секции + вербатим.
-    const block = buildResultBlockMirror(
+    // 4/C6: ровно ОДИН возврат — EN-блок «Результат уточнения» как synthetic
+    // (не видно в чате). Формат — зеркало ядра; вербатим (дословный RU) сохраняется,
+    // к нему добавляется EN-перевод (секция Решение несёт рекомендацию; перевод —
+    // в секции Ответ оператора, см. buildResultBlockWithTranslation).
+    const block = buildResultBlockWithTranslation(
       String(record.question),
       String(record.findings),
       String(record.decision),
       String(record.source),
       answer,
+      answerEn,
     )
-    await deps.promptMain(mainId, block)
+    const inj = await deps.injectResult(mainId, block, key)
+    if (!inj || !inj.id) {
+      log("delivery — injectResult не дал id (fail-open), артефакт остался pending → replay")
+      return { delivered: false, reason: "injectResult вернул пустой id" }
+    }
     deps.heartbeat()
 
     // C7: успех — помечаем доставленным (replay больше не трогает).
@@ -1173,13 +1247,40 @@ export async function runDeliveryCycle(
     cur.delivered = true
     cur.deliveredAt = new Date().toISOString()
     deps.writeArtifact(artifactId, cur)
-    log("delivery — результат возвращён, артефакт delivered:true:", artifactId)
+    log("delivery — EN-результат возвращён (synthetic), артефакт delivered:true:", artifactId)
     return { delivered: true, answer }
   } catch (e) {
     const reason = String((e as any)?.stack ?? e)
     log("delivery FATAL (fail-open):", reason)
     return { delivered: false, reason }
+  } finally {
+    // Окно ожидания закрывается на ЛЮБОМ выходе (успех/отказ/таймаут): после
+    // инжекции EN-блока директива ожидания не нужна, а незакрытое окно подменяло
+    // бы реплики оператора вечно. Вырезка по тегам — постоянная, не зависит от окна.
+    try {
+      deps.releaseWindow(mainId)
+    } catch (e) {
+      log("delivery — releaseWindow не удался (fail-open):", String(e))
+    }
   }
+}
+
+// Блок возврата с EN-переводом: базовое зеркало ядра (вербатим дословно) +
+// строка «EN translation:» под ним. ТОНКОЕ дополнение к зеркалу — секции ядра
+// не тронуты (синхрон buildResultBlockMirror с ядром закреплён отдельным
+// тестом); перевод — дополнительная строка, не влияющая на 4 канонических секции.
+export function buildResultBlockWithTranslation(
+  question: string,
+  findings: string,
+  decision: string,
+  source: string,
+  operatorAnswer: string,
+  answerEn: string,
+): string {
+  const base = buildResultBlockMirror(question, findings, decision, source, operatorAnswer)
+  const en = String(answerEn ?? "").trim()
+  if (!en || en === String(operatorAnswer ?? "").trim()) return base
+  return `${base}\n\nEN translation of operator answer:\n${answerEn}`
 }
 
 // Первая содержательная строка RU-обращения — краткий «Вопрос» блока результата.
@@ -1191,90 +1292,110 @@ export function firstLine(text: string): string {
   return (text || "").trim().slice(0, 200)
 }
 
-// Реальные ctx-зависимости доставки (формы API — подтверждённые зондом (б):
-// form.create → {id}; form.get → detail; form.list → []; form.replied событие).
+// Реальные ctx-зависимости доставки (формы API — подтверждены бинарником V2 и
+// docs): session.prompt→Session.Inbox.User{id}; session.inbox.enqueued событие;
+// session.synthetic→Session.Inbox.Synthetic{id}; prompt-hook НЕ проходит для
+// synthetic (синтетика не самозахватывается).
 export function makeDeliveryCtxDeps(
   ctx: any,
   base: string,
-  replyWaitMs = FORM_POLL_MAX_MS,
+  sideAsk: ((promptText: string) => Promise<string>) | undefined,
+  replyWaitMs = REPLY_WAIT_MAX_MS,
   heartbeat: () => void = () => {},
+  log: (...p: unknown[]) => void = () => {},
 ): DeliveryDeps {
   return {
-    async createForm(sessionID, title, fields) {
+    async deliverRequest(sessionID, text, key) {
       try {
-        return await ctx.session.form.create({ sessionID, title, fields })
-      } catch (e) {
-        return null
-      }
-    },
-    async getForm(sessionID, formID) {
-      try {
-        return await ctx.session.form.get({ sessionID, formID })
+        const r = await ctx.session.prompt({
+          sessionID,
+          text,
+          resume: false,
+          metadata: { operator_dialog: OPD_TAG_REQUEST, opdKey: key },
+        })
+        return { id: r?.id ?? r?.data?.id }
       } catch {
         return null
       }
     },
-    async listForms(sessionID) {
-      try {
-        const r = await ctx.session.form.list({ sessionID })
-        return Array.isArray(r) ? r : (r as any)?.data ?? []
-      } catch {
-        return []
-      }
-    },
-    async awaitReply(sessionID, formID) {
-      // Событие form.replied (главный путь) + poll form.get fallback (§5,
-      // устойчивость к перезапуску подписки). Кто первый — тот и закрыл цикл.
+    async awaitReply(sessionID, requestText, key) {
+      // Захват (а) через prompt-admission: окно ожидания резолвится в
+      // handlePromptAdmission (плагинский prompt-hook тегит реплику оператора).
+      // Таймер-страховка: по истечении replyWaitMs выходим unanswered (fail-open:
+      // обращение осталось в чате). Окно НЕ закрываем при ответе — releaseWindow
+      // вызовёт цикл после инжекции EN-блока (wake race: директива нужна, пока
+      // перевод не готов).
       return await new Promise<{ answered: boolean; answer: string }>((resolve) => {
         let settled = false
-        let controller: AbortController | null = null
-        let timer: ReturnType<typeof setInterval> | null = null
-        const finish = (answered: boolean, answer: string) => {
+        const clearAllRef: { fn?: () => void } = {}
+        const win: AwaitWindow = {
+          key,
+          requestText,
+          resolve: (answer: string) => {
+            if (settled) return
+            settled = true
+            clearAllRef.fn?.()
+            resolve({ answered: answer !== "", answer })
+          },
+        }
+        const timer = setTimeout(() => {
+          closeAwaitWindow(sessionID, win)
           if (settled) return
           settled = true
-          if (timer) clearInterval(timer)
+          clearAllRef.fn?.()
+          resolve({ answered: false, answer: "" })
+        }, replyWaitMs)
+        // Пока ждём оператора (до replyWaitMs), lock не должен выглядеть
+        // зависшим (STALE_LOCK_MS) — периодический heartbeat.
+        const beat = setInterval(() => {
           try {
-            controller?.abort()
+            heartbeat()
           } catch {
-            /* ignore */
+            /* fail-open */
           }
-          resolve({ answered, answer })
+        }, 30_000)
+        clearAllRef.fn = () => {
+          clearTimeout(timer)
+          clearInterval(beat)
         }
-        // poll-fallback (главный при перезапуске подписки): form.get до ответа
-        // или таймаута.
-        const started = Date.now()
-        timer = setInterval(async () => {
-          if (settled) return
-          try {
-            const d = await ctx.session.form.get({ sessionID, formID })
-            if (isFormAnswered(d)) finish(true, extractOperatorAnswer(d))
-          } catch {
-            /* fail-open: продолжим polling до таймаута */
-          }
-          if (Date.now() - started > replyWaitMs) finish(false, "")
-        }, FORM_POLL_INTERVAL_MS)
-        // событийный путь (быстрый): form.replied по нашей форме.
+        openAwaitWindow(sessionID, win)
         ;(async () => {
           try {
-            controller = new AbortController()
-            for await (const ev of ctx.event.subscribe({ signal: controller.signal })) {
-              if (settled) break
-              if ((ev as any)?.type !== "form.replied") continue
-              const evFormId = (ev as any)?.data?.formID ?? (ev as any)?.formID
-              const evSessionId = (ev as any)?.data?.sessionID ?? (ev as any)?.sessionID
-              if (evFormId && evFormId !== formID) continue
-              if (evSessionId && evSessionId !== sessionID) continue
-              finish(true, extractOperatorAnswer((ev as any)?.data ?? ev))
-              return
-            }
-          } catch {
-            /* подписка закрыта — poll-фолбэк продолжит */
+            await ctx.storage.set("operator_dialog:awaiting", {
+              sessionID,
+              at: new Date().toISOString(),
+            })
+          } catch (e) {
+            log("awaitReply — storage-маркер окна не записан (fail-open):", String(e))
           }
         })()
       })
     },
-    async promptMain(sessionID, text) {
-      await ctx.session.prompt({ sessionID, text })
+    releaseWindow(sessionID) {
+      closeAwaitWindow(sessionID)
+      ;(async () => {
+        try {
+          await ctx.storage.remove("operator_dialog:awaiting")
+        } catch {
+          /* fail-open */
+        }
+      })()
+    },
+    async translateAnswer(answer) {
+      if (!sideAsk) return answer
+      return sideAsk(buildAnswerTranslatePrompt(answer))
+    },
+    async injectResult(sessionID, text, key) {
+      try {
+        const r = await ctx.session.synthetic({
+          sessionID,
+          text,
+          metadata: { operator_dialog: OPD_TAG_ANSWER_EN, opdKey: key },
+        })
+        return { id: r?.id ?? r?.data?.id }
+      } catch {
+        return null
+      }
     },
     writeArtifact(id, obj) {
       writeArtifactAtomic(responsesDirFor(base), id, obj)
@@ -1283,6 +1404,182 @@ export function makeDeliveryCtxDeps(
       return readArtifactAtomic(responsesDirFor(base), id)
     },
     heartbeat,
+  }
+}
+
+// ── Изоляция контекста (С5-ревизия): окна ожидания + хуки admissions/context ──// Два механизма на V2 session-хуках (docs «Model requests» / «Prompt admission»):
+//
+//  • prompt-hook: на операторскую реплику в АКТИВНОМ окне ожидания навешивается
+//    metadata-тег operator_dialog:"answer" (метаданные доезжают до message и
+//    видит их context-hook; модели metadata не видна) и резолвится ожидание
+//    доставки — захват (а): первая реплика оператора в окне = ответ.
+//    Собственное RU-обращение плагина защищено от самозахвата совпадением
+//    текста (requestText) и уже выставленным тегом.
+//  • context/compaction-hook: перед каждым model call вырезает из mutable
+//    draft'а служебные RU-сообщения (теги request/answer), оставляя EN-synthetic.
+//    Пока окно активно (wake race: реплика оператора будит агента ДО готовности
+//    EN-перевода), ответ с тегом answer подменяется директивой ожидания — модель
+//    не действует по RU-реплике и не видит её содержимое.
+//
+// Окна — в памяти плагина (плагин живёт в процессе сервера); маркер окна в
+// ctx.storage переживает крах: boot-reconcile честно сообщает в сессию о
+// прерванном цикле (fail-open видимый) и снимает маркер.
+
+export type AwaitWindow = {
+  key: string
+  requestText: string
+  resolve: (answer: string) => void
+}
+
+const awaitingWindows = new Map<string, AwaitWindow>()
+
+export function openAwaitWindow(sessionID: string, win: AwaitWindow): void {
+  awaitingWindows.set(sessionID, win)
+}
+
+// Закрытие с проверкой идентичности: таймер старого окна не должен закрыть
+// новое окно той же сессии (последовательные циклы).
+export function closeAwaitWindow(sessionID: string, win?: AwaitWindow): void {
+  const cur = awaitingWindows.get(sessionID)
+  if (!cur) return
+  if (win && cur !== win) return
+  awaitingWindows.delete(sessionID)
+}
+
+export function getAwaitWindow(sessionID: string): AwaitWindow | undefined {
+  return awaitingWindows.get(sessionID)
+}
+
+// Обработчик prompt-hook (prompt admission). ONLY для оператора: чужие тегы
+// не перетираем; own-обращение (совпавший текст) тегим request; иная реплика в
+// активном окне — answer + захват. Fail-open: любая ошибка — только лог.
+export async function handlePromptAdmission(
+  event: any,
+  log: (...p: unknown[]) => void = () => {},
+): Promise<void> {
+  try {
+    const sessionID = event?.sessionID
+    if (typeof sessionID !== "string" || !sessionID) return
+    const md = (event?.metadata ?? {}) as Record<string, unknown>
+    if (typeof md.operator_dialog === "string") return // уже служебное (наше)
+    const win = getAwaitWindow(sessionID)
+    if (!win) return
+    const text = typeof event?.prompt?.text === "string" ? event.prompt.text : ""
+    if (!text) return
+    if (text === win.requestText) {
+      // Страховка от самозахвата: prompt-API metadata мог не доехать до draft —
+      // перетегиваем наше обращение явно (тот же тег, что в API-параметре).
+      event.metadata = { ...md, operator_dialog: OPD_TAG_REQUEST, opdKey: win.key }
+      return
+    }
+    event.metadata = { ...md, operator_dialog: OPD_TAG_ANSWER, opdKey: win.key }
+    log("prompt-hook — ответ оператора захвачен, key=", win.key)
+    win.resolve(text)
+  } catch (e) {
+    log("prompt-hook FATAL (fail-open):", String((e as any)?.stack ?? e))
+  }
+}
+
+// Директива-заглушка на время wake race (реплика оператора уже в контексте,
+// EN-перевод ещё не готов). Модель не должна реагировать на RU-реплику.
+export const WAIT_DIRECTIVE =
+  "[ПЛАГИН] Ответ оператора получен и переводится. Это сообщение — служебная " +
+  "заглушка вместо реплики оператора: НЕ действуй по нему и не продолжай " +
+  "работу — продолжение придёт блоком «[ПЛАГИН] Результат уточнения»."
+
+// Подмена текстовых частей сообщения текстом directive (mutable draft).
+// content: массив частей (text-части заменяются первой directive, прочие
+// text-части очищаются) | строка. Не-распознанный формат → false (fail-open:
+// сообщение останется как есть — деградация видимая, не тихая).
+export function replaceMessageText(msg: any, directive: string): boolean {
+  if (!msg || typeof msg !== "object") return false
+  try {
+    if (typeof msg.content === "string") {
+      msg.content = directive
+      return true
+    }
+    if (Array.isArray(msg.content)) {
+      const rest = msg.content.filter((p: any) => !(p && p.type === "text"))
+      msg.content.length = 0
+      msg.content.push({ type: "text", text: directive }, ...rest)
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+// Обработчик context/compaction-hook. Мутом draft'а на месте (event.messages):
+//  1) активное окно + тег answer → подмена директивой ожидания;
+//  2) тег request/answer → вырезание из draft (историю не трогаем — оператор
+//     видит обе реплики в чате; EN-synthetic остаётся).
+// Fail-open: ошибка — только лог, вызов модели идёт с исходным draft'ом.
+export function handleContextDraft(
+  event: any,
+  log: (...p: unknown[]) => void = () => {},
+): void {
+  try {
+    const msgs = event?.messages
+    if (!Array.isArray(msgs)) return
+    const sessionID = event?.sessionID
+    const win = typeof sessionID === "string" ? getAwaitWindow(sessionID) : undefined
+    for (const m of msgs) {
+      if (win && opdTag(m) === OPD_TAG_ANSWER) {
+        if (replaceMessageText(m, WAIT_DIRECTIVE)) {
+          log("context-hook — ответ оператора подменён директивой ожидания")
+        } else {
+          log("context-hook — подмена невозможна (формат content), fail-open")
+        }
+      }
+    }
+    const kept = msgs.filter((m) => !isModelHiddenMessage(m))
+    if (kept.length !== msgs.length) {
+      log("context-hook — вырезано из draft:", msgs.length - kept.length, "служ. сообщ.")
+      msgs.length = 0
+      for (const m of kept) msgs.push(m)
+    }
+  } catch (e) {
+    log("context-hook FATAL (fail-open):", String((e as any)?.stack ?? e))
+  }
+}
+
+// Boot-reconcile: прерванный крахом цикл оставлял маркер окна в storage. Честно
+// сообщаем в основную сессию (fail-open видимый — никогда не молчим), что цикл
+// прерван и обращение, возможно, ждёт ответа, и снимаем маркер (иначе хук
+// подменял бы директивой реплики оператора в сессии навсегда). Возвращает true
+// если маркер был и обработан.
+export async function reconcileAwaitingMarker(
+  ctx: any,
+  log: (...p: unknown[]) => void = () => {},
+): Promise<boolean> {
+  try {
+    const marker = await ctx.storage.get("operator_dialog:awaiting")
+    if (!marker || typeof (marker as any).sessionID !== "string") return false
+    const sessionID = (marker as any).sessionID as string
+    log("reconcile — обнаружен прерванный цикл ожидания, сессия:", sessionID)
+    // Синтетик с тегом answer_en: виден модели (чтобы та не ждала вечно),
+    // не вырезается фильтром (не RU-служебное). resume:false — не будим агента
+    // сами (информационно).
+    try {
+      await ctx.session.synthetic({
+        sessionID,
+        text:
+          "[ПЛАГИН] СБОЙ: цикл операторского диалога прерван перезапуском " +
+          "сервера. Если обращение к оператору осталось без ответа — повторите " +
+          "запрос (маркер ожидания снят).",
+        resume: false,
+        metadata: { operator_dialog: OPD_TAG_ANSWER_EN, opdKey: "reconcile" },
+      })
+    } catch (e) {
+      log("reconcile — synthetic-уведомление не доставлено (fail-open):", String(e))
+    }
+    await ctx.storage.remove("operator_dialog:awaiting")
+    log("reconcile — маркер ожидания снят:", sessionID)
+    return true
+  } catch (e) {
+    log("reconcile FATAL (fail-open):", String((e as any)?.stack ?? e))
+    return false
   }
 }
 
@@ -1297,6 +1594,19 @@ export default Plugin.define({
       mkdirSync(responsesDirFor(base), { recursive: true })
       log("boot", "pid=", process.pid, "base=", base)
 
+      // С5-ревизия — хуки изоляции (регистрируются ДО boot-lock и до раннего
+      // return: вырезание RU и тегирование оператора обязаны работать на любом
+      // экземпляре сервера, даже пассивном). Fail-open: ошибки внутри обработчиков
+      // глотаются самими обработчиками; ошибка регистрации — только лог.
+      try {
+        await ctx.session.hook("prompt", (event: any) => handlePromptAdmission(event, log))
+        await ctx.session.hook("context", (event: any) => handleContextDraft(event, log))
+        await ctx.session.hook("compaction", (event: any) => handleContextDraft(event, log))
+        log("boot — хуки изоляции зарегистрированы (prompt/context/compaction)")
+      } catch (e) {
+        log("boot — хуки изоляции не зарегистрированы (fail-open):", String((e as any)?.stack ?? e))
+      }
+
       const lock = tryAcquireLock(base)
       if (!lock.acquired) {
         // Другой экземпляр держит lock — replay пропускаем (он его же сделает).
@@ -1305,6 +1615,12 @@ export default Plugin.define({
       }
       try {
         await ensureState(ctx, log)
+        // RECONCILE ДО replay: синтетик-уведомление о прерванном цикле
+        // (resume:false) блокирует ход агента — replay-возврат (resume по
+        // умолчанию) становится его продолжением. Иначе replay разбудил бы
+        // агента, а уведомление догнало бы уже новый финал.
+        const rec = await reconcileAwaitingMarker(ctx, log)
+        log("boot — reconcile окна ожидания:", rec ? "выполнен" : "маркера нет")
         const n = replayPendingArtifacts(base, log, async (sessionID, text) => {
           await ctx.session.prompt({ sessionID, text })
         })
