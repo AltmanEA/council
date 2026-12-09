@@ -297,12 +297,21 @@ export async function buildClassifyFacts(input: ClassifyFactsInput): Promise<Rec
   }
   if (typeof input.finishReason === "string" && input.finishReason) facts.finish_reason = input.finishReason
   // Окно ожидания диалога: живое окно (in-memory) ИЛИ durable-маркер storage.
+  // Пилот С12 (live-находка): маркер ГЛОБАЛЕН в storage — сверяем sessionID
+  // маркера с sessionID классифицируемой сессии, иначе чужое ожидающее окно
+  // давало ложное правило 2 всем параллельным сессиям (подтверждено живьём:
+  // drill-сессия получила awaiting=true от маркера чужой сессии).
   try {
     const win = typeof input.sessionID === "string" ? getAwaitWindow(input.sessionID) : undefined
     let awaiting = !!win
     if (!awaiting && input.ctx) {
       const marker = await input.ctx.storage.get("operator_dialog:awaiting")
-      if (marker && typeof (marker as any).sessionID === "string") awaiting = true
+      if (
+        marker &&
+        typeof (marker as any).sessionID === "string" &&
+        (marker as any).sessionID === input.sessionID
+      )
+        awaiting = true
     }
     facts.awaiting = awaiting
   } catch {

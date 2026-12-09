@@ -1169,9 +1169,10 @@ class TestPluginBehavior(unittest.TestCase):
     def test_build_classify_facts_defaults_until_c9(self):
         # buildClassifyFacts до С9: autocontinue_cap=0, stop_word=false,
         # marker_present подтягивается из parseMarker (строка ДОЛЖНА начинаться с [OP-GATE]),
-        # awaiting читает ctx.storage.
+        # awaiting читает ctx.storage. Пилот С12: маркер сверяется по sessionID —
+        # чужой маркер НЕ даёт awaiting (ложное правило 2 для параллельных сессий).
         body = (
-            "const storage={'operator_dialog:awaiting':{sessionID:'x'}};"
+            "const storage={'operator_dialog:awaiting':{sessionID:'s',at:'x'}};"
             "const ctx={storage:{get:async k=>storage[k]}};"
             # parseMarker требует ОТДЕЛЬНОЙ СТРОКИ, начинающейся с [OP-GATE]
             "const f=await M.buildClassifyFacts({"
@@ -1179,13 +1180,17 @@ class TestPluginBehavior(unittest.TestCase):
             "pendingPermissions:2,unfinishedTools:1,activeStep:true,"
             "autocontinueCount:7,elapsedMs:123,budgetMs:900000"
             "});"
+            "const storage2={'operator_dialog:awaiting':{sessionID:'other',at:'x'}};"
+            "const ctx2={storage:{get:async k=>storage2[k]}};"
+            "const f2=await M.buildClassifyFacts({ctx:ctx2,sessionID:'s',finalText:'итог'});"
             "console.log(JSON.stringify([f.marker_present,f.stop_word,f.awaiting,"
             "f.autocontinue_cap,f.autocontinue_count,f.pending_permissions,"
-            "f.unfinished_tools,f.active_step,f.elapsed_ms,f.budget_ms]))"
+            "f.unfinished_tools,f.active_step,f.elapsed_ms,f.budget_ms,f2.awaiting]))"
         )
         r = self._expect(body)
         # С9: с живым ctx cap = AUTOCONTINUE_CAP (3); переданный budgetMs сохраняется.
-        self.assertEqual(r, [True, False, True, 3, 7, 2, 1, True, 123, 900000])
+        # С12-фикс: f2.awaiting=false — чужой маркер не срабатывает.
+        self.assertEqual(r, [True, False, True, 3, 7, 2, 1, True, 123, 900000, False])
 
     def test_classify_stop_rules_via_ts_runner_real_core(self):
         # Сквозная проверка: TS makeRealClassifierRunner вызывает живое python-ядро.
