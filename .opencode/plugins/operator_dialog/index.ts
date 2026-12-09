@@ -1270,7 +1270,13 @@ export async function runCompletion(
     // несколько экземпляров плагина (локации × загрузки) подписаны на одну
     // шину — без durable-маркера каждый шлёт свой synthetic (троекратная
     // доставка подтверждена живьём). Ключ 'operator_dialog:completion:<key>'
-    // пишется ДО доставки; повтор в окне дедупа → тихий пропуск.
+    // пишется ДО доставки; повтор → тихий пропуск.
+    // Пилот С12 (live-находка 3): check-then-act гонка — несколько экземпляров
+    // проходят pre-check ДО записи маркера. Фикс: claim-запись ПЕРЕД любой
+    // долгой работой (askSide/артефакт/trace); побеждает тот, кто первым
+    // поставил claim (storage.set атомарен на уровне БД — последний write
+    // win, но все последующие readers его видят). Claim не удаляется: маркер
+    // и есть дедуп-окно.
     const completionKey = `operator_dialog:completion:${key}`
     try {
       const prior = await getStorage(completionKey)
@@ -1280,6 +1286,14 @@ export async function runCompletion(
       }
     } catch {
       /* fail-open: без маркера — как раньше (возможна повторная доставка) */
+    }
+    // Claim-запись ДО долгой работы: гонка экземпляров сжимается до окна
+    // storage.get→set (единственная неатомарная щель; хвостовая доставка
+    // допустима — лучше повтор, чем молчаливая потеря отчёта).
+    try {
+      await setStorage(completionKey, { status, at: new Date(nowMs).toISOString(), claimed: true })
+    } catch {
+      /* fail-open */
     }
     // «почему решил что готово»: при живой готовности (не cap) можно попросить
     // side-модель сформулировать; cap-случай формулируется детерминированно.

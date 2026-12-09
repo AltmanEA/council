@@ -521,9 +521,9 @@ class TestPluginStaticConventions(unittest.TestCase):
     def test_c10_completion_always_writes_trace(self):
         # Молчаливых исходов нет: runCompletion пишет terminal-статус в trace
         # и на успехе, и на fail-open. Пилот С12: дедуп-маркер добавлен ДО —
-        # окно расширено до 4500 символов.
+        # окно расширено до 5200 символов.
         start = self.ts.index("export async function runCompletion")
-        body = self.ts[start : start + 4500]
+        body = self.ts[start : start + 5200]
         self.assertGreaterEqual(
             body.count("writeDecisionTrace"), 2,
             "trace обязан писаться и на успехе, и на fail-open",
@@ -532,8 +532,9 @@ class TestPluginStaticConventions(unittest.TestCase):
 
     def test_c10_completion_never_throws(self):
         # OP-3: runCompletion перехватывает любой сбой в видимый СБОЙ ПЛАГИНА.
+        # Пилот С12: окно расширено до 5200 (дедуп-код в начале).
         start = self.ts.index("export async function runCompletion")
-        body = self.ts[start : start + 4200]
+        body = self.ts[start : start + 5200]
         self.assertIn("catch (e)", body)
         self.assertIn("СБОЙ ПЛАГИНА", body)
         self.assertIn("completion FATAL", body)
