@@ -2815,8 +2815,9 @@ export type DeliveryDeps = {
   readArtifact: (id: string) => Record<string, unknown> | null
   // Закрытие окна ожидания (после инжекции EN-блока или на любом выходе цикла):
   // prompt-hook перестаёт тегить реплики, context-hook перестаёт подменять
-  // директивой (вырезка по тегам — постоянная).
-  releaseWindow: (sessionID: string) => void
+  // директивой (вырезка по тегам — постоянная). key — opdKey запроса: слот
+  // ответа (AWAIT_ANSWER_PREFIX+key) снимается вместе с зеркалом.
+  releaseWindow: (sessionID: string, key?: string) => void
   heartbeat: () => void
 }
 
@@ -2920,7 +2921,7 @@ export async function runDeliveryCycle(
     // инжекции EN-блока директива ожидания не нужна, а незакрытое окно подменяло
     // бы реплики оператора вечно. Вырезка по тегам — постоянная, не зависит от окна.
     try {
-      deps.releaseWindow(mainId)
+      deps.releaseWindow(mainId, key)
     } catch (e) {
       log("delivery — releaseWindow не удался (fail-open):", String(e))
     }
@@ -3001,7 +3002,26 @@ export function makeDeliveryCtxDeps(
           },
         }
         const timer = setTimeout(() => {
+          const stillMine = getAwaitWindow(sessionID) === win
           closeAwaitWindow(sessionID, win)
+          // Таймаут-страховка: закрываем и durable-зеркало (и слот ответа) —
+          // иначе запись «вечного ожидания» вешала бы prompt-hook'и всех
+          // экземпляров. Identity-check: старое окно не снимает зеркало
+          // нового цикла той же сессии.
+          if (stillMine) {
+            void (async () => {
+              try {
+                await ctx.storage.remove(AWAIT_MIRROR_PREFIX + sessionID)
+              } catch {
+                /* fail-open */
+              }
+              try {
+                await ctx.storage.remove(AWAIT_ANSWER_PREFIX + key)
+              } catch {
+                /* fail-open */
+              }
+            })()
+          }
           if (settled) return
           settled = true
           clearAllRef.fn?.()
@@ -3030,16 +3050,66 @@ export function makeDeliveryCtxDeps(
           } catch (e) {
             log("awaitReply — storage-маркер окна не записан (fail-open):", String(e))
           }
+          // Инцидент 2026-12-10: окно ожидания было in-memory только в процессе
+          // доставки; prompt-hook реплики оператора живёт в ДРУГОМ экземпляре
+          // (Map не синхронизирован) → ответ «1» не захвачен, модель получила
+          // голый текст. Зеркало durable (mirror-фикс 94f6dd9): prompt-hook
+          // любого экземпляра видит окно по sessionID и тегит ответ.
+          try {
+            await ctx.storage.set(AWAIT_MIRROR_PREFIX + sessionID, {
+              key,
+              requestText,
+              at: new Date().toISOString(),
+            })
+          } catch (e) {
+            log("awaitReply — durable-зеркало окна не записано (fail-open):", String(e))
+          }
         })()
+        // Poller слота ответа: реплику мог захватить prompt-hook ДРУГОГО
+        // экземпляра (on-disk ответ в AWAIT_ANSWER_PREFIX+key, тег на message),
+        // а in-memory окно здесь резолвится только своим hook'ом. Читаем слот
+        // вместе с heartbeat-циклом (30с) — латентность ≤30с, acceptable для
+        // «оператор ответил».
+        const pollSlot = setInterval(async () => {
+          try {
+            const slot = await ctx.storage.get(AWAIT_ANSWER_PREFIX + key)
+            if (
+              slot &&
+              typeof (slot as any).answer === "string" &&
+              (slot as any).answer !== ""
+            ) {
+              win.resolve((slot as any).answer)
+            }
+          } catch {
+            /* fail-open */
+          }
+        }, 30_000)
+        const prevClear = clearAllRef.fn
+        clearAllRef.fn = () => {
+          clearInterval(pollSlot)
+          prevClear?.()
+        }
       })
     },
-    releaseWindow(sessionID) {
+    releaseWindow(sessionID, key) {
       closeAwaitWindow(sessionID)
       ;(async () => {
         try {
           await ctx.storage.remove("operator_dialog:awaiting")
         } catch {
           /* fail-open */
+        }
+        try {
+          await ctx.storage.remove(AWAIT_MIRROR_PREFIX + sessionID)
+        } catch {
+          /* fail-open */
+        }
+        if (key) {
+          try {
+            await ctx.storage.remove(AWAIT_ANSWER_PREFIX + key)
+          } catch {
+            /* fail-open */
+          }
         }
       })()
     },
@@ -3083,8 +3153,12 @@ export function makeDeliveryCtxDeps(
 //    EN-перевода), ответ с тегом answer подменяется директивой ожидания — модель
 //    не действует по RU-реплике и не видит её содержимое.
 //
-// Окна — в памяти плагина (плагин живёт в процессе сервера); маркер окна в
-// ctx.storage переживает крах: boot-reconcile честно сообщает в сессию о
+// Окна — in-memory в процессе доставки + durable-зеркало в ctx.storage
+// (AWAIT_MIRROR_PREFIX + sessionID, mirror-фикс инцидента 2026-12-10):
+// prompt-hook реплики оператора может обслужить ДРУГОЙ экземпляр плагина
+// (локации × загрузки, три boot-экземпляра на один процесс) — его in-memory
+// Map пуст, и без зеркала ответ оператора теряется (модель получает голый
+// текст). Зеркало переживает крах: boot-reconcile честно сообщает в сессию о
 // прерванном цикле (fail-open видимый) и снимает маркер.
 
 export type AwaitWindow = {
@@ -3094,6 +3168,33 @@ export type AwaitWindow = {
 }
 
 const awaitingWindows = new Map<string, AwaitWindow>()
+
+// Durable-зеркало окна ожидания (инцидент 2026-12-10): ключ per-sessionID —
+// зеркало-фикс opt-out (94f6dd9) распространён на окно захвата ответа.
+// Записывается в awaitReply при открытии, снимается в releaseWindow/таймауте;
+// читается prompt-hook'ом ЛЮБОГО экземпляра, когда in-memory окно пусто.
+export const AWAIT_MIRROR_PREFIX = "operator_dialog:await-mirror:"
+// Слот ответа оператора (перехват между экземплярами): ключ = opdKey запроса.
+// Захватывающий экземпляр пишет ответ сюда; доставляющий — poller'ом забирает.
+export const AWAIT_ANSWER_PREFIX = "operator_dialog:await-answer:"
+
+// Чтение durable-зеркала окна по sessionID (инцидент 2026-12-10): источник для
+// prompt-hook'а экземпляра, который НЕ доставлял обращение. Null при отсутствии
+// или битой записи (fail-open).
+export async function readAwaitMirror(ctx: any, sessionID: string): Promise<{ key: string; requestText: string } | null> {
+  try {
+    const m = await ctx.storage.get(AWAIT_MIRROR_PREFIX + sessionID)
+    if (
+      m &&
+      typeof (m as any).key === "string" &&
+      typeof (m as any).requestText === "string"
+    )
+      return { key: (m as any).key, requestText: (m as any).requestText }
+    return null
+  } catch {
+    return null
+  }
+}
 
 export function openAwaitWindow(sessionID: string, win: AwaitWindow): void {
   awaitingWindows.set(sessionID, win)
@@ -3172,19 +3273,49 @@ export async function handlePromptAdmission(
       log("stop-word — секретарь отключён для сессии (opt-out):", key)
       return true
     }
-    const win = getAwaitWindow(sessionID)
-    if (!win) return false
+    let win = getAwaitWindow(sessionID)
+    let mirror = null as { key: string; requestText: string } | null
+    // Инцидент 2026-12-10: окно доставки живёт in-memory в процессе-доставщике,
+    // а prompt-hook может обслужить реплику в ДРУГОМ экземпляре (Map не
+    // синхронизирован). Читаем durable-зеркало: ключ+requestText для тега и
+    // самозахвата, ответ — в слот, который poller доставляющего экземпляра
+    // забирает. Без ctx (harness-режим) — как раньше, только in-memory.
+    if (!win && opts?.ctx) {
+      mirror = await readAwaitMirror(opts.ctx, sessionID)
+    }
     const text = typeof event?.prompt?.text === "string" ? event.prompt.text : ""
     if (!text) return false
-    if (text === win.requestText) {
-      // Страховка от самозахвата: prompt-API metadata мог не доехать до draft —
-      // перетегиваем наше обращение явно (тот же тег, что в API-параметре).
-      event.metadata = { ...md, operator_dialog: OPD_TAG_REQUEST, opdKey: win.key }
+    if (win) {
+      if (text === win.requestText) {
+        // Страховка от самозахвата: prompt-API metadata мог не доехать до draft —
+        // перетегиваем наше обращение явно (тот же тег, что в API-параметре).
+        event.metadata = { ...md, operator_dialog: OPD_TAG_REQUEST, opdKey: win.key }
+        return false
+      }
+      event.metadata = { ...md, operator_dialog: OPD_TAG_ANSWER, opdKey: win.key }
+      log("prompt-hook — ответ оператора захвачен, key=", win.key)
+      win.resolve(text)
       return false
     }
-    event.metadata = { ...md, operator_dialog: OPD_TAG_ANSWER, opdKey: win.key }
-    log("prompt-hook — ответ оператора захвачен, key=", win.key)
-    win.resolve(text)
+    if (mirror) {
+      if (text === mirror.requestText) {
+        event.metadata = { ...md, operator_dialog: OPD_TAG_REQUEST, opdKey: mirror.key }
+        return false
+      }
+      event.metadata = { ...md, operator_dialog: OPD_TAG_ANSWER, opdKey: mirror.key }
+      log("prompt-hook — ответ оператора захвачен через зеркало, key=", mirror.key)
+      if (opts?.ctx) {
+        try {
+          await opts.ctx.storage.set(AWAIT_ANSWER_PREFIX + mirror.key, {
+            answer: text,
+            at: new Date().toISOString(),
+          })
+        } catch (e) {
+          log("prompt-hook — слот ответа не записан (poller не подхватит):", String(e))
+        }
+      }
+      return false
+    }
     return false
   } catch (e) {
     log("prompt-hook FATAL (fail-open):", String((e as any)?.stack ?? e))
@@ -3226,16 +3357,24 @@ export function replaceMessageText(msg: any, directive: string): boolean {
 //  1) активное окно + тег answer → подмена директивой ожидания;
 //  2) тег request/answer → вырезание из draft (историю не трогаем — оператор
 //     видит обе реплики в чате; EN-synthetic остаётся).
+// Окно может жить в durable-зеркале (инцидент 2026-12-10): при пустом in-memory
+// окне читаем зеркало через ctx — подмена wake-race директивой нужна на любом
+// экземпляре, иначе модель отреагирует на RU-реплику сама.
 // Fail-open: ошибка — только лог, вызов модели идёт с исходным draft'ом.
-export function handleContextDraft(
+export async function handleContextDraft(
   event: any,
   log: (...p: unknown[]) => void = () => {},
-): void {
+  ctx?: any,
+): Promise<void> {
   try {
     const msgs = event?.messages
     if (!Array.isArray(msgs)) return
     const sessionID = event?.sessionID
-    const win = typeof sessionID === "string" ? getAwaitWindow(sessionID) : undefined
+    let win = typeof sessionID === "string" ? getAwaitWindow(sessionID) : undefined
+    if (!win && typeof sessionID === "string" && ctx) {
+      const mirror = await readAwaitMirror(ctx, sessionID)
+      if (mirror) win = { key: mirror.key, requestText: mirror.requestText, resolve: () => {} }
+    }
     for (const m of msgs) {
       if (win && opdTag(m) === OPD_TAG_ANSWER) {
         if (replaceMessageText(m, WAIT_DIRECTIVE)) {
@@ -3287,6 +3426,13 @@ export async function reconcileAwaitingMarker(
       log("reconcile — synthetic-уведомление не доставлено (fail-open):", String(e))
     }
     await ctx.storage.remove("operator_dialog:awaiting")
+    // Зеркало окна (инцидент 2026-12-10): снимаем и его — иначе prompt-hook
+    // всех экземпляров вечно считал бы окно активным.
+    try {
+      await ctx.storage.remove(AWAIT_MIRROR_PREFIX + sessionID)
+    } catch {
+      /* fail-open */
+    }
     log("reconcile — маркер ожидания снят:", sessionID)
     return true
   } catch (e) {
@@ -3337,8 +3483,8 @@ export default Plugin.define({
               )
             }
           })())
-        await ctx.session.hook("context", (event: any) => handleContextDraft(event, log))
-        await ctx.session.hook("compaction", (event: any) => handleContextDraft(event, log))
+        await ctx.session.hook("context", (event: any) => handleContextDraft(event, log, ctx))
+        await ctx.session.hook("compaction", (event: any) => handleContextDraft(event, log, ctx))
         log("boot — хуки изоляции зарегистрированы (prompt/context/compaction)")
       } catch (e) {
         log("boot — хуки изоляции не зарегистрированы (fail-open):", String((e as any)?.stack ?? e))

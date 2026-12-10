@@ -389,7 +389,7 @@ class TestPluginStaticConventions(unittest.TestCase):
         start = self.ts.index("export async function runDeliveryCycle")
         end = self.ts.index("export function buildResultBlockWithTranslation", start)
         body = self.ts[start:end]
-        self.assertIn("deps.releaseWindow(mainId)", body)
+        self.assertIn("deps.releaseWindow(mainId, key)", body)
         self.assertIn("} finally {", body, "releaseWindow обязан быть в finally")
 
     def test_awaiting_marker_storage_for_crash_reconcile(self):
@@ -1914,6 +1914,113 @@ class TestPluginBehavior(unittest.TestCase):
         )
         r = self._expect(body)
         self.assertEqual(r, [False, True, [[False, "answer_en", True]], True])
+
+    # ── Инцидент 2026-12-10: окно ожидания через durable-зеркало ─────────────
+
+    def test_read_await_mirror(self):
+        # Зеркало читается по sessionID; битая/пустая запись → null.
+        body = (
+            "const store={'operator_dialog:await-mirror:ses_m':{key:'k1',requestText:'rq'}};"
+            "const ctx={storage:{get:async k=>store[k]}};"
+            "const a=await M.readAwaitMirror(ctx,'ses_m');"
+            "const b=await M.readAwaitMirror(ctx,'ses_none');"
+            "store['operator_dialog:await-mirror:ses_bad']={key:1};"
+            "const c=await M.readAwaitMirror(ctx,'ses_bad');"
+            "console.log(JSON.stringify([a&&a.key,a===null,b,c]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["k1", False, None, None], f"чтение зеркала некорректно: {r}")
+
+    def test_prompt_hook_reads_mirror_when_no_local_window(self):
+        # Инцидент 2026-12-10: окно доставки живёт in-memory у одного экземпляра,
+        # prompt-hook реплики — в другом (Map пуст). Зеркало в storage → тег
+        # answer + слот ответа записан (poller доставляющего подхватит).
+        body = (
+            "const store={'operator_dialog:await-mirror:ses_m':{key:'k1',requestText:'[ПЛАГИН] обращение'}};"
+            "const ctx={storage:{get:async k=>store[k],set:async(k,v)=>{store[k]=v}}};"
+            "const ev={sessionID:'ses_m',prompt:{text:'1'},metadata:{}};"
+            "const hit=await M.handlePromptAdmission(ev,()=>{},{ctx});"
+            "const slot=store['operator_dialog:await-answer:k1'];"
+            "console.log(JSON.stringify([hit===false,ev.metadata.operator_dialog,ev.metadata.opdKey,slot&&slot.answer]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, "answer", "k1", "1"], f"захват через зеркало не сработал: {r}")
+
+    def test_prompt_hook_mirror_no_self_capture(self):
+        # Совпадение с requestText зеркала = самозахват обращения: тег request,
+        # слот ответа НЕ пишется.
+        body = (
+            "const store={'operator_dialog:await-mirror:ses_m':{key:'k1',requestText:'[ПЛАГИН] обращение'}};"
+            "const ctx={storage:{get:async k=>store[k],set:async(k,v)=>{store[k]=v}}};"
+            "const ev={sessionID:'ses_m',prompt:{text:'[ПЛАГИН] обращение'},metadata:{}};"
+            "await M.handlePromptAdmission(ev,()=>{},{ctx});"
+            "const slot=store['operator_dialog:await-answer:k1'];"
+            "console.log(JSON.stringify([ev.metadata.operator_dialog,slot===undefined]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["request", True], f"самозахват через зеркало: {r}")
+
+    def test_prompt_hook_local_window_wins_over_mirror(self):
+        # Приоритет in-memory окна: если окно локально — зеркало не читается,
+        # resolve вызывается напрямую (регрессия C5-поведения).
+        body = (
+            "let resolved=null;"
+            "M.openAwaitWindow('ses_m',{key:'k1',requestText:'rq',resolve:t=>{resolved=t}});"
+            "const store={'operator_dialog:await-mirror:ses_m':{key:'k2',requestText:'чужое'}};"
+            "const ctx={storage:{get:async k=>store[k],set:async(k,v)=>{store[k]=v}}};"
+            "const ev={sessionID:'ses_m',prompt:{text:'да'},metadata:{}};"
+            "await M.handlePromptAdmission(ev,()=>{},{ctx});"
+            "console.log(JSON.stringify([resolved,ev.metadata.opdKey,store['operator_dialog:await-answer:k2']===undefined]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["да", "k1", True], f"локальное окно проиграло зеркалу: {r}")
+
+    def test_context_hook_reads_mirror_for_directive(self):
+        # context-hook: пустое in-memory окно + зеркало → ответ подменяется
+        # директивой ожидания (wake-race изоляция на любом экземпляре).
+        body = (
+            "const store={'operator_dialog:await-mirror:ses_c':{key:'k1',requestText:'р'}};"
+            "const ctx={storage:{get:async k=>store[k]}};"
+            "const mk=(tag,txt)=>({id:tag||'plain',content:[{type:'text',text:txt}],metadata:tag?{operator_dialog:tag}:{}});"
+            "const a=mk('answer','RU-ответ');"
+            "const ev={sessionID:'ses_c',messages:[a,mk('answer_en','EN'),{id:'p'}]};"
+            "await M.handleContextDraft(ev,()=>{},ctx);"
+            "console.log(JSON.stringify([ev.messages.map(m=>m.id),a.content[0].text.includes('Результат уточнения')]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [["answer_en", "p"], True], f"context-hook не прочитал зеркало: {r}")
+
+    def test_await_reply_writes_mirror_and_answer_slot_cleanup(self):
+        # awaitReply пишет зеркало окна; releaseWindow снимает зеркало и слот
+        # ответа (без утечки storage между циклами).
+        body = (
+            "const store={};"
+            "const ctx={storage:{get:async k=>store[k],set:async(k,v)=>{store[k]=v},remove:async k=>{delete store[k]}}};"
+            "const deps=M.makeDeliveryCtxDeps(ctx,'/tmp/x',undefined,100,()=>{});"
+            "const p=deps.awaitReply('ses_m','[ПЛАГИН] обращение','k1');"
+            "await new Promise(r=>setTimeout(r,10));"
+            "const mirror=store['operator_dialog:await-mirror:ses_m'];"
+            "deps.releaseWindow('ses_m','k1');"
+            "await new Promise(r=>setTimeout(r,10));"
+            "console.log(JSON.stringify([mirror&&mirror.key,store['operator_dialog:await-mirror:ses_m']===undefined,"
+            "store['operator_dialog:await-answer:k1']===undefined]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, ["k1", True, True], f"зеркало/слот не очищены: {r}")
+
+    def test_reconcile_clears_mirror(self):
+        # boot-reconcile: маркер + зеркало → synthetic + оба сняты.
+        body = (
+            "const store={'operator_dialog:awaiting':{sessionID:'ses_m',at:'x'},"
+            "'operator_dialog:await-mirror:ses_m':{key:'k1',requestText:'р'}};"
+            "const ctx={storage:{get:async k=>store[k],set:async(k,v)=>{store[k]=v},remove:async k=>{delete store[k]}},"
+            "session:{synthetic:async o=>({id:'s'})}};"
+            "const done=await M.reconcileAwaitingMarker(ctx,()=>{});"
+            "console.log(JSON.stringify([done,store['operator_dialog:awaiting']===undefined,"
+            "store['operator_dialog:await-mirror:ses_m']===undefined]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, True, True], f"reconcile не снял зеркало: {r}")
 
     def test_replay_returns_answered_artifact(self):
         # Boot-replay: артефакт с ответом и delivered:false → prompt «Результат
