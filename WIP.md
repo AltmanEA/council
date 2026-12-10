@@ -39,7 +39,20 @@ depends-on: none
 - [x] 2. A1+ — per-folder base: `baseDir()` включает рабочую папку (hash); lock/responses/decisions/completions per-project. Storage-ключи остаются общими (дедуп/зеркала кросс-процессно). **Сделано** (коммит `5b33b35`): `baseDir(ctx)` — hash = sha256(ctx.location.directory)[:16]; setup вызывает `baseDir(ctx)`; тесты проверяют per-folder scoping (разные папки → разные base). Харнес 172 passed.
 - [x] 3. A2 — кросс-экземплярный claim-дедуп ДО судьи: storage `operator_dialog:cycle-claim:<key>` ПЕРЕД долгой работой (прецедент `ee312cf`: claim до долгой работы); проигравший экземпляр молча skips без двойной цены судьи. **Сделано** (коммит `8d87280`): `claimCycle`/`cycleClaimKey` хелперы; в `processEvent` claim пишется до `judgeFn`; fail-open при сломанном storage. Харнес 172→176 (static+behavior).
 - [x] 4. A4 — requeue вместо молчаливой потери: busy → durable pending-cycle (`<base>/pending-cycles/<key>.json`) + boot-sweep в `runBootReconcile` (trigger есть, доставки нет → перепланировать). **Сделано** (коммит `f628b6e`): хелперы `pendingCyclesDirFor`/`requeueCycle`/`dropRequeue`/`readPendingCycles`; в `makeCycleHandler` requeue ПЕРЕД lock, drop после цикла; boot-sweep в `runBootReconcile` перепланирует. Харнес 176→180.
-- [ ] 5. Харнес-тесты (`tests/test_operator_dialog_plugin_conventions.py` + харнес-набор) + live-drill (две сессии параллельно: доставка не блокируется; рестарт mid-window: детектор жив).
+- [ ] 5. Харнес-тесты (`tests/test_operator_dialog_plugin_conventions.py` + харнес-набор) + live-drill (две сессии параллельно: доставка не блокируется; рестарт mid-window: детектор жив). **ЧАСТИЧНО**: харнес-тесты A5 написаны в human-helper (коммит ca57e99 в council-dev — A5-фикс в index.ts + тесты), но live-drill не проведён; тесты переехали в `~/projects/human-helper/tests/`.
+- BLOCKER: none.
+
+## Вынос плагина в отдельный проект (2026-12-10, операторское решение)
+
+Плагин операторского диалога и question-gate ядра вынесены из council-dev в
+standalone-репозиторий `~/projects/human-helper` (git init, ветка main).
+
+depends-on: none
+
+- [x] 1. Новый репозиторий `~/projects/human-helper`: `plugin/operator_dialog/index.ts` (плагин), `core/` (operator_dialog_core.py, question_gate.py, question_gate_judge.py, gloss_constants.py — снапшот глосс-констант из check_all.py + синхрон-тест), `glossary/index.md` (копия council-dev глоссария), `tests/` (5 наборов: core 65 + classify_stop + plugin-conventions 182 + question_gate 138 + question_gate_judge + gloss sync). 529 тестов зелёные.
+- [x] 2. Резолвинг путей в index.ts: ядра ищутся от file-URL плагина (`../../../core/*.py` — human-helper) с fallback на `<repo>/tools/*.py` (council-dev-раскладка); cwd-кандидаты `core/` затем `tools/`.
+- [x] 3. council-dev: `git rm` 8 файлов (3 ядра + 5 тестовых наборов), `.opencode/plugins/operator_dialog/` → симлинк на `~/projects/human-helper/plugin/operator_dialog`; tools/README.md — строки-инвентари и секция language tables заменены на указатели (статус archived, tools-inventory-drift 0); полный регресс 1681 тестов OK; check_all rc=1 (262 находки — прежний baseline, дрейф инвентаря устранён).
+- [ ] 4. Live-проверка плагина через симлинк: рестарт OpenCode, детект сессии, доставка ДИАЛОГ-ветки, question_gate подпроцессом из `human-helper/core/` (file-URL anchoring).
 - BLOCKER: none.
 
 ## v3 phase sequencing — dogfood windows → gate → code
