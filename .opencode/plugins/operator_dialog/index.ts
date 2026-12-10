@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
 
 // operator_dialog — плагин операторского диалога (В2, архитектура
 // sessions/sess-v3-opplugin-council/architecture.md, консенсус
@@ -81,8 +82,20 @@ const STALE_LOCK_MS = 120_000
 
 // ── Чистые хелперы (экспортированы для оркестраторских контракт-проверок) ─────
 
-export function baseDir(): string {
-  return join(tmpdir(), TMP_ROOT_NAME)
+export function baseDir(ctx?: any): string {
+  // v2.1 A1+: per-folder base — два opencode в разных папках больше не делят
+  // lock/responses/decisions/completions (находка 5 live 2026-12-10). Storage-
+  // ключи остаются общими (дедуп/зеркала кросс-процессно).
+  // ctx.location.directory — рабочая папка opencode; fallback — process.cwd().
+  // ctx — параметр вызывающего (setup); при прямом вызове без ctx — process.cwd().
+  try {
+    const dir = ctx?.location?.directory ?? process.cwd()
+    const hash = createHash("sha256").update(dir).digest("hex").slice(0, 16)
+    return join(tmpdir(), TMP_ROOT_NAME, hash)
+  } catch {
+    // Fail-open: ошибка хэширования → старый глобальный base (не блокируем).
+    return join(tmpdir(), TMP_ROOT_NAME)
+  }
 }
 
 export function responsesDirFor(base: string): string {
@@ -3446,7 +3459,7 @@ export async function reconcileAwaitingMarker(
 export default Plugin.define({
   id: "operator-dialog",
   async setup(ctx: any) {
-    const base = baseDir()
+    const base = baseDir(ctx)
     // С11 (D8): ротация plugin.log >1МБ temp+rename ДО первой записи boot-лога.
     const log = makeLogger(base)
     rotateLogIfNeeded(base, log)

@@ -21,6 +21,7 @@ architecture.md §6).
    валил регрессию.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -696,9 +697,33 @@ class TestPluginBehavior(unittest.TestCase):
         except Exception:
             self.fail(f"последняя строка не JSON: {out!r}")
 
-    def test_base_dir_uses_opencode_opname(self):
-        r = self._expect('console.log(JSON.stringify(M.baseDir()))')
-        self.assertTrue(r.endswith(os.sep + "opencode-operator-dialog"))
+    def test_base_dir_per_folder_scoping(self):
+        # v2.1 A1+: baseDir() теперь per-folder — tmpdir/opencode-operator-dialog/<hash>.
+        # Два opencode в разных папках не делят lock/responses/decisions (находка 5).
+        # ctx.location.directory → хэш sha256(dir)[:16]; без ctx → process.cwd().
+        with tempfile.TemporaryDirectory() as sandbox:
+            # С ctx.location.directory
+            body_ctx = (
+                "const ctx={location:{directory:'/repo/test'}};"
+                "console.log(JSON.stringify(M.baseDir(ctx)))"
+            )
+            r = self._expect(body_ctx, env={"TMPDIR": sandbox})
+            self.assertTrue(r.startswith(sandbox + os.sep + "opencode-operator-dialog"), f"base не в песочнице: {r}")
+            expected_hash = hashlib.sha256(b"/repo/test").hexdigest()[:16]
+            self.assertTrue(r.endswith(os.sep + expected_hash), f"hash не по ctx.location: {r}")
+
+            # Без ctx → process.cwd()
+            body_no_ctx = "console.log(JSON.stringify(M.baseDir()))"
+            cwd_hash = hashlib.sha256(os.getcwd().encode()).hexdigest()[:16]
+            r2 = self._expect(body_no_ctx, env={"TMPDIR": sandbox})
+            self.assertTrue(r2.endswith(cwd_hash), f"hash не по cwd: {r2}")
+
+            # Разные папки → разные hash (не делят base)
+            body_a = "const c={location:{directory:'/a'}};console.log(JSON.stringify(M.baseDir(c)))"
+            body_b = "const c={location:{directory:'/b'}};console.log(JSON.stringify(M.baseDir(c)))"
+            ra = self._expect(body_a, env={"TMPDIR": sandbox})
+            rb = self._expect(body_b, env={"TMPDIR": sandbox})
+            self.assertNotEqual(ra, rb, "разные папки дают один base — A1+ не работает")
 
     def test_is_valid_response_id(self):
         r = self._expect(
@@ -819,10 +844,11 @@ class TestPluginBehavior(unittest.TestCase):
         TMPDIR изолирует baseDir() — реальный tmpdir плагина не трогается."""
         with tempfile.TemporaryDirectory() as sandbox:
             body = (
-                # перехватываем baseDir() -> песочница (TMPDIR подменён),
-                # чтобы артефакты попали в изолированный каталог.
+                # v2.1 A1+: baseDir() перешёл на per-folder (ctx.location.directory → hash).
+                # Тест передаёт ctx с directory '/x' — baseDir(ctx) даст тот же путь,
+                # что и setup(ctx) внутри плагина.
                 "const M2=M;"
-                "const real=M2.baseDir();"
+                "const real=M2.baseDir({location:{directory:'/x'}});"
                 "const {mkdirSync,existsSync,readFileSync}=await import('node:fs');"
                 "const {join}=await import('node:path');"
                 "const {rmSync}=await import('node:fs');"
@@ -879,7 +905,10 @@ class TestPluginBehavior(unittest.TestCase):
         with tempfile.TemporaryDirectory() as sandbox:
             body = (
                 "const M2=M;"
-                "const real=M2.baseDir();"
+                # v2.1 A1+: baseDir() перешёл на per-folder (ctx.location.directory → hash).
+                # Тест передаёт ctx с directory '/x' — baseDir(ctx) даст тот же путь,
+                # что и setup(ctx) внутри плагина.
+                "const real=M2.baseDir({location:{directory:'/x'}});"
                 "const {rmSync,mkdirSync,writeFileSync,existsSync,readFileSync}=await import('node:fs');"
                 "const {join}=await import('node:path');"
                 "try{rmSync(real,{recursive:true,force:true})}catch{}"
