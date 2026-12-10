@@ -28,6 +28,20 @@ depends-on: none (`draft/` не трогается)
 - [x] 9. Инцидент 2026-12-10: ответ оператора «1» не захвачен (окно ожидания per-process in-memory, prompt-hook обслужил другой экземпляр — 3 boot-экземпляра на процесс). Анализ: `sessions/sess-opplugin-improve/incident-analysis.md` (gitignored). **ЗАФИКСИРОВАНО** (коммит `0877024`, live-подтверждение в сессии-источнике: блок «Результат уточнения» доставлен с вербатимом+EN): durable-зеркало окна `await-mirror:<sessionID>` + слот ответа `await-answer:<key>` + poller + async context-hook через зеркало + identity-check таймаута + reconcile снимает зеркало. Харнес 163→170; full discover 2183/28; advisory rc=0 baseline. Класс — находка 4 С12, распространена на окно захвата (зеркально 94f6dd9).
 - BLOCKER: none.
 
+## operator_dialog v2.1 — scoping lock-а и молчаливых потерь (находки live 2026-12-10)
+
+Недопроверенные находки после рестарта 09:57 (`/tmp/opencode-operator-dialog/plugin.log`):
+(1) глобальный lock цикла держится всё окно ожидания (REPLY_WAIT_MAX_MS=60мин) — чужая сессия блокирует доставку всех остальных; (2) N boot-экземпляртов обрабатывают одно событие N раз (seen per-instance, дедупа до судьи нет); (3) «lock занят → пропускаю» терминален и молчалив (trigger в storage пишется до цикла, replay не трогает «доставки не было»); (4) boot при занятом lock-е делает ранний return и НЕ стартует детектор (мёртвый плагин до рестарта); (5) per-folder не разведён: один tmpdir-base на все папки/процессы — lock и global-budget кросс-проектные.
+
+depends-on: none
+
+- [ ] 1. A3 — boot-фикс: `setCycleHandler`/`startDetector` OUT of «lock занят» early-return (`index.ts` setup, ветка `lock.acquired === false`); lock нужен только replay/reconcile.
+- [ ] 2. A1+ — per-folder base: `baseDir()` включает рабочую папку (hash); lock/responses/decisions/completions per-project. Storage-ключи остаются общими (дедуп/зеркала кросс-процессно).
+- [ ] 3. A2 — кросс-экземплярный claim-дедуп ДО судьи: storage `operator_dialog:cycle-claim:<key>` ПЕРЕД долгой работой (прецедент `ee312cf`: claim до долгой работы); проигравший экземпляр молча skips без двойной цены судьи.
+- [ ] 4. A4 — requeue вместо молчаливой потери: busy → durable pending-cycle (`<base>/pending-cycles/<key>.json`) + boot-sweep в `runBootReconcile` (trigger есть, доставки нет → перепланировать).
+- [ ] 5. Харнес-тесты (`tests/test_operator_dialog_plugin_conventions.py` + харнес-набор) + live-drill (две сессии параллельно: доставка не блокируется; рестарт mid-window: детектор жив).
+- BLOCKER: none.
+
 ## v3 phase sequencing — dogfood windows → gate → code
 
 - [ ] Phase 1 (остаток): решение оператора о gate-сессии арбитра на пине draft-freeze-2 @ 8251ec8 (окно 1 валидно, ≥3 completed выполнено механически — вердикт за арбитром); лимит 3 окна, остаток backlog — осознанный defer (критерии оператора 2026-12-06).
