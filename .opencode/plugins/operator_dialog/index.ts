@@ -640,6 +640,80 @@ export function replayPendingArtifacts(
   return handled
 }
 
+// ── A4 (v2.1): requeue вместо молчаливой потери ───────────────────────────────
+// Находка 3 live 2026-12-10: «lock занят → пропускаю» терминален и молчалив
+// (trigger в storage пишется до цикла, replay не трогает «доставки не было»).
+// Держим durable pending-cycle-реестр: <base>/pending-cycles/<id>.json —
+// запись ПЕРЕД долгой работой цикла (прецедент ee312cf), удаление после
+// успешного цикла. Boot-sweep в runBootReconcile: реестр перечитан, живые
+// (lock не занят) циклы перепланируются — доставка не теряется молча.
+
+export function pendingCyclesDirFor(base: string): string {
+  return join(base, "pending-cycles")
+}
+
+export function requeueCycle(base: string, info: { sessionID: string; key: string; finalText: string }): boolean {
+  const id = responseIdFromKey(info.key)
+  try {
+    mkdirSync(pendingCyclesDirFor(base), { recursive: true })
+    writeArtifactAtomic(pendingCyclesDirFor(base), id, {
+      mainId: info.sessionID,
+      key: info.key,
+      finalText: info.finalText,
+      status: "pending",
+      at: new Date().toISOString(),
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function dropRequeue(base: string, key: string): boolean {
+  const id = responseIdFromKey(key)
+  try {
+    rmSync(join(pendingCyclesDirFor(base), `${id}.json`), { force: true })
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Читает реестр pending-cycles (файл + объект). Повреждённые файлы —
+// с причиной в error (не роняют sweep). Ничего не создаёт.
+export type PendingCycle = { file: string; id: string; obj?: Record<string, unknown>; error?: string }
+
+export function readPendingCycles(base: string): PendingCycle[] {
+  const dir = pendingCyclesDirFor(base)
+  if (!existsSync(dir)) return []
+  const out: PendingCycle[] = []
+  let names: string[]
+  try {
+    names = readdirSync(dir)
+  } catch {
+    return out
+  }
+  for (const name of names) {
+    if (!name.endsWith(".json") || name.includes(".tmp-")) continue
+    const id = name.slice(0, -".json".length)
+    const full = join(dir, name)
+    let text: string
+    try {
+      text = readFileSync(full, "utf-8")
+    } catch (e) {
+      out.push({ file: full, id, error: `read: ${String(e)}` })
+      continue
+    }
+    const parsed = parseArtifact(text)
+    if (!parsed.ok) {
+      out.push({ file: full, id, error: parsed.error })
+      continue
+    }
+    out.push({ file: full, id, obj: parsed.obj })
+  }
+  return out
+}
+
 // ── C1/C2/С3 + С8 — широкий детектор и диспетчер ветвей ──────────────────────
 // Ловит `session.execution.succeeded` (ЛЮБОЙ финал хода основной сессии —
 // маркерная строка БОЛЬШЕ не обязательна; операторская поправка
@@ -1775,8 +1849,8 @@ export async function runBootReconcile(
   let handled = 0
   try {
     const dir = decisionsDirFor(opts.base)
-    if (!existsSync(dir)) return { found: 0, handled: 0 }
-    const names = readdirSync(dir)
+    if (existsSync(dir)) {
+      const names = readdirSync(dir)
     for (const name of names) {
       if (!name.endsWith(".json")) continue
       try {
@@ -1826,6 +1900,40 @@ export async function runBootReconcile(
         log("reconcile — trace не разобран (fail-open):", name, String(e))
       }
     }
+    }
+    // A4 (v2.1): boot-sweep реестра pending-cycles — перепланирование циклов,
+    // оборванных на «lock занят»/крахе (находка 3: молчаливая потеря). Читаем
+    // реестр, каждый незавершённый цикл перепланируем через cycleHandler
+    // (детектор уже жив), затем удаляем из реестра.
+    let requeued = 0
+    try {
+      const cycles = readPendingCycles(opts.base)
+      for (const c of cycles) {
+        if (c.error) {
+          log("reconcile — pending-cycle не разобран (fail-open):", c.id, c.error)
+          continue
+        }
+        const o = c.obj ?? {}
+        const mainId = typeof o.mainId === "string" ? o.mainId : ""
+        const key = typeof o.key === "string" ? o.key : c.id
+        const finalText = typeof o.finalText === "string" ? o.finalText : ""
+        if (!mainId) {
+          log("reconcile — pending-cycle без mainId, пропускаю (fail-open):", c.id)
+          continue
+        }
+        requeued++
+        try {
+          await cycleHandler({ sessionID: mainId, key, finalText, log })
+          dropRequeue(opts.base, key)
+          log("reconcile — pending-cycle перепланирован:", c.id, mainId)
+        } catch (e) {
+          // Перепланирование упало — оставляем в реестре (следующий boot повторит).
+          log("reconcile — pending-cycle не перепланирован (fail-open):", c.id, String(e))
+        }
+      }
+    } catch (e) {
+      log("reconcile — pending-cycles sweep FATAL (fail-open):", String(e))
+    }
     // Опционально снимаем awaiting-маркер (если передан колбэк, вызываем).
     if (opts.clearAwaiting) {
       try {
@@ -1834,7 +1942,7 @@ export async function runBootReconcile(
         log("reconcile — clearAwaiting FATAL (fail-open):", String(e))
       }
     }
-    log("reconcile — реестр обработан, найдено:", found, "уведомлено:", handled)
+    log("reconcile — реестр обработан, найдено:", found, "уведомлено:", handled, "перепланировано:", requeued)
     return { found, handled }
   } catch (e) {
     log("reconcile FATAL (fail-open):", String((e as any)?.stack ?? e))
@@ -2614,9 +2722,15 @@ export async function runFormationCycle(
 // цикл пропускается с логом (prompt-адмиссия D4 — очередь на стороне агента).
 export function makeCycleHandler(ctx: any, base: string, log: (...p: unknown[]) => void) {
   return async (info: { sessionID: string; key: string; finalText: string }) => {
+    // A4 (v2.1): durable pending-cycle-реестр — запись ПЕРЕД долгой работой
+    // цикла (прецедент ee312cf): крах/занятой lock на середине цикла не теряет
+    // доставку молча — boot-sweep перепланирует. Удаление после успешного цикла.
+    requeueCycle(base, info)
     const lock = tryAcquireLock(base)
     if (!lock.acquired) {
-      log("cycle — lock занят (другая гонка), пропускаю:", info.key)
+      // Молчаливой потери нет (A4): цикл оставлен в реестре pending-cycles —
+      // boot-sweep перепланирует доставку на следующем boot.
+      log("cycle — lock занят (другая гонка), отложен в pending-cycles:", info.key)
       return
     }
     try {
@@ -2677,6 +2791,13 @@ export function makeCycleHandler(ctx: any, base: string, log: (...p: unknown[]) 
         }
       } catch (e) {
         log("delivery — необработанное исключение доставки (fail-open):", String((e as any)?.stack ?? e))
+      }
+      // A4 (v2.1): цикл прошёл — реестр pending-cycles больше не нужен.
+      // Удаление здесь, а не в finally: крах между доставкой и удалением
+      // оставит повтор, который boot-sweep перепланирует (хвостовая доставка
+      // допустима — лучше повтор, чем молчаливая потеря).
+      if (dropRequeue(base, info.key)) {
+        log("cycle — реестр pending-cycles очищен:", info.key)
       }
     } finally {
       releaseLock(base)

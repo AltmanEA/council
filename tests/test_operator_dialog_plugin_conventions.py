@@ -389,6 +389,23 @@ class TestPluginStaticConventions(unittest.TestCase):
         # Ключ claim — storage-зеркало (кросс-процессно, A1+ не ломает дедуп).
         self.assertIn("operator_dialog:cycle-claim:", self.ts)
 
+    def test_a4_requeue_before_lock_and_drop_after(self):
+        # A4 (v2.1, находка 3): в makeCycleHandler requeueCycle обязан стоять
+        # РАНЬШЕ tryAcquireLock (durable-реестр пишется до долгой работы),
+        # dropRequeue — ПОСЛЕ цикла (успех → реестр очищен). Иначе «lock занят»
+        # остаётся молчаливой потерей.
+        start = self.ts.index("export function makeCycleHandler")
+        end = self.ts.index("\n}\n", start + 10)
+        body = self.ts[start:end]
+        i_requeue = body.index("requeueCycle(base, info)")
+        i_lock = body.index("const lock = tryAcquireLock(base)")
+        i_drop = body.index("dropRequeue(base, info.key)")
+        self.assertLess(i_requeue, i_lock, "requeue обязан предшествовать lock (A4)")
+        self.assertLess(i_lock, i_drop, "drop обязан идти после цикла (A4)")
+        # Boot-sweep: runBootReconcile перечитывает реестр и перепланирует.
+        self.assertIn("readPendingCycles(opts.base)", self.ts)
+        self.assertIn("перепланирован", self.ts)
+
     def test_delivery_text_carries_gate_status(self):
         # D4: статус гейта включён в реплику доставки; fail-open cap — виден.
         start = self.ts.index("export function buildDeliveryText")
@@ -2810,6 +2827,66 @@ class TestPluginBehavior(unittest.TestCase):
             )
             r = self._expect(body)
         self.assertEqual(r, [True, True, True, True], f"opt-out mid-chain в reconcile потерян: {r}")
+
+    def test_a4_requeue_helpers(self):
+        # A4 (v2.1): хелперы реестра pending-cycles — запись/чтение/удаление.
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";"
+                "const fs=await import('node:fs');"
+                "const ok=M.requeueCycle(base,{sessionID:'ses_r',key:'ses_r:t:1',finalText:'текст'});"
+                "const cycles=M.readPendingCycles(base);"
+                "const obj=cycles.length===1?cycles[0].obj:null;"
+                "const drop=M.dropRequeue(base,'ses_r:t:1');"
+                "const after=M.readPendingCycles(base);"
+                "console.log(JSON.stringify([ok,cycles.length,"
+                "obj&&obj.mainId==='ses_r'&&obj.key==='ses_r:t:1'&&obj.finalText==='текст',"
+                "obj&&obj.status==='pending',drop,after.length]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True, 1, True, True, True, 0], f"хелперы pending-cycles некорректны: {r}")
+
+    def test_a4_requeue_cycle_handler_writes_registry(self):
+        # A4: cycleHandler на занятом lock-е оставляет цикл в реестре
+        # (не молчаливая потеря); на свободном lock-е цикл проходит и реестр
+        # очищается. Проверяем занятый lock (детерминированно).
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";"
+                "const fs=await import('node:fs');"
+                "const {join}=await import('node:path');"
+                # занимаем boot-lock (как чужой boot-экземпляр)
+                "const lockDir=join(base,'lock');fs.mkdirSync(lockDir,{recursive:true});"
+                "fs.writeFileSync(join(lockDir,'started'),String(Date.now()));"
+                "let handled=0;M.setCycleHandler(async()=>{handled++});"
+                "const log=()=>{};"
+                "const h=M.makeCycleHandler({storage:{get:async()=>undefined,set:async()=>{},remove:async()=>{}}},base,log);"
+                "await h({sessionID:'ses_r',key:'ses_r:t:1',finalText:'текст'});"
+                "const cycles=M.readPendingCycles(base);"
+                "console.log(JSON.stringify([handled===0,cycles.length===1,"
+                "cycles[0].obj&&cycles[0].obj.mainId==='ses_r']))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True, True, True], f"занятой lock не сохранил цикл в реестре: {r}")
+
+    def test_a4_boot_sweep_replans_pending_cycles(self):
+        # A4: boot-sweep в runBootReconcile перечитывает реестр pending-cycles
+        # и перепланирует каждый цикл через cycleHandler (детектор жив).
+        with tempfile.TemporaryDirectory() as base:
+            body = (
+                "const base=" + json.dumps(base) + ";M.setDecisionBaseDir(base);"
+                "const fs=await import('node:fs');"
+                "M.requeueCycle(base,{sessionID:'ses_s',key:'ses_s:t:1',finalText:'текст'});"
+                "const replanned=[];M.setCycleHandler(async(info)=>{replanned.push(info.sessionID)});"
+                "const storage={};"
+                "const res=await M.runBootReconcile("
+                "{storage:{get:async k=>storage[k],set:async(k,v)=>{storage[k]=v},remove:async k=>{delete storage[k]}},"
+                "session:{synthetic:async()=>{}}},()=>{},{base});"
+                "const left=M.readPendingCycles(base);"
+                "console.log(JSON.stringify([replanned.length===1,replanned[0]==='ses_s',left.length===0]))"
+            )
+            r = self._expect(body)
+        self.assertEqual(r, [True, True, True], f"boot-sweep не перепланировал цикл: {r}")
 
     def test_c11_build_classify_facts_stop_word(self):
         # facts.stop_word читает isOptOutSync (prompt-admission guard выставил
