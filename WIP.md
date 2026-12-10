@@ -35,7 +35,7 @@ depends-on: none (`draft/` не трогается)
 
 depends-on: none
 
-- [ ] 1. A3 — boot-фикс: `setCycleHandler`/`startDetector` OUT of «lock занят» early-return (`index.ts` setup, ветка `lock.acquired === false`); lock нужен только replay/reconcile.
+- [x] 1. A3 — boot-фикс: `setCycleHandler`/`startDetector` OUT of «lock занят» early-return (`index.ts` setup, ветка `lock.acquired === false`); lock нужен только replay/reconcile. **Сделано** (коммит `16cd0be`): регистрация вынесена из ветки, boot-lock — секция с retry 3×2с, replay при неудаче пропускается; харнес-тесты (статика+behavior) 170→172, boot-тесты изолированы в песочницу (TMPDIR).
 - [ ] 2. A1+ — per-folder base: `baseDir()` включает рабочую папку (hash); lock/responses/decisions/completions per-project. Storage-ключи остаются общими (дедуп/зеркала кросс-процессно).
 - [ ] 3. A2 — кросс-экземплярный claim-дедуп ДО судьи: storage `operator_dialog:cycle-claim:<key>` ПЕРЕД долгой работой (прецедент `ee312cf`: claim до долгой работы); проигравший экземпляр молча skips без двойной цены судьи.
 - [ ] 4. A4 — requeue вместо молчаливой потери: busy → durable pending-cycle (`<base>/pending-cycles/<key>.json`) + boot-sweep в `runBootReconcile` (trigger есть, доставки нет → перепланировать).
