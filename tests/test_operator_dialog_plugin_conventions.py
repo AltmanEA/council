@@ -405,6 +405,25 @@ class TestPluginStaticConventions(unittest.TestCase):
         # Boot-sweep: runBootReconcile перечитывает реестр и перепланирует.
         self.assertIn("readPendingCycles(opts.base)", self.ts)
         self.assertIn("перепланирован", self.ts)
+        # Находка live 2026-12-10: drop ТОЛЬКО после фактической доставки —
+        # неудавшаяся доставка оставляет запись в реестре (boot-sweep повторит),
+        # иначе «trigger есть, доставки нет» теряется молча.
+        i_gate = body.index("if (delivered)")
+        i_drop_gated = body.index("dropRequeue(base, info.key)", i_gate)
+        self.assertGreater(i_drop_gated, i_gate, "drop обязан быть под if (delivered)")
+
+    def test_a5_detector_does_not_block_on_process_event(self):
+        # A5 (v2.1, live 2026-12-10): цикл подписки детектора не должен ждать
+        # processEvent — цикл ДИАЛОГ держит окно ожидания оператора (до 1 ч), и
+        # последовательный await блокирует детект следующих сессий. Проверяем
+        # отсутствие `await processEvent(` в startDetector и наличие fail-open
+        # обёртки.
+        start = self.ts.index("export function startDetector")
+        end = self.ts.index("\n}\n", start + 10)
+        body = self.ts[start:end]
+        self.assertNotIn("await processEvent(", body, "детектор обязан не блокироваться (A5)")
+        self.assertIn("processEvent(ctx, ev, seen, log, dumpBudget, deps)", body)
+        self.assertIn("processEvent упал (fail-open)", body)
 
     def test_delivery_text_carries_gate_status(self):
         # D4: статус гейта включён в реплику доставки; fail-open cap — виден.
@@ -1163,6 +1182,33 @@ class TestPluginBehavior(unittest.TestCase):
         )
         r = self._expect(body)
         self.assertEqual(r, [1, 1], f"start-detector не обработал кандидата: {r}")
+
+    def test_a5_detector_second_event_not_blocked_by_hanging_cycle(self):
+        # A5: первое событие открывает цикл, который «висит» (окно ожидания не
+        # закрыто); второе событие всё равно обязано быть обработано (детект не
+        # блокируется). Проверяем поведенчески: handled=2 при висящем цикле №1.
+        body = (
+            "const handled=[];"
+            "M.setCycleHandler(async(info)=>{"
+            "  if(info.sessionID==='s1'){await new Promise(()=>{})}"
+            "  handled.push(info.sessionID)"
+            "});"
+            "const evs=[{type:'session.execution.succeeded',data:{sessionID:'s1'}},"
+            "{type:'session.execution.succeeded',data:{sessionID:'s2'}}];"
+            "const storage={};const ctx={"
+            "event:{subscribe:async function*({signal}){for(const e of evs){yield e}}},"
+            "session:{get:async(id)=>({title:'main'+id}),"
+            "context:async()=>[{role:'assistant',content:[{type:'text',text:'вопрос?'}],finish:'stop'}]},"
+            "storage:{get:async k=>storage[k],set:async(k,v)=>{storage[k]=v}}};"
+            "const log=()=>{};"
+            "const deps={judgeFn:async()=>'ДИАЛОГ',"
+            "classifyFn:async()=>({branch:'ДИАЛОГ',rule:1,signals:{}})};"
+            "M.startDetector(ctx,log,deps);"
+            "await new Promise(r=>setTimeout(r,400));"
+            "console.log(JSON.stringify([handled.includes('s2'),handled.length]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, 1], f"второе событие заблокировано висящим циклом (A5): {r}")
 
     # ── С8: behavior широкого входа и диспетчера ветвей ───────────────────────
 

@@ -75,6 +75,7 @@ const RESPONSES_SUBDIR = "responses"
 const LOG_FILE = "plugin.log"
 const LOCK_DIR = "lock"
 const LOCK_HEARTBEAT = "started"
+const LOCK_PID = "pid"
 // Идентичен Python _RESPONSE_ID_RE = ^[A-Za-z0-9._-]+$
 const RESPONSE_ID_RE = /^[A-Za-z0-9._-]+$/
 // Lock старше этого возраста считается зависшим и перехватывается (единицы — мс).
@@ -511,6 +512,13 @@ export function tryAcquireLock(base: string): LockToken {
       mkdirSync(path, { recursive: false })
       const hb = join(path, LOCK_HEARTBEAT)
       writeFileSync(hb, String(Date.now()), "utf-8")
+      // A6 (v2.1): пишем pid владельца — осиротевший lock после crash/рестарта
+      // определяется по живости процесса, а не только по возрасту heartbeat.
+      try {
+        writeFileSync(join(path, LOCK_PID), String(process.pid), "utf-8")
+      } catch {
+        /* fail-open: pid-файл не критичен */
+      }
       return { acquired: true, path }
     } catch (e) {
       return { acquired: false, path, reason: String(e) }
@@ -518,10 +526,24 @@ export function tryAcquireLock(base: string): LockToken {
   }
   let r = attempt()
   if (r.acquired) return r
-  // Перехват зависшего lock.
+  // Перехват зависшего lock. Приоритет — pid владельца (A6): после рестарта
+  // сервиса/crash heartbeat может быть СВЕЖИМ (записан перед смертью), и
+  // возрастной порог 120 с блокировал бы boot-sweep pending-циклов. Мёртвый
+  // владелец → перехват сразу; живой/неизвестный → возрастная эвристика.
   const hb = join(path, LOCK_HEARTBEAT)
+  const pidFile = join(path, LOCK_PID)
   try {
-    if (existsSync(hb)) {
+    let ownerDead = false
+    if (existsSync(pidFile)) {
+      const owner = Number(readFileSync(pidFile, "utf-8"))
+      if (Number.isFinite(owner) && owner > 0 && owner !== process.pid && !pidAlive(owner)) {
+        ownerDead = true
+      }
+    }
+    if (ownerDead) {
+      rmSync(path, { recursive: true, force: true })
+      r = attempt()
+    } else if (existsSync(hb)) {
       const age = Date.now() - Number(readFileSync(hb, "utf-8"))
       if (Number.isFinite(age) && age > STALE_LOCK_MS) {
         rmSync(path, { recursive: true, force: true })
@@ -529,9 +551,19 @@ export function tryAcquireLock(base: string): LockToken {
       }
     }
   } catch {
-    /* fail-open: не смогли оценить возраст — оставляем как занято */
+    /* fail-open: не смогли оценить владельца/возраст — оставляем как занято */
   }
   return r
+}
+
+// A6: жив ли процесс-владелец lock. EPERM = существует (чужой пользователь).
+export function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (e: any) {
+    return e?.code === "EPERM"
+  }
 }
 
 export function releaseLock(base: string): void {
@@ -2326,6 +2358,7 @@ export function startDetector(
   const controller = new AbortController()
   const seen = new Set<string>()
   const dumpBudget = { left: PAYLOAD_DUMP_CAP }
+  const inflight = new Set<Promise<void>>()
   const done = (async () => {
     try {
       for await (const ev of ctx.event.subscribe({ signal: controller.signal })) {
@@ -2338,12 +2371,27 @@ export function startDetector(
         } catch {
           /* step-tracking fail-open */
         }
-        await processEvent(ctx, ev, seen, log, dumpBudget, deps)
+        // A5 (v2.1): НЕ ждём processEvent в цикле подписки. Цикл ДИАЛОГ держит
+        // окно ожидания оператора (до 1 ч) — последовательный await блокировал
+        // детект следующих сессий (live 2026-12-10: событие второй сессии встало
+        // в очередь за окном первой; при рестарте такое событие теряется).
+        // Корректность при конкурентной обработке держат seen-дедуп и claim A2.
+        const p: Promise<void> = Promise.resolve(
+          processEvent(ctx, ev, seen, log, dumpBudget, deps),
+        )
+          .then(() => undefined)
+          .catch((e) => {
+            log("detect — processEvent упал (fail-open):", String((e as any)?.stack ?? e))
+          })
+        inflight.add(p)
+        void p.finally(() => inflight.delete(p))
       }
     } catch (e) {
       // Закрытие подписки — нормально; иная ошибка — fail-open в лог.
       log("detect — подписка закрыта/ошибка:", String(e))
     }
+    // Подписка закрыта — дожидаемся уже принятых событий (done = полный слив).
+    await Promise.allSettled([...inflight])
   })()
   return { controller, seen, done }
 }
@@ -2394,7 +2442,7 @@ export const GATE_TIMEOUT_MS = 20_000
 
 // Дешёвая модель формирования/судьи — референс в том же формате, что
 // PROBE_MODEL зонда (а) ({providerID,id}); ctx.session.create принимает.
-export const CHEAP_MODEL = { providerID: "neuraldeep", id: "qwen3.6-35b-a3b-noreason" }
+export const CHEAP_MODEL = { providerID: "neuraldeep_xl", id: "qwen3.6-unlim" } // DRILL-TEMP
 
 // Зеркало python gate_status_line (три состояния, причины через "; ").
 // Реальный вывод формата пишет python-ядро; здесь — тот же контракт для
@@ -2772,12 +2820,14 @@ export function makeCycleHandler(ctx: any, base: string, log: (...p: unknown[]) 
       // Окно ожидания (awaiting window) закрывается в finally: после возврата или
       // любой ошибки хук-фильтр перестаёт вставлять директиву «ждём ответ»
       // (вырезка RU-сообщений по metadata продолжает работать всегда).
+      let delivered = false
       try {
         const sideAsk = res.sideId
           ? (t: string) => deps.askSide(res.sideId as string, t)
           : undefined
-        const ddeps = makeDeliveryCtxDeps(ctx, base, sideAsk, REPLY_WAIT_MAX_MS, beat)
+        const ddeps = makeDeliveryCtxDeps(ctx, base, sideAsk, REPLY_WAIT_MAX_MS, beat, log)
         const out = await runDeliveryCycle(ddeps, info.sessionID, info.key, res, log)
+        delivered = out.delivered === true
         if (out.delivered) {
           try {
             await ctx.storage.set(`operator_dialog:pending-form:${info.key}`, {
@@ -2792,12 +2842,18 @@ export function makeCycleHandler(ctx: any, base: string, log: (...p: unknown[]) 
       } catch (e) {
         log("delivery — необработанное исключение доставки (fail-open):", String((e as any)?.stack ?? e))
       }
-      // A4 (v2.1): цикл прошёл — реестр pending-cycles больше не нужен.
-      // Удаление здесь, а не в finally: крах между доставкой и удалением
-      // оставит повтор, который boot-sweep перепланирует (хвостовая доставка
-      // допустима — лучше повтор, чем молчаливая потеря).
-      if (dropRequeue(base, info.key)) {
-        log("cycle — реестр pending-cycles очищен:", info.key)
+      // A4 (v2.1): запись реестра снимается ТОЛЬКО после фактической доставки.
+      // Неудавшаяся доставка (deliverRequest пуст — сессия занята/гонка shutdown)
+      // оставляет запись: boot-sweep перепланирует (find 3 live 2026-12-10:
+      // прежний безусловный drop терял обращение молча — «trigger есть,
+      // доставки нет»). Крах между доставкой и удалением тоже оставит повтор
+      // (хвостовая доставка допустима — лучше повтор, чем молчаливая потеря).
+      if (delivered) {
+        if (dropRequeue(base, info.key)) {
+          log("cycle — реестр pending-cycles очищен:", info.key)
+        }
+      } else {
+        log("cycle — доставка не состоялась, цикл остаётся в pending-cycles:", info.key)
       }
     } finally {
       releaseLock(base)
@@ -3167,8 +3223,11 @@ export function makeDeliveryCtxDeps(
           resume: false,
           metadata: { operator_dialog: OPD_TAG_REQUEST, opdKey: key },
         })
-        return { id: r?.id ?? r?.data?.id }
-      } catch {
+        const id = r?.id ?? r?.data?.id ?? r?.messageID ?? r?.data?.messageID
+        if (!id) log("delivery — DRILL prompt-ответ без id:", safeJson(r))
+        return { id }
+      } catch (e) {
+        log("delivery — DRILL prompt исключение:", String((e as any)?.stack ?? e))
         return null
       }
     },
