@@ -1,7 +1,7 @@
 # Subagent Fallback Mode
-Version: 2.2.0-draft
+Version: 2.3.0-draft
 Status: draft
-Last Modified: 2026-12-01
+Last Modified: 2026-12-10
 Abstraction: reference
 changelog-path: CHANGELOGS/fallback-mode.changes.md
 
@@ -340,22 +340,29 @@ Step-by-step instructions for the operator acting as Moderator during the Phase 
 
 See also: `docs/spec/protocol-core/index.md` §4–5 (consensus check and resolution formation).
 
-### Operator Dialog (marker-gated clarification)
+### Operator Dialog (turn-final classification)
 
 When an agent cannot continue without operator action (a clarification it cannot
-self-resolve), it MUST end its turn with the standalone marker line
-`[OP-GATE] требуется действие оператора`. The operator-dialog plugin detects the
-marker at turn end, renders a structured Russian request validated by the
-question gate, delivers it to the operator in the session chat, and returns to
-the model exactly one «Результат уточнения» block; the raw Russian dialogue
-(request and operator reply) is stripped from model context by plugin hooks, so
-the model-visible surface of the cycle is the marker and the result block only.
-The marker is a turn-final signal — never a gate verdict, and it never blocks
-the agent. The binding marker contract is mirrored in `AGENTS.md` §1.10; the
-plugin contract owner is `sessions/sess-v3-opplugin-council/architecture.md`
-(consensus `sess-v3-opplugin-council`; live pilot passed 2026-12-09). This is a
-reference-by-path norm — no mechanism copy (precedent
-`sess-fix-doctrine-duplication`).
+self-resolve), it ends its turn with a final text that asks the operator. The
+operator-dialog plugin observes every turn-final of the main session
+(`session.execution.succeeded`) and classifies the stop from the final text plus
+observable harness signals — no agent-side marker is required, emitted, or
+checked (operator decision 2026-12-09, verbatim: «Маркер не смотрим, агенты
+забывают его ставить, анализ должен идти исключительно по тексту»). The plugin
+routes the stop into one of three branches (ДИАЛОГ / АВТОПРОДОЛЖЕНИЕ /
+ЗАВЕРШЕНИЕ) per its total outcome table, renders a structured Russian request
+validated by the question gate, delivers it to the operator in the session chat,
+and returns to the model exactly one «Результат уточнения» block; the raw
+Russian dialogue (request and operator reply) is stripped from model context by
+plugin hooks. The plugin is never-gating — it never blocks the agent. The
+binding contract is owned by `sessions/sess-v3-opplugin-council/architecture.md`
+and `sessions/sess-v3-opplugin-secretary/consensus-doc.md` (consensus
+`sess-v3-opplugin-council`; live pilot passed 2026-12-09; superseded: the
+earlier `[OP-GATE]` marker directive, removed from AGENTS.md §1.10 in 3.8.0).
+The plugin source is maintained in the separate project `~/projects/human-helper`
+(operator decision 2026-12-10); this workspace carries it as a symlink under
+`.opencode/plugins/operator_dialog/`. This is a reference-by-path norm — no
+mechanism copy (precedent `sess-fix-doctrine-duplication`).
 
 ### Mode — Programmatic Moderator (`dev-moderator`)
 
