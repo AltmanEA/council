@@ -375,6 +375,20 @@ class TestPluginStaticConventions(unittest.TestCase):
         self.assertIn("spawnSync", body)
         self.assertIn("python3", body)
 
+    def test_a2_claim_before_judge(self):
+        # A2 (v2.1, находка 2): claim-дедуп ДО судьи — storage-запись
+        # operator_dialog:cycle-claim:<key> обязана стоять в processEvent РАНЬШЕ
+        # вызова judgeFn (прецедент ee312cf: claim до долгой работы). Иначе N
+        # экземпляров обрабатывают одно событие N раз с двойной ценой судьи.
+        start = self.ts.index("export async function processEvent")
+        end = self.ts.index("\n}\n", start + 10)
+        body = self.ts[start:end]
+        i_claim = body.index("await claimFn(key)")
+        i_judge = body.index("await judgeFn(sessionID, finalText)")
+        self.assertLess(i_claim, i_judge, "claim обязан предшествовать судье (A2)")
+        # Ключ claim — storage-зеркало (кросс-процессно, A1+ не ломает дедуп).
+        self.assertIn("operator_dialog:cycle-claim:", self.ts)
+
     def test_delivery_text_carries_gate_status(self):
         # D4: статус гейта включён в реплику доставки; fail-open cap — виден.
         start = self.ts.index("export function buildDeliveryText")
@@ -1032,6 +1046,66 @@ class TestPluginBehavior(unittest.TestCase):
         )
         r = self._expect(body)
         self.assertEqual(r, [True, False, 1], f"дедуп не сработал: {r}")
+
+    def test_a2_claim_dedup_cross_instance(self):
+        # A2 (v2.1, находка 2): claim-дедуп ДО судьи кросс-экземплярно.
+        # Два независимых processEvent-вызова (как два boot-экземпляра на
+        # общую storage) с ОДНИМ и тем же событием: второй обязан пропустить
+        # (без двойной цены судьи — judgeFn не вызван повторно).
+        body = (
+            "let judgeCalls=0;let handled=0;M.setCycleHandler(async()=>{handled++});"
+            "const storage={};const ctx={"
+            "session:{get:async()=>({title:'main'}),"
+            "context:async()=>[{role:'assistant',content:[{type:'text',text:'обычный ответ'}],finish:'stop'}]},"
+            "storage:{get:async k=>storage[k],set:async(k,v)=>{storage[k]=v}}};"
+            "const seen1=new Set();const seen2=new Set();const log=()=>{};"
+            "const deps={judgeFn:async()=>{judgeCalls++;return 'ДИАЛОГ'},"
+            "classifyFn:async()=>({branch:'ДИАЛОГ',rule:6,signals:{}})};"
+            "const ev=()=>({type:'session.execution.succeeded',data:{sessionID:'s',turnID:'t1'}});"
+            "const a=await M.processEvent(ctx,ev(),seen1,log,{left:20},deps);"
+            "const b=await M.processEvent(ctx,ev(),seen2,log,{left:20},deps);"
+            "console.log(JSON.stringify([a,b,judgeCalls,handled]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, False, 1, 1], f"claim-дедуп не сработал: {r}")
+
+    def test_a2_claim_failopen_on_storage_error(self):
+        # A2 fail-open: storage.get/set бросают → claim не блокирует цикл
+        # (лучше повтор, чем молчаливая потеря — never-gating).
+        body = (
+            "let handled=0;M.setCycleHandler(async()=>{handled++});"
+            "const ctx={"
+            "session:{get:async()=>({title:'main'}),"
+            "context:async()=>[{role:'assistant',content:[{type:'text',text:'обычный ответ'}],finish:'stop'}]},"
+            "storage:{get:async()=>{throw new Error('storage down')},"
+            "set:async()=>{throw new Error('storage down')}}};"
+            "const seen=new Set();const log=()=>{};"
+            "const deps={judgeFn:async()=>'ДИАЛОГ',"
+            "classifyFn:async()=>({branch:'ДИАЛОГ',rule:6,signals:{}})};"
+            "const r=await M.processEvent(ctx,"
+            "{type:'session.execution.succeeded',data:{sessionID:'s',turnID:'t1'}},"
+            "seen,log,{left:20},deps);"
+            "console.log(JSON.stringify([r,handled]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, 1], f"claim не fail-open: {r}")
+
+    def test_claim_cycle_helper_contract(self):
+        # claimCycle: чистый хелпер. get→object (claim есть) → false;
+        # get→undefined → true + set вызван; get бросает → true (fail-open).
+        body = (
+            "const s={};const setKeys=[];"
+            "const deps={get:async k=>s[k],set:async(k,v)=>{s[k]=v;setKeys.push(k)}};"
+            "const k='ses:t:1';"
+            "const first=await M.claimCycle(deps,k);"
+            "const second=await M.claimCycle(deps,k);"
+            "const boom={get:async()=>{throw new Error('x')},set:async()=>{throw new Error('x')}};"
+            "const third=await M.claimCycle(boom,k);"
+            "const keyOk=M.cycleClaimKey(k)==='operator_dialog:cycle-claim:'+k;"
+            "console.log(JSON.stringify([first,second,third,keyOk,setKeys]))"
+        )
+        r = self._expect(body)
+        self.assertEqual(r, [True, False, True, True, ["operator_dialog:cycle-claim:ses:t:1"]], f"claimCycle некорректен: {r}")
 
     def test_process_event_failopen_on_throw(self):
         # ctx.session.context бросает → processEvent возвращает false, не выпрыгивает.

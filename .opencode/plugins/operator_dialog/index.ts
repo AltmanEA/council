@@ -830,6 +830,39 @@ export function decisionsDirFor(base: string): string {
   return join(base, "decisions")
 }
 
+// ── A2 (v2.1): cross-экземплярный claim-дедуп цикла ДО судьи ──────────────────
+// N boot-экземпляртов подписаны на одну шину и обрабатывают одно событие N раз
+// (находка 2 live 2026-12-10: seen per-instance, дедупа до судьи нет — каждый
+// платит цену судьи ~120с и гоняет свой цикл). Прецедент ee312cf (С12 находка
+// 3): claim-запись storage ПЕРЕД долгой работой — гонка сжимается до окна
+// get→set; проигравший молча skips без двойной цены судьи.
+export function cycleClaimKey(key: string): string {
+  return `operator_dialog:cycle-claim:${key}`
+}
+
+// Claim-проверка+запись одним вызовом: true = этот экземпляр победил (пишем
+// claim), false = claim уже есть (пропускаем молча). Fail-open: storage сломан
+// → true (не блокируем цикл — лучше повтор, чем молчаливая потеря).
+export async function claimCycle(
+  deps: { get?: (k: string) => Promise<unknown>; set?: (k: string, v: unknown) => Promise<void> },
+  key: string,
+): Promise<boolean> {
+  const get = deps.get ?? (async () => undefined)
+  const set = deps.set ?? (async () => {})
+  try {
+    const prior = await get(cycleClaimKey(key))
+    if (prior && typeof prior === "object") return false
+  } catch {
+    /* fail-open: без чтения — как раньше */
+  }
+  try {
+    await set(cycleClaimKey(key), { claimed: true, at: new Date().toISOString() })
+  } catch {
+    /* fail-open: без записи — гонка возможна (хвостовая работа допустима) */
+  }
+  return true
+}
+
 // Имя файла переживает фильтр response-артефактов (не .json-коллизия с
 // responses/) и безопасно (только safe-символы).
 export function decisionTraceFile(key: string, n: number, nowMs: number): string {
@@ -1896,6 +1929,11 @@ export type ProcessEventDeps = {
   judgeFn?: (mainId: string, finalText: string) => Promise<string>
   autocontinueFn?: (sessionID: string, signals: Record<string, unknown>) => Promise<AutocontinueResult>
   completionFn?: (input: CompletionInput) => Promise<CompletionResult>
+  // A2 (v2.1): cross-экземплярный claim-дедуп ДО судьи (прецедент ee312cf —
+  // claim-запись ПЕРЕД долгой работой). Инжектимы для тестов; прод — ctx.storage.
+  storageGet?: (key: string) => Promise<unknown>
+  storageSet?: (key: string, value: unknown) => Promise<void>
+  claimCycleFn?: (key: string) => Promise<boolean>
 }
 
 export function parseClassifierOutput(stdout: string): ClassifierReply | null {
@@ -2022,6 +2060,25 @@ export async function processEvent(
       }
     } catch {
       /* fail-open */
+    }
+    // A2 (v2.1): cross-экземплярный claim-дедуп ДО судьи (находка 2: N
+    // boot-экземпляртов обрабатывают одно событие N раз — каждый платил цену
+    // судьи и гонял свой цикл). Claim-запись ПЕРЕД долгой работой (прецедент
+    // ee312cf): проигравший молча skips без двойной цены судьи.
+    const claimFn =
+      deps.claimCycleFn ??
+      ((k: string) =>
+        claimCycle(
+          {
+            get: deps.storageGet ?? ((key: string) => ctx.storage.get(key)),
+            set: deps.storageSet ?? ((key: string, v: unknown) => ctx.storage.set(key, v)),
+          },
+          k,
+        ))
+    const claimed = await claimFn(key)
+    if (!claimed) {
+      log("detect — claim Cycle занят другим экземпляром, пропускаю (без двойной цены судьи):", key)
+      return false
     }
     // Классификация: факты → classify_stop (python-ядро). Судья — опционально.
     const judgeFn = deps.judgeFn ?? ((id: string, t: string) => runJudge(ctx, id, t, log))
