@@ -78,7 +78,7 @@ depends-on: none
 ## Debt review 2026-12-03
 
 - [ ] cross-ref noise reopen watch (WITHIN criteria, no action) — 61 low vs thresholds total-low>100 OR single-token>15; `deferral_expires: 2027-03-02` — re-evaluate at expiry or breach.
-- [ ] debt #6 A-2 (нормализация numeric cross-ref ссылок): консенсус `sess-v3-debt-xref-a2` Resolved 4/4 (2026-12-08, EXECUTE NOW по операторскому запросу), но исполнение (Documentation Worker run: 23 numeric-ссылки → path-form, manifest regenerate, patch-bump, WIP-строка «A-2 EXECUTED») НЕ проведено — approval-card `sessions/sess-v3-debt-xref-a2/approval-card.md` (gitignored). Провенанс сессии закоммичен 2026-12-10. Открыт хвост: доисполнить A-2 или отменить по решению оператора.
+- [ ] debt #6 A-2 (нормализация numeric cross-ref ссылок): консенсус `sess-v3-debt-xref-a2` Resolved 4/4 (2026-12-08, EXECUTE NOW по операторскому запросу), исполнение (Documentation Worker run: 23 numeric-ссылки → path-form, manifest regenerate, patch-bump, WIP-строка «A-2 EXECUTED») НЕ проведено — approval-card `sessions/sess-v3-debt-xref-a2/approval-card.md` (gitignored). Провенанс сессии закоммичен 2026-12-10. **Операторское решение 2026-12-10: ОТЛОЖИТЬ СНОВА** (вариант 3 из плагин-вопроса) — хвост остаётся открытым без исполнения; reopen-критерий debt #6 (total-low>100 OR single-token>15, deferral_expires 2027-03-02) не нарушен.
 - BLOCKER: none.
 
 ## В1 — вопрос-гейт (остаток хвостов)
