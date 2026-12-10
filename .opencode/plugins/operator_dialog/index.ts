@@ -3490,10 +3490,34 @@ export default Plugin.define({
         log("boot — хуки изоляции не зарегистрированы (fail-open):", String((e as any)?.stack ?? e))
       }
 
-      const lock = tryAcquireLock(base)
+      // A3 (v2.1): обработчик цикла и детектор регистрируются ВСЕГДА —
+      // независимо от результата boot-lock. Ранний return на «lock занят»
+      // делал плагин в процессе молчиво мёртвым до следующего рестарта
+      // (находка 4 live 2026-12-10: 09:49).
+      // C3/C4 — обработчик цикла (С4): подменяет no-op хук детектора реальной
+      // машиной формирования. Хук вызывается из processEvent на детекте.
+      setCycleHandler(makeCycleHandler(ctx, base, log))
+      // C1/C2 — детектор (С3): read-loop подписки на финалы хода. Ошибки внутри
+      // processEvent проглатываются (fail-open). Контроллер храним на ctx-обёртке,
+      // чтобы не было утечки при перезапуске.
+      try {
+        startDetector(ctx, log)
+        log("boot — детектор запущен")
+      } catch (e) {
+        log("boot — детектор не стартовал (fail-open):", String((e as any)?.stack ?? e))
+      }
+
+      // Boot-lock (replay/reconcile) — отдельная секция. Сетку не держим: при
+      // занятом lock-е retry 3×2с (STALE_LOCK_MS=120с — чужой boot-цикл короче);
+      // если не удалось — replay пропускаем (его сделает держащий), детектор уже жив.
+      let lock = tryAcquireLock(base)
+      for (let i = 0; i < 3 && !lock.acquired; i++) {
+        log("boot — lock занят, retry", i + 1, "из 3:", lock.reason)
+        await new Promise((r) => setTimeout(r, 2000))
+        lock = tryAcquireLock(base)
+      }
       if (!lock.acquired) {
-        // Другой экземпляр держит lock — replay пропускаем (он его же сделает).
-        log("boot — lock занят, пропускаю replay:", lock.reason)
+        log("boot — lock занят после retry, пропускаю replay (детектор жив):", lock.reason)
         return
       }
       try {
@@ -3519,18 +3543,6 @@ export default Plugin.define({
         log("boot — replay завершён, возвращено необработанных артефактов:", n)
       } finally {
         releaseLock(base)
-      }
-      // C3/C4 — обработчик цикла (С4): подменяет no-op хук детектора реальной
-      // машиной формирования. Хук вызывается из processEvent на детекте.
-      setCycleHandler(makeCycleHandler(ctx, base, log))
-      // C1/C2 — детектор (С3): read-loop подписки на финалы хода. Запускается
-      // после boot-replay; ошибки внутри processEvent проглатываются (fail-open).
-      // Контроллер храним на ctx-обёртке, чтобы не было утечки при перезапуске.
-      try {
-        startDetector(ctx, log)
-        log("boot — детектор запущен")
-      } catch (e) {
-        log("boot — детектор не стартовал (fail-open):", String((e as any)?.stack ?? e))
       }
     } catch (e) {
       // Fail-open: никогда не блокируем загрузку/агента.

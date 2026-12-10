@@ -624,6 +624,22 @@ class TestPluginStaticConventions(unittest.TestCase):
         self.assertIn("opencode service restart", self.ts[:6000])
         self.assertIn("[ПЛАГИН] RECONCILE", self.ts[:6000])
 
+    def test_a3_boot_lock_not_gate_detector(self):
+        # A3 (v2.1): boot-lock НЕ должен гейтить детектор/cycle-handler.
+        # setCycleHandler + startDetector обязаны идти ДО первой точки
+        # раннего возврата по «lock занят» (находка 4 live 2026-12-10:
+        # при занятом lock-е плагин молчиво мёртв до рестарта).
+        start = self.ts.index("export default Plugin.define")
+        body = self.ts[start:]
+        i_handler = body.index("setCycleHandler(makeCycleHandler(")
+        i_detector = body.index("startDetector(ctx, log)")
+        i_busy = body.index("boot — lock занят")
+        self.assertLess(i_handler, i_busy, "cycle-handler обязан регистрироваться до раннего возврата по lock-занятости")
+        self.assertLess(i_detector, i_busy, "детектор обязан стартовать до раннего возврата по lock-занятости")
+        # Retry-секция: после «lock занят» идёт цикл retry (3×2с) и только
+        # затем второй ранний возврат (после retry) — повторного lock-гейта нет.
+        self.assertIn("boot — lock занят, retry", body)
+
 
 class TestPluginBehavior(unittest.TestCase):
     """Чистые хелперы TS прогоняются в node и ведут себя по контракту."""
@@ -636,12 +652,17 @@ class TestPluginBehavior(unittest.TestCase):
         if not os.path.isfile(TS_PATH):
             raise unittest.SkipTest(f"плагин не найден: {TS_PATH}")
 
-    def _run(self, body):
+    def _run(self, body, env=None):
         """Прогонит `body` (JS-код) с импортированными хелперами, вернёт stdout.
 
         index.ts импортирует `@opencode/plugin` (резоолвится только в рантайме
         opencode) — подменяем импорт локальным стабом, как в прогонах-зондах.
+        env: доп. переменные окружения для node-процесса (напр. TMPDIR —
+        изоляция baseDir() в песочницу).
         """
+        run_env = None
+        if env:
+            run_env = {**os.environ, **env}
         with tempfile.TemporaryDirectory() as d:
             src = _read(TS_PATH).replace(
                 'from "@opencode/plugin"', 'from "./stub_plugin.ts"'
@@ -659,6 +680,7 @@ class TestPluginBehavior(unittest.TestCase):
                 capture_output=True,
                 text=True,
                 timeout=60,
+                env=run_env,
             )
             if proc.returncode != 0:
                 self.fail(
@@ -667,8 +689,8 @@ class TestPluginBehavior(unittest.TestCase):
                 )
             return proc.stdout
 
-    def _expect(self, body):
-        out = self._run(body)
+    def _expect(self, body, env=None):
+        out = self._run(body, env=env)
         try:
             return json.loads(out.strip().splitlines()[-1])
         except Exception:
@@ -793,20 +815,21 @@ class TestPluginBehavior(unittest.TestCase):
 
     def test_boot_setup_creates_artifacts_failopen(self):
         """setup() с фейковым ctx: создаёт responses-каталог и лог, ставит
-        storage-маркеры, снимает lock, НЕ выпрыгивает при падении storage."""
-        with tempfile.TemporaryDirectory() as base:
+        storage-маркеры, снимает lock, НЕ выпрыгивает при падении storage.
+        TMPDIR изолирует baseDir() — реальный tmpdir плагина не трогается."""
+        with tempfile.TemporaryDirectory() as sandbox:
             body = (
-                f"const b={json.dumps(base)};"
-                # перехватываем baseDir() -> base, чтобы артефакты попали в песочницу
-                "const {mkdirSync,existsSync,readFileSync}=await import('node:fs');"
-                "const {join}=await import('node:path');"
-                # патчим os.tmpdir через подмену baseDir невозможно (export const fn);
-                # вместо этого проверяем реальный base и очищаем его заранее.
+                # перехватываем baseDir() -> песочница (TMPDIR подменён),
+                # чтобы артефакты попали в изолированный каталог.
                 "const M2=M;"
                 "const real=M2.baseDir();"
+                "const {mkdirSync,existsSync,readFileSync}=await import('node:fs');"
+                "const {join}=await import('node:path');"
                 "const {rmSync}=await import('node:fs');"
                 "try{rmSync(real,{recursive:true,force:true})}catch{}"
-                "let storage={};const ctx={location:{directory:'/x'},"
+                "let storage={};"
+                "const ctx={location:{directory:'/x'},"
+                "event:{subscribe(){throw new Error('probe-noop')}},"
                 "storage:{get:async k=>storage[k],set:async(k,v)=>{storage[k]=v}}};"
                 "const plug=M2.default;"
                 "await plug.setup(ctx);"
@@ -822,23 +845,69 @@ class TestPluginBehavior(unittest.TestCase):
                 "const same=storage['operator_dialog:booted']&&storage['operator_dialog:booted'].at===bootAt;"
                 "console.log(JSON.stringify([res,lg,lk,boot,cyc,same]))"
             )
-            r = self._expect(body)
+            r = self._expect(body, env={"TMPDIR": sandbox})
             self.assertEqual(
                 r, [True, True, True, True, True, True],
                 f"boot-артефакты некорректны: {r}",
             )
 
     def test_boot_setup_failopen_on_storage_throw(self):
-        """storage бросает исключение → setup НЕ выпрыгивает (fail-open, OP-3)."""
-        body = (
-            "const ctx={location:{directory:'/x'},"
-            "storage:{get:async()=>{throw new Error('boom')},set:async()=>{throw new Error('boom')}}};"
-            "let threw=false;"
-            "try{await M.default.setup(ctx)}catch(e){threw=true}"
-            "console.log(JSON.stringify([threw]))"
-        )
-        r = self._expect(body)
-        self.assertEqual(r, [False], "setup выпрыгнул при ошибке storage — нарушен fail-open")
+        """storage бросает исключение → setup НЕ выпрыгивает (fail-open, OP-3).
+        TMPDIR изолирует baseDir() — реальный tmpdir плагина не трогается."""
+        with tempfile.TemporaryDirectory() as sandbox:
+            body = (
+                "const ctx={location:{directory:'/x'},"
+                "event:{subscribe(){throw new Error('probe-noop')}},"
+                "storage:{get:async()=>{throw new Error('boom')},set:async()=>{throw new Error('boom')}}};"
+                "let threw=false;"
+                "try{await M.default.setup(ctx)}catch(e){threw=true}"
+                "console.log(JSON.stringify([threw]))"
+            )
+            r = self._expect(body, env={"TMPDIR": sandbox})
+            self.assertEqual(r, [False], "setup выпрыгнул при ошибке storage — нарушен fail-open")
+
+    def test_a3_boot_lock_held_detector_alive(self):
+        """A3 (v2.1): boot при занятом lock-е — детектор стартует (а не молчит).
+
+        Занятый boot-lock (другой экземпляр) больше НЕ гейтит детектор/цикл —
+        плагин не молчиво мёртв до рестарта. Проверяем поведение: реальный
+        boot-lock удерживается, setup вызывается, детектор стартовал (в лог
+        попала строка «boot — детектор запущен» и подписка открыта — фейковый
+        ctx.event.subscribe бросает, что фиксирует старт read-loop).
+        TMPDIR подменяет baseDir() на песочницу — реальный tmpdir не трогается.
+        """
+        with tempfile.TemporaryDirectory() as sandbox:
+            body = (
+                "const M2=M;"
+                "const real=M2.baseDir();"
+                "const {rmSync,mkdirSync,writeFileSync,existsSync,readFileSync}=await import('node:fs');"
+                "const {join}=await import('node:path');"
+                "try{rmSync(real,{recursive:true,force:true})}catch{}"
+                # занимаем boot-lock (как чужой boot-экземпляр): started=now.
+                "const lockDir=join(real,'lock');"
+                "mkdirSync(lockDir,{recursive:true});"
+                "writeFileSync(join(lockDir,'started'),String(Date.now()));"
+                "let storage={};"
+                # ctx.event.subscribe бросает синхронно — детектор стартовал
+                # (startDetector вернул controller/seen), read-loop упал на
+                # подписке → строка «detect — подписка закрыта/ошибка» в логе.
+                "const ctx={location:{directory:'/x'},"
+                "event:{subscribe(){throw new Error('probe-subscribe-opened')}},"
+                "storage:{get:async k=>storage[k],set:async(k,v)=>{storage[k]=v}}};"
+                "await M2.default.setup(ctx);"
+                "const lg=existsSync(join(real,'plugin.log'));"
+                "const txt=lg?readFileSync(join(real,'plugin.log'),'utf8'):'';"
+                "console.log(JSON.stringify(["
+                "txt.includes('boot — детектор запущен'),"
+                "txt.includes('detect — подписка закрыта/ошибка'),"
+                "txt.includes('boot — lock занят, retry'),"
+                "existsSync(join(real,'responses'))]))"
+            )
+            r = self._expect(body, env={"TMPDIR": sandbox})
+            self.assertEqual(
+                r, [True, True, True, True],
+                f"boot при занятом lock-е не зарегистрировал цикл/детектор — нарушен A3: {r}",
+            )
 
     # ── С3: behavior детектора processEvent ──────────────────────────────────
 
