@@ -67,7 +67,7 @@ depends-on: none
 
 ## v3 development cycle
 
-- [ ] D1 swi-3 core + BLG-sess-fix-4: re-verify via fresh v3-draft dogfood post-V3 ("defer, do-not-close").
+- [x] D1 swi-3 core + BLG-sess-fix-4: re-verify via fresh v3-draft dogfood post-V3 ("defer, do-not-close"). **ВЫПОЛНЕНО 2026-12-11** (сессия sess-v3-wing1-sw3reverify, окно G сессия 1, пин draft-freeze-3): ре-верификация живым догфудом — консенсус 3/3 «defer, do-not-close с условиями ①–⑤»; **оператор отложил принятие условий 2026-12-11** (все 4 решения гейта сессии — отложены) — BLG-sess-swi-3 остаётся deferred в текущем виде, проект условий ①–⑤ в consensus-doc сессии, повторное предъявление до go-live или при пересмотре. fix-4 уже resolved (2026-12-02).
 - [ ] D5 separate backlog-archaeology session after new-intake stabilizes.
   - BLOCKER: none.
 
