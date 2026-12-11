@@ -1,12 +1,12 @@
 # Task Complexity Threshold
 
-Version: 0.9.0-draft
-Status: draft
+Version: 0.9.0
+Status: active
 Origin: consensus `sess-council-role-selection` (2026-11-23), action items №2–3; criterion redesign per consensus `sess-fix-complexity-criteria` (2026-11-29, fix-list L32, operator mandate: complexity must not derive from line count); activation-notation unification per consensus `sess-fix-analyzer-auto` (2026-11-29, fix-list L33: `auto` value removed, field-absence = classification-default trigger)
 Abstraction: operational
 changelog-path: CHANGELOGS/fallback-mode.changes.md
 
-> `MODE: dev-dogfood/v3@<pin>` — ЧЕРНОВИК v3, объект обсуждения, НЕ регламент.
+> `MODE: operational/v3.0.0` — операционная версия v3.
 
 Determines when to launch the advisory Role Analyzer (§Pre-Phase 0 in `index.md`) versus proceeding directly with Core-only roles. This criterion prevents unnecessary overhead for simple tasks while ensuring complex ones get extended expertise.
 
