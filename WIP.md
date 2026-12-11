@@ -57,9 +57,12 @@ depends-on: none
 
 ## v3 phase sequencing — dogfood windows → gate → code
 
-- [ ] Phase 1 (остаток): решение оператора о gate-сессии арбитра на пине draft-freeze-2 @ 8251ec8 (окно 1 валидно, ≥3 completed выполнено механически — вердикт за арбитром); лимит 3 окна, остаток backlog — осознанный defer (критерии оператора 2026-12-06).
-  - [ ] Post-window follow-up: revisit go-point reduction (full autonomy) + spec-activation threshold + rentability metric; precondition — 5 completed dogfood windows с 0 prep incidents.
-- [ ] Phase 2 — финальный freeze + gate-окно: новый `draft-freeze-<N>` + gate-сессия арбитра (`arbiter-gate-rules.md`); `GATE VERDICT: PASS` = «критичных проблем не выявлено»; исполнение `switch-over-procedure.md` — отдельное операторское расписание, не блокер фазы кода.
+- [x] Phase 1 (остаток): решение оператора о gate-сессии арбитра на пине draft-freeze-2 @ 8251ec8 (окно 1 валидно, ≥3 completed выполнено механически — вердикт за арбитром); лимит 3 окна, остаток backlog — осознанный defer (критерии оператора 2026-12-06). **ЗАКРЫТО 2026-12-11**: операторское решение «закрывай окно 1» — вердикт окна 1 остаётся историей, привязанной к пину 8251ec8; переход к Phase 2 (реплей `switch-over-procedure.md` + `rehearsal-plan.md` 2.0.0 + `arbiter-gate-rules.md` под v3 — коммит 36a84c5).
+  - [ ] Post-window follow-up: revisit go-point reduction (full autonomy) + spec-activation threshold + rentability metric; precondition — 5 completed dogfood windows с 0 prep incidents (сейчас 1 — отложено).
+- [ ] Phase 2 — финальный freeze + gate-окно: новый `draft-freeze-<N>` + gate-сессия арбитра (`arbiter-gate-rules.md`); `GATE VERDICT: PASS` = «критичных проблем не выявлено»; исполнение `switch-over-procedure.md` — отдельное операторское расписание, не блокер фазы кода. **ОТКРЫТО 2026-12-11**: forward-port аудит прогнан (advisory: единственный MISSING-TRAILER на seed-коммите 51df205b — initial copy fallback/→draft/, не hotfix — принято как шум); pre-flight на движке окна OK; freeze propose выдан оператору (draft-freeze-3 @ a833b97); ожидает approve(tag+sha).
+  - [ ] П.0 чеклиста `rehearsal-plan.md`: approve freeze → `git tag -a draft-freeze-3 a833b97` → gen_engine + engine-sync + gate preflight на новом пине.
+  - [ ] Окно G: 3–5 completed dogfood-сессий, единый пин `engine: draft@a833b97`, `arbiter: v2.0.0@0229e50`, assistant-ритуал, draft-guard kickoff hash `c1ae20f7805f9ba1`.
+  - [ ] Gate-сессия арбитра на движке v2 (`arbiter: v2.0.0@0229e50`) → `GATE VERDICT` → approve оператора.
   - BLOCKER: none.
 
 ## v3 development cycle
