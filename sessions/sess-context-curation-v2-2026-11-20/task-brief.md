@@ -1,5 +1,7 @@
 # Session Task Brief — sess-context-curation-v2-2026-11-20
 
+status: incomplete <!-- archival-note 2026-12-11 (switch-over step 1): no consensus-doc.md; abandoned before completion, non-blocking per switch-over-procedure.md step 1 -->
+
 Mode: fallback (fallback/index.md v0.6.0). Phase 2 launch: **parallel** local subagents, per `fallback/index.md` §Phase 2 and explicit operator instruction for this session.
 
 ## Session Goal
