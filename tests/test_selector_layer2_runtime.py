@@ -79,10 +79,6 @@ def _build_manifest_fixture(docs):
             f.write(f"    version: {doc['version']}\n")
             f.write(f"    status: {doc['status']}\n")
             f.write(f"    abstraction: {doc['abstraction']}\n")
-            if "has_translation" in doc:
-                f.write(f"    has_translation: {doc['has_translation']}\n")
-            if "description" in doc:
-                f.write(f'    description: "{doc["description"]}"\n')
             f.write("\n")
     return path
 

@@ -551,7 +551,7 @@ echo "  Data stays on the host. No daemon, no network, no git hooks."
 echo ""
 echo "Verifying installation ..."
 MISSING=()
-for f in .council/tools/check_all.py .council/update.sh AGENTS.md .council/fallback/index.md .council/docs/spec/documentation-rules/index.md; do
+for f in .council/tools/check_all.py .council/update.sh AGENTS.md .council/docs/spec/documentation-rules/index.md; do
   if [[ ! -f "$f" ]]; then
     MISSING+=("$f")
   fi
@@ -585,7 +585,7 @@ echo "  1. Review and customize docs/spec/project-concept/index.md"
 echo "  2. Review AGENTS.md and adjust for your project context"
 echo "     (framework glossary: .council/docs/spec/glossary; RU guides follow post-upgrade)"
 echo "  3. Run: python3 .council/tools/check_all.py --help"
-echo "  4. Start a fallback session per .council/fallback/index.md"
+echo "  4. Run a council session per .council/docs/spec/protocol-core/index.md"
 echo ""
 echo "To update the framework later:"
 echo "  bash .council/update.sh /path/to/council-dist-X.Y.Z.tar.gz"

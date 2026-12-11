@@ -1,0 +1,23 @@
+{
+  "pass": false,
+  "level0_pass": true,
+  "diff_review_reject": true,
+  "progress": "regressing",
+  "reasons": [
+    "Target unittest 20/20 green; live --rule brief-header == exactly 5. Level-0 deterministic passed.",
+    "DIFF REVIEW (primary-agent authority) REJECTS merge: check_brief_header computes any_provenance ACROSS all briefs and, when a brief lacks worktree-path but any_provenance is True, falls back to _field_declaration over ALL body lines (prose). This violates operator-approved invariants #1 (exempt-before-parse, per-file) and #2 (header-only extraction).",
+    "Premise of the hack is false: all real task-brief-amended.md carry their own worktree-path header (verified), so the 'headerless amended sibling' T10 fixture encodes a fiction; T7 escapes the bug only because its repo holds a single brief (any_provenance False).",
+    "Latent misfire: a headerless brief whose body contains a bold field-shaped pin line (e.g. `**engine:** v2-latest@…`) would fire on prose. Not triggered on current corpus only by luck.",
+    "Fix scope: strictly per-file exemption — a brief with no worktree-path declaration in THIS file emits zero findings and is never field-parsed."
+  ],
+  "next_steps": [
+    "Test Author v3: (a) correct T10 so the amended brief carries its own `- **worktree-path:**` header (aligns with reality; still expects alias flagged via _brief_files_under_sessions). (b) ADD T13: repo with session A headed+canonical (sets any_provenance under the hack) AND session B headerless whose body contains a bold field-shaped alias line `**engine:** v2-latest@deadbeef` (no worktree-path, no `## Session Provenance`, no `session:` field). Expect 0 findings. T13 MUST be RED under current hack (fires brief-header-alias on B via prose fallback), GREEN under strict per-file fix.",
+    "Code Author v3: DELETE any_provenance loop + the `if not headers and any_provenance` prose-fallback + `if not has_wp and not any_provenance` clause. Exemption strictly: `has_wp = any(worktree-path decl for line in lines); if not has_wp: continue`. headers=_parse_provenance_block(lines); if not headers: continue. No repo-level state.",
+    "Verify: unittest 21 green (T13 green, T10-with-header green, T11/T12 green, prior 18) AND live --rule brief-header == exactly 5 AND the T13-style headerless+prose-alias probe yields 0."
+  ],
+  "hypotheses": [
+    "Removing any_provenance + prose fallback keeps T6/T7/T11/T12 green and turns the T13 mixed-tree case from 1 finding to 0.",
+    "No live finding depends on any_provenance: all 5 known findings sit on headed briefs; removing the fallback cannot reduce them and cannot add prose false-positives."
+  ],
+  "critical_blocker": false
+}

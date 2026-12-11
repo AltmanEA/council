@@ -1,0 +1,22 @@
+{
+  "run_id": "impl-run-2026-12-02T08-10-1",
+  "session": "sess-v3-debt-fix4",
+  "worktree": "/home/pn/.local/share/opencode/worktree/2c62c7/impl-run-2026-12-02T08-10-1",
+  "iteration": 3,
+  "phase": "merged",
+  "status": "passed",
+  "fail_count": 2,
+  "progress": "improving",
+  "last_exit_code": 0,
+  "last_passed": 21,
+  "test_output_paths": [
+    "artifacts/verdict-iter1.json",
+    "artifacts/verdict-iter2.json",
+    "(iter3) unittest 21 OK; live --rule brief-header == 5; T13-probe 0; full suite 991 OK; audit 85->90 (+5 by design); path-gate PASS; ADR-013 clean; merged + re-verified in main tree"
+  ],
+  "prompt_versions": {"test-author": "v3", "code-author": "v3"},
+  "stop_reason": null,
+  "escalation_watch": "none — passed at iteration 3 (< threshold 3 fails after last improving)",
+  "started_at": "2026-12-02T08:10:00Z",
+  "elapsed_seconds": 6000
+}

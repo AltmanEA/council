@@ -115,7 +115,7 @@ class InstallHooks(unittest.TestCase):
         self.repo = self.tmp[1]
 
     def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
+        shutil.rmtree(self.tmp[0], ignore_errors=True)
 
     def test_install_sets_hooks_path_locally(self):
         proc = _install(self.repo)
@@ -168,7 +168,7 @@ class HookExitCodeContract(unittest.TestCase):
         _install(self.repo)
 
     def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
+        shutil.rmtree(self.tmp[0], ignore_errors=True)
 
     def _check(self, block, rc, findings="", checker=True):
         env = {}

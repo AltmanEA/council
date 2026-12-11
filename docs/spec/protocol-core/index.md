@@ -1,6 +1,6 @@
 # Protocol Core
 id: protocol-core
-Version: 0.13.1
+Version: 0.14.0
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/protocol-core.changes.md
@@ -113,7 +113,7 @@ Service agents operate before the base protocol phases. They dynamically populat
 
 **Pre-Phase 0 invariant:** a deterministic pre-check runs on CA-2 output before Phase 1: presence of `core_locked`, all three locked Core roles present, no excluded locked roles, no unauthorized roles. Validation failure → full Core (fail-safe), recommendation rejected. See §Escalation Reasons below.
 
-**Observability (principle: Commit audit as primary error control):** every service agent invocation writes a trace record to `ca-run.jsonl`: `{timestamp, agent, input_hash, output_hash, decision, operator_overridden}`. Exception: CA-3 does not write to `ca-run.jsonl`; its run records are preserved in the content artifact `ca3-clarify.jsonl` per §Ca3ClarifyRecord (`service-contract`). Trace validation is deferred to the code-Moderator (advisory): `check_all.py` performs no `ca-run.jsonl` checks.
+**Observability (principle: Commit audit as primary error control):** every service agent invocation writes a trace record to `ca-run.jsonl`: `{timestamp, agent, input_hash, output_hash, decision, operator_overridden}`. Exception: CA-3 does not write to `ca-run.jsonl`; its run records are preserved in the content artifact `ca3-clarify.jsonl` per §Ca3ClarifyRecord (`service-contract`). Trace validation is deferred to the code-Moderator (advisory): `check_all.py` performs no `ca-run.jsonl` checks. **Legacy trace disposition (BLG-sess-fix-1, consensus `sess-v3-win1-backlog`):** this trace is the prose-mode contract; on the code-Moderator call path the canonical trail is its `events.jsonl` + `manifest.json` (`execution-runtime` §Persistence). Existing `ca-run.jsonl` copies are historical record — no tooling must write or read them; no further disposition is owed.
 
 **Session economy:** Simple tasks (classified Simple per `session-complexity-threshold.md`, a draft-workspace artifact) and meta-tasks skip CA-1, CA-2, and CA-3 (switches are the existing `analyzer_enabled` + classification; no new flags added).
 

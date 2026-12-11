@@ -1,7 +1,7 @@
 # Execution Runtime & Session Lifecycle
 
 id: execution-runtime
-Version: 0.6.0
+Version: 0.9.0
 Status: draft
 Abstraction: protocol
 references: [service-contract, operator-ingress]
@@ -87,7 +87,7 @@ sessions/<session_id>/
   phase-4.json
   phase-5.json
   events.jsonl       # append-only event log
-  .lock              # single-writer lock
+  .lock              # single-writer flock marker, always empty (see §Persistence Mechanics)
 ```
 
 Each phase file is `{schema_version, phase_id, status: complete|partial, artifacts: string[], updated_at}`. Phase files hold session-local review text; `manifest.json` and `events.jsonl` hold only redacted summaries, hashes, and identifiers. Runtime state is local-only and MUST NOT be committed to git; only configuration and schemas are versioned.
@@ -104,7 +104,8 @@ Each phase file is `{schema_version, phase_id, status: complete|partial, artifac
 ## Persistence Mechanics
 
 - Writes use temp file → `fsync` → atomic `rename`.
-- A single-writer advisory lock (`flock` exclusive) on `.lock` covers the whole session; acquisition timeout is 30 seconds.
+- Single-writer lock (stale-lock contract, consensus `sess-v3-d4-lock-contract`): the only locking mechanism is an exclusive advisory `flock(2)` on `.lock`; acquire and release are encapsulated in `persistence/` and invoked by `orchestrator/` at session start. `.lock` is an empty marker file: its content is intentionally ignored and writing to it is forbidden (locking operates via file descriptor, not content). A PID owner-marker is a rejected model (it reintroduces false staleness and PID-reuse races) and MUST NOT be used. No post-crash lock cleanup is defined: the kernel releases the flock when the owning process dies, by any cause. Lock acquisition blocks up to 30 seconds; on timeout the runtime stops and escalates through the standard escalation path — `EscalationRecord` with `raised_by_system`, `reason = infrastructure-error` (`service-contract` §Frozen Enumerations), `fallback_strategy = none`, `timeout_at = null` — plus an `escalation.opened` event; no dedicated lock-timeout event is introduced. The runtime MUST NOT wait longer, kill any process, release a foreign lock, or retry acquisition. The operator-facing message is self-contained and two-case: (a) held by another process — PID from `fuser sessions/<id>/.lock`, an instruction to verify the PID belongs to the code-moderator, and exit steps (no such process → restart; live second copy → stop it); (b) the lock cannot be created (permissions/filesystem) — an explicit notification, never silent degradation.
+- Filesystem pre-flight: the Moderator refuses to start on a non-local filesystem (flock exclusivity is not guaranteed there). Permitted filesystems whitelist: ext4, xfs, btrfs, zfs; `EREMOTE`/`EXDEV` error codes surface as a diagnostic flag for remote-backed mounts (bind-mount/overlayfs), not as a separate blocker. **Conditional admission** (operator decision 2026-12-05, moderator-CLI cycle): filesystem types `v9fs`/`9p`/`virtiofs` are admitted only on a passing runtime durability probe executed at session start on the actual session root — the Persistence layer verifies that the primitives this contract depends on (fsync + `os.replace` round-trip, directory `fsync`, `flock` exclusivity) behave correctly there; any failed check, a probe error, or an absent probe yields refusal with the failing check named in the diagnostic. The WSL2/drvfs configuration the development workspace runs on (v9fs, `metadata`) passes the probe; other 9p/virtiofs deployments are not presumed safe and must pass the same probe to run. Fallback mode does not create `.lock` at all (orchestrator discipline; frozen ritual).
 - Manifest writes are serialized and hash-chained. A broken chain is `IO.002`.
 - Readers may inspect a session without the lock; they MUST tolerate a missing last phase file and fall back to the previous complete boundary.
 
@@ -125,6 +126,9 @@ Pre-Phase 0 clarification gate adds three resume rules, driven by `SessionManife
 1. `pre_phase_0.state == complete` → skip the whole pre-phase block (no CA-2/CA-3 replay).
 2. Role signals present but `ca3-clarify.jsonl` synthesized records missing or corrupt → re-collect nothing; re-run synthesis only.
 3. Synthesized records present (already presented) → re-present the persisted questions verbatim; never regenerate (LLM non-determinism must not change a question set already shown to the operator). If the brief archive copy `brief-archive/v<N>.md` exists while `task-brief.md` still hashes to the pre-amend `brief_snapshot_hash`, the overwrite was interrupted — re-apply it deterministically.
+4. **Corrupt-artifact guardrail (BLG-sess-fix-2, consensus `sess-v3-win1-backlog`; fixed in prose before the code read-path is activated):** every `ca3-clarify.jsonl` read at resume MUST validate each line as parseable JSON with a recognized `type` before use; a failing line is treated as corruption under rule 2 (re-run synthesis), NEVER skipped silently — the runtime MUST NOT proceed on partially-parsed clarify state. Fallback-mode sessions apply the equivalent human check (validate JSON before using the artifact).
+
+
 
 ## Namespace Rule
 

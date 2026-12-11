@@ -1,6 +1,6 @@
 # Documentation Rules
 id: documentation-rules
-Version: 0.12.0
+Version: 0.16.0
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/documentation-rules.changes.md
@@ -133,6 +133,10 @@ Before launching a subagent, the primary agent MUST estimate the task's expected
 
 An ambiguity exists whenever more than one reasonable approach exists with no prior guidance — including conflicting term usage across documents, unstructured decisions, domain questions requiring factual input beyond pattern-matching, or changes affecting other documents. Describe clearly, propose 2–3 options with consequences and a recommendation, wait for human selection. If the human does not respond and work blocks progress, record unresolved items as open questions rather than guessing.
 
+### 6.1 Operator Communication
+
+All communication addressed to the human operator — questions, clarifications, option lists, and status reports — is written in **Russian** in plain, non-technical language, regardless of the language of the source artifacts (specs are English; operator-facing text is Russian). Each option presented to the operator is described in Russian with explicit **pros and cons**. Any time-bearing or identifying token shown to the operator — dates (`2026-11-27`), version and pin tags (`v2.0.0@0229e50`, `draft-freeze-3`), session IDs (`sess-…`), backlog IDs (`BLG-…`), and durations or deadlines used during a Consilium or recorded in `WIP.md` / the backlog — is explained in plain Russian at first mention (what it denotes and, where relevant, why it matters).
+
 ---
 
 ## 7. File Conventions
@@ -180,6 +184,24 @@ Forbidden forms in engine sources: `../docs/…` (resolves outside both contexts
 
 Each engine source file carries a one-line pointer to this section beneath its MODE annotation (discoverability for agents editing sources; the pointer flows into materialized copies automatically). Compliance is surfaced advisories only, never gates: `tools/check_engine_sync.py` link-check pass (draft-pinned materialized engine tree + `draft/` working copy) and the `check_all.py` engine-link advisory pattern (engine sources: `draft/*.md` plus materialized trees of draft-pinned engines — see `tools/README.md`); blocking pre-gate validation, if ever built, belongs to the gate workflow, not to this audit (consensus `sess-fix-engine-links`, 2026-11-28).
 
+### 7.10 Guarantee Enforceability Marking
+
+A **guarantee claim** is a statement in a project document that a protection or control is *enforced* (assertions of the form "enforced", "verified", "clamped", "checked by the tool/runtime" about the mechanism itself, as opposed to an ordinary `MUST`/`SHOULD` obligation on behavior). Every guarantee claim MUST carry exactly one enforceability-class marker:
+
+- **[MACHINE ENFORCED]** — a deterministic component rejects or clamps a violation;
+- **[PROSE POLICY]** — stated in a spec/skill/role document but not machine-checked;
+- **[LLM SELF-MONITORED]** — relies on the LLM role behaviorally complying.
+
+An agent, tool output, or document MUST NOT present a guarantee as a higher class than it holds, and MUST NOT claim `[MACHINE ENFORCED]` for a `[PROSE POLICY]` or `[LLM SELF-MONITORED]` guarantee in a call path that does not dispatch through the deterministic component that enforces it. Class is form-dependent: the same guarantee may be `[MACHINE ENFORCED]` on one invocation path and `[PROSE POLICY]` on another; the marker states the class *for the path in scope*.
+
+**Ownership (no body duplication).** This section is the canonical home of the requirement and the marker vocabulary for the whole project. A document that enumerates its guarantees in detail (the canonical instance: the Selector Guarantees matrix, `docs/spec/selector/index.md` §Guarantees matrix) remains the sole owner of its per-guarantee class assignments and links here for the requirement itself; carriers other than the detailed owner link, never restate the matrix (§7.7 principle-citation form applies). **Drift reserve (BLG-sess-fix-7, consensus `sess-v3-win1-backlog`):** anti-drift of pointers is carried by this ownership rule plus the single-writer discipline (`AGENTS.md` §2); no mechanical anti-drift predicate is built in advance — at the first audit-detected case of a pointer re-growing a duplicate body, a `check_all.py` predicate reproducing that failure mode is opened as a reopen item (prevention now, detection on first incident).
+
+**Operator-facing output surfaces.** One-line operator-facing outputs of prose-enforced procedures (the Starter Ritual `PRE-FLIGHT` line, the WAL actionability line, Selector audit records) carry the class token `(PP)` / `(ME)` / `(LS)` — token form fixed by operator decision (consensus `sess-v3-sel-2-markers`, Q1=A) — and an honest-limitation line making the absence of an independent verifier visible, so the class is recognizable without a spec lookup. The canonical honest-limitation text is English (Q3=A): `no independent machine verifier — class states the call path in scope`. **Deployment is live as of the first live-marker dogfood** (consumer-event per operator answer Q2=C, "earlier of the two": code-Moderator / first production Selector invocation whose audit record carries the marker; fulfilled by `selector-SEL-SEL2-001.md`, session `sess-v3-sel-2-markers`, consensus `sess-v3-sel-2-markers`). A prose-only call path (no dispatch through the deterministic component) MUST carry `(PP)` or `(LS)`, never `(ME)` — an `(ME)` token without a code executor reproduces the BLG-sess-sel-1 defect class. Until a line is marker-bearing it follows the honesty-framing convention already in force (e.g. `ok` means "no anomaly detected", not "verified").
+
+**Audit.** The advisory `check_all.py` rule group `guarantee-marker` is the audit point for this section; **activated presence-only** (consensus `sess-v3-sel-2-markers`; precedent `ca3-skipguard`): the predicate verifies that the three §7.10 surfaces carry a class token where their contracts mandate one, plus one fallback-mode guard finding — an `(ME)` token in a `sessions/*/selector-*.md` audit file is a warning (a fallback session has no code executor; operator answer Q2=A). It does NOT validate class correctness (that requires the deterministic consumer — class-correctness remains gated on BLG-sess-sel-2's code consumer); presence-only avoids circular prose-self-validation. Never-gating.
+
+(Motivated by BLG-sess-sel-1 / consensus `sess-v3-sel-1-closure`: prose-only guarantees mislead as enforced; marking machine vs prose is a project-wide pattern, not a Selector-local one.)
+
 ---
 
 ## 8. Compliance Verification
@@ -197,3 +219,4 @@ At the end of any session that modifies documentation files, perform a final com
 - `fallback/index.md` — fallback-mode operator workflow
 - §2.7 — Content Authority and Precedence (this document)
 - `service-contract/error-management.md` — schema-level conflicts only
+- `docs/spec/selector/index.md` §Guarantees matrix — canonical detailed carrier under §7.10 (detailed classes owned there, requirement owned here)

@@ -9,8 +9,13 @@ import sys
 import tempfile
 import unittest
 
-WORKTREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# __file__ is at {WORKTREE}/tests/archive/test_translation_status_ai_review.py
+# dirname(3) -> WORKTREE root
+WORKTREE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(WORKTREE, "tools"))
+# translation_status was retired to tools/archive/ (Spec+Guide migration,
+# 2026-11-27); keep it importable so this test survives as observational history.
+sys.path.insert(0, os.path.join(WORKTREE, "tools", "archive"))
 
 import translation_status as ts  # noqa: E402
 

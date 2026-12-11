@@ -1,0 +1,8 @@
+{
+  "files": ["tests/test_check_all_brief_header.py"],
+  "test_command": "python3 -m unittest tests.test_check_all_brief_header -v",
+  "baseline_run": {
+    "exit_code": 1,
+    "note": "All 17 function-calling tests fail with AttributeError (no check_brief_header); 1 test fails with AssertionError ('brief-header' not in RULE_GROUPS). Expected pre-implementation red baseline — tests correctly reject a missing implementation."
+  }
+}

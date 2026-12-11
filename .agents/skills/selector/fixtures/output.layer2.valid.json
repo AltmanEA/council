@@ -1,5 +1,5 @@
 {
-  "task_summary": "Index-only discovery for selector specification: 2 relevant documents found with evidence.",
+  "task_summary": "Document-body discovery for selector specification: 2 relevant documents found with evidence.",
   "ranked_ids": {
     "selector-spec": {
       "id": "selector-spec",
@@ -70,7 +70,6 @@
     "excluded_paths": []
   },
   "integrity": {
-    "manifest_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "sources_verified": true,
     "injection_detected": false,
     "injection_count": 0

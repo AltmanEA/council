@@ -39,10 +39,11 @@ class TestRoleFileContract(unittest.TestCase):
                         f"Role file not found: {_ROLE_PATH}")
 
     def test_frontmatter_version(self):
-        """Frontmatter must declare version '1.2.0'."""
+        """Frontmatter must declare version '1.2.1' (bumped at integration
+        cycle 6 — CLI link switch; consensus sess-v3-seldoc-plan-check п.6)."""
         content = _read_role()
-        self.assertIn('version: "1.2.0"', content,
-                      "Frontmatter must contain version: \"1.2.0\"")
+        self.assertIn('version: "1.2.1"', content,
+                      "Frontmatter must contain version: \"1.2.1\"")
 
     def test_deny_tokens(self):
         """Must contain deny: write, shell, edit."""

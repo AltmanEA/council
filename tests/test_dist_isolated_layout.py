@@ -768,7 +768,8 @@ class TestAC11CheckAllRoot(unittest.TestCase):
     cleanly (exit 0 clean or 1 with findings, never 2 critical/internal
     error) and reports no HIGH findings on the repo corpus.  Requiring bare
     exit 0 contradicted the never-gating audit contract (low advisories are
-    informational; execution gate: high=0, dist-migration-plan §Gate).
+    informational; execution gate: high=0, per the dist Spec+Guide migration
+    plan now retired to git history).
     """
 
     def test_check_all_exits_zero(self):
@@ -782,8 +783,9 @@ class TestAC11CheckAllRoot(unittest.TestCase):
             f"not 2 (critical/internal error, exit {result.returncode}):\n"
             f"{result.stderr[:2000]}",
         )
-        # high=0 is the execution gate (dist-migration-plan §Gate: "check_all
-        # high=0"); medium/low advisories never gate (never-gating contract).
+        # high=0 is the execution gate ("check_all high=0", per the dist
+        # Spec+Guide migration plan now retired to git history); medium/low
+        # advisories never gate (never-gating contract).
         if result.returncode == 1:
             jr = _run(["python3", "tools/check_all.py", "--root", ".", "--json"],
                       cwd=REPO)

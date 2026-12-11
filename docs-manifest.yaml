@@ -53,10 +53,19 @@ documents:
     type: spec
     changelog-path: CHANGELOGS/council-distribution.changes.md
 
+  - id: document-format-library
+    path: docs/spec/document-format-library/index.md
+    title: Document Format Library
+    version: 0.1.0
+    status: draft
+    abstraction: format
+    type: spec
+    changelog-path: CHANGELOGS/document-format-library.changes.md
+
   - id: documentation-rules
     path: docs/spec/documentation-rules/index.md
     title: Documentation Rules
-    version: 0.12.0
+    version: 0.16.0
     status: active
     abstraction: protocol
     type: spec
@@ -193,7 +202,7 @@ documents:
   - id: execution-runtime
     path: docs/spec/execution-runtime/index.md
     title: Execution Runtime & Session Lifecycle
-    version: 0.6.0
+    version: 0.9.0
     status: draft
     abstraction: protocol
     type: spec
@@ -211,7 +220,7 @@ documents:
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.13.0
+        version: 0.14.0
       - id: project-concept
         version: 0.4.0
     changelog-path: CHANGELOGS/getting-started.changes.md
@@ -219,7 +228,7 @@ documents:
   - id: glossary
     path: docs/spec/glossary/index.md
     title: Glossary
-    version: 0.28.1
+    version: 0.30.0
     status: active
     abstraction: reference
     type: spec
@@ -228,7 +237,7 @@ documents:
   - id: guide-index
     path: docs/guide/index.md
     title: Guide Index
-    version: 0.2.0
+    version: 0.3.0
     status: active
     abstraction: reference
     type: guide
@@ -249,15 +258,15 @@ documents:
   - id: operator-workflow
     path: docs/guide/operator-workflow/index.md
     title: Operator Workflow
-    version: 0.1.0
+    version: 0.2.0
     status: active
     abstraction: reference
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.13.0
+        version: 0.14.0
       - id: documentation-rules
-        version: 0.12.0
+        version: 0.16.0
       - id: documenter-service
         version: 2.2.0
     changelog-path: CHANGELOGS/operator-workflow.changes.md
@@ -281,7 +290,7 @@ documents:
   - id: planned-architecture-decisions
     path: docs/spec/planned-architecture/decisions/index.md
     title: Decisions Index
-    version: 0.18.0
+    version: 0.18.1
     status: draft
     abstraction: reference
     type: spec
@@ -340,7 +349,7 @@ documents:
   - id: protocol-core
     path: docs/spec/protocol-core/index.md
     title: Protocol Core
-    version: 0.13.1
+    version: 0.14.0
     status: active
     abstraction: protocol
     type: spec
@@ -358,7 +367,7 @@ documents:
   - id: selector
     path: docs/spec/selector/index.md
     title: Selector
-    version: 0.7.0
+    version: 0.10.0
     status: draft
     abstraction: conceptual
     type: spec
@@ -367,7 +376,7 @@ documents:
   - id: service-contract
     path: docs/spec/service-contract/index.md
     title: Cross-Service Artifact & Event Contract
-    version: 0.10.0
+    version: 0.12.0
     status: draft
     abstraction: format
     type: spec
@@ -395,7 +404,7 @@ documents:
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.13.1
+        version: 0.14.0
       - id: scenario
         version: 0.5.1
       - id: project-concept
@@ -437,9 +446,21 @@ documents:
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.13.0
+        version: 0.14.0
       - id: documentation-rules
-        version: 0.12.0
+        version: 0.16.0
       - id: planned-architecture-layer-0
         version: 0.2.6
     changelog-path: CHANGELOGS/troubleshooting.changes.md
+
+  - id: version-workflow
+    path: docs/guide/version-workflow/index.md
+    title: Version Development Workflow
+    version: 0.1.0
+    status: active
+    abstraction: reference
+    type: guide
+    spec_refs:
+      - id: documentation-rules
+        version: 0.16.0
+    changelog-path: CHANGELOGS/version-workflow.changes.md

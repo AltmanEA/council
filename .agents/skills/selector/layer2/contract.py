@@ -13,7 +13,7 @@
   - Структуру sources (id, path, sha256, kind, status, abstraction).
   - Структуру gap (core + L2 additive keys).
   - Структуру modes (docs, code, excluded_paths).
-  - Структуру integrity (manifest_sha256, sources_verified, injection_detected, injection_count).
+  - Структуру integrity (sources_verified, injection_detected, injection_count).
   - Правила пустого facts (допустимо только при gap_type ∈ {not_found, manifest_missing, scope_limited}).
 """
 
@@ -50,7 +50,6 @@ REQUIRED_FACT_KEYS: list[str] = ["claim", "sources", "status"]
 REQUIRED_SOURCE_KEYS: list[str] = ["id", "path", "sha256", "kind", "status", "abstraction"]
 REQUIRED_MODES_KEYS: list[str] = ["docs", "code", "excluded_paths"]
 REQUIRED_INTEGRITY_KEYS: list[str] = [
-    "manifest_sha256",
     "sources_verified",
     "injection_detected",
     "injection_count",

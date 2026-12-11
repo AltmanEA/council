@@ -12,6 +12,13 @@ All source documents are:
 
 import os
 
+try:
+    from . import telemetry as _telemetry
+except ImportError:  # pragma: no cover - direct-load fallback
+    import importlib
+
+    _telemetry = importlib.import_module("selector_layer2.telemetry")
+
 
 def resolve_doc(entry: dict, repo_root: str) -> str:
     """Разрешить путь документа из манифеста.
@@ -131,6 +138,7 @@ def filter_valid_sources(
         with open(abs_path, "rb") as f:
             h.update(f.read())
         sha = h.hexdigest()
+        _telemetry.record(abs_path)
 
         # Определяем section по заголовку
         section = _extract_section(abs_path)

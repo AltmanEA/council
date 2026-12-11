@@ -3,6 +3,14 @@
 sess-doc-reliability-algo). Full-scan over <root>/docs/en per the consensus
 decision. stdlib + PyYAML only, Python 3.11+.
 
+Controlled-file-deletion (DOC-A-16): detects git-tracked deletions of
+manifest-registered documents — medium, never high. DOC-M-02 allows
+subprocess.run on git here; tools/ itself is exempt from the skill's
+no-git restriction (consensus sess-docs-rules-exemptions).
+Audit-invariants (DOC-A-01/A-17/C-03/M-02): composite advisory check
+covering sole audit engine, pre-commit hook wiring, classify_bump read-only,
+and Documentation Worker skill no-git discipline — medium ceiling, never high.
+
 Implements the deterministic subset of the compliance rules listed in
 `docs/en/documenter-service/mvp-interfaces.md` §Compliance rules scanned:
 per that list's closing sentence, "Rules 3 (glossary terms) and 5
@@ -106,6 +114,8 @@ from __future__ import annotations
 
 import argparse
 import ast
+import calendar
+import subprocess
 import difflib
 import io
 import json
@@ -120,7 +130,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import docmeta  # noqa: E402
 import gen_manifest  # noqa: E402
 import tests_helpers  # noqa: E402
-from docmeta import DocMetaError  # noqa: E402
+from docmeta import DocMetaError, is_archived  # noqa: E402
 
 __all__ = ["Finding", "scan", "main"]
 
@@ -129,17 +139,25 @@ LINE_LIMIT = 200
 
 #: Archive path prefixes: documents under these prefixes are silently
 #: excluded from every check pass (documenter-service §Archive, §Audit tool).
-_ARCHIVE_PREFIXES = ("docs/en/archive/", "docs/ru/archive/", "docs/spec/archive/", "docs/guide/archive/")
+#: Single source of truth moved to docmeta.ARCHIVE_PREFIXES (extended with
+#: `docs/archive/`, the retired RU mirror tree) so direct validate() callers
+#: get the same surgical has_translation tolerance (consensus sess-v3-debt-sel5).
+_ARCHIVE_PREFIXES = docmeta.ARCHIVE_PREFIXES
 
 #: Docs-tree roots, in canonical resolution order (spec first, then guide,
 #: then the legacy en tree; docs/ru retired 2026-11-27, spec-guide migration).
 _DOC_ROOTS = ("docs/spec/", "docs/guide/", "docs/en/")
 
 
-def is_archived(rel: str) -> bool:
-    """True when *rel* is under an archive path prefix."""
-    return rel.startswith(_ARCHIVE_PREFIXES)
-
+#: Known pin aliases — forbidden prefixes for engine/arbiter fields.
+#: These are convenience shortcuts that must never appear in a brief header
+#: value; every real pin uses a semver tag or draft@sha form (_canonical_re).
+_KNOWN_PIN_ALIASES = {
+    "v2-latest",  # v2 engine pin shortcut (sess-v2-engine-pin)
+    "v1-latest",  # v1 engine pin shortcut
+    "latest",     # generic latest pointer
+    "master",     # default branch name
+}
 
 #: --rule group tokens -> concrete finding-rule names they enable.
 _RULES_BY_GROUP = {
@@ -157,12 +175,27 @@ _RULES_BY_GROUP = {
     "backlog-schema": {"backlog-id-format","backlog-id-duplicate",
                        "backlog-missing-field","backlog-hash-format",
                        "backlog-status-enum","backlog-severity-enum",
-                       "backlog-subjects","backlog-field-length"},
+                       "backlog-subjects","backlog-field-length",
+                       # check-9 active (consensus sess-v3-debt-t7) + check-10
+                       # registered-but-inert stub (see check_backlog_schema).
+                       "backlog-superseded-by","backlog-annotation-date-format"},
     "guide-stale": {"guide-stale"},
     "manifest-source-drift": {"manifest-source-drift"},
     "engine-links": {"engine-link-forbidden-form"},
     "tools-inventory": {"tools-inventory-drift"},
     "ca3-skipguard": {"ca3-skipguard"},
+    "wal-vs-guard": {"wal-vs-guard"},
+    "brief-header": {"brief-header"},
+    # Registered stub — see check_guarantee_marker (empty predicate). Consensus
+    # sess-v3-sel-1-closure / BLG-sess-sel-1; activation gated by BLG-sess-sel-2.
+    "guarantee-marker": {"guarantee-marker"},
+    # DOC-A-16: manifest-tracked docs deleted on disk but still registered.
+    "controlled-file-deletion": {"controlled-file-deletion"},
+    # Composite advisory: sole audit engine, pre-commit hook wiring,
+    # classify_bump read-only discipline, skill no-git policy.
+    "audit-invariants": {"audit-invariants"},
+    # Composite advisory: review-language-compliance (advisory low — presence-only regex scan of sessions/*/review-*.md for unexplained sess-/BLG identifiers and >3-char all-caps acronyms lacking a Russian same-line gloss; never high, never-gating; consensus sess-v3-moddogfood-oplang D4).
+    "review-language-compliance": {"review-language-compliance"},
 }
 
 #: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
@@ -1326,6 +1359,71 @@ _BLG_ID_RE = re.compile(r"^BLG-[a-z0-9-]{8}-[0-9]+$")
 _HASH_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _SUBJ_ID_RE = re.compile(r"^SUBJ-[0-9]{3}$")
 
+#: check-10 (annotation-date-format) activation gate — registered as an inert
+#: STUB at consensus sess-v3-debt-t7 and ACTIVATED by the agreed bilingual
+#: follow-up changeset (operator Q2=a shape-validator, Q3=a full-genitive months).
+#: The shape-validator below accepts BOTH ISO ``YYYY-MM-DD`` and the Russian long
+#: form ``D месяц YYYY г.`` and flags ONLY genuinely malformed date tokens — never
+#: monolingual ISO-only enforcement on the bilingual corpus (the hard precondition
+#: agreed by all four roles that motivated the original stub). Never-gating;
+#: warn-low (severity "low") ceiling.
+_ANNOTATION_DATE_FORMAT_ACTIVATED = True
+
+#: Russian month names in genitive form (full forms sufficient for the current
+#: corpus; extended on demand when a new spelling actually appears — operator
+#: Q3(a)). Ordered so the index doubles as the month number (1..12) for calendar
+#: validation; the frozenset form is kept for membership/regex use.
+_RU_MONTHS_ORDERED = (
+    "января", "февраля", "марта", "апреля", "мая", "июня",
+    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+)
+_RU_MONTH_NAMES = frozenset(_RU_MONTHS_ORDERED)
+#: ISO ``YYYY-MM-DD`` and Russian ``D месяц YYYY г.`` acceptance patterns for the
+#: gated shape-validator (both forms valid; only genuinely malformed dates flag).
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_RU_DATE_RE = re.compile(
+    r"^\d{1,2}\s+(" + "|".join(_RU_MONTHS_ORDERED) + r")\s+\d{4}\s*г\.?$"
+)
+#: Boundary-anchored *scanning* variants: used to pull date-shaped tokens out of
+#: free-text annotations without mistaking IDs, ratios, versions or SHAs for dates
+#: (``8K/40``, ``R1–R4``, ``SEL-V3-001``, ``6-vs-7``, ``sha256:…``, ``draft@…``).
+_ISO_DATE_SCAN_RE = re.compile(r"(?<![\w-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\w-])")
+_RU_DATE_SCAN_RE = re.compile(
+    r"(?<![\w])(\d{1,2})\s+(" + "|".join(_RU_MONTHS_ORDERED) + r")\s+(\d{4})"
+    r"(?:\s*(?:г\.|года))?(?![\w])"
+)
+
+
+def _bad_iso_date_tokens(text: str) -> list:
+    """Return ``[(token, reason), ...]`` for calendar-invalid ISO ``YYYY-MM-DD``
+    tokens found inside ``text``. Valid ISO dates and non-date tokens yield
+    nothing (this is a shape-validator, not an ISO-normaliser)."""
+    out = []
+    for mt in _ISO_DATE_SCAN_RE.finditer(text):
+        y, mo, d = int(mt.group(1)), int(mt.group(2)), int(mt.group(3))
+        if not 1 <= mo <= 12:
+            out.append((mt.group(0), f"month {mo} out of range 1..12"))
+        elif not 1 <= d <= calendar.monthrange(y, mo)[1]:
+            out.append((mt.group(0),
+                        f"day {d} invalid for month {mo} of {y}"))
+    return out
+
+
+def _bad_ru_date_tokens(text: str) -> list:
+    """Return ``[(token, reason), ...]`` for calendar-invalid Russian long-form
+    ``D месяц YYYY [г.]`` tokens found inside ``text``. The optional ``г.``/``года``
+    suffix is accepted; the month word (full genitive form) supplies the month
+    number, and only a day that cannot occur in that month/year flags."""
+    out = []
+    for mt in _RU_DATE_SCAN_RE.finditer(text):
+        d = int(mt.group(1))
+        mon = mt.group(2)
+        y = int(mt.group(3))
+        mo = _RU_MONTHS_ORDERED.index(mon) + 1
+        if not 1 <= d <= calendar.monthrange(y, mo)[1]:
+            out.append((mt.group(0), f"day {d} invalid for {mon} {y}"))
+    return out
+
 
 def check_backlog_schema(root: str) -> list:
     """Validate the project backlog file at ``backlog/project-backlog.md``.
@@ -1483,6 +1581,40 @@ def check_backlog_schema(root: str) -> list:
                                      f"{line_offset + 1}: impact is "
                                      f"{len(impact_val)} chars (>60)"))
 
+        # 9. superseded ⇒ superseded_by present — active advisory (consensus
+        #    sess-v3-debt-t7). Breaks the self-referential "≥2 samples" defer
+        #    deadlock: while off, a bad supersession is never caught, so the
+        #    threshold could never self-advance. medium, never-gating. The live
+        #    corpus stays clean (its single superseded entry already carries a
+        #    superseded_by reference).
+        if status == "superseded" and not fields.get("superseded_by", "").strip():
+            findings.append(_finding("backlog-superseded-by", "medium",
+                                     "backlog/project-backlog.md",
+                                     f"rule=backlog-superseded-by severity=medium "
+                                     f"file=backlog/project-backlog.md on line "
+                                     f"{line_offset + 1}: status=superseded without "
+                                     f"a superseded_by: reference (Emergence rule, "
+                                     f"service-contract §Action Item)"))
+
+        # 10. annotation-date-format — ACTIVATED bilingual shape-validator
+        #     (consensus sess-v3-debt-t7 registered the stub; the agreed
+        #     follow-up changeset turned it on). Scans the `annotation:` free
+        #     text for date-shaped tokens and flags ONLY genuinely malformed
+        #     ones (calendar-invalid), accepting both ISO `YYYY-MM-DD` and the
+        #     Russian long form `D месяц YYYY г.`. Never monolingual ISO-only on
+        #     the bilingual corpus; never-gating; warn-low (severity "low").
+        if _ANNOTATION_DATE_FORMAT_ACTIVATED:
+            anno = fields.get("annotation", "")
+            for token, reason in (_bad_iso_date_tokens(anno)
+                                  + _bad_ru_date_tokens(anno)):
+                findings.append(_finding(
+                    "backlog-annotation-date-format", "low",
+                    "backlog/project-backlog.md",
+                    f"rule=backlog-annotation-date-format severity=low "
+                    f"file=backlog/project-backlog.md on line "
+                    f"{line_offset + 1}: malformed date {token!r} in "
+                    f"annotation — {reason}"))
+
     return findings
 
 
@@ -1561,10 +1693,11 @@ def check_guide_stale(root: str) -> list:
             if guide_num is None:
                 continue  # can't parse pinned version → skip
             if guide_num < spec_num:
+                spec_ver = '.'.join(str(p) for p in spec_num)
                 findings.append(_finding(
                     "guide-stale", "low", e.get("path", ""),
                     f"guide {e.get('id')!r} pins spec {spec_id!r} at {pinned_v}; "
-                    f"spec is now at {ver}; update spec_refs.version in "
+                    f"spec is now at {spec_ver}; update spec_refs.version in "
                     f"{e.get('path')}"
                 ))
     return findings
@@ -1973,6 +2106,980 @@ def check_ca3_skipguard(root: str) -> list:
     return findings
 
 
+# brief-header: Provenance header sanity checks for session task briefs
+# (sess-v3-debt-fix4 / fix-list L29). Advisory, medium ceiling, never-gating.
+# Three mandatory invariants:
+#   1. exempt-before-parse — no worktree-path declaration → skip entirely
+#   2. header-only extraction — fields parsed only from Provenance block
+#   3. distinct finding namespaces — every id prefixed "brief-header*"
+# ---------------------------------------------------------------------------
+
+#: Regex matching a canonical pin value: semver@sha7+ or draft@sha7+.
+_canonical_re = re.compile(r"^(v?\d+\.\d+\.\d+|draft)@[0-9a-fA-F]{7,}$")
+
+#: Recognized mode prefixes; any declared mode whose first token does not
+#: start with one of these is flagged as unknown.
+_KNOWN_MODES = ("operational", "dev-engine", "dev-dogfood", "fallback", "dev-moderator")
+
+#: Reason-marker substrings that justify analyzer_enabled=false even when
+#: Classification demands truthy.
+_REASON_MARKERS = [
+    " ",  # space before parenthetical reason
+    "(",  # opening paren of reason
+    ")",  # closing paren of reason
+    "because",
+    "meta",
+    "economy",
+    "simple",
+    "operator",
+]
+
+
+def _parse_provenance_block(lines: list) -> dict[str, str]:
+    """Extract field values from the Provenance header block only.
+
+    The block starts at the first ``worktree-path:`` declaration and extends
+    downward while lines are blank, field declarations, or ATX headings
+    (``## ...`` / ``### ...``).  Parsing stops on the first "prose" line.
+
+    Returns a flat dict mapping lower-cased key → normalised value token.
+    An empty dict means no field was extracted from the block.
+    """
+    # Step 1 – find the worktree-path declaration index
+    wp_idx = None
+    for i, line in enumerate(lines):
+        if _field_declaration(line, "worktree-path") is not None:
+            wp_idx = i
+            break
+    if wp_idx is None:
+        return {}
+
+    result: dict[str, str] = {}
+    i = wp_idx
+    while i < len(lines):
+        stripped = lines[i].strip()
+        # blank line? keep going but note we may stop soon
+        if stripped == "":
+            i += 1
+            continue
+        # ATX heading? keep going within the block scope
+        if stripped.startswith("## ") or stripped.startswith("### "):
+            i += 1
+            continue
+        # field declaration from a known key?
+        found_key = None
+        for key in ("worktree-path", "engine", "arbiter", "pin", "mode",
+                     "classification", "analyzer_enabled"):
+            val = _field_declaration(lines[i], key)
+            if val is not None:
+                found_key = key.lower().replace(" ", "_")
+                result[found_key] = val
+                break
+        if found_key is not None:
+            i += 1
+            continue
+        # Any other non-blank, non-heading, non-field line = end of block
+        break
+        i += 1  # unreachable, but silences linters
+
+    return result
+
+
+def check_brief_header(root: str) -> list:
+    """Advisory: sanity-check the Provenance header block of session task
+    briefs.  Emits at most ``medium`` — never-gating.
+
+    Checks performed:
+      A. pin form — alias, placeholder, malformed pin syntax
+      B. mode — unknown mode prefix
+      C. analyzer↔Classification consistency
+    """
+    findings: list[dict] = []
+    # Gather all brief files across all sessions.
+    all_files = _brief_files_under_sessions(root)
+    if not all_files:
+        return findings
+
+    for rel in all_files:
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+
+        # Invariant #1: exempt-before-parse — no worktree-path → skip
+        has_wp = any(
+            _field_declaration(line, "worktree-path") is not None
+            for line in lines
+        )
+        if not has_wp:
+            continue
+
+        # Invariant #2: header-only extraction
+        headers = _parse_provenance_block(lines)
+        if not headers:
+            continue
+
+
+        # --- Check A: pin form ---
+        for pin_field in ("engine", "arbiter"):
+            value = headers.get(pin_field, "")
+            if value == "":
+                continue  # absent → not a finding (narrow scope)
+            # Strip backticks etc already done by _field_declaration;
+            # take the first token.
+            token = value.split()[0] if value.strip() else ""
+            if not token:
+                continue
+            # n/a → legaly skipped for non-gate sessions
+            if token.lower().startswith("n/a"):
+                continue
+            # Alias check
+            at_pos = token.find("@")
+            if at_pos != -1:
+                alias = token[:at_pos]
+                if alias in _KNOWN_PIN_ALIASES:
+                    findings.append(_finding(
+                        "brief-header-alias", "medium", rel,
+                        f"{pin_field} value {token!r} uses forbidden alias "
+                        f"{alias!r}; use a canonical semver tag"))
+                    continue
+            # Placeholder check
+            if token == "draft@9662fb7":
+                findings.append(_finding(
+                    "brief-header-placeholder", "medium", rel,
+                    f"{pin_field} value {token!r} is a COPY-ME stub; "
+                    f"fill in the real engine pin"))
+                continue
+            # Canonical check
+            if _canonical_re.match(token):
+                continue  # valid: e.g. v2.0.0@0229e50, draft@23a8186
+            # Otherwise: malformed pin form (no @, or bad format)
+            if "@" not in token:
+                findings.append(_finding(
+                    "brief-header-pin-form", "medium", rel,
+                    f"{pin_field} value {token!r} lacks a sha suffix; "
+                    f"use semver@sha7+ form"))
+            else:
+                findings.append(_finding(
+                    "brief-header-pin-form", "medium", rel,
+                    f"{pin_field} value {token!r} does not match "
+                    f"canonical pin form semver@sha7+"))
+
+        # --- Check B: mode ---
+        mode_val = headers.get("mode", "")
+        if mode_val:
+            mode_token = mode_val.split()[0] if mode_val.strip() else ""
+            if mode_token and not any(
+                    mode_token.startswith(prefix)
+                    for prefix in _KNOWN_MODES):
+                findings.append(_finding(
+                    "brief-header-mode", "low", rel,
+                    f"mode {mode_token!r} does not match any "
+                    f"known mode prefix ({', '.join(_KNOWN_MODES)})"))
+
+        # --- Check C: analyzer ↔ Classification ---
+        class_val = headers.get("classification", "")
+        analyzer_val = headers.get("analyzer_enabled", "")
+        if class_val and analyzer_val:
+            is_complex = "complex" in class_val.lower()
+            is_moderate = "moderate" in class_val.lower()
+            is_false = analyzer_val.startswith("false")
+            # Check for reason markers in the value portion after the field
+            # declaration colon (e.g. "false (meta-task exemption)").
+            # _field_declaration already normalises the primary token;
+            # anything beyond it on the same line is the reason suffix.
+            raw_analyzer_line = ""
+            for line in lines:
+                if _field_declaration(line, "analyzer_enabled") is not None:
+                    raw_analyzer_line = line
+                    break
+            # Extract just the value portion (after ":")
+            val_portion = ""
+            for line in [raw_analyzer_line]:
+                cleaned = line.strip()
+                cleaned = cleaned.lstrip("-*+ \t").strip()
+                cleaned = cleaned.replace("**", "").replace("`", "").strip()
+                head, sep, tail = cleaned.partition(":")
+                if sep:
+                    val_portion = tail.strip()
+            # Tokenise value tokens: first must be true/false; rest are reason.
+            val_tokens = val_portion.split()
+            has_reason = False
+            if len(val_tokens) > 1:
+                # Check if remaining tokens indicate a reason
+                reason_part = " ".join(val_tokens[1:])
+                has_reason = any(
+                    marker in reason_part.lower()
+                    for marker in ["because", "meta", "economy",
+                                   "simple", "operator"]
+                )
+            elif "(" in val_portion:
+                has_reason = True
+            if is_complex and is_false and not has_reason:
+                findings.append(_finding(
+                    "brief-header-analyzer", "medium", rel,
+                    f"Classification Complex requires analyzer_enabled true, "
+                    f"but got {analyzer_val!r}"))
+            elif is_moderate and is_false and not has_reason:
+                findings.append(_finding(
+                    "brief-header-analyzer", "low", rel,
+                    f"Classification Moderate recommends analyzer_enabled true, "
+                    f"but got {analyzer_val!r}"))
+
+    return findings
+
+
+# wal-vs-guard: Starter Ritual guard trace completeness (REC-4, consensus
+# sess-v3-r3-guard-rails).  Predicate: a session-active brief whose
+# wal.jsonl lacks a complete pre/post starter-ritual pair is a silently-skipped
+# guard.  Ceiling medium → never-gating (precedent ca3-skipguard).
+# Missing/unreadable files are skipped (never crash the scan).
+# ---------------------------------------------------------------------------
+
+
+def _has_session_provenance(lines: list) -> bool:
+    """True when the brief declares Provenance intent: inline ``session:/
+    session-id:`` with non-empty value OR a ``## Session Provenance`` heading
+    followed by at least one non-empty ``worktree-path:`` / ``mode:`` /
+    ``engine:`` field line."""
+    for line in lines:
+        v = _field_declaration(line, "session")
+        if v is not None and v != "":
+            return True
+        v = _field_declaration(line, "session-id")
+        if v is not None and v != "":
+            return True
+    # Heading-based provenance: ## Session Provenance + at least one
+    # non-empty worktree-path/mode/engine field line after it.
+    in_provenance_heading = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped == "## Session Provenance":
+            in_provenance_heading = True
+            continue
+        if in_provenance_heading:
+            if stripped.startswith("## "):
+                break
+            for key in ("worktree-path", "mode", "engine"):
+                v = _field_declaration(stripped, key)
+                if v is not None and v != "":
+                    return True
+    return False
+
+
+def _parse_wal_lines(text: str) -> list:
+    """Parse a wal.jsonl string into a list of dicts; silently skip unparseable
+    lines (never crash on garbage input)."""
+    records = []
+    for raw_line in text.splitlines():
+        raw_line = raw_line.strip()
+        if not raw_line:
+            continue
+        try:
+            rec = json.loads(raw_line)
+            if isinstance(rec, dict):
+                records.append(rec)
+        except (json.JSONDecodeError, ValueError):
+            pass
+    return records
+
+
+def _draft_tree_hash_at(root: str, ref: str):
+    """Recompute the draft-guard hash of ``draft/`` as committed at ``ref``
+    (measure F-5, consensus sess-v3-wing3-frictionlog): sha256 over the files
+    of the committed tree sorted by name; per file the blob name (utf-8,
+    without the ``draft/`` prefix) followed by its bytes; first 16 hex chars.
+    Returns None when the recompute is impossible (no git repo, missing ref,
+    no draft/ tree) — the anchor predicate then stays silent (no false
+    positives on trees outside the window contract)."""
+    try:
+        listing = subprocess.run(
+            ["git", "ls-tree", "-r", "--name-only", ref, "--", "draft/"],
+            cwd=root, capture_output=True, timeout=10)
+        if listing.returncode != 0:
+            return None
+        names = [ln for ln in listing.stdout.decode("utf-8", "replace")
+                 .splitlines() if ln.startswith("draft/")]
+        if not names:
+            return None
+        import hashlib
+        digest = hashlib.sha256()
+        for full in sorted(names):
+            blob = subprocess.run(
+                ["git", "show", f"{ref}:{full}"],
+                cwd=root, capture_output=True, timeout=10)
+            if blob.returncode != 0:
+                return None
+            digest.update(full[len("draft/"):].encode("utf-8"))
+            digest.update(blob.stdout)
+        return digest.hexdigest()[:16]
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _wal_closure_findings(rel: str, records: list) -> list:
+    """(a) Closure predicate (measure F-5): at session close, per transition
+    name the number of ``pre`` records must equal the number of ``post``
+    records. Batched parallel dispatch (N pre, then N post) is legitimate
+    because totals match; an unmatched surplus of one side is a finding.
+    Emits at most ``medium`` — never-gating."""
+    findings = []
+    counts: dict = {}
+    for rec in records:
+        transition = rec.get("transition")
+        status = rec.get("status")
+        if not isinstance(transition, str) or status not in ("pre", "post"):
+            continue
+        pre, post = counts.get(transition, (0, 0))
+        if status == "pre":
+            pre += 1
+        else:
+            post += 1
+        counts[transition] = (pre, post)
+    for transition in sorted(counts):
+        pre, post = counts[transition]
+        if pre != post:
+            findings.append(_finding(
+                "wal-vs-guard", "medium", rel,
+                f"transition `{transition}` is unclosed at session close "
+                f"(pre={pre}, post={post}) — record the matching "
+                f"{'post' if pre > post else 'pre'} record (closure, F-5)"))
+    return findings
+
+
+def _declared_field(lines: list, key: str):
+    """First non-empty normalized value of field ``key`` among ``lines``
+    (accepts both bare-token and long-token values such as a hash)."""
+    for line in lines:
+        value = _field_declaration(line, key)
+        if value is None:
+            # _field_declaration rejects multi-word prose lines; for hash/
+            # ref fields allow a single trailing annotation in parentheses.
+            stripped = line.strip().lstrip("-*+ \t")
+            stripped = stripped.replace("**", "").replace("`", "").strip()
+            head, sep, tail = stripped.partition(":")
+            if sep and head.strip().lower() == key.lower():
+                candidate = tail.strip().split("(")[0].strip()
+                if candidate and not candidate.startswith("<!--"):
+                    return candidate
+            continue
+        if value != "":
+            return value
+    return None
+
+
+def _guard_hash_findings(root: str, sess_dir: str, brief_rel: str,
+                         brief_lines: list) -> list:
+    """(b) Hash-anchor predicate (measure F-5): a brief declaring
+    ``draft-guard-kickoff-hash:`` must match an independent recompute of the
+    draft tree at the declared ``pin:`` ref; a consensus-doc declaring
+    ``guard-finish:`` is checked the same way. Silent when the recompute is
+    impossible (no git, missing ref) or the fields are absent."""
+    findings = []
+    ref = _declared_field(brief_lines, "pin")
+    if not ref or ref.lower() in ("n/a", "none"):
+        return findings
+    computed_cache = {}
+
+    def computed():
+        if "v" not in computed_cache:
+            computed_cache["v"] = _draft_tree_hash_at(root, ref)
+        return computed_cache["v"]
+
+    declared = _declared_field(brief_lines, "draft-guard-kickoff-hash")
+    if declared:
+        actual = computed()
+        if actual is not None and declared.lower() != actual:
+            findings.append(_finding(
+                "wal-vs-guard", "medium", brief_rel,
+                "declared `draft-guard-kickoff-hash` does not match the "
+                f"independent recompute of draft/ at pin `{ref}` "
+                f"(declared {declared}, recomputed {actual}) — hash anchor "
+                "F-5"))
+    consensus_path = os.path.join(sess_dir, "consensus-doc.md")
+    if os.path.isfile(consensus_path):
+        try:
+            with open(consensus_path, encoding="utf-8") as fh:
+                consensus_lines = fh.read().splitlines()
+        except (OSError, UnicodeDecodeError):
+            consensus_lines = []
+        finish = _declared_field(consensus_lines, "guard-finish")
+        if finish:
+            actual = computed()
+            if actual is not None and finish.lower() != actual:
+                findings.append(_finding(
+                    "wal-vs-guard", "medium",
+                    os.path.relpath(consensus_path, root),
+                    "declared `guard-finish` hash does not match the "
+                    f"independent recompute of draft/ at pin `{ref}` "
+                    f"(declared {finish}, recomputed {actual}) — hash anchor "
+                    "F-5"))
+    return findings
+
+
+def check_wal_vs_guard(root: str) -> list:
+    """Advisory: a session-active brief whose wal.jsonl lacks a complete
+    pre/post *starter-ritual* pair is a silently-skipped Starter Ritual guard
+    trace (BLG-sess-doc REC-4, consensus `sess-v3-r3-guard-rails`).
+    Emits at most ``medium`` — never-gating."""
+    findings = []
+    for rel in _brief_files_under_sessions(root):
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if not _has_session_provenance(lines):
+            continue
+        sess_dir = os.path.dirname(os.path.join(root, rel))
+        findings.extend(_guard_hash_findings(root, sess_dir, rel, lines))
+        wal_path = os.path.join(sess_dir, "wal.jsonl")
+        if not os.path.isfile(wal_path):
+            findings.append(_finding(
+                "wal-vs-guard", "medium", rel,
+                "task brief is session-active but the session dir has no "
+                "`wal.jsonl` — the Starter Ritual guard trace is missing "
+                "(REC-4); record the pre/post transition pair"))
+            continue
+        try:
+            with open(wal_path, encoding="utf-8") as fh:
+                wal_text = fh.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        records = _parse_wal_lines(wal_text)
+        has_pre = any(
+            r.get("transition") == "starter-ritual"
+            and r.get("status") == "pre"
+            for r in records
+        )
+        has_post = any(
+            r.get("transition") == "starter-ritual"
+            and r.get("status") == "post"
+            for r in records
+        )
+        if not (has_pre and has_post):
+            part = ""
+            if has_pre and not has_post:
+                part = " has only the `pre` half of the Starter Ritual pair (missing `post`)"
+            elif has_post and not has_pre:
+                part = " has only the `post` half of the Starter Ritual pair (missing `pre`)"
+            else:
+                part = " has no `starter-ritual` transition recorded"
+            findings.append(_finding(
+                "wal-vs-guard", "medium", rel,
+                f"task brief is session-active{part}; run the "
+                f"Starter Ritual and record both `pre` and `post` transitions "
+                f"in wal.jsonl (REC-4)"))
+        # Closure predicate (F-5): all non-starter transitions must close at
+        # session end; starter-ritual is covered by the dedicated predicate
+        # above (no duplicate findings).
+        findings.extend(_wal_closure_findings(rel, [
+            r for r in records
+            if r.get("transition") != "starter-ritual"]))
+    return findings
+
+
+
+
+# review-language-compliance D4 tokens: sess/BLG identifiers + long all-caps
+#: acronyms (>3 uppercase chars). Consensus sess-v3-moddogfood-oplang D4.
+_REVIEW_T1_RE = re.compile(r"\b(?:sess|BLG)-[A-Za-z0-9][A-Za-z0-9-]*\b")
+_REVIEW_T2_RE = re.compile(r"\b[A-Z][A-Z0-9]{3,}\b")
+#: Cyrillic letter range used in gloss detection.
+_CYRILLIC_RE = re.compile(r"[а-яёА-ЯЁ]")
+
+#: Gloss-delimiter characters for same-line gloss detection (spec § Exact predicate contract).
+_GLOSS_DELIM_SET: frozenset[str] = frozenset({chr(40), chr(65288), chr(8212), chr(8211), chr(45), chr(58), chr(91)})
+
+
+def _is_gloss_delim(ch: str) -> bool:
+    """True when *ch* is one of the allowed gloss-delimiter characters."""
+    return ch in _GLOSS_DELIM_SET
+
+
+def _find_review_files_under_sessions(root: str) -> list:
+    """Every ``sessions/<id>/review-*.md`` as paths relative to ``root``.
+    Returns [] when ``sessions/`` is absent."""
+    sessions = os.path.join(root, "sessions")
+    out = []
+    try:
+        names = sorted(os.listdir(sessions))
+    except OSError:
+        return out
+    for sid in names:
+        sdir = os.path.join(sessions, sid)
+        if not os.path.isdir(sdir):
+            continue
+        try:
+            fnames = sorted(os.listdir(sdir))
+        except OSError:
+            continue
+        for fn in fnames:
+            if fn.startswith("review-") and fn.endswith(".md"):
+                out.append(os.path.relpath(
+                    os.path.join(sdir, fn), root))
+    return out
+
+
+def check_review_language_compliance(root: str) -> list:
+    """Advisory LOW: presence-only scanner of role-review files carrying
+    unexplained technical tokens (session/backlog identifiers and long all-caps
+    acronyms) with no Russian plain-language gloss on the same line.
+    Never-gating; consensus sess-v3-moddogfood-oplang D4."""
+    findings = []
+    for rel in _find_review_files_under_sessions(root):
+        abs_path = os.path.join(root, rel)
+        try:
+            with open(abs_path, encoding="utf-8") as fh:
+                text = fh.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        flagged_order: list[str] = []  # track first-appearance order for "first flagged"
+        flagged_set: set[str] = set()   # dedup set
+        for line in text.splitlines():
+            # Find all tokens on this line, in order of appearance
+            matches: list[tuple[str, int]] = []  # (token, start_pos)
+            for m in _REVIEW_T1_RE.finditer(line):
+                matches.append((m.group(), m.start()))
+            for m in _REVIEW_T2_RE.finditer(line):
+                matches.append((m.group(), m.start()))
+            # Deduplicate identical tokens by first position; iterate in pos order
+            seen_on_line: dict[str, int] = {}
+            for tok, pos in matches:
+                if tok not in seen_on_line:
+                    seen_on_line[tok] = pos
+            # Check each token against its position-ordered appearance
+            for tok, pos in sorted(seen_on_line.items(), key=lambda x: x[1]):
+                # Check gloss suppression per spec predicate contract
+                suffix_start = pos + len(tok)
+                if suffix_start >= len(line):
+                    # Token at end of line: no delimiter follows → flag
+                    if tok not in flagged_set:
+                        flagged_set.add(tok)
+                        flagged_order.append(tok)
+                    continue
+                # Find first non-whitespace char after token
+                rest = line[suffix_start:].lstrip(" ")
+                if not rest:
+                    # Only whitespace remains → no delimiter → flag
+                    if tok not in flagged_set:
+                        flagged_set.add(tok)
+                        flagged_order.append(tok)
+                    continue
+                ch = rest[0]
+                if not _is_gloss_delim(ch):
+                    # First non-space char is not a gloss delimiter → flag
+                    if tok not in flagged_set:
+                        flagged_set.add(tok)
+                        flagged_order.append(tok)
+                    continue
+                # Delimiter present — check for Cyrillic on same line at/after token pos
+                if not _CYRILLIC_RE.search(line[pos:]):
+                    # No Cyrillic on same line → English-only gloss → flag
+                    if tok not in flagged_set:
+                        flagged_set.add(tok)
+                        flagged_order.append(tok)
+                # else: glossed with Cyrillic → suppress
+        if flagged_order:
+            first_flagged = flagged_order[0]  # first-appearance-order in file
+            findings.append(_finding(
+                "review-language-compliance", "low", rel,
+                f"unexplained_token({first_flagged}) ({len(flagged_set)} flagged)"
+            ))
+    return findings
+
+
+# guarantee-marker: audit point for documentation-rules §7.10 Guarantee
+# Enforceability Marking. REGISTERED STUB at consensus sess-v3-sel-1-closure;
+# ACTIVATED PRESENCE-ONLY at consensus sess-v3-sel-2-markers (operator approve
+# of packet B; consumer-event = first live-marker dogfood per operator Q2=C
+# "earlier of the two", fulfilled by sessions/sess-v3-sel-2-markers/
+# selector-SEL-SEL2-001.md). Presence-only precedent: ca3-skipguard — the
+# predicate certifies that the §7.10 operator-facing surfaces CARRY a class
+# token where their contracts mandate one, plus one fallback-mode guard
+# (operator Q2=A): an `(ME)` token on a Selector audit under a fallback session
+# is a warning, because a fallback session has no code executor and `(ME)`
+# there would reproduce the BLG-sess-sel-1 defect class. It deliberately does
+# NOT validate class correctness (marker-vs-reality) — that needs the
+# deterministic code consumer and stays gated on BLG-sess-sel-2; emulating it
+# in prose would be circular self-validation (the sel-1 defect again).
+# Never-gating; ceilings low/medium.
+#
+# Carriers read (documentation-rules §7.10, sole owners): PRE-FLIGHT line +
+# WAL actionability line live in draft/index.md (or fallback/index.md in the
+# operational workspace); Selector audit records are sessions/*/selector-*.md.
+_GUARANTEE_CLASS_TOKENS = ("(PP)", "(ME)", "(LS)")
+# Honest-limitation clause mandated alongside the token (Q3=A canonical EN form).
+_GUARANTEE_HONESTY_CLAUSE = "no independent machine verifier"
+
+
+def check_guarantee_marker(root: str) -> list:
+    """Presence-only check of documentation-rules §7.10 output-surface markers.
+
+    Surfaces audited (their contracts in draft/index.md / Selector SKILL.md
+    mandate the token once deployed — consensus sess-v3-sel-2-markers):
+    (a) the PRE-FLIGHT format lines and the WAL actionability format line in
+        the protocol document (draft/index.md preferred; fallback/index.md as
+        operational fallback) MUST carry a class token — missing token: LOW
+        advisory;
+    (b) every Selector audit artifact under sessions/ (selector-*.md) MUST
+        carry a class token — missing token: LOW advisory;
+    (c) fallback-mode guard (operator Q2=A): an `(ME)` token in a
+        sessions/*/selector-*.md audit is a WARNING — a fallback session has
+        no deterministic executor, so `(ME)` claims more than the call path
+        can honestly compute (BLG-sess-sel-1 class).
+    Returns at most ``medium``; never-gating.
+    """
+    findings = []
+
+    # (a) protocol-carrier format lines: PRE-FLIGHT + WAL actionability.
+    protocol_rel = None
+    for cand in ("draft/index.md", "fallback/index.md"):
+        if os.path.isfile(os.path.join(root, cand)):
+            protocol_rel = cand
+            break
+    if protocol_rel is not None:
+        try:
+            with open(os.path.join(root, protocol_rel), encoding="utf-8") as fh:
+                proto_lines = fh.read().splitlines()
+        except (OSError, UnicodeDecodeError):
+            proto_lines = []
+        checked = 0
+        for idx, line in enumerate(proto_lines, start=1):
+            is_preflight = "PRE-FLIGHT" in line and "`PRE-FLIGHT ·" in line
+            is_actionable = line.strip().startswith(
+                "- **Actionability line") or (
+                "Resume <session-id>" in line and "await-approve" in line)
+            if not (is_preflight or is_actionable):
+                continue
+            # the contract line itself may span a blockquote/backtick block;
+            # scan a small window forward for the closing format sample
+            window = "\n".join(proto_lines[idx - 1:idx + 3])
+            checked += 1
+            if not any(tok in window for tok in _GUARANTEE_CLASS_TOKENS):
+                findings.append(_finding(
+                    "guarantee-marker", "low", protocol_rel,
+                    f"operator-facing format line at line {idx} (PRE-FLIGHT / "
+                    f"WAL actionability) carries no `(PP)`/`(ME)`/`(LS)` "
+                    f"§7.10 class token (presence-only; documentation-rules "
+                    f"§7.10, consensus sess-v3-sel-2-markers)"))
+        if checked and not any(
+                _GUARANTEE_HONESTY_CLAUSE in l for l in proto_lines):
+            findings.append(_finding(
+                "guarantee-marker", "low", protocol_rel,
+                "protocol carrier deploys §7.10 class tokens but no "
+                f"honest-limitation clause (`{_GUARANTEE_HONESTY_CLAUSE}`) is "
+                "present on the marked lines"))
+
+    # (b)+(c) Selector audit artifacts under sessions/.
+    sessions_dir = os.path.join(root, "sessions")
+    if os.path.isdir(sessions_dir):
+        for sess in sorted(os.listdir(sessions_dir)):
+            sess_dir = os.path.join(sessions_dir, sess)
+            if not os.path.isdir(sess_dir):
+                continue
+            for fn in sorted(os.listdir(sess_dir)):
+                if not (fn.startswith("selector-") and fn.endswith(".md")):
+                    continue
+                rel = os.path.join("sessions", sess, fn)
+                try:
+                    with open(os.path.join(root, rel), encoding="utf-8") as fh:
+                        text = fh.read()
+                except (OSError, UnicodeDecodeError):
+                    continue
+                # Documented pre-defer artifacts (retroactive annotation per
+                # consensus sess-v3-sel-1-closure Action Item 4) are honest
+                # historical records: exempt from presence findings (evidence
+                # immutability, Commit audit as primary error control).
+                if "pre-defer" in text:
+                    continue
+                has_token = any(tok in text for tok in _GUARANTEE_CLASS_TOKENS)
+                if not has_token:
+                    findings.append(_finding(
+                        "guarantee-marker", "low", rel,
+                        "Selector audit artifact carries no `(PP)`/`(ME)`/`"
+                        "(LS)` §7.10 guarantee-class token (presence-only "
+                        "advisory; documentation-rules §7.10)"))
+                elif "(ME)" in text:
+                    findings.append(_finding(
+                        "guarantee-marker", "warning", rel,
+                        "Selector audit under a fallback session carries an "
+                        "`(ME)` token — no deterministic code executor exists "
+                        "on this path, so the claim exceeds the honest class "
+                        "(BLG-sess-sel-1 defect class; operator Q2=A guard)"))
+    return findings
+
+
+def check_controlled_file_deletion(root: str) -> list:
+    """Detect manifest-registered documents deleted on disk (DOC-A-16).
+
+    Runs ``git ls-files --deleted``; if a deleted path is registered in the
+    on-disk docs-manifest.yaml it is a finding — the doc was removed from disk
+    but its manifest record persists.  Medium severity, never high → never-gating.
+    Returns [] when there is no git repo or no manifest."""
+    try:
+        result = subprocess.run(
+            ["git", "ls-files", "--deleted"],
+            cwd=root, capture_output=True, text=True,
+        )
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    except OSError:
+        return []
+
+    if result.returncode != 0:
+        return []
+    stderr_lower = result.stderr.lower()
+    if "not a git repository" in stderr_lower:
+        return []
+
+    entries, ok = _load_manifest_entries(root)
+    if not ok:
+        return []
+
+    tracked = {
+        e["path"] for e in entries
+        if isinstance(e, dict) and isinstance(e.get("path"), str)
+    }
+
+    findings = []
+    for line in result.stdout.splitlines():
+        dpath = line.strip().replace("\\", "/")
+        if dpath in tracked:
+            findings.append(_finding(
+                "controlled-file-deletion", "medium", dpath,
+                f"manifest-tracked document '{dpath}' is deleted on disk but "
+                f"still registered in docs-manifest.yaml — restore it or "
+                f"regenerate the manifest (tools/gen_manifest.py --write) "
+                f"(DOC-A-16)"))
+    return findings
+
+
+def _classify_bump_write_mode(mode_val: str) -> bool:
+    """True when mode_val represents a write-mode ('w','a','x','w+','r+',...)."""
+    return "+" in mode_val or mode_val in {"w", "a", "x"}
+
+
+def _check_classify_bump_readonly(cb_abs: str, root: str) -> list:
+    """DOC-C-03: walk AST of classify_bump.py; any write-mode open() whose
+    string-literal path targets docs/ or CHANGELOGS/ or docs-manifest.yaml is flagged."""
+    findings = []
+    try:
+        with open(cb_abs, encoding="utf-8") as fh:
+            src = fh.read()
+    except (OSError, UnicodeDecodeError):
+        return findings
+    try:
+        tree = ast.parse(src, filename=cb_abs)
+    except SyntaxError:
+        return findings
+
+    controlled_patterns = ("docs/", "CHANGELOGS/", "docs-manifest.yaml")
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        is_open_func = (isinstance(func, ast.Name) and func.id == "open") or \
+                        (isinstance(func, ast.Attribute) and func.attr == "open")
+        if not is_open_func:
+            continue
+
+        mode_val: str | None = None
+        path_val: str | None = None
+
+        if node.args:
+            path_node = node.args[0]
+            if isinstance(path_node, ast.Constant) and isinstance(path_node.value, str):
+                path_val = path_node.value
+            if len(node.args) > 1:
+                m_node = node.args[1]
+                if isinstance(m_node, ast.Constant) and isinstance(m_node.value, str):
+                    mode_val = m_node.value
+
+        for kw in node.keywords:
+            if kw.arg == "mode":
+                if isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                    mode_val = kw.value.value
+            elif kw.arg in ("file", "path"):
+                if isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                    path_val = kw.value.value
+
+        if mode_val is None or path_val is None:
+            continue
+        if not _classify_bump_write_mode(mode_val):
+            continue
+        if any(p in path_val for p in controlled_patterns):
+            findings.append(_finding(
+                "audit-invariants", "medium",
+                os.path.relpath(cb_abs, root).replace("\\", "/"),
+                f"classify_bump.py writes to controlled path '{path_val}' "
+                f"(mode '{mode_val}'); it must be read-only, logging "
+                f"only to tools/state/ (DOC-C-03)"))
+    return findings
+
+
+def _has_git_literal_in_call(call_node: ast.Call) -> bool:
+    """True when any string literal argument inside *call_node* equals 'git'
+    or contains 'git' as a separate word token.  Tokens are compared by
+    splitting on whitespace so that 'legit', 'big', etc. do NOT match."""
+    for arg in call_node.args:
+        for child in ast.walk(arg):
+            if isinstance(child, ast.Constant) and isinstance(child.value, str):
+                s = child.value
+                if s == "git" or "git" in s.split():
+                    return True
+    for kw in call_node.keywords:
+        for child in ast.walk(kw.value):
+            if isinstance(child, ast.Constant) and isinstance(child.value, str):
+                s = child.value
+                if s == "git" or "git" in s.split():
+                    return True
+    return False
+
+
+def _check_skill_no_git(skills_dir: str, root: str) -> list:
+    """DOC-M-02: recurse .agents/skills/documentation/**/*.py; flag files
+    that invoke subprocess/git-executable with a 'git' string literal."""
+    findings = []
+    for dirpath, dirnames, filenames in os.walk(skills_dir):
+        dirnames.sort()
+        for name in sorted(filenames):
+            if not name.endswith(".py"):
+                continue
+            abs_path = os.path.join(dirpath, name)
+            rel = os.path.relpath(abs_path, root).replace("\\", "/")
+            try:
+                src = open(abs_path, encoding="utf-8").read()
+            except (OSError, UnicodeDecodeError):
+                continue
+            try:
+                tree = ast.parse(src, filename=abs_path)
+            except SyntaxError:
+                continue
+            has_git_call = False
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                func = node.func
+                is_subprocess_call = False
+                if isinstance(func, ast.Attribute):
+                    inner = func.value
+                    if isinstance(inner, ast.Name):
+                        if inner.id == "subprocess" and func.attr in (
+                            "run", "Popen", "call", "check_output", "check_call"):
+                            is_subprocess_call = True
+                        if inner.id == "os" and func.attr == "system":
+                            is_subprocess_call = True
+                    elif isinstance(inner, ast.Attribute):
+                        # chained attribute like subprocess.subprocess.run
+                        if (isinstance(inner.value, ast.Name)
+                                and inner.value.id == "subprocess"
+                                and func.attr in ("run", "Popen", "call",
+                                                    "check_output", "check_call")):
+                            is_subprocess_call = True
+                if is_subprocess_call and _has_git_literal_in_call(node):
+                    has_git_call = True
+                    break
+            if has_git_call:
+                findings.append(_finding(
+                    "audit-invariants", "medium", rel,
+                    f"Documentation Worker skill file '{rel}' invokes git via "
+                    f"subprocess; the skill never runs git (DOC-M-02)"))
+    return findings
+
+
+def check_audit_invariants(root: str) -> list:
+    """Composite advisory audit-invariants predicate (all medium severity).
+
+    Four sub-predicates, each silent-skip when the relevant artifact is absent:
+
+    a) DOC-A-01  sole audit engine  – only tools/check_all.py may contain
+       "audit engine" in its module docstring.
+    b) DOC-A-17 + DOC-C-04  pre-commit hook – tools/hooks/pre-commit must exist,
+       reference check_all.py, and always exit 0.
+    c) DOC-C-03  classify_bump read-only – classify_bump.py must not write to
+       controlled paths (docs/, CHANGELOGS/, docs-manifest.yaml).
+    d) DOC-M-02  skill never runs git – Documentation Worker skill Python files
+       must not invoke subprocess with "git".
+
+    Returns at most medium-severity findings; never gates."""
+    findings: list[dict] = []
+
+    # --- a) sole audit engine (DOC-A-01) -----------------------------------
+    tools_dir = os.path.join(root, "tools")
+    if os.path.isdir(tools_dir):
+        for name in os.listdir(tools_dir):
+            if not name.endswith(".py"):
+                continue
+            if name == "check_all.py":
+                continue
+            abs_path = os.path.join(tools_dir, name)
+            rel = os.path.relpath(abs_path, root).replace("\\", "/")
+            try:
+                with open(abs_path, encoding="utf-8") as fh:
+                    src_text = fh.read()
+            except (OSError, UnicodeDecodeError):
+                continue
+            try:
+                tree = ast.parse(src_text, filename=abs_path)
+            except SyntaxError:
+                continue
+            docstring = ast.get_docstring(tree)
+            if docstring is not None and "audit engine" in docstring.lower():
+                findings.append(_finding(
+                    "audit-invariants", "medium", rel,
+                    f"file '{rel}' self-describes as an 'audit engine'; "
+                    f"tools/check_all.py is the only audit engine (DOC-A-01)"))
+
+    # --- b) pre-commit hook (DOC-A-17, DOC-C-04) ----------------------------
+    # Activates when tools/ tree exists (contract applies).  When the root has no
+    # tools/ directory at all → silent skip of the entire group.
+    tools_dir = os.path.join(root, "tools")
+    if not os.path.isdir(tools_dir):
+        pass  # no tools → silent skip for sub-predicate b entirely
+    else:
+        hooks_dir = os.path.join(tools_dir, "hooks")
+        hook_path = os.path.join(hooks_dir, "pre-commit") if os.path.isdir(
+            hooks_dir) else None
+        if hook_path is None or not os.path.isfile(hook_path):
+            findings.append(_finding(
+                "audit-invariants", "medium", "tools/hooks/pre-commit",
+                "advisory pre-commit hook tools/hooks/pre-commit is missing; "
+                "the audit engine must be invoked pre-commit and post-commit "
+                "(DOC-A-17)"))
+        else:
+            try:
+                with open(hook_path, encoding="utf-8") as fh:
+                    hook_text = fh.read()
+            except (OSError, UnicodeDecodeError):
+                pass  # unreadable → skip both checks
+            else:
+                if "check_all.py" not in hook_text:
+                    findings.append(_finding(
+                        "audit-invariants", "medium", "tools/hooks/pre-commit",
+                        "hook does not reference check_all.py; "
+                        "must invoke the audit engine (DOC-A-17)"))
+                if "exit 0" not in hook_text:
+                    findings.append(_finding(
+                        "audit-invariants", "medium", "tools/hooks/pre-commit",
+                        "hook does not contain 'exit 0'; must always exit 0 "
+                        "in warn mode (DOC-C-04)"))
+
+    # --- c) classify_bump read-only (DOC-C-03) -------------------------------
+    cb_path = os.path.join(root, "tools", "classify_bump.py")
+    if os.path.isfile(cb_path):
+        findings.extend(_check_classify_bump_readonly(cb_path, root))
+
+    # --- d) skill never runs git (DOC-M-02) ----------------------------------
+    skills_dir = os.path.join(root, ".agents", "skills", "documentation")
+    if os.path.isdir(skills_dir):
+        findings.extend(_check_skill_no_git(skills_dir, root))
+
+    return findings
+
+
 RULE_DISPATCH = [
     ("line-count", check_rule1_line_count),
     ("changelog", check_rule2_changelog),
@@ -1987,6 +3094,12 @@ RULE_DISPATCH = [
     ("engine-links", None),    # special-cased in scan() — draft/ + draft-pinned engines, no corpus
     ("tools-inventory", None), # special-cased in scan() — tools/README.md vs disk, no corpus
     ("ca3-skipguard", None),   # special-cased in scan() — sessions/*/task-brief.md, no corpus
+    ("wal-vs-guard", None),    # special-cased in scan() — sessions/*/task-brief.md + wal.jsonl, no corpus
+    ("guarantee-marker", None),  # special-cased in scan() — draft/fallback protocol + sessions/*/selector-*.md, no corpus (presence-only, activated consensus sess-v3-sel-2-markers)
+    ("brief-header", None),    # special-cased — sessions/*/task-brief*.md, no corpus
+    ("controlled-file-deletion", None),  # special-cased — git ls-files --deleted + manifest overlay
+    ("audit-invariants", None),         # special-cased — composite advisory (sole-engine, hook, classify_bump, skill-no-git)
+    ("review-language-compliance", None),  # special-cased in scan() — sessions/*/review-*.md, no corpus (D4 consensus sess-v3-moddogfood-oplang)
 ]
 
 
@@ -2021,7 +3134,10 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
     # Only build _Corpus if there's a group that needs it
     docs_needing_corps = enabled - {"backlog-schema", "manifest-source-drift",
                                     "engine-links", "tools-inventory",
-                                    "ca3-skipguard"}
+                                    "ca3-skipguard", "wal-vs-guard",
+                                    "guarantee-marker", "brief-header",
+                                    "controlled-file-deletion", "audit-invariants",
+                                    "review-language-compliance"}
     corpus = None
     if docs_needing_corps:
         corpus = _Corpus(root, core_root=core_root)
@@ -2046,6 +3162,24 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         elif name == "ca3-skipguard":
             if name in enabled:
                 findings.extend(check_ca3_skipguard(root))
+        elif name == "wal-vs-guard":
+            if name in enabled:
+                findings.extend(check_wal_vs_guard(root))
+        elif name == "guarantee-marker":
+            if name in enabled:
+                findings.extend(check_guarantee_marker(root))
+        elif name == "brief-header":
+            if name in enabled:
+                findings.extend(check_brief_header(root))
+        elif name == "controlled-file-deletion":
+            if name in enabled:
+                findings.extend(check_controlled_file_deletion(root))
+        elif name == "audit-invariants":
+            if name in enabled:
+                findings.extend(check_audit_invariants(root))
+        elif name == "review-language-compliance":
+            if name in enabled:
+                findings.extend(check_review_language_compliance(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
@@ -2078,8 +3212,30 @@ Rule coverage (mvp-interfaces.md §Compliance rules scanned):
   with no `ca3-clarify.jsonl` trace and no `ca3_skipped`/`ca3_skip_reason`
   line is a silently-skipped CA-3 pass — verify-and-signal, presence of
   documentation only, never high — never-gating; consensus
-  sess-fix-ca3-skipguard / BLG-sess-doc-1).
-  NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
+  sess-fix-ca3-skipguard / BLG-sess-doc-1), and wal-vs-guard
+  (advisory medium: a session-active brief whose wal.jsonl lacks a complete
+  pre/post starter-ritual pair is a silently-skipped Starter Ritual guard trace;
+  verify-and-signal, never high — never-gating; consensus
+  sess-v3-r3-guard-rails), and guarantee-marker (advisory PRESENCE-ONLY scanner for
+  documentation-rules §7.10 Guarantee Enforceability Marking, ACTIVATED at
+  consensus sess-v3-sel-2-markers (operator approve of packet B; consumer-event
+  = first live-marker dogfood per operator Q2=C): verifies the §7.10 class
+  token is present on the PRE-FLIGHT / WAL-actionability format lines and on
+  Selector audit artifacts under sessions/, and warns on an (ME) token in a
+  fallback-session Selector audit (no code executor — BLG-sess-sel-1 class,
+  operator Q2=A). Does NOT validate class correctness (gated on the
+  BLG-sess-sel-2 deterministic code consumer; presence-only precedent
+  ca3-skipguard); never high — never-gating; consensus sess-v3-sel-1-closure
+  / sess-v3-sel-2-markers / BLG-sess-sel-1), and controlled-file-deletion
+   (advisory medium: manifest-tracked documents deleted on disk but still
+   registered in docs-manifest.yaml — restore or regenerate; never high —
+   never-gating; DOC-A-16), and audit-invariants (composite advisory medium:
+   four sub-predicates under one group — sole audit engine (DOC-A-01), advisory
+   pre-commit hook must exist + reference check_all.py + exit 0 (DOC-A-17,
+   DOC-C-04), classify_bump.py read-only discipline (DOC-C-03), Documentation
+   Worker skill never invokes git via subprocess (DOC-M-02); never high —
+   never-gating).
+   NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
   consistency) are skill/AI-reserved judgments; this tool makes no claim to
   cover "rules 1-6".
 
@@ -2210,3 +3366,42 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# ── Glossary parser ────────────────────────────────────────────────
+
+_GLOSSARY_TERM_RE = re.compile(
+    r"^(?:[^\S\n]*)\*\*(.+?)\*\*\s+\((.+?)\)", re.DOTALL,
+)
+
+
+def parse_glossary(path: str) -> dict[str, str]:
+    """Parse the glossary markdown file and return a {key: value} mapping.
+
+    Parses lines matching the pattern ``**English term** (Кириллица) …`` and
+    extracts *English term* → first Cyrillic term from parentheses (splitting on
+    commas).  Subsequent parenthetical content is discarded — only the primary
+    Cyrillic equivalent is kept.
+
+    Returns an empty dict when the file does not exist or parsing fails.
+    Keys are lower-cased; values are the bare Cyrillic term.
+    """
+    try:
+        with open(path, encoding="utf-8") as fh:
+            lines = fh.readlines()
+    except Exception:
+        return {}
+
+    result: dict[str, str] = {}
+    for line in lines:
+        m = _GLOSSARY_TERM_RE.match(line.rstrip("\n").rstrip("\r"))
+        if not m:
+            continue
+        eng_term = m.group(1).strip()
+        full_paren = m.group(2).strip()
+        # Take only the primary Cyrillic term (before comma/space separator)
+        ru_val = full_paren.split(",")[0].strip()
+        if eng_term and ru_val:
+            result[eng_term.lower()] = ru_val
+
+    return result

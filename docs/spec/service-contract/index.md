@@ -1,7 +1,7 @@
 # Cross-Service Artifact & Event Contract
 
 id: service-contract
-Version: 0.10.0
+Version: 0.12.0
 Status: draft
 Abstraction: format
 references: [service-contract-error-management]
@@ -35,11 +35,11 @@ Wire values are lowercase kebab-case; display strings are localized by the Opera
 | `severity` | `low`, `medium`, `high`, `critical` |
 | `stance` | `support`, `oppose`, `null` |
 | `role_status` | `agree`, `concerns`, `blocked-in-scope`, `blocked-escalation` |
-| `escalation_reason` | `information-gap`, `irresolvable-conflict`, `risk-threshold-breach`, `invalid-scenario-preview` |
+| `escalation_reason` | `information-gap`, `irresolvable-conflict`, `risk-threshold-breach`, `invalid-scenario-preview`, `infrastructure-error` |
 | `phase_id` | `0` pre-task-analysis (infrastructure-only), `1` submission, `2` individual review, `3` discussion, `4` consensus check, `5` resolution |
 | `session_mode` | `fallback`, `moderator` |
 
-Glossary labels map to wire values: `information gap` → `information-gap`, `irresolvable conflict` → `irresolvable-conflict`, `risk threshold breach` → `risk-threshold-breach`, `invalid scenario preview` → `invalid-scenario-preview`.
+Glossary labels map to wire values: `information gap` → `information-gap`, `irresolvable conflict` → `irresolvable-conflict`, `risk threshold breach` → `risk-threshold-breach`, `invalid scenario preview` → `invalid-scenario-preview`, `infrastructure error` → `infrastructure-error`. The latter is raised only by deterministic system checks (`EscalationRecord.raised_by_system`): lock contention, hang, overload, filesystem fault, external-service loss. It is not structurally extractable from role review text (see §RoleReview, §RoleStatus); model failures as content or semantics remain outside this class.
 
 ## Artifact Schemas
 
@@ -198,7 +198,7 @@ The Finding schema carries no project-wide field; roles mark concerns by prose o
 | `brief_version` | integer | no | Version of the task brief currently bound to the session. Starts at `1`. Incremented when the **Task Clarifier** (CA-3) clarification pass merges operator answers into the brief (see `protocol-core` §Service Agents, §Pre-Phase 0 step 5) **and when the Clarification Round merges operator post-consensus answers into the brief** (`protocol-core` §Phase 5 Extension). Present whenever a clarification pass has run; `1` or absent means the brief is unchanged since submission. Roles at Phase 1 MUST be presented the current-version brief and may flag contradictions against prior versions. |
 | `pre_phase_0` | object | no | Crash-resume progress marker for the Pre-Phase 0 block: `{state: pending\|complete, completed_at: timestamp, brief_version_before: integer}` (`execution-runtime` §Crash Semantics). `complete` means CA-2 through the CA-3 brief amendment (or its skip) finished; on resume the whole pre-phase block is skipped. Absent means the block has not run. |
 | `clari_pass_skipped` | boolean | no | `true` when the CA-3 pass ran no synthesis (LLM failure with the operator choosing `ACCEPT` on raw signals; `protocol-core` §Service Agents). Paired with `skip_reason`. |
-| `skip_reason` | string | conditional | Required when `clari_pass_skipped` is `true`; precise cause (`synthesis_failed` \| `llm_timeout` \| `prompt_violation`). |
+| `skip_reason` | string | conditional | Required when `clari_pass_skipped` is `true`; precise cause (`synthesis_failed` \| `llm_timeout` \| `prompt_violation` \| `economy_skip`). `economy_skip` records a planned CA-3 skip by session economy (consensus `sess-v3-win1-backlog`, BLG-sess-fix-5); no producer exists until the code-Moderator plans economy skips — the value is reserved so an unknown-token failure cannot appear later. |
 | `supplement_rounds_used` | integer | no | Clarification Rounds executed post-resolution (see `protocol-core` §Phase 5 Extension). Absent/`0` before the first round. |
 | `supplement_rounds_max` | integer | no | Hard bound on Clarification Rounds. Default **2** (one general learning round + one targeted contradiction retry). Enforced at tool/fallback level. |
 | `learning_complete` | boolean | no | `true` once the Clarification Round cycle has closed (amendments applied or exhaustion reached). Absent/`false` while questions are open. Together with `supplement_rounds_used` this expresses the clarification lifecycle; no new `phase_state` value is introduced. |

@@ -31,6 +31,7 @@ from . import evidence as _evidence_mod
 from . import budget as _budget_mod
 from . import contract as _contract_mod
 from . import manifest as _manifest_mod
+from . import telemetry as _telemetry_mod
 
 # Делаем подмодули доступными как атрибуты
 sanitize = _sanitize_mod
@@ -39,6 +40,7 @@ code = _code_mod
 evidence = _evidence_mod
 budget = _budget_mod
 contract = _contract_mod
+telemetry = _telemetry_mod
 
 # ── Константы ──────────────────────────────────────────────────────────────
 
@@ -176,6 +178,16 @@ def _write_audit(
     else:
         lines.append("- excluded_paths: (none)")
 
+    # ── Telemetry (action item A2) ───────────────────────────────────────
+    lines.append("")
+    lines.append("## Telemetry")
+    lines.append(f"- tokens_used: {audit.get('tokens_used', 0)}")
+    lines.append(f"- files_read: {audit.get('files_read', 0)}")
+    lines.append(f"- audits_written: {audit.get('audits_written', 0)}")
+    lines.append(
+        f"- manifest_sha256_verified: {str(audit.get('manifest_sha256_verified', False)).lower()}"
+    )
+
     content = "\n".join(lines)
     with open(audit_path, "w", encoding="utf-8") as f:
         f.write(content)
@@ -185,6 +197,10 @@ def _write_audit(
 
 def _rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
     """Layer 1 совместимое ранжирование (детерминированное).
+
+    Поле `description` из схемы манифеста выведено (Spec+Guide миграция);
+    ветки скоринга по нему удалены, `discoverable` выводится из непустых
+    title+path записи (consensus sess-v3-debt-sel5).
 
     Возвращает список: [{id, rank, rationale, discoverable, status}].
     """
@@ -199,7 +215,6 @@ def _rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
     for idx, entry in enumerate(entries):
         entry_id = entry.get("id", "")
         title = entry.get("title", "")
-        description = entry.get("description", "")
         abstraction = entry.get("abstraction", "")
         status = entry.get("status", "")
 
@@ -213,16 +228,9 @@ def _rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
                 score += 10
             if w in title.lower():
                 score += 5
-            if w in description.lower():
-                score += 3
             if w in abstraction.lower():
                 score += 2
             if w in status.lower():
-                score += 1
-
-        if description:
-            score += 1
-            if status in ("draft", "active"):
                 score += 1
 
         scored.append((score, entry_id, idx))
@@ -236,7 +244,6 @@ def _rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
     for rank_num, (score, doc_id, idx) in enumerate(ranked, start=1):
         entry = entries[idx]
         title = entry.get("title", doc_id)
-        description = entry.get("description", "")
         abstraction = entry.get("abstraction", "")
         status = entry.get("status", "")
 
@@ -262,7 +269,10 @@ def _rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
             rationale_parts.append("[archive] Historical/non-authoritative.")
 
         rationale = " ".join(rationale_parts)
-        discoverable = "yes" if description else "no"
+        # discoverable: 'yes' если у записи манифеста непустые title и path
+        # (детерминированно; бывшая ветка description мертва — поле выведено
+        # из схемы, consensus sess-v3-debt-sel5). Сырые поля, без title-фолбэка.
+        discoverable = "yes" if (entry.get("title") and entry.get("path")) else "no"
 
         results.append({
             "id": doc_id,
@@ -303,6 +313,8 @@ def run_query(
     """
     if call_id is None:
         call_id = uuid.uuid4().hex[:8]
+
+    _telemetry_mod.begin()
 
     # Санитизация запроса — предотвращает инъекции в request_intent / task_summary
     clean_query, _ = _sanitize_mod.scrub(query)
@@ -353,7 +365,6 @@ def run_query(
                 "excluded_paths": [],
             },
             "integrity": {
-                "manifest_sha256": manifest_sha,
                 "sources_verified": False,
                 "injection_detected": raw_injected,
                 "injection_count": raw_inj_count,
@@ -388,6 +399,11 @@ def run_query(
 
         audit_dict["validation_errors"] = _postcondition_errors(output)
 
+        audit_dict.update(
+            _telemetry_mod.counters(output, bool(audit_dir), False)
+        )
+        _telemetry_mod.end()
+
         audit_path = ""
         if audit_dir:
             audit_path = _write_audit(audit_dir, call_id, audit_dict, call_id)
@@ -419,6 +435,7 @@ def run_query(
 
             with open(abs_p, "r", encoding="utf-8", errors="replace") as f:
                 text = f.read()
+            _telemetry_mod.record(abs_p)
 
             detected, cnt = _count_injections(text)
             if detected:
@@ -495,7 +512,7 @@ def run_query(
         )
     else:
         task_summary = (
-            f"Index-only discovery for {clean_query}: "
+            f"Document-body discovery for {clean_query}: "
             f"{n_covered} relevant documents found with evidence."
         )
 
@@ -532,6 +549,7 @@ def run_query(
                 h = hashlib.sha256()
                 with open(cp, "rb") as f:
                     h.update(f.read())
+                _telemetry_mod.record(cp)
                 code_id = f"code-{os.path.basename(cp)}"
                 sources_out.append({
                     "id": code_id,
@@ -579,7 +597,6 @@ def run_query(
             "excluded_paths": hints.get("excluded_paths", []) if hints else [],
         },
         "integrity": {
-            "manifest_sha256": manifest_sha,
             "sources_verified": len(valid_sources) > 0 and not injection_detected,
             "injection_detected": injection_detected,
             "injection_count": total_injections,
@@ -622,6 +639,11 @@ def run_query(
 
     # ── 16. Postcondition + пишем audit ──────────────────────────────────
     audit_dict["validation_errors"] = _postcondition_errors(output)
+
+    audit_dict.update(
+        _telemetry_mod.counters(output, bool(audit_dir), bool(manifest_sha))
+    )
+    _telemetry_mod.end()
 
     audit_path = ""
     if audit_dir:

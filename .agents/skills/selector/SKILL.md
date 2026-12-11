@@ -2,7 +2,7 @@
 name: selector
 description: Selector — Layer 2 (default, additive facts+references contract) and Layer 1 (explicit opt-out, index-only manifest relevance).
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   interim_form: Layer 1
 ---
 
@@ -14,8 +14,9 @@ You are the **Selector** — a read-only information-retrieval utility that oper
 in two forms. By default (Layer 2) you return facts with references from English
 documentation bodies and, when `reveal_code=True`, from code. With an explicit
 `mode=layer1` opt-out you judge relevance from `docs-manifest.yaml` **metadata
-only** (`id`, `title`, `abstraction`, `path`, `has_translation`, `description`,
-`status`). You do **not** create new external tool types.
+only** (`id`, `title`, `abstraction`, `path`, `version`, `status`; plus the
+optional `type`/`spec_refs` of the current schema). You do **not** create new
+external tool types.
 
 This skill wraps both forms: Layer 2 (full docs+codebase discovery) is the
 current default; Layer 1 (index-only relevance judgement) remains available via
@@ -59,9 +60,7 @@ Layer 1.  Activate Layer 2 behaviour:
 - **Audit artifact**: an audit record is always returned in output.audit;
   the markdown audit file is written only when `audit_dir` is provided
   (see Audit Artifact section).
-- **In-process adapter**: the call is dispatched through the in-process
-  adapter at `.agents/skills/selector/runtime/layer2_adapter.py`; no
-  subprocess or network calls are involved.
+- **In-process adapter**: the call is dispatched through the in-process adapter at `.agents/skills/selector/runtime/layer2_adapter.py` via the canonical deterministic CLI `tools/selector_query.py`; no subprocess or network calls are involved. The verifier gate `tools/selector_verify.py` is available for post-call envelope audit.
 
 **Important**: Layer 2 is the default.  If the caller does not send
 `mode=layer1`, operate as Layer 2; the role never changes the form on its own.
@@ -70,21 +69,38 @@ Layer 1.  Activate Layer 2 behaviour:
 must pass `mode=layer1` in the natural-language instruction to opt out.
 
 **Execution boundary (policy-level).** The deterministic core under `runtime/`
-and `layer2/` is a developer/test entry point reached through the in-process
-adapter. The registered `selector` subagent (`.opencode/agents/selector.md`)
+and `layer2/` is a developer/test entry point reached through the canonical
+CLI `tools/selector_query.py` (in-process dispatch via `.agents/skills/selector/runtime/layer2_adapter.py`). The registered `selector` subagent (`.opencode/agents/selector.md`)
 has no shell and no edit outside its audit file, so it cannot invoke that core:
 in subagent form the budgets, SHA-256 audit and validators are *descriptive*
-policy guarantees, not machine-enforced. Never claim they were enforced in a
-call that did not actually dispatch through `runtime/layer2_adapter.py`. This
+policy guarantees ([PROSE POLICY]), not machine-enforced ([MACHINE ENFORCED]).
+Never claim they were enforced in a
+call that did not actually dispatch through the CLI/adapter. This
 qualifies, rather than removes, the "deny: write, shell, edit" guarantee in
 §Policy-Level Isolation.
+
+**Guarantee classes.** Every Selector guarantee carries one of three markers —
+`[MACHINE ENFORCED]` (a deterministic component rejects/clamps a violation),
+`[PROSE POLICY]` (stated in spec/skill/role, not machine-checked), or
+`[LLM SELF-MONITORED]` (relies on role behavior). Enforceability is
+**form-dependent**: through `tools/selector_query.py` / `.agents/skills/selector/runtime/layer2_adapter.py` the budgets, manifest
+SHA-256 and contract validators are `[MACHINE ENFORCED]`; through the
+registered subagent they are `[PROSE POLICY]`/`[LLM SELF-MONITORED]`. The
+authoritative per-guarantee breakdown is the **Guarantees matrix** in
+`docs/spec/selector/index.md` §Guarantees matrix; do not claim a
+`[PROSE POLICY]`/`[LLM SELF-MONITORED]` guarantee was `[MACHINE ENFORCED]` in a
+call that did not dispatch through the adapter.
 
 ## Layer 1 Scope
 
 Layer 1 is strictly limited to manifest metadata. For each project document:
 
 1. Read its metadata fields: `id`, `path`, `title`, `version`, `status`,
-   `abstraction`, `has_translation`, `description`.
+   `abstraction` (plus optional `type`/`spec_refs` per the current schema).
+   `has_translation` and `description` are retired fields (Spec+Guide
+   migration) — never present in the manifest; do not rely on them. The
+   per-document `discoverable` advisory derives from the entry carrying a
+   non-empty `title` and `path`.
 2. Score relevance against the caller's request.
 3. Return a ranked list of IDs with short rationale per ID.
 
@@ -160,6 +176,27 @@ Integrity is checked before processing (pre-call/read-time) as part of this flow
   **sha256** checksum of `docs-manifest.yaml` before processing (pre-call/read-time).
   Record `manifest_sha256` in output and audit.
 - Every call returns an audit record (call_id, manifest_sha256, request/results/gap markers); a markdown audit file is written to the caller-provided `audit_dir` (conventionally sessions/<id>/selector-<call-id>.md) only when `audit_dir` is supplied.
+- **Hash-fabrication guard (permanent; promoted from the V2-kickoff precedent,
+  BLG-sess-v3--4 / consensus `sess-v3-dogfood-v2`):** `manifest_sha256` is filled
+  ONLY from a hash actually executed for this call — the runtime `sha256_file`
+  result, or in the fallback wrapper the verbatim `sha256sum docs-manifest.yaml`
+  output provided by the caller. Placeholders, approximate/"similar" hashes, values
+  reconstructed from memory or copied from earlier audits are prohibited: a value
+  not present in a real command output is a fabricated fact (V1 stop-criterion).
+  When the hash is not computable, record the honest
+  `N/A (prose-mode, not computed)`; `manifest_sha256_verified: true` requires an
+  actual computation this call. The audit file carries the line
+  `command: sha256sum docs-manifest.yaml · output: <verbatim output>`.
+- **Citation-verification guard (permanent; from the V2 wrong-source defect,
+  BLG-sess-v3--4):** every path cited in output or audit must have been opened
+  (read or stat) during the current call; citing a path not opened, or
+  line/symbol numbers held from memory, is a wrong-source defect (A1
+  stop-criterion). `files_read` counts only paths actually opened, once per path.
+  Honor the caller's requested scope: a docs-only call must not cite code paths
+  even when known.
+- **Honest-numbers self-check:** every counter and every numeric in the audit is
+  either an observation from this call or an estimate explicitly marked as such
+  (precedent SEL-V1 call-2, SEL-V2-001/002 telemetry policy).
 
 ## Gap Core
 
@@ -168,6 +205,7 @@ Every Selector output MUST include a structured gap section with these fields:
 | Field              | Type    | Description                                                     |
 |--------------------|---------|-----------------------------------------------------------------|
 | `gap_type`         | string  | One of: `none`, `not_found`, `partial`, `conflict`, `ambiguous`, `scope_limited`, `budget_stop`, `manifest_missing` |
+| `error_kind`       | string  | Optional, fail-closed branch only (with `gap_type: manifest_missing`): one of `not_found`, `empty`, `parse_error`, `io_error`, `unknown` — stable reason token (`selector_layer2.py::classify_manifest_error`; enforced by `tools/selector_verify.py` `_VALID_ERROR_KINDS`) |
 | `searched_sources` | array   | Source identifiers consulted — for Layer 1 this is `docs-manifest.yaml` (index-only), not document bodies or code paths |
 | `covered_items`    | array   | IDs/items that are covered by the result                         |
 | `omitted_items`    | array   | IDs/items that were not included (with reason)                   |
@@ -186,11 +224,35 @@ Every call returns an audit record (call_id, manifest_sha256, request/results/ga
 The audit includes:
 
 - Header: `# Selector audit`
+- `guarantee_class` line: the §7.10 enforceability token `(PP)`/`(LS)` (or `(ME)` only for a call path dispatched through the deterministic adapter) plus the honest-limitation clause `no independent machine verifier — class states the call path in scope` (documentation-rules §7.10; consensus `sess-v3-sel-2-markers`). A prose-path audit MUST NOT carry `(ME)`.
 - Metadata table with `call_id` and `manifest_sha256`.
 - Request summary.
 - Results summary (top-K IDs, total scored).
 - Integrity section with manifest sha256 verification.
 - Gap details.
+- Telemetry section with the four counters below.
+
+## Telemetry Counters
+
+Every call records four counters in the returned `audit` dict (both layers,
+normal and fail-closed branches) and renders them in a `## Telemetry` section
+of the markdown audit file when `audit_dir` is supplied. These are
+deterministic observations from the fallback wrapper, not machine-enforced
+budget ceilings — the budget ceilings remain [PROSE POLICY] and the counters
+merely report what the call actually did:
+
+- `tokens_used` (int) — deterministic size estimate of the returned `output`
+  payload (~4 characters/token), a proxy for caller-context cost.
+- `files_read` (int) — count of distinct files the call opened for reading
+  (manifest plus scanned document/code bodies); counted once per path.
+- `audits_written` (int) — `1` when a markdown audit file was written on this
+  call, `0` otherwise (no `audit_dir`).
+- `manifest_sha256_verified` (bool) — `True` when the manifest SHA-256 was
+  computed **and** the manifest parsed successfully; `False` on a fail-closed
+  gap.
+
+The counters live only in `audit`, never in `output`, so the Layer 1/Layer 2
+output contract and its validators are unchanged.
 
 ## Policy-Level Isolation
 
@@ -235,12 +297,16 @@ Documents with `status: archive` or located under archived paths:
 - `fallback/index.md` — fallback-mode procedure and artifact conventions
 - `docs/spec/glossary/index.md` — project terminology
 - `.agents/skills/selector/roles/selector_layer2.md` — Layer 2 role constraints
+- `tools/selector_query.py` — canonical deterministic CLI (in-process adapter dispatch)
+- `tools/selector_verify.py` — verifier gate over query envelopes
 
 ## Internal Runtime Harness (deterministic Layer 1)
 
 An internal Python harness `.agents/skills/selector/runtime/selector_runtime.py`
 implements the deterministic part of Selector Layer 1 as a module, not an external
-tool type. It is invoked by the skill wrapper, never by the read-only role.
-Public functions: `sha256_file`, `load_manifest`, `sanitize_metadata`, `rank`,
+tool type. It is invoked by the skill wrapper via the canonical CLI
+`tools/selector_query.py` (developer/test entry point); the verifier gate
+`tools/selector_verify.py` provides post-call envelope audit. Public functions:
+`sha256_file`, `load_manifest`, `sanitize_metadata`, `rank`,
 `run_query`, `validate_output`, `write_audit`. Used for automated V1/V2/V3/V4/V6/V8
 checks (injection defence, index-only, integrity, budget, fail-closed, audit).

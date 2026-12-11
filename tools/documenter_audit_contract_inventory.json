@@ -1,0 +1,441 @@
+{
+  "inventory_version": "1.0.0",
+  "source_pair": [
+    "docs/spec/documenter-service/index.md",
+    "docs/spec/documenter-service/impl-guide.md"
+  ],
+  "items": [
+    {
+      "id": "DOC-A-01",
+      "statement": "tools/check_all.py is the only audit engine; no other audit engine exists.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Audit tool"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py; enforced by policy that it is the only audit engine",
+      "observable_assertion": "the inventory lists check_all.py as sole audit engine; no alternative engines are registered in tools/",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-02",
+      "statement": "The audit engine is read-only, deterministic, and never gates: no caller may block on it.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Audit tool"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py exit codes 0/1/2 are informational, never gating",
+      "observable_assertion": "exit code 2 on internal error does NOT use the visual critical marker 🚨; findings never block commits",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-03",
+      "statement": "Exit codes are informational metadata, never gating: 0 clean, 1 findings, 2 critical.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Audit tool"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py; exit codes 0/1/2 are informational only",
+      "observable_assertion": "check_all.py returns exactly 0 for clean runs, 1 for findings, 2 for critical findings",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-04",
+      "statement": "Human-facing rendering: clean is silent; otherwise ⚠ findings: N or 🚨 critical: N plus one-line fix hints, grouped and severity-sorted.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Audit tool"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py rendering output format",
+      "observable_assertion": "clean runs produce zero stdout; non-clean runs show '⚠ findings: N' or '🚨 critical: N' with fix hints",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-05",
+      "statement": "Internal error and bad --rule tokens also exit 2 but are distinguished on output by check_all: INTERNAL ERROR / ERROR: markers, never by the 🚨 marker.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Audit tool"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py stderr prefix 'check_all: INTERNAL ERROR' / 'ERROR:' distinguishes these from critical findings",
+      "observable_assertion": "on internal error, stdout/stderr contains 'INTERNAL ERROR'; no 🚨 visual marker is used for internal errors",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-06",
+      "statement": "Clean is silent: audit rendering produces no output when there are zero findings.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Audit tool"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py silent-on-clean rendering contract",
+      "observable_assertion": "running check_all.py with no findings yields empty stdout (silent when clean)",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-07",
+      "statement": "Token contract: literal tokens severity=high|medium|low appear in human output and the --json schema for grep-stable hook consumption.",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Deterministic core"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py token contract; grep-stable string matching",
+      "observable_assertion": "'severity=high' (and medium/low) appear verbatim in both human output and --json schema output",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-08",
+      "statement": "--severity flag sets the minimum reported severity (default low); every check can be filtered by this threshold.",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Deterministic core"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py CLI --severity argument parsing",
+      "observable_assertion": "check_all.py --severity high suppresses medium and low findings; default without --severity includes all down to low",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-09",
+      "statement": "--strict flag is equivalent to reporting all findings regardless of severity filter.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Audit tool"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py CLI --strict argument handling",
+      "observable_assertion": "check_all.py --strict reports every finding including those below --severity minimum",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-10",
+      "statement": "Documents under an archive path prefix are excluded from every check pass before any check executes.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Archive exclusion"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py archive-prefix filter logic (docs/spec/archive/, docs/guide/archive/)",
+      "observable_assertion": "files under docs/spec/archive/ do not appear in any check results (silently excluded)",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-11",
+      "statement": "Every future member of the check battery MUST inherit this archive exclusion so archive content is never held to live-document rules.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Archive exclusion"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py architecture: new checks inherit _ARCHIVE_PREFIXES automatically",
+      "observable_assertion": "adding a new check group still excludes archive-prefix paths via inherited filter",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-12",
+      "statement": "Archive exclusion is exclusion silent in the rendering: the clean-is-silent contract is untouched; archive transparency surfaces on the Approval Card instead.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Archive exclusion (exclusion silent)"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py rendering + Approval Card Archive: line at approve moment; exclusion silent means no audit output for filtered archive entries",
+      "observable_assertion": "archive-excluded files produce no audit output (exclusion silent); archive entry appears only on the Approval Card",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-13",
+      "statement": "Check battery members present: content compliance checks changed files for structure/changelog/cross-reference defects.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Audit tool"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py content-compliance check group",
+      "observable_assertion": "content compliance detection triggers on structural defects in changed files",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-14",
+      "statement": "Check battery members present: manifest consistency validates whole-tree docs-manifest.yaml against frontmatter truth.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Audit tool"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py manifest-consistency check group",
+      "observable_assertion": "manifest inconsistencies between manifest entries and source document frontmatter are detected",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-15",
+      "statement": "Check battery members present: guide-stale advisory flags guides whose spec_refs pin below the referenced spec's current version (advisory low).",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Audit tool"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py guide-stale check group",
+      "observable_assertion": "check_all.py emits a guide-stale finding when a guide's spec_refs version lags behind its referenced spec",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-16",
+      "statement": "Check battery members present: controlled-file deletion detects deletion of manifest-tracked documents.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Audit tool"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/check_all.py controlled-file-deletion check group",
+      "observable_assertion": "removing a file registered in docs-manifest.yaml produces a controlled-file deletion finding",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-A-17",
+      "statement": "Two calling contexts: advisory pre-commit (mandatory, run by agent, silent when clean) and post-commit (run by operator on demand).",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Audit tool"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/hooks/pre-commit (pre-commit) and operator invocation (post-commit); documented in tools/README.md",
+      "observable_assertion": "pre-commit hook invokes check_all.py automatically; operator may also invoke it directly",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-M-01",
+      "statement": "One logical update equals exactly one commit: the single-commit invariant keeps git revert a viable recovery path.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Operating model"
+      },
+      "enforceability": "PROSE POLICY",
+      "enforcement_point": "Documentation Worker skill §Step-(5) bundles all files of one logical update into one changeset committed atomically",
+      "observable_assertion": "each approved documentation change maps to exactly one git commit hash",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-M-02",
+      "statement": "The skill itself never runs git commands; committing is the primary agent's responsibility only.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Operating model"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "Documentation Worker skill code — no subprocess git invocations",
+      "observable_assertion": "the skill's dispatch to tools/ does not execute any git command",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-M-03",
+      "statement": "Approve grammar: bare approve approves a mechanical change; semantic requires approve: <object> naming its object.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Operating model"
+      },
+      "enforceability": "LLM SELF-MONITORED",
+      "enforcement_point": "operator act at step-(3); rendered on Approval Card",
+      "observable_assertion": "mechanical changes receive bare 'approve'; semantic changes require 'approve: <noun phrase>' with named object",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-M-04",
+      "statement": "Audit result merged into approval summary: silent when clean; findings appear as a short list with one-line fix hints.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Operating model"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "skill merges check_all.py verdict into Approval Card during step-(3)",
+      "observable_assertion": "Approval Card Audit: line is absent when clean; otherwise shows finding count and hints",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-M-05",
+      "statement": "Write order is content → changelog → manifest: bumped and generated by scripts (bump_version.py / gen_manifest.py) providing atomicity, not authority.",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Deterministic core"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/bump_version.py owns content→changelog→manifest order; gen_manifest.py regenerates last",
+      "observable_assertion": "version update writes frontmatter, then prepends changelog, then regenerates manifest in that order",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-M-06",
+      "statement": "git revert is the recovery path for any bad commit because every logical update is exactly one atomic commit.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Error control — Recovery"
+      },
+      "enforceability": "PROSE POLICY",
+      "enforcement_point": "operator judgment at step-(5); viability depends on single-commit invariant",
+      "observable_assertion": "a bad commit can be reverted with git revert; split-commits trigger heuristic warnings",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-M-07",
+      "statement": "Mechanical/semantic classification is proposed by the agent as a labeled card field; the operator may override.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Operating model"
+      },
+      "enforceability": "LLM SELF-MONITORED",
+      "enforcement_point": "agent judgment at step-(3); Classification bracket on Approval Card only on operator override",
+      "observable_assertion": "Approval Card shows 'Classification: <mechanical | semantic> [agent proposed: <original>]' when overridden",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-C-01",
+      "statement": "gen_manifest.py --write is the sole manifest writer; --check verifies parity; hand-editing prohibited.",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Deterministic core"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/gen_manifest.py; prose enforcement in documentation-rules §2.2",
+      "observable_assertion": "gen_manifest.py --write produces byte-exact manifest; --check returns 0 only if unchanged",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-C-02",
+      "statement": "bump_version.py owns the normative order content → changelog → manifest with atomic writes and rollback.",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Deterministic core"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/bump_version.py CLI",
+      "observable_assertion": "version bump writes frontmatter, prepends changelog, regenerates manifest; rollback on failure",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-C-03",
+      "statement": "classify_bump.py is read-only: proposes patch/minor/major without writing documents, changelogs, or manifest; only logs to JSONL decision log.",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Component inventory and allocation matrix"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/classify_bump.py; never writes docs/ or CHANGELOGS/",
+      "observable_assertion": "classify_bump.py outputs only to tools/state/classify_log.jsonl; no doc/changelog/manifest writes",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-C-04",
+      "statement": "Pre-commit hook (tools/hooks/pre-commit) runs check_all.py warn-only by default, never a hard block.",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Component inventory and allocation matrix"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tools/hooks/pre-commit shell script",
+      "observable_assertion": "pre-commit hook exits successfully even when check_all.py reports findings (warn-only)",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-C-05",
+      "statement": "Mechanical/semantic classification uses prompt/judgment only — there is no machine classifier for this decision.",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Component inventory and allocation matrix"
+      },
+      "enforceability": "LLM SELF-MONITORED",
+      "enforcement_point": "agent judgment in skill prompt; no automated classifier script",
+      "observable_assertion": "no script implements mechanical/semantic classification; it is always a prompt-driven operator judgment",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-C-06",
+      "statement": "The Documentation Worker skill is the sole writer of docs/, docs-manifest.yaml, and CHANGELOGS/.",
+      "source": {
+        "path": "docs/spec/documenter-service/index.md",
+        "section": "Operating model"
+      },
+      "enforceability": "PROSE POLICY",
+      "enforcement_point": "Documentation Worker skill (.agents/skills/documentation/SKILL.md); enforceable via audit of changeset writers",
+      "observable_assertion": "all writes to docs/, manifest, and CHANGELOGS/ occur only through the skill's approved changeset",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-C-07",
+      "statement": "Tool behavior change must update its registered Contract column text in the same changeset (prose-contract synchronization).",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Prose-contract synchronization"
+      },
+      "enforceability": "PROSE POLICY",
+      "enforcement_point": "documentation-rules §2.2; skills section; auditable via changeset file-list check",
+      "observable_assertion": "changeset includes both the changed tool file and updated README/contract reference in the same commit",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-K-01",
+      "statement": "Approval Card template has fixed order and labels with a maximum 10 lines limit; variable-format cards are prohibited.",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Approval Card"
+      },
+      "enforceability": "PROSE POLICY",
+      "enforcement_point": "Documentation Worker skill §Step-(5) Approve renders the canonical template only",
+      "observable_assertion": "every rendered Approval Card follows the fixed template with ≤ 10 lines in correct field order",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-K-02",
+      "statement": "Card field set is congruent with CARD_FIELDS in tests/card_contract.py (verified by TestCanonicalCongruence).",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Approval Card"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "tests/card_contract.py TestCanonicalCongruence validates congruence",
+      "observable_assertion": "TestCanonicalCongruence passes: CARD_FIELDS constant matches the canonical template fields",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-K-03",
+      "statement": "Audit line is absent entirely when clean (silent-when-clean); Archive line appears only when an archive path is touched.",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Approval Card"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "Documentation Worker skill rendering: omits Audit: line if clean; conditionally includes Archive:",
+      "observable_assertion": "clean run → no Audit: line in Approval Card; archive involvement → Archive: line present",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-K-04",
+      "statement": "Translations:/translation category is retired for new cards — new cards never render Translations: line.",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Approval Card"
+      },
+      "enforceability": "MACHINE ENFORCED",
+      "enforcement_point": "Documentation Worker skill rendering after 2026-11-27 migration",
+      "observable_assertion": "newly rendered Approval Cards contain no Translations: line",
+      "status": "specified"
+    },
+    {
+      "id": "DOC-K-05",
+      "statement": "Classification bracket appears only on operator override — a lightweight override log.",
+      "source": {
+        "path": "docs/spec/documenter-service/impl-guide.md",
+        "section": "Approval Card"
+      },
+      "enforceability": "PROSE POLICY",
+      "enforcement_point": "Documentation Worker skill conditional rendering of [agent proposed: ...] on Approval Card",
+      "observable_assertion": "Approval Card 'Classification' line includes bracket only when operator overrides agent proposal",
+      "status": "specified"
+    }
+  ]
+}

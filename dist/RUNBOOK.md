@@ -83,7 +83,8 @@ python3 .council/tools/check_all.py --root . --core-root .council
 ```
 
 Council sessions may be run with Koda CLI instead of OpenCode named subagents:
-use the execution profile in `.council/fallback/koda-execution-mode.md` (verified on
+when the build ships `fallback/` (see `README.md`), use the execution profile in
+`.council/fallback/koda-execution-mode.md` (verified on
 koda 1.3.5). The Koda IDE plugins from kodacode.ru are not part of this
 framework — the integration point is the `koda` CLI.
 

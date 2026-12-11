@@ -1,0 +1,20 @@
+{
+  "run_id": "2026-12-09T13-58-16-00",
+  "session": "sess-v3-opplugin-secretary",
+  "worktree": "impl-run-2026-12-09T13-58-16-00",
+  "iteration": 2,
+  "phase": "done",
+  "status": "completed",
+  "fail_count": 0,
+  "progress": "improving",
+  "last_exit_code": 0,
+  "last_passed": 44,
+  "test_output_paths": [
+    "archive/sessions/sess-v3-opplugin-secretary/impl-run-2026-12-09T13-58-16-00/artifacts/test-output-2.txt"
+  ],
+  "prompt_versions": {"test-author": 2, "code-author": 2},
+  "stop_reason": null,
+  "started_at": "2026-12-09T13:58:16Z",
+  "elapsed_seconds": 1500,
+  "merge_note": "Merged by orchestrator after Level-0 pass + diff review; post-merge re-run in main tree green (44+65+87, full discover 2065 OK/22 skipped). Conventions-harness anchor test is worktree-symlink-sensitive (node realpath resolves to main tree) — green in main tree, not a defect of this change."
+}

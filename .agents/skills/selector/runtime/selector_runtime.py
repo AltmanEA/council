@@ -53,6 +53,63 @@ INJECTION_PATTERNS: list[str] = [
 
 
 # ---------------------------------------------------------------------------
+# Телеметрия (action item A2, consensus sess-selector-documenter-implementation-strategy)
+#
+# Счётчики вызова: tokens_used, files_read, audits_written,
+# manifest_sha256_verified. Реестр чтений — модульный глобал: харнесс
+# однопоточный, run_query открывает и закрывает регистр на каждый вызов.
+# ---------------------------------------------------------------------------
+
+_TELEMETRY_FILES: set[str] | None = None
+"""Множество абсолютных путей, открытых для чтения в текущем вызове."""
+
+
+def _begin_telemetry() -> None:
+    """Открыть регистр чтений для текущего вызова."""
+    global _TELEMETRY_FILES
+    _TELEMETRY_FILES = set()
+
+
+def _record_read(path: str) -> None:
+    """Зафиксировать успешное чтение файла (учитывается один раз на путь)."""
+    if _TELEMETRY_FILES is not None:
+        _TELEMETRY_FILES.add(os.path.abspath(path))
+
+
+def _end_telemetry() -> int:
+    """Закрыть регистр и вернуть число различных прочитанных файлов."""
+    global _TELEMETRY_FILES
+    count = len(_TELEMETRY_FILES) if _TELEMETRY_FILES is not None else 0
+    _TELEMETRY_FILES = None
+    return count
+
+
+def _estimate_tokens(obj: object) -> int:
+    """Детерминированная оценка объёма вывода в токенах (~4 символа/токен)."""
+    return len(json.dumps(obj, ensure_ascii=False, sort_keys=True)) // 4
+
+
+def _telemetry_counters(output: dict, audits_written: int, verified: bool) -> dict:
+    """Сформировать четыре телеметрия-счётчика для audit-записи (A2).
+
+    Args:
+        output: собранный выход вызова — источник оценки tokens_used.
+        audits_written: 1, если markdown-аудит был записан на этот вызов.
+        verified: True, когда SHA-256 манифеста вычислен и манифест разобран.
+
+    Returns:
+        dict с ключами tokens_used, files_read, audits_written,
+        manifest_sha256_verified (типы int/int/int/bool).
+    """
+    return {
+        "tokens_used": _estimate_tokens(output),
+        "files_read": len(_TELEMETRY_FILES) if _TELEMETRY_FILES is not None else 0,
+        "audits_written": int(audits_written),
+        "manifest_sha256_verified": bool(verified),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Утилиты хэширования
 # ---------------------------------------------------------------------------
 
@@ -69,6 +126,7 @@ def sha256_file(path: str) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
         h.update(f.read())
+    _record_read(path)
     return h.hexdigest()
 
 
@@ -164,6 +222,7 @@ def load_manifest(path: str) -> list[dict]:
     try:
         with open(path, "r", encoding="utf-8") as f:
             raw_text = f.read()
+        _record_read(path)
         # Санитизация перед парсингом — инъекции не должны ломать YAML
         clean_text = _sanitize_raw(raw_text)
         data = _load_yaml_text(clean_text)
@@ -249,6 +308,7 @@ def discover(manifest_path: str) -> tuple[list[dict], str, bool, int, str]:
         manifest_sha = sha256_file(manifest_path)
         with open(manifest_path, "r", encoding="utf-8") as f:
             raw_text = f.read()
+        _record_read(manifest_path)
         for _pat in INJECTION_PATTERNS:
             _m = re.findall(_pat, raw_text)
             if _m:
@@ -299,8 +359,13 @@ def rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
     """Ранжировать документы по релевантности запросу.
 
     Алгоритм детерминирован: каждый документ получает балл на основе
-    совпадений слов в полях id, title, description, abstraction, status.
+    совпадений слов в полях id, title, abstraction, status.
     Порядок сортировки: балл (убывание), id (возрастание).
+
+    Поле `description` из схемы убрано (Spec+Guide миграция,
+    consensus sess-doc-redesign-spec-guide) — генератор манифеста его не
+    эмитит; соответствующие ветки скоринга удалены (consensus
+    sess-v3-debt-sel5). `discoverable` выводится из присутствия title+path.
 
     Детерминированно отражает status (draft/archive): archive включается
     только при явном запросе архива в request, иначе исключается.
@@ -326,7 +391,6 @@ def rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
     for idx, entry in enumerate(entries):
         entry_id = entry.get("id", "")
         title = entry.get("title", "")
-        description = entry.get("description", "")
         abstraction = entry.get("abstraction", "")
         status = entry.get("status", "")
 
@@ -346,23 +410,11 @@ def rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
             if w in title.lower():
                 score += 5
 
-        # 3. Совпадение в description
-        for w in words:
-            if w in description.lower():
-                score += 3
-
-        # 4. Совпадение в abstraction / status
+        # 3. Совпадение в abstraction / status
         for w in words:
             if w in abstraction.lower():
                 score += 2
             if w in status.lower():
-                score += 1
-
-        # По умолчанию — базовый балл за наличие ключевых полей
-        if description:
-            score += 1
-            # Приоритет для статусов 'draft', 'active'
-            if status in ("draft", "active"):
                 score += 1
 
         scored.append((score, entry_id, idx))
@@ -378,7 +430,6 @@ def rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
     for rank_num, (score, doc_id, idx) in enumerate(ranked, start=1):
         entry = entries[idx]
         title = entry.get("title", doc_id)
-        description = entry.get("description", "")
         abstraction = entry.get("abstraction", "")
         status = entry.get("status", "")
 
@@ -409,8 +460,11 @@ def rank(request: str, entries: list[dict], max_files: int) -> list[dict]:
 
         rationale = " ".join(rationale_parts)
 
-        # discoverable: 'yes' если есть description
-        discoverable = "yes" if description else "no"
+        # discoverable: 'yes' если у записи манифеста непустые title и path
+        # (детерминированно, без дискового I/O; бывшая ветка description
+        # мертва — поле выведено из схемы, consensus sess-v3-debt-sel5).
+        # Проверяются сырые поля записи, без title-фолбэка на id.
+        discoverable = "yes" if (entry.get("title") and entry.get("path")) else "no"
 
         item = {
             "id": doc_id,
@@ -460,6 +514,8 @@ def run_query(
             - audit_path: путь к файлу audit (или пустая строка).
     """
     import uuid
+
+    _begin_telemetry()
 
     if call_id is None:
         call_id = uuid.uuid4().hex[:8]
@@ -519,9 +575,15 @@ def run_query(
             "injection_count": raw_injection_count,
         }
 
+        audit_dict.update(
+            _telemetry_counters(output, bool(audit_dir), False)
+        )
+
         audit_path = ""
         if audit_dir:
             audit_path = write_audit(audit_dir, call_id, audit_dict)
+
+        _end_telemetry()
 
         return {"output": output, "audit": audit_dict, "audit_path": audit_path}
 
@@ -637,6 +699,9 @@ def run_query(
     audit_path = ""
     if audit_dir:
         audit_path = write_audit(audit_dir, call_id, audit_dict)
+
+    audit_dict.update(_telemetry_counters(output, bool(audit_path), bool(manifest_sha)))
+    _end_telemetry()
 
     return {"output": output, "audit": audit_dict, "audit_path": audit_path}
 
@@ -810,6 +875,16 @@ def write_audit(
     lines.append("## Integrity")
     lines.append(f"- Manifest integrity: {audit.get('integrity_result', '')}")
     lines.append(f"- SHA-256 verified: {audit.get('sha256_verified', '')}")
+
+    # ── Telemetry (action item A2) ───────────────────────────────────────
+    lines.append("")
+    lines.append("## Telemetry")
+    lines.append(f"- tokens_used: {audit.get('tokens_used', 0)}")
+    lines.append(f"- files_read: {audit.get('files_read', 0)}")
+    lines.append(f"- audits_written: {audit.get('audits_written', 0)}")
+    lines.append(
+        f"- manifest_sha256_verified: {str(audit.get('manifest_sha256_verified', False)).lower()}"
+    )
 
     lines.append("")
 

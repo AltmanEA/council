@@ -1,0 +1,21 @@
+{
+  "files": ["tools/operator_dialog_core.py"],
+  "signatures": [
+    {
+      "file": "tools/operator_dialog_core.py",
+      "names": [
+        "BRANCH_DIALOG",
+        "BRANCH_AUTOCONTINUE",
+        "BRANCH_COMPLETION",
+        "RULE_REQUEST_TO_OPERATOR",
+        "RULE_AWAITING_OR_STOPWORD",
+        "RULE_LIVE_WORK",
+        "RULE_CAP_EXHAUSTED",
+        "RULE_CONFIRMED_COMPLETION",
+        "RULE_FALLBACK",
+        "classify_stop"
+      ]
+    }
+  ],
+  "notes": "Appended to existing tools/operator_dialog_core.py; all 7 pre-existing public names (OPERATOR_REQUEST_MARKER, parse_marker, build_result_block, gate_status_line, durable_response_path, write_durable_response, read_durable_response) untouched, no new imports, no I/O added. classify_stop validates facts as dict (TypeError), then validates ALL provided fields up front (int fields reject bool/negative/non-integral-float/wrong-type -> ValueError; awaiting/stop_word/active_step strict bool -> ValueError; judge_verdict/finish_reason never validated), evaluates rules in literal order 1->2->3->4->5->6 first-match-wins. Iteration 2 (diff-review fix): the budget_ms==0 suppression hack in rule 4 (v1 special-case that forced count_fired=False when budget_ms was explicitly 0) has been REMOVED; rule 4 is now fully literal — count clause `autocontinue_count >= autocontinue_cap` always applies (cap==0 with count 0 fires rule 4), and only the time clause carries the `budget_ms > 0` guard so budget_ms==0 never triggers the time clause. Verified by test_budget_ms_zero_does_not_suppress_count_clause (new) and test_budget_ms_zero_never_triggers_time_clause; classify_stop suite 44 OK, core suite 65 OK. Pure function: deterministic given facts, no prints, no model calls."
+}

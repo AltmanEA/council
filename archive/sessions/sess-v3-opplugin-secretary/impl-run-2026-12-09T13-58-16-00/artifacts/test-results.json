@@ -1,0 +1,9 @@
+{
+  "modules": [
+    {"module": "tests.test_operator_dialog_classify_stop", "exit_code": 0, "passed": 44, "failed": 0, "errors": 0, "collection_error": false},
+    {"module": "tests.test_operator_dialog_core", "exit_code": 0, "passed": 65, "failed": 0, "errors": 0, "collection_error": false},
+    {"module": "tests.test_operator_dialog_plugin_conventions (main-tree)", "exit_code": 0, "passed": 87, "failed": 0, "errors": 0, "collection_error": false}
+  ],
+  "full_discover": {"ran": 2065, "failures": 0, "errors": 0, "skipped": 22},
+  "note": "Test Runner/Analyst Level-0 выполнены оркестратором детерминированным скриптом (worktree-подпроцесс node резолвил symlink в main tree — харнесс-тест anchor там же зелёный); LLM-Test Runner не привлекался, LLM-Analyst не потребовался."
+}

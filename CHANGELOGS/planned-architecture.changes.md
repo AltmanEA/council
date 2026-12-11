@@ -1,3 +1,4 @@
+<!-- CHANGES v0.18.1: provenance paths for 3 relocated legacy sessions (sess-v3-debt-wal4 debt task #4): sessions/ -> archive/sessions/ in ADR-015/016/017 evidence columns -->
 <!-- CHANGES v0.18.0: Register ADR-021, ADR-022, ADR-023 (Pre-Council Task Clarifier, Post-Council Clarification Round, Out-of-Scope Findings Channel) -->
 <!-- CHANGES v0.18.0: Registered ADR-021 (Pre-Council Task Clarifier), ADR-022 (Post-Council Clarification Round), ADR-023 (Out-of-Scope Findings Channel) (consensus pass: ADR-registration batch 2026-11-26) -->
 <!-- CHANGES v0.2.6: Service Agents note propagation: CA-1, CA-2 -> CA-1, CA-2, CA-3 (consensus sess-pre-council-grill-impl, SUBJ-005) -->

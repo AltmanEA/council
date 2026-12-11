@@ -40,6 +40,11 @@
       "type": "object",
       "properties": {
         "gap_type": {"type": "string"},
+        "error_kind": {
+          "type": "string",
+          "enum": ["not_found", "empty", "parse_error", "io_error", "unknown"],
+          "description": "Fail-closed branch only: stable reason token when gap_type is manifest_missing (selector_layer2.py classify_manifest_error; mirrored by verifier _VALID_ERROR_KINDS). Carried into envelope gap.core by selector_query.py."
+        },
         "searched_sources": {
           "type": "array",
           "items": {"type": "string"}
@@ -144,13 +149,11 @@
     "integrity": {
       "type": "object",
       "properties": {
-        "manifest_sha256": {"type": "string", "minLength": 64},
         "sources_verified": {"type": "boolean"},
         "injection_detected": {"type": "boolean"},
         "injection_count": {"type": "integer", "minimum": 0}
       },
       "required": [
-        "manifest_sha256",
         "sources_verified",
         "injection_detected",
         "injection_count"

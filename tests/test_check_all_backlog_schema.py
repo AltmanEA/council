@@ -482,5 +482,169 @@ class TestCliRuleToken(unittest.TestCase):
         self.assertIn("ERROR:", err)
 
 
+class TestBacklogSupersededBy(unittest.TestCase):
+    """check-9 (active, consensus sess-v3-debt-t7): status=superseded requires a
+    non-empty superseded_by bullet → backlog-superseded-by (medium)."""
+
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp()
+
+    def tearDown(self):
+        try:
+            shutil.rmtree(self.tmpdir)
+        except OSError:
+            pass
+
+    def test_superseded_without_by_flags(self):
+        """superseded with no superseded_by → backlog-superseded-by medium."""
+        text = _entry_block(summary="S", origin="o", related_subjects="SUBJ-001",
+                            severity="high", impact="I", status="superseded",
+                            justification_hash="sha256:" + "u" * 64)
+        _make_backlog_text(self.tmpdir, text)
+        _, records = _jsonl(self.tmpdir, "--rule", "backlog-schema")
+        hits = _find(records, rule="backlog-superseded-by")
+        self.assertTrue(hits)
+        self.assertTrue(all(r["severity"] == "medium" for r in hits))
+
+    def test_superseded_with_by_passes(self):
+        """superseded carrying superseded_by → zero findings (live corpus shape)."""
+        text = _entry_block(summary="S", origin="o", related_subjects="SUBJ-001",
+                            severity="high", impact="I", status="superseded",
+                            justification_hash="sha256:" + "v" * 64,
+                            superseded_by="sess-abcd1234 R1 windows (2026-12-01)")
+        _make_backlog_text(self.tmpdir, text)
+        _, records = _jsonl(self.tmpdir, "--rule", "backlog-schema")
+        self.assertEqual(_find(records, rule="backlog-superseded-by"), [])
+
+    def test_superseded_blank_by_flags(self):
+        """superseded_by present but blank → still flagged (empty-value guard,
+        mirrors required-field blank check style)."""
+        text = _entry_block(summary="S", origin="o", related_subjects="SUBJ-001",
+                            severity="high", impact="I", status="superseded",
+                            justification_hash="sha256:" + "w" * 64,
+                            superseded_by=" ")
+        _make_backlog_text(self.tmpdir, text)
+        _, records = _jsonl(self.tmpdir, "--rule", "backlog-schema")
+        self.assertTrue(_find(records, rule="backlog-superseded-by"))
+
+    def test_non_superseded_unaffected(self):
+        """resolved/open statuses never trigger the predicate."""
+        for st in ("open", "resolved", "deferred"):
+            with self.subTest(status=st):
+                text = _entry_block(summary="S", origin="o",
+                                    related_subjects="SUBJ-001",
+                                    severity="low", impact="I", status=st,
+                                    justification_hash="sha256:" + "x" * 64)
+                _make_backlog_text(self.tmpdir, text)
+                _, records = _jsonl(self.tmpdir, "--rule", "backlog-schema")
+                self.assertEqual(
+                    _find(records, rule="backlog-superseded-by"), [])
+
+
+class TestBacklogAnnotationDateFormat(unittest.TestCase):
+    """check-10 `annotation-date-format` — ACTIVATED bilingual shape-validator
+    (follow-up to consensus sess-v3-debt-t7, operator Q2=a/Q3=a). Semantics:
+    accept BOTH ISO ``YYYY-MM-DD`` and the Russian long form ``D месяц YYYY г.``;
+    flag ONLY genuinely malformed date tokens (warn-low, never-gating). Never a
+    monolingual ISO-only check on the bilingual corpus (the agreed hard
+    precondition — the class that motivated the original stub)."""
+
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp()
+
+    def tearDown(self):
+        try:
+            shutil.rmtree(self.tmpdir)
+        except OSError:
+            pass
+
+    def _entry(self, annotation):
+        return _entry_block(summary="S", origin="o", related_subjects="SUBJ-001",
+                            severity="low", impact="I", status="resolved",
+                            justification_hash="sha256:" + "y" * 64,
+                            annotation=annotation)
+
+    def _date_findings(self, annotation):
+        _make_backlog_text(self.tmpdir, self._entry(annotation))
+        _, records = _jsonl(self.tmpdir, "--rule", "backlog-schema")
+        return _find(records, rule="backlog-annotation-date-format")
+
+    # ---- registration + activation posture -------------------------------
+    def test_registered(self):
+        self.assertIn("backlog-annotation-date-format",
+                      check_all.RULE_GROUPS["backlog-schema"])
+
+    def test_activation_gate_on(self):
+        """Gate flipped on — the follow-up changeset has landed."""
+        self.assertTrue(check_all._ANNOTATION_DATE_FORMAT_ACTIVATED)
+
+    # ---- hard precondition: RU long form accepted (NOT flagged) ----------
+    def test_ru_long_form_accepted(self):
+        """Valid RU dates → zero findings (never ISO-only enforcement)."""
+        for anno in (
+            "sess-abcd1234 (2 декабря 2026 г.) — note",   # with 'г.'
+            "sess-abcd1234 (2 декабря 2026) — note",      # bare, no suffix
+            "28 февраля 2024 г. leap ok",                 # leap-day valid
+            "1 января 2027 г.",                           # first-of-year
+        ):
+            with self.subTest(annotation=anno):
+                self.assertEqual(self._date_findings(anno), [])
+
+    # ---- valid ISO accepted ---------------------------------------------
+    def test_iso_valid_accepted(self):
+        for anno in ("2026-12-02 done", "sess-x (2026-11-29, approved)"):
+            with self.subTest(annotation=anno):
+                self.assertEqual(self._date_findings(anno), [])
+
+    # ---- genuinely malformed tokens flagged (warn-low) ------------------
+    def test_malformed_flagged(self):
+        for anno in (
+            "31 февраля 2026 г.",   # RU: Feb has no 31st
+            "32 декабря 2026 г.",   # RU: day > 31
+            "2026-13-45",           # ISO: month 13
+            "2026-02-30",           # ISO: Feb 30
+        ):
+            with self.subTest(annotation=anno):
+                hits = self._date_findings(anno)
+                self.assertTrue(hits, f"expected a finding for {anno!r}")
+                self.assertTrue(all(r["severity"] == "low" for r in hits))
+
+    # ---- noise must NOT be mistaken for dates (no false positives) ------
+    def test_non_date_tokens_ignored(self):
+        anno = ("SEL-V3-001 tokens~2100 R1–R4 8K/40 6-vs-7 3/3 "
+                "sha256:134b1660 draft@1c797ed A6 2 года назад")
+        self.assertEqual(self._date_findings(anno), [])
+
+    def test_live_corpus_shape_clean(self):
+        """The real backlog annotation style (ISO + noise, no RU long form)
+        yields zero annotation-date-format findings — the acceptance invariant."""
+        anno = ("sess-v3-debt-sel5 (2026-12-02, operator approve of packet "
+                "D1–D5) — acceptance 86→86, 965 tests green, draft@1c797ed.")
+        self.assertEqual(self._date_findings(anno), [])
+
+    # ---- validator building blocks exposed for unit checks --------------
+    def test_ru_month_frozenset_shape(self):
+        self.assertEqual(len(check_all._RU_MONTH_NAMES), 12)
+        self.assertTrue(check_all._ISO_DATE_RE.match("2026-12-02"))
+        self.assertTrue(check_all._RU_DATE_RE.match("2 декабря 2026 г."))
+        self.assertFalse(check_all._RU_DATE_RE.match("2 лютого 2026 г."))
+
+    def test_bad_iso_date_tokens_unit(self):
+        self.assertEqual(
+            check_all._bad_iso_date_tokens("ok 2026-12-02 and 2026-02-30 bad"),
+            [("2026-02-30", "day 30 invalid for month 2 of 2026")])
+        # noise ignored, valid ignored
+        self.assertEqual(check_all._bad_iso_date_tokens(
+            "SEL-V3-001 8K/40 6-vs-7 sha256:134b16 draft@1c797ed 2026-12-01"),
+            [])
+
+    def test_bad_ru_date_tokens_unit(self):
+        self.assertEqual(
+            check_all._bad_ru_date_tokens("31 февраля 2026 г."),
+            [("31 февраля 2026 г.", "day 31 invalid for февраля 2026")])
+        self.assertEqual(check_all._bad_ru_date_tokens(
+            "2 декабря 2026 г. and 28 февраля 2024 г."), [])
+
+
 if __name__ == "__main__":
     unittest.main()

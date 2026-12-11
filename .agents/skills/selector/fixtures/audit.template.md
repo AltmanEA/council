@@ -1,5 +1,7 @@
 # Selector audit
 
+guarantee_class: (PP)/(LS) — per docs/spec/selector/index.md §Guarantees matrix for this call path; no independent machine verifier — class states the call path in scope
+
 call_id: {call_id}
 manifest_sha256: {manifest_sha256}
 
@@ -23,3 +25,9 @@ timestamp: {timestamp}
 ## Integrity
 - Manifest integrity: {integrity_result}
 - SHA-256 verified: {sha256_verified}
+
+## Telemetry
+- tokens_used: {tokens_used}
+- files_read: {files_read}
+- audits_written: {audits_written}
+- manifest_sha256_verified: {manifest_sha256_verified}

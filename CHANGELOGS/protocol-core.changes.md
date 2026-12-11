@@ -1,3 +1,4 @@
+<!-- CHANGES v0.14.0: BLG-sess-fix-1 (consensus sess-v3-win1-backlog): legacy ca-run.jsonl trace disposition at canonical owner (prose-mode contract; code path uses events.jsonl/manifest.json) -->
 <!-- CHANGES v0.13.1: Terminology: complexity predicate delegates to session-complexity-threshold.md per consensus sess-fix-complexity-criteria (fix-list L32) -->
 <!-- CHANGES v0.13.0: CA-3 trace contract fix (sess-fix-ca3-trace-schema, BLG-sess-doc-5): CA-3 exception for ca-run.jsonl; de-claim check_all.py validation -->
 <!-- CHANGES v0.12.0: Phase 5 promotion gate: two-zone findings, ≤3 severity-first cap, batch verbs, backlog footer mention (consensus sess-out-of-scope-findings-channel) -->

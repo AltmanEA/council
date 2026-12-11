@@ -1,3 +1,5 @@
+<!-- CHANGES v0.30.0: add Infrastructure Error term; extend Escalation Reason fixed set per consensus sess-v3-d4-lock-contract -->
+<!-- CHANGES v0.29.0: Add Guarantee Enforceability Class term with (PP)/(ME)/(LS) tokens (consensus sess-v3-sel-2-markers, operator Q1=A) -->
 <!-- CHANGES v0.28.1: Remove stale 'Aligned with ... Glossary v0.25.0' footer (drifted to 0.28.0; historical datum lives in CHANGELOGS/glossary.changes.md); consensus sess-fix-version-claims fix-list L34 -->
 <!-- CHANGES v0.28.0: Add term Role Signal, distinguished from Phase 2 findings (consensus sess-pre-council-grill-impl) -->
 <!-- CHANGES v0.27.0: Add term Clarification Round with Task Clarifier distinction (consensus sess-post-council-questionnaire-v2; operator-approved glossary addition 2026-11-26) -->
