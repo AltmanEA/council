@@ -1,6 +1,6 @@
 # Arbiter Gate Rules
 
-Status: active · Owner: operator, operational workspace (`council/`, branch `master`; text of rules owned by this file)
+Status: active · Owner: operator, operational workspace (`council/`, branch `main`; text of rules owned by this file)
 Origin: consensus `sessions/sess-branch-version-strategy/consensus-doc.md`, operator decision №3 (C, two-pin contract), 2026-11-23.
 Scope: acceptance criteria for the dogfood gate (3–5 sessions after feature freeze) preceding go-live (current cycle: v3; v2-cycle history 2026-11-29 — git + `council/sessions/sess-gate-arbiter-1/`). Advisory per **Instant operator approval**: the arbiter issues a verdict, the operator approves it.
 

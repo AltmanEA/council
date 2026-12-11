@@ -74,7 +74,7 @@ Prohibition: Do not invoke any `council.*` or equivalent MCP tools while the Mod
 
 ### 1.8 Operational Workspace (v3 go-live)
 
-Since switch-over 2026-12-11 (procedure `switch-over-procedure.md`, tag `v3.0.0`, gate `sessions/sess-v3-gate-arbiter-g/consensus-doc.md` PASS 3/3 operator-approved), this workspace (`council/`, branch `master`) is the **sole operational source** of the council regulation: `fallback/index.md` (`MODE: operational/v3.0.0`). The v3 development workspace `council-dev/` (branch `v3-dev`, anchors `v2-stable` / `v3-pre-dev`) is **frozen** — history and evidence of the v3 cycle only; no edits to its `draft/`, gate, or rehearsal files.
+Since switch-over 2026-12-11 (procedure `switch-over-procedure.md`, tag `v3.0.0`, gate `sessions/sess-v3-gate-arbiter-g/consensus-doc.md` PASS 3/3 operator-approved), this workspace (`council/`, branch `main`) is the **sole operational source** of the council regulation: `fallback/index.md` (`MODE: operational/v3.0.0`). The v3 development workspace `council-dev/` (branch `v3-dev`, anchors `v2-stable` / `v3-pre-dev`) is **frozen** — history and evidence of the v3 cycle only; no edits to its `draft/`, gate, or rehearsal files.
 
 | Name | Role | Rule |
 |---|---|---|
@@ -84,7 +84,7 @@ Since switch-over 2026-12-11 (procedure `switch-over-procedure.md`, tag `v3.0.0`
 | `archive/sessions/` | архив сессий (в т.ч. dev-worktree) | дополняется при закрытии цикла; удаление — только решением оператора |
 
 - Операционная сессия: `mode: operational`, `engine: v3.0.0@<sha>`; перед стартом — материализация движка (`gen_engine.sh`) и `python3 tools/check_engine_sync.py` (advisory).
-- **v2 emergency pointer:** `v2-stable` (якорь базовой линии, `0229e50`) + ветка `v2-maintenance` — только экстренный фикс v2 без `reset` магистрали (consensus `sess-branch-version-strategy`). Обычное развитие — master (=v3).
+- **v2 emergency pointer:** `v2-stable` (якорь базовой линии, `0229e50`) + ветка `v2-maintenance` — только экстренный фикс v2 без `reset` магистрали (consensus `sess-branch-version-strategy`). Обычное развитие — main (=v3).
 - **Rollback:** Appendix A процедуры switch-over; решение и подтверждение — только оператор в чате.
 - Следующий цикл развития (v4) открывается новым consilium по той же схеме (отдельный dev-worktree + якоря + `draft/` + gate), когда оператор его объявит.
 

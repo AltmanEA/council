@@ -7,7 +7,7 @@ changelog-path: CHANGELOGS/fallback-mode.changes.md
 
 > **ОПЕРАЦИОННАЯ ВЕРСИЯ v3.0.0 — правки только по подтверждённым дефектам.**
 > Это единственный операционный регламент Council (workspace `council/`,
-> branch `master`). Разработка следующих версий ведётся в dev-worktree
+> branch `main`). Разработка следующих версий ведётся в dev-worktree
 > (движок `.engine/<version>/`, см. `tools/gen_engine.sh`).
 > `MODE: operational/v3.0.0` (заполняется в task-brief)
 > Ссылочная конвенция файлов движка (sibling-имена + `docs/spec/…` от корня репо):
@@ -486,7 +486,7 @@ artifact is written.
 - **Carriers.** The guard reads only the filled Provenance header of `task-brief.md`; a *pin* is
   any sha-bearing header field — `engine:` and `arbiter:` always, `pin:` when present. Form
   `<semver>@<sha>` or `draft@<sha>`, 7+ hex (`git rev-parse --short`). Aliases are prohibited
-  (per `arbiter-gate-rules.md` rule 2): `v2-latest`, `v1-latest`, `master`,
+  (per `arbiter-gate-rules.md` rule 2): `v2-latest`, `v1-latest`, `master`, `main`,
   `draft-freeze-*`/`draft-rehearsal-*` without a sha suffix, and COPY-ME placeholder values
   (`draft@9662fb7`, `draft-freeze-1`); unknown forms fail under "no alias accepted". Alias check
   and sha-verification apply to **each** sha-bearing field.
