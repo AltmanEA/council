@@ -1,5 +1,7 @@
 # Session Task Brief — Solo-Operator Simplification Redesign
 
+status: incomplete <!-- archival-note 2026-12-11 (switch-over step 1): no consensus-doc.md; superseded by 2026-11-19 Documenter reconstruction, non-blocking per switch-over-procedure.md step 1 -->
+
 Session: sess-solo-simplification (fallback mode)
 Date: 2026-11-19
 Mode: fallback per fallback/index.md (Moderator = human operator; secretary = primary agent)
