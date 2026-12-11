@@ -54,15 +54,19 @@ Role reservations (non-blocking):
 
 ## Project-Wide Findings
 
-- [ ] BLG-<tbd> · [low] · dist/README.md §Releasing lacks the verify pair (sha256sum -c + version-vs-tag) that step 5 now carries; mirror it there · why: host and releaser channels should tell a symmetric integrity story · approve/dismiss/defer?
-- [ ] BLG-<tbd> · [low] · test-dry-run.sh writes smoke artifacts into dist/out/ (mktemp staging exists for $WORK); relocate to temp to remove destructive coupling at source · why: removes the footgun class instead of ordering around it · approve/dismiss/defer?
+- [x] BLG-sess-v3-control-procfix-1 · [low] · dist/README §Releasing lacks verify pair (sha256sum -c + version-vs-tag) · why: releaser and host integrity stories asymmetric · APPROVED 2026-12-11
+- [x] BLG-sess-v3-control-procfix-2 · [low] · test-dry-run.sh smoke archives clobber dist/out/; relocate to temp · why: footgun class removed at source, not ordered around · APPROVED 2026-12-11
+
+Operator verb block (single reply, 2026-12-11): `APPROVE: 1 2` (verbatim). 2 marks received, 2 retained.
 
 ## Action Items
 
+- [ ] dist/README.md §Releasing lacks verify pair (sha256sum -c + version-vs-tag)
+  `scope: project · origin: sess-v3-control-procfix/reliability-security-specialist · review: review-reliability-security · subjects: SUBJ-001 · severity: low · summary: dist/README §Releasing lacks verify pair (sha256sum -c + version-vs-tag) · impact: releaser and host integrity stories asymmetric · hash: sha256:46a1e42935abdbe52307e3f1823f828fd5dd7d0e0de2d31a1182c25af753c9a7`
+- [ ] test-dry-run.sh smoke archives clobber dist/out/; relocate to temp
+  `scope: project · origin: sess-v3-control-procfix/architect · review: review-architect · subjects: SUBJ-001 · severity: low · summary: test-dry-run.sh smoke archives clobber dist/out/; relocate to temp · impact: footgun class removed at source, not ordered around · hash: sha256:5a7ae444ee6b56c1b22c02fae25ab5f7037ea274942c218eeeb7b5fa4a2386eb`
 - [ ] Rewrite `switch-over-procedure.md` step 5 with the agreed block + prose bullets; add the
-  Appendix A cleanup line (scope: task; this session, after operator approve).
-- [ ] Same correction is dev-workspace history only (`council-dev/` frozen) — no paired edit;
-  procedure file now owned by operational workspace (scope: task; recorded decision on HCD OQ-3).
+  Appendix A cleanup line (scope: task; **DONE 2026-12-11** — operator-approved, commit 5c9534c).
 
 ## Open Questions (resolved inline)
 
@@ -77,5 +81,5 @@ None.
 
 ---
 
-Backlog visibility: — No cross-session findings resolved since previous session; two candidates
-await the operator verb block (APPROVE/DISMISS/DEFER).
+Backlog visibility: active `BLG-sess-v3--17` (open), `BLG-sess-v3--18` (open) — promoted this
+session (operator APPROVE: 1 2); resolved since previous session: —.

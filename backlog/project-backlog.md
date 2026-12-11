@@ -324,3 +324,23 @@
 - justification_hash: sha256:cb21965b1465fba840f684b29081c9250a78978d3a84c5ad77806b8fdefe54a9
 
 
+## BLG-sess-v3--17
+- summary: dist/README §Releasing lacks verify pair (sha256sum -c + version-vs-tag)
+- origin: sess-v3-control-procfix/reliability-security-specialist
+- related_subjects: SUBJ-001
+- severity: low
+- impact: releaser and host integrity stories asymmetric
+- status: open
+- justification_hash: sha256:46a1e42935abdbe52307e3f1823f828fd5dd7d0e0de2d31a1182c25af753c9a7
+
+
+## BLG-sess-v3--18
+- summary: test-dry-run.sh smoke archives clobber dist/out/; relocate to temp
+- origin: sess-v3-control-procfix/architect
+- related_subjects: SUBJ-001
+- severity: low
+- impact: footgun class removed at source, not ordered around
+- status: open
+- justification_hash: sha256:5a7ae444ee6b56c1b22c02fae25ab5f7037ea274942c218eeeb7b5fa4a2386eb
+
+
