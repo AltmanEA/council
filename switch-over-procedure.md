@@ -1,6 +1,6 @@
 # Switch-Over Procedure (v2 → v3)
 
-Status: pending execution (v3 cycle) · Owner: dev workspace (`council-dev/`, branch `v3-dev`)
+Status: executed (v3, 2026-12-11) · Owner: dev workspace (`council-dev/`, branch `v3-dev`)
 Origin: consensus `sessions/sess-branch-version-strategy/consensus-doc.md`, 7-step procedure (Operations) + operator decisions №1–№4, 2026-11-23. Replay for v3: 2026-12-11 (v1→v2 исполнение 2026-11-29 — история в git master и `sessions/sess-switch-over-control/`; пути того текста `/home/ea/...` неактуальны).
 Advisory per **Instant operator approval**: every check informs; the operator makes every go/stop/rollback decision in chat. No automated gating.
 
