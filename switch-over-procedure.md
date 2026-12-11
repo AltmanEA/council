@@ -69,13 +69,21 @@ cd /home/pn/projects/council && git merge --no-ff v3-dev -m "merge: v3-dev -> ma
 
 ```bash
 cd /home/pn/projects/council
+git status --porcelain                     # должно быть пусто; вывод есть ⇒ стоп, решение [O] (релиз-тайм чистота)
+bash dist/test-dry-run.sh                  # однократно, зелёный; строго ДО build — пересоздаёт dist/out/ smoke-артефактами
 git tag -a v3.0.0 -m "v3.0.0: first operational v3 (switch-over)"
-bash dist/build.sh              # exact-match guard: тег обязателен
-bash dist/test-dry-run.sh       # однократно, зелёный
-ls dist/out/council-dist-v3.0.0.tar.gz dist/out/SHA256SUMS
+bash dist/build.sh                         # bare-вызов: exact-tag guard; финальный писатель dist/out/
+(cd dist/out && sha256sum -c SHA256SUMS)   # успех: exit 0, одна строка OK; иначе ⇒ стоп, решение [O]
+[ "$(cat dist/out/council-dist/version.txt)" = "$(git describe --tags --exact-match)" ]   # версия внутри == тег; иначе ⇒ стоп
+ls dist/out/council-dist-v3.0.0.tar.gz dist/out/SHA256SUMS   # подтверждение: ровно два файла версии v3.0.0
 ```
 
-- Хосты обновляются по dist/RUNBOOK.md (install/update flow) только после зелёного dry-run.
+- **Успех шага 5:** `git status --porcelain` пуст; dry-run печатает `DRY-RUN PASSED`; `sha256sum -c` — exit 0 и одна строка `OK`; version-сверка — exit 0; `ls` показывает ровно два имени. Любой иной исход — стоп, решение [O].
+- **Release build выполняется последним.** `test-dry-run.sh` вызывает `build.sh` (smoke-версии), а `build.sh` начинается с `rm -rf dist/out/` — поэтому dry-run строго до релизной сборки; иначе release-артефакты уничтожаются до гейта (подтверждено практикой switch-over 2026-12-11, sess-v3-control-procfix). `build.sh` — только bare-вызов: лишь он применяет exact-tag guard.
+- **Модель угрозы гейта:** `sha256sum -c` доказывает согласованность архива и суммы внутри данного билда; это не подпись и не происхождение — якорь доверия есть чистый tagged checkout, а не сумма.
+- **Тег фиксирует релизную точку шага 5;** коммиты шагов 7.1/7.2 (баннер `fallback/index.md`, `AGENTS.md`) land после него намеренно — тег их не покрывает.
+- Опционально (defense-in-depth, вне минимального объёма): `[ "$(ls -A dist/out | wc -l)" -eq 2 ]` — единственность содержимого `dist/out/`.
+- Хосты обновляются по dist/RUNBOOK.md (install/update flow) только после зелёного dry-run и зелёного гейта шага 5.
 
 ## Шаг 6 — v2-maintenance [O]
 
@@ -102,6 +110,7 @@ git branch v2-maintenance v2-stable
   cd /home/pn/projects/council
   git reset --hard v2-stable            # зафиксированный якорь (0229e50, v2.0.0)
   git tag -d v3.0.0 || true             # или retain с пометкой в RUNBOOK
+  rm -f dist/out/council-dist-v3.0.0.tar.gz dist/out/SHA256SUMS   # убрать stale-артефакты v3 (не «выглядят развёртываемыми»)
   # dist: откатить хосты на последний v2.0.x артефакт (SHA256SUMS)
   ```
 - `v2-maintenance` остаётся; post-mortem — обычная сессия на восстановленном v2.
