@@ -2,11 +2,11 @@
 
 Status: active · Owner: operator, operational workspace (`council/`, branch `master`; text of rules owned by this file)
 Origin: consensus `sessions/sess-branch-version-strategy/consensus-doc.md`, operator decision №3 (C, two-pin contract), 2026-11-23.
-Scope: acceptance criteria for the dogfood gate (3–5 sessions after feature freeze) preceding v2 go-live. Advisory per **Instant operator approval**: the arbiter issues a verdict, the operator approves it.
+Scope: acceptance criteria for the dogfood gate (3–5 sessions after feature freeze) preceding go-live (current cycle: v3; v2-cycle history 2026-11-29 — git + `council/sessions/sess-gate-arbiter-1/`). Advisory per **Instant operator approval**: the arbiter issues a verdict, the operator approves it.
 
 **Правила арбитра gate** (полномочия — только вердикт, не правки):
 
-1. **Состав:** арбитр — одна сессия на движке v1 (`arbiter: <semver>@<sha>`, разрешённое значение, без алиасов), locked Core (Architect + Reliability&Security + Human-Centric Designer), без Extended-ролей; арбитр не редактирует `draft/`.
+1. **Состав:** арбитр — одна сессия на последнем операционном движке (для окна v3: `arbiter: v2.0.0@0229e50`; общий вид `arbiter: <semver>@<sha>`, разрешённое значение, без алиасов), locked Core (Architect + Reliability&Security + Human-Centric Designer), без Extended-ролей; арбитр не редактирует `draft/`.
 2. **Вход:** gate-окно = 3–5 сессий после feature freeze; каждая обязана иметь `task-brief.md` + `consensus-doc.md` с **двумя пинами** в шапке (`engine: draft@<sha>`, `arbiter: <semver>@<sha>`) и канонической строкой `MODE: dev-dogfood/...`. Отсутствие артефакта или пина ⇒ сессия не засчитывается.
 3. **Единый пин:** все сессии окна идут по одному и тому же `draft@<sha>`; смена sha черновика внутри окна ⇒ gate **FAIL**, окно перезапускается.
 4. **Статусы сессий:** `completed` (consensus-doc + пины + MODE) — засчитывается; `aborted` (без consensus-doc) — не засчитывается, требует перезапуска; `premise-drift` — засчитывается только с операторской пометкой; `invalid` (черновик правился во время сессии от Фазы 1 до consensus-doc) — засчитывается как провал.
