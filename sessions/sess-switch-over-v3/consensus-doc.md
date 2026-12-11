@@ -44,7 +44,7 @@ Rollback (Appendix A) is [O]-only: `git reset --hard v2-stable`, retain-or-drop
 | 7.1 operational banner | done | `c245b92` (index + 4 helpers, versions/Status active) |
 | 7.2 AGENTS.md §1.8 | done | `cae0da6` (operational router, 3.8.0→3.9.0; §1.9 retargeted) |
 | 7.3 rollback anchor | done | this section |
-| 7.4 control session | pending | one operational v3 session from `council/` root, `engine: v3.0.0@<sha>` |
+| 7.4 control session | **PASS — operator-approved** | `sessions/sess-v3-control-procfix/` (engine v3.0.0@3b7ea06; 3/3 agree; approve 2026-12-11 verbatim «approve: контрольная сессия sess-v3-control-procfix PASS»); step-5 correction itself awaits separate named approve (pending) |
 
 ### Deferred (unchanged by this procedure)
 
