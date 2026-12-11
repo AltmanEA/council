@@ -273,5 +273,198 @@ class TestWalVsGuardAdvisory(unittest.TestCase):
         self.assertTrue(any(f["rule"] == _RULE for f in findings))
 
 
+# ── F-5 extensions: transition closure + draft-guard hash anchor ────────────
+# Measure F-5, consensus sess-v3-wing3-frictionlog §Реестр, approved by the
+# operator 2026-12-11 (gate sess-v3-gate-arbiter-g). Two additional predicates
+# on the wal-vs-guard rule:
+#   (a) closure — every transition name must have pre-count == post-count at
+#       session close; parallel batched reviews (N pre, then N post) are
+#       legitimate because totals match;
+#   (b) hash anchor — a brief declaring `draft-guard-kickoff-hash:` must match
+#       an independent recompute of sha256 over draft/ at the declared `pin:`
+#       ref (files sorted by name; name utf-8 then content bytes; first 16
+#       hex). A `guard-finish:` field in consensus-doc is checked the same
+#       way. Missing pin ref / no git repo / no draft tree ⇒ silent.
+
+_SESSION_ACTIVE_PINNED = """\
+# Session Task Brief
+
+## Session Provenance
+
+- worktree-path: /home/pn/projects/council-dev
+- MODE: dev-dogfood/v3@abc1234
+- engine: draft@abc1234
+- arbiter: v2.0.0@0229e50
+- pin: {pin}
+- draft-guard-kickoff-hash: {hash}
+"""
+
+_FULL_PAIRS_WAL = _wal_lines([
+    {"transition": "starter-ritual", "status": "pre"},
+    {"transition": "starter-ritual", "status": "post"},
+    {"transition": "review-architect", "status": "pre"},
+    {"transition": "review-architect", "status": "post"},
+    {"transition": "consensus-doc", "status": "pre"},
+    {"transition": "consensus-doc", "status": "post"},
+])
+
+
+def _expected_draft_hash(files):
+    """Reference implementation of the guard formula (spec, not copied code):
+    sha256 over files sorted by name; per file: name (utf-8) then content."""
+    import hashlib
+    h = hashlib.sha256()
+    for name in sorted(files):
+        h.update(name.encode("utf-8"))
+        h.update(files[name])
+    return h.hexdigest()[:16]
+
+
+class _GitFixture:
+    """Isolated git repo with draft/ committed at tag, plus one session dir."""
+
+    def __init__(self, files, pin="draft-freeze-test", session="sess-demo",
+                 brief=None, consensus=None, wal=_FULL_PAIRS_WAL):
+        self.root = os.path.join(tempfile.mkdtemp(), "repo")
+        self.draft = os.path.join(self.root, "draft")
+        os.makedirs(self.draft)
+        for name, content in files.items():
+            with open(os.path.join(self.draft, name), "wb") as fh:
+                fh.write(content)
+        self.git("init", "-q")
+        self.git("config", "user.email", "t@example.invalid")
+        self.git("config", "user.name", "t")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "freeze point")
+        self.git("tag", "-a", pin, "-m", "freeze")
+        self.sess = os.path.join(self.root, "sessions", session)
+        os.makedirs(self.sess)
+        if brief:
+            with open(os.path.join(self.sess, "task-brief.md"), "w") as fh:
+                fh.write(brief)
+        if consensus:
+            with open(os.path.join(self.sess, "consensus-doc.md"), "w") as fh:
+                fh.write(fh_consensus_text(consensus))
+        if wal is not None:
+            with open(os.path.join(self.sess, "wal.jsonl"), "w") as fh:
+                fh.write(wal)
+
+    def git(self, *args):
+        import subprocess
+        return subprocess.run(
+            ["git", *args], cwd=self.root, capture_output=True, check=True)
+
+    def findings(self):
+        return check_all.check_wal_vs_guard(self.root)
+
+
+def fh_consensus_text(text):
+    return text
+
+
+_CONSENSUS_TEMPLATE = """\
+# Consensus Document
+
+- pin: {pin}
+- guard-finish: {hash}
+
+## Decision
+ok
+"""
+
+
+class TestTransitionClosure(unittest.TestCase):
+    """(a) pre/post totals per transition must match at session close."""
+
+    def test_balanced_batch_zero_findings(self):
+        """3 pre for parallel reviews then 3 post — totals match → silent."""
+        fx = _Fixture(
+            brief=_SESSION_ACTIVE_PROVENANCE_HEADING,
+            wal=_wal_lines([
+                {"transition": "starter-ritual", "status": "pre"},
+                {"transition": "starter-ritual", "status": "post"},
+                {"transition": "review-architect", "status": "pre"},
+                {"transition": "review-reliability-security", "status": "pre"},
+                {"transition": "review-human-centric", "status": "pre"},
+                {"transition": "review-architect", "status": "post"},
+                {"transition": "review-reliability-security", "status": "post"},
+                {"transition": "review-human-centric", "status": "post"},
+            ]))
+        self.assertEqual(fx.findings(), [])
+
+    def test_unclosed_transition_finding(self):
+        """pre with no matching post → closure finding (beyond starter pair)."""
+        fx = _Fixture(
+            brief=_SESSION_ACTIVE_PROVENANCE_HEADING,
+            wal=_wal_lines([
+                {"transition": "starter-ritual", "status": "pre"},
+                {"transition": "starter-ritual", "status": "post"},
+                {"transition": "review-architect", "status": "pre"},
+            ]))
+        fs = fx.findings()
+        self.assertEqual(len(fs), 1)
+        self.assertEqual(fs[0]["rule"], _RULE)
+        self.assertEqual(fs[0]["severity"], "medium")
+        self.assertIn("review-architect", fs[0]["description"])
+
+
+class TestGuardHashAnchor(unittest.TestCase):
+    """(b) declared kickoff/finish hash must match independent recompute."""
+
+    def setUp(self):
+        self.files = {"index.md": b"ENGINE RULES", "notes.md": b"aux"}
+        self.expected = _expected_draft_hash(self.files)
+
+    def test_matching_kickoff_silent(self):
+        fx = _GitFixture(self.files,
+                         brief=_SESSION_ACTIVE_PINNED.format(
+                             pin="draft-freeze-test", hash=self.expected))
+        self.assertEqual(fx.findings(), [])
+
+    def test_mismatching_kickoff_finding(self):
+        fx = _GitFixture(self.files,
+                         brief=_SESSION_ACTIVE_PINNED.format(
+                             pin="draft-freeze-test",
+                             hash="0" * 16))
+        fs = fx.findings()
+        self.assertEqual(len(fs), 1)
+        self.assertIn("kickoff", fs[0]["description"])
+        self.assertEqual(fs[0]["severity"], "medium")
+
+    def test_missing_pin_silent(self):
+        """pin: n/a — cannot recompute → no hash predicate, no false positive."""
+        brief = _SESSION_ACTIVE_PINNED.format(
+            pin="does-not-exist", hash="0" * 16)
+        fx = _GitFixture(self.files, brief=brief)
+        self.assertEqual(fx.findings(), [])
+
+    def test_finish_mismatch_finding(self):
+        brief = _SESSION_ACTIVE_PINNED.format(
+            pin="draft-freeze-test", hash=self.expected)
+        consensus = _CONSENSUS_TEMPLATE.format(
+            pin="draft-freeze-test", hash="f" * 16)
+        fx = _GitFixture(self.files, brief=brief, consensus=consensus)
+        fs = fx.findings()
+        self.assertEqual(len(fs), 1)
+        self.assertIn("consensus-doc.md", fs[0]["file"])
+        self.assertIn("finish", fs[0]["description"])
+
+    def test_finish_match_silent(self):
+        brief = _SESSION_ACTIVE_PINNED.format(
+            pin="draft-freeze-test", hash=self.expected)
+        consensus = _CONSENSUS_TEMPLATE.format(
+            pin="draft-freeze-test", hash=self.expected)
+        fx = _GitFixture(self.files, brief=brief, consensus=consensus)
+        self.assertEqual(fx.findings(), [])
+
+    def test_no_git_repo_silent(self):
+        """Plain (non-git) fixture tree → hash predicate stays silent."""
+        fx = _Fixture(
+            brief=_SESSION_ACTIVE_PINNED.format(
+                pin="draft-freeze-test", hash="0" * 16),
+            wal=_FULL_PAIRS_WAL)
+        self.assertEqual(fx.findings(), [])
+
+
 if __name__ == "__main__":
     unittest.main()
