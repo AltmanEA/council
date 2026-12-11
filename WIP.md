@@ -75,7 +75,7 @@ depends-on: none
 
 - [ ] Step 6 (migration) — deferred reopen-критерием («второй источник вывода»); legacy-сессии = отдельный execution mode, single-pass ETL после dogfood-proof; AI-2/AI-5/AI-6 — из consensus `sess-v3-d4-mvp-scope` §Action Items.
 - [x] Цикл ④ — DEFERRED оператором 2026-12-05 (MVP достаточен, proof достигнут; parked, не выполнен). Reopen-триггер: боевой duration Phase 4 >90% fallback ИЛИ явное операторское решение об автоматизации запуска агентов. При reopen: Layer 2 adapter B1, Selector runtime (precondition BLG-sess-sel-3), prompt-guard AI-7, credential-guard AI-8, MCP.
-- [ ] D5 (moddogfood): наблюдательный критерий — оператор не переспрашивает «поясни подробнее» ≥80% случаев в трёх следующих сессиях (ручное наблюдение).
+- [ ] D5 (moddogfood): критерий ПЕРЕФОРМУЛИРОВАН и одобрен оператором 2026-12-11 (consensus sess-v3-wing2-d5verify, окно G сессия 2, канон — секция «Canonical Definition D5» того consensus-doc; ссылка по пути, копия не ведётся). Суть: событие = любая явная просьба оператора понять (семантически, не дословный «поясни подробнее»); случай = сессия; проход горизонта = ноль запросов при n≤5; журнал — строка оркестратора в consensus-doc каждой замеряемой сессии (цитата обязательна при N>0); вердикт — одна реплика оператора в Phase 5 последней сессии горизонта. Горизонт перезапущен 2026-12-11; период 2026-12-05→2026-12-11 — not measured (исходная формулировка была неизмерима; сессия sess-v3-wing1-sw3reverify — честный ПРОВАЛ исходного критерия: 2 запроса). Замеренные сессии горизонта: 1/3 (sess-v3-wing2-d5verify: 0 запросов).
   - BLOCKER: none.
 
 ## Debt review 2026-12-03
