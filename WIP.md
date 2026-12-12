@@ -3,6 +3,37 @@
 Current work state of this workspace (see AGENTS.md §1.9). Operational state
 only — requirements and specifications live in `docs/`.
 
+## Дорожная карта v4 (утверждена 2026-12-12, sess-v4-opening-consilium)
+
+Тезис цикла: v4 = «инструмент и процесс, правки регламента (draft/) — по
+умолчанию нет»; правки draft — только пачками по дефектам, каждая пачка =
+freeze + окно (§1.8). Консенсус: `sessions/sess-v4-opening-consilium/consensus-doc.md`.
+Счётчик порога автономии (метрики только здесь, Q4=а): `dogfood windows completed: 0/5, prep-incidents: 0`
+— обновляет оркестратор atomic-коммитом каждого окна. Квалифицируемое окно:
+после freeze текущего draft-пина, единый пин, все сессии completed, 0 prep-инцидентов.
+prep-инцидент: инцидент подготовки сессии (ритуал, материализация движка, пины),
+обнаруженный до consensus-doc и потребовавший фикса вне draft/.
+
+Зона 1 — Блокирует gate (кап ≤6; сейчас 2):
+- [ ] Протокольный догфуд-пробег окон Mode A/B под v3-пином, вердикт арбитра по arbiter-gate-rules · триггер: первая пачка правок draft/ (Q3=B) · объект приёмки v4.
+- [ ] Ручная hash-строка глосс-снапшота human-helper в чеклисте оркестратора для gate-сессий (без правок check_all.py) · [решение сессии] · вне гейта по исполнению, но чеклист — до первого gate-окна.
+
+Зона 2 — Работаем, вне гейта:
+- [ ] B1 вопрос-гейт: регресс-фикстуры 3–5 выводов оператора · [WIP «В1» п.3] · внешний инструмент.
+- [ ] Live-хвосты плагина (drill) — в контуре human-helper · [WIP «Вынос плагина»] · Q2=B.
+
+Зона 3 — Отложено (каждая — со сроком или триггером):
+- [ ] Re-entry наследия v3: BLG-sess-swi-3 / sel-2 / sel-3 / v3--2 / debt#6 · до 2027-03-02/07 · carry-over v4, диспозиция при пересмотре (Q1=B: дата+диспозиция; осознанный known-risk, без имени проверяющего и события сверки).
+- [ ] Порог автономии (go-point reduction) · метрика не начата: 0 из 5 квалифицируемых окон (окно G v3 не квалифицируется: pin-до/после) · пересмотр при 5/5.
+- [ ] D4 Moderator: цикл ④ + Step 6 migration · триггер: боевой duration Phase 4 >90% fallback ИЛИ решение оператора · parked.
+- [ ] D5 backlog-archaeology · триггер: стабилизация new-intake.
+- [ ] Условия ①–⑤ swi-3 · предъявить повторно до go-live (отложены оператором 2026-12-11).
+- [ ] F-5 остаток (guard-поля шаблона draft) · триггер: первая пачка правок draft/ (общая с Q3=B).
+
+Общий корень записей swi-3/sel-2/sel-3/D4-④: боевая активация code-Moderator
+(будущий кодовый оркестратор сессий) ИЛИ даты 2027-03; пока не наступило —
+полосы независимы.
+
 ## Секретарь оператора (operator_dialog v2) — ТЕКУЩИЙ ПЛАН РАЗРАБОТКИ ПЛАГИНА
 
 Спецификация: `sessions/sess-v3-opplugin-secretary/consensus-doc.md`
@@ -39,7 +70,7 @@ depends-on: none
 - [x] 2. A1+ — per-folder base: `baseDir()` включает рабочую папку (hash); lock/responses/decisions/completions per-project. Storage-ключи остаются общими (дедуп/зеркала кросс-процессно). **Сделано** (коммит `5b33b35`): `baseDir(ctx)` — hash = sha256(ctx.location.directory)[:16]; setup вызывает `baseDir(ctx)`; тесты проверяют per-folder scoping (разные папки → разные base). Харнес 172 passed.
 - [x] 3. A2 — кросс-экземплярный claim-дедуп ДО судьи: storage `operator_dialog:cycle-claim:<key>` ПЕРЕД долгой работой (прецедент `ee312cf`: claim до долгой работы); проигравший экземпляр молча skips без двойной цены судьи. **Сделано** (коммит `8d87280`): `claimCycle`/`cycleClaimKey` хелперы; в `processEvent` claim пишется до `judgeFn`; fail-open при сломанном storage. Харнес 172→176 (static+behavior).
 - [x] 4. A4 — requeue вместо молчаливой потери: busy → durable pending-cycle (`<base>/pending-cycles/<key>.json`) + boot-sweep в `runBootReconcile` (trigger есть, доставки нет → перепланировать). **Сделано** (коммит `f628b6e`): хелперы `pendingCyclesDirFor`/`requeueCycle`/`dropRequeue`/`readPendingCycles`; в `makeCycleHandler` requeue ПЕРЕД lock, drop после цикла; boot-sweep в `runBootReconcile` перепланирует. Харнес 176→180.
-- [ ] 5. Харнес-тесты (`tests/test_operator_dialog_plugin_conventions.py` + харнес-набор) + live-drill (две сессии параллельно: доставка не блокируется; рестарт mid-window: детектор жив). **ЧАСТИЧНО**: харнес-тесты A5 написаны в human-helper (коммит ca57e99 в council-dev — A5-фикс в index.ts + тесты), но live-drill не проведён; тесты переехали в `~/projects/human-helper/tests/`.
+- [ ] 5. Харнес-тесты (`tests/test_operator_dialog_plugin_conventions.py` + харнес-набор) + live-drill (две сессии параллельно: доставка не блокируется; рестарт mid-window: детектор жив). **ЧАСТИЧНО**: харнес-тесты A5 написаны в human-helper (коммит ca57e99 в council-dev — A5-фикс в index.ts + тесты), но live-drill не проведён; тесты переехали в `~/projects/human-helper/tests/`. **Переехал в контур human-helper 2026-12-12** (Q2=B, sess-v4-opening-consilium) — за пределами council-dev, вне карты v4.
 - BLOCKER: none.
 
 ## Вынос плагина в отдельный проект (2026-12-10, операторское решение)
@@ -52,7 +83,7 @@ depends-on: none
 - [x] 1. Новый репозиторий `~/projects/human-helper`: `plugin/operator_dialog/index.ts` (плагин), `core/` (operator_dialog_core.py, question_gate.py, question_gate_judge.py, gloss_constants.py — снапшот глосс-констант из check_all.py + синхрон-тест), `glossary/index.md` (копия council-dev глоссария), `tests/` (5 наборов: core 65 + classify_stop + plugin-conventions 182 + question_gate 138 + question_gate_judge + gloss sync). 529 тестов зелёные.
 - [x] 2. Резолвинг путей в index.ts: ядра ищутся от file-URL плагина (`../../../core/*.py` — human-helper) с fallback на `<repo>/tools/*.py` (council-dev-раскладка); cwd-кандидаты `core/` затем `tools/`.
 - [x] 3. council-dev: `git rm` 8 файлов (3 ядра + 5 тестовых наборов), `.opencode/plugins/operator_dialog/` → симлинк на `~/projects/human-helper/plugin/operator_dialog`; tools/README.md — строки-инвентари и секция language tables заменены на указатели (статус archived, tools-inventory-drift 0); полный регресс 1681 тестов OK; check_all rc=1 (262 находки — прежний baseline, дрейф инвентаря устранён).
-- [ ] 4. Live-проверка плагина через симлинк: рестарт OpenCode, детект сессии, доставка ДИАЛОГ-ветки, question_gate подпроцессом из `human-helper/core/` (file-URL anchoring).
+- [x] 4. Live-проверка плагина через симлинк. **SUPERSEDED 2026-12-12 (sess-v4-opening-consilium, оператор Q2=B):** симлинк в council-dev не заводится (факт проверки: он отсутствовал физически при декларациях); декларация убрана из tools/README; плагин живёт только в `~/projects/human-helper`. Живые проверки (live-проверка через симлинк, live-drill scoping lock-а) — зона «Работаем, вне гейта» карты v4, дальше только в контуре human-helper.
 - BLOCKER: none.
 
 ## v3 phase sequencing — dogfood windows → gate → code
