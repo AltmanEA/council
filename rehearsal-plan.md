@@ -70,7 +70,7 @@ GATE VERDICT: PASS ──► switch-over-procedure.md (v3 replay, 7 шагов)
 
 | # | Candidate | Target | Status | Review trigger |
 |---|-----------|--------|--------|----------------|
-| R-1 | Rule-2 canonical MODE строка: расширить канон с `dev-dogfood/...` до двух префиксов `dev-dogfood/*` ∪ `operational/v2.x.y@*` ∪ `dev-moderator/v3@*`; явно зафиксировать, что санкция non-counting scoped к «Отсутствие артефакта или пина» и MODE-form predicate в санкцию не входит (remediable formatting по ADJUDICATION-1) | `arbiter-gate-rules.md` rule 2 | `pending-freeze` (register-not-apply; контрольная сессия `sess-switch-over-control`, approved 2026-11-29; расширение префикса `dev-moderator/*` — replay 2026-12-11 по прецеденту MODE окна 1 `dev-moderator/v3@8251ec8`) | next freeze или следующий council cycle — что наступит раньше |
+| R-1 | Rule-2 canonical MODE строка: расширить канон с `dev-dogfood/...` до двух префиксов `dev-dogfood/*` ∪ `operational/v2.x.y@*` ∪ `dev-moderator/v3@*`; явно зафиксировать, что санкция non-counting scoped к «Отсутствие артефакта или пина» и MODE-form predicate в санкцию не входит (remediable formatting по ADJUDICATION-1). **Уточнение 2026-12-12:** префикс `dev-moderator/*` выведен из кандидатов — D4 code-Moderator закрыт операторским решением (consensus `sess-v4-fallback-primary`), режим не регистрируется; остальные префиксы в силе | `arbiter-gate-rules.md` rule 2 | `pending-freeze` (register-not-apply; контрольная сессия `sess-switch-over-control`, approved 2026-11-29) | next freeze или следующий council cycle — что наступит раньше |
 
 ## Чеклист исполнения (для новой сессии)
 

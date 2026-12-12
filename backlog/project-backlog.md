@@ -109,6 +109,8 @@
 - reopen_criteria: first production (non-dev) activation of the code-Moderator taking over amendment enforcement (consensus sess-v3-win1-backlog; document-norm must EXTEND the sel-1 marker vocabulary, not duplicate it; amend-flow volume post-freeze may bump severity)
 - deferral_expires: 2027-03-07 (+90d)
 - note: current mitigation is operator manual verification of each amendment (fallback)
+- annotation: sess-v4-fallback-primary (2026-12-12, operator approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4») — D4 code-Moderator ЗАКРЫТ операторским решением (fallback — основной бессрочный режим, reopen только новым операторским решением); stagnation-правило «code-Moderator materially не планируется в течение 2 операционных циклов» считать ВЫПОЛНЕННЫМ решением этой сессии; consumer (code-Moderator) больше не предвидится — reassessment записи теперь привязан к «появлению нового code-consumer ИЛИ операторскому решению», не к D4; эталон кода — git-тег d4-closed-2026-12-12.
+
 ## BLG-sess-sel-1
 - summary: Prose-only guarantees mislead as enforced; mark machine vs prose
 - origin: sess-selector-documenter-implementation-strategy/reliability-security
@@ -135,6 +137,8 @@
 - reopen_criteria: first deterministic caller of the selector (code-Moderator cycle 4 or equivalent); re-evaluate mandatorily at deferral_expires
 - deferral_expires: 2027-03-02 (+90d)
 - note: output-surface markers part already delivered via consensus sess-v3-sel-2-markers (BLG-sess-sel-1 closure annotation); residual = class-correctness consumer
+- annotation: sess-v4-fallback-primary (2026-12-12, operator approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4») — D4 code-Moderator ЗАКРЫТ операторским решением (fallback — основной бессрочный режим, reopen только новым операторским решением); stagnation-правило «code-Moderator materially не планируется в течение 2 операционных циклов» считать ВЫПОЛНЕННЫМ решением этой сессии; consumer (code-Moderator) больше не предвидится — reassessment записи теперь привязан к «появлению нового code-consumer ИЛИ операторскому решению», не к D4; эталон кода — git-тег d4-closed-2026-12-12.
+
 ## BLG-sess-sel-3
 - summary: Selector adapter needs binding output-shape guarantee contract, consumer-gated
 - origin: sess-selector-guarantee-contract/reliability-security
@@ -149,6 +153,8 @@
 
 - reopen_criteria: code-Moderator cycle 4 activation (Selector Layer-2 adapter dispatch) — binding output-shape guarantee contract; re-evaluate mandatorily at deferral_expires
 - deferral_expires: 2027-03-02 (+90d)
+- annotation: sess-v4-fallback-primary (2026-12-12, operator approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4») — D4 code-Moderator ЗАКРЫТ операторским решением (fallback — основной бессрочный режим, reopen только новым операторским решением); stagnation-правило «code-Moderator materially не планируется в течение 2 операционных циклов» считать ВЫПОЛНЕННЫМ решением этой сессии; consumer (code-Moderator) больше не предвидится — reassessment записи теперь привязан к «появлению нового code-consumer ИЛИ операторскому решению», не к D4; эталон кода — git-тег d4-closed-2026-12-12.
+
 ## BLG-sess-v3--1
 - summary: Four finding-classes discussed in parallel overload solo operator at intake
 - origin: sess-v3-opening-consilium/human-centric-designer
