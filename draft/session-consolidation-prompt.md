@@ -1,6 +1,6 @@
 # Session Consolidation Prompt
 
-> `MODE: operational/v3.0.0` — операционный шаблон v3. Ссылочная конвенция файлов движка: `documentation-rules` §7.9.
+> `MODE: dev-dogfood/v4@<pin>` — ЧЕРНОВИК v4, объект обсуждения, НЕ регламент. Операционный шаблон — `../council/fallback/session-consolidation-prompt.md`. Ссылочная конвенция файлов движка: `documentation-rules` §7.9.
 
 ---
 
