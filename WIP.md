@@ -122,8 +122,25 @@ depends-on: none
 - [ ] 10. Условный хвост по решению оператора: норма «вопрос проходит гейт» в `draft/` (окно+перезапин) · синхрон предиката глоссов в `tools/README.md` · строка D5 · удаление обёртки при избыточности.
 - BLOCKER: none.
 
+## Debt cleanup — baseline triage and implementation-only batch
+
+Цель: снизить `check_all` baseline с 262 находок, разделив corpus на
+implementation-правки (сделать сейчас), docs-правки (route к Documentation Worker)
+и structural noise (accept/defer). `draft/` и `docs/` не трогаются без Worker-маршрута.
+
+depends-on: none (implementation-территория, docs/ и draft/ не трогаются)
+
+- [ ] 1. Triage: прогон `check_all.py --strict --json` → классификация всех baseline-находок по (a) implementation-правки, (b) docs-территория (Worker-route), (c) structural noise (accept). Отчёт в `sessions/sess-debt-cleanup-{date}/`.
+- [ ] 2. Batch A (implementation fixes): правки `AGENTS.md` / `tools/README.md` / `tests/` / `sessions/` template / `backlog/` schema-мелочи; цикл implementation если >20 строк.
+- [ ] 3. Re-baseline: прогон `check_all.py` с фиксацией нового count; regression — full suite green.
+- [ ] 4. Routing residual: docs-территория → approval-card для Documentation Worker; structural noise → annotated deferral (deferral_expires 2027-03-02 или операторское решение).
+- [ ] 5. Consensus + commit: atomic commit с changeset + отчёт + WIP-строка нового baseline.
+
+- BLOCKER: none.
+
 ## Archived
 
+2026-12-13: Migration: council-dev docs → Documenter (mirror, docs frozen) — повторный перенос на 0.1.2: 32 spec-документа (5 active / 15 draft / 12 archive), 670 changelog-записей, 20 в поиске, 625 чанков; verify 32=32 match, блоки 1–5 32/32, детерминизм OK, audit 149 low / 0 medium / 0 high; журналы: DOC-BUG-001/002/003/005 → verified, DOC-WISH-006/007 open; отчёт `sessions/sess-doc-migration/report.md`.
 2026-12-12: v4 cycle setup — operator declaration «объявляю v4-цикл»; branch v4-dev (post-switch-over tip, sync with council/main) + anchors v3-stable=3b7ea06 / v3-latest=3b7ea06 / v4-pre-dev=1fdda05 in council; fallback/ renamed back to draft/ with v4 draft banners (index 3.0.0→3.1.0-draft, threshold 0.9.0→0.9.1-draft); AGENTS.md §1.8 v4 dev-router 3.9.0→3.10.0 (Mode A v3-latest / Mode B dogfood --path draft/); v3-dev retained frozen as v3-cycle evidence; opening consilium to be held on engine v3.0.0 (Mode A).
 2026-12-06/07: v3 phase-1 Окно 1 (draft-freeze-2 @ 8251ec8) — 3/3 сессии completed: sess-v3-win1-selverifier (верификатор-кластер BLG-sess-v3--7…16, consensus, программный модератор first unanimous), треки А/Б/В (конвейер impl-run-2026-12-06T10-54-1 + лёгкий путь: --7…--16 resolved, sel-2/sel-3 deferred+триггеры), sess-v3-win1-backlog (9 записей, **backlog 0 open** — критерий «backlog очищен» ВЫПОЛНЕН; версии service-contract 0.12.0, execution-runtime 0.9.0, protocol-core 0.14.0, documentation-rules 0.16.0); draft-guard kickoff==finish на всех трёх.
 2026-12-04/05: D4 Moderator MVP — cycles ① Layer0 (97 тестов), ② Persistence F2 (107 тестов, AI-1 закрыт consensus sess-v3-d4-lock-contract), ③a Scenario+CA-2 precheck (65), ③b Layer1 control plane (77), 3c store-integration remediation (16, drill C3 PASS), proof-гейт фильтр A PASS + фильтр B structural (consensus sess-v3-d4-proof-gate), SIGN-OFF оператора 2026-12-05 (MVP достаточен, ④ deferred); AI-1a контракт (ccb6540); регресс-база выросла 1230→1622.
