@@ -1,5 +1,5 @@
 # Documentation Rules
-<!-- @id: D-0WCMVW0K05 | @version: 1 | @status: active | @changelog: applied p1-card1-0K05 -->
+<!-- @id: D-0WCMVW0K05 | @annotation: Normative documentation rules (sections 2-8) relocated from AGENTS.md; read before any docs write | @version: 2 | @status: active | @changelog: applied p1-card2-rebuild-0K05 -->
 id: documentation-rules
 Version: 0.16.0
 Status: active
@@ -197,17 +197,17 @@ Spec documents follow strict SemVer: bump patch (X.Y.**Z**) for typos/formatting
 Document version history in the changelog file using format `<!-- CHANGES vX.Y.Z: description of change. -->`. Changelog entries live separately from document bodies — each document references its changelog via `changelog-path:` in metadata.
 
 ### 7.7 Principle Citation Form
-<!-- @id: E-P1ED2Y2BAF -->
+<!-- @id: E-P1ED2Y2BAF | @annotation: How operator principles are cited by name only; canonical bodies stay in one place -->
 
 Principles defined in project documents (Core Principles in `project-concept` §Core Principles; operator principles in `documenter-service` §Principles) MUST be cited by their canonical bold name form as defined in the governing document. Acronyms (`OP-1`, `CP-1`, …), positional references ("Principle 5", "principles 5/6", `#core-principles) 6`, `П1.6`), and decorative parenthetical numbers ("Code over instruction (principle 5)") are prohibited in `docs/`, `draft/`, `WIP.md`, and new session briefs. Principle names are controlled domain terms and carry glossary entries (per §4, audit rule 3). Historical artifacts (`docs/**/archive/`, `sessions/`, prior changelog entries) retain original nomenclature as observational records (consensus `sess-principle-identifiers`, 2026-11-25).
 
 ### 7.8 Versioning Regimes (Guides)
-<!-- @id: E-4MKAQ5S26Q -->
+<!-- @id: E-4MKAQ5S26Q | @annotation: Guide versioning regime: guides are exempt from bump classification -->
 
 Guide documents follow a **relaxed regime**: patch (X.Y.**Z**) for wording/format edits, minor (X.**Y**.Z) for new scenarios, sections, or walkthroughs; major bumps are not used for guides. Guides are exempt from automatic bump classification: `tools/classify_bump.py` returns `skipped-guide` for documents whose manifest `type` is `guide`, and the operator assigns the guide version directly at approval time (manual bump). The freshness anchor of a guide is its pinned `spec_refs` versions; a guide lagging behind its referenced spec releases is surfaced as an advisory `guide-stale` finding by the audit tool, never as a gate.
 
 ### 7.9 Engine Artifact Link Conventions
-<!-- @id: E-2QQ00WCKV5 -->
+<!-- @id: E-2QQ00WCKV5 | @annotation: How engine artifact files are linked: sibling names plus repo-root paths -->
 
 Engine artifacts (the council regulation files materialized by `tools/gen_engine.sh` from a source tree such as `draft/` into `.engine/<pin>/`) are consumed from two locations — the source directory and the materialized engine directory — so every cross-reference inside them MUST use one of exactly two canonical forms:
 
@@ -219,7 +219,7 @@ Forbidden forms in engine sources: `../docs/…` (resolves outside both contexts
 Each engine source file carries a one-line pointer to this section beneath its MODE annotation (discoverability for agents editing sources; the pointer flows into materialized copies automatically). Compliance is surfaced advisories only, never gates: `tools/check_engine_sync.py` link-check pass (draft-pinned materialized engine tree + `draft/` working copy) and the `check_all.py` engine-link advisory pattern (engine sources: `draft/*.md` plus materialized trees of draft-pinned engines — see `tools/README.md`); blocking pre-gate validation, if ever built, belongs to the gate workflow, not to this audit (consensus `sess-fix-engine-links`, 2026-11-28).
 
 ### 7.10 Guarantee Enforceability Marking
-<!-- @id: E-A0W0A57QWG -->
+<!-- @id: E-A0W0A57QWG | @annotation: Guarantee enforceability markers (ME/PP/LS) and the honest-limitation clause -->
 
 A **guarantee claim** is a statement in a project document that a protection or control is *enforced* (assertions of the form "enforced", "verified", "clamped", "checked by the tool/runtime" about the mechanism itself, as opposed to an ordinary `MUST`/`SHOULD` obligation on behavior). Every guarantee claim MUST carry exactly one enforceability-class marker:
 
@@ -240,14 +240,14 @@ An agent, tool output, or document MUST NOT present a guarantee as a higher clas
 ---
 
 ## 8. Compliance Verification
-<!-- @id: E-H32JG8KPDB -->
+<!-- @id: E-H32JG8KPDB | @annotation: Compliance verification posture: check_all.py advisory, silent when clean, never gating -->
 
 At the end of any session that modifies documentation files, perform a final compliance check: manifest up-to-date, guide `spec_refs` freshness surfaced (advisory `guide-stale`), all terms exist in glossary, all cross-references resolve, changelog entries appended. The Documentation Worker skill runs these checks automatically per its compliance checklist (/.agents/skills/documentation/SKILL.md); the primary agent reviews the result before reporting completion. Run `tools/check_all.py` (deterministic rule suite) as part of the end-of-session compliance check. The audit rules "glossary terms" and "abstraction consistency" (documentation-rules §8 / Documentation Worker skill, AI-reserved rules 3 and 5) remain skill/AI-reserved; the tool MUST NOT claim to implement "audit rules 1–6".
 
 ---
 
 ## Cross-References
-<!-- @id: E-W7HE6DWJAA -->
+<!-- @id: E-W7HE6DWJAA | @annotation: Pointers to other documents owning parts of the rules (AGENTS.md, glossary) -->
 
 - `AGENTS.md` — thin router: agent context, write-rule pointer, project stage, documentation/tooling separation guards
 - `docs-manifest.yaml` — generated index, single source of truth for document layout
