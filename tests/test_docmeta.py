@@ -59,6 +59,43 @@ class ParseHeaderOk(unittest.TestCase):
         self.assertIs(h.fields["allow_non_index_paths"], True)
         self.assertEqual(h.fields["Last Modified"], "2026-11-12")
 
+    # D7-a (2026-12-18, docassist coexistence): complete HTML-comment lines
+    # (docassist metadata lines) adjacent to the H1 or inside the frontmatter
+    # block are skipped so both parsers accept the same bytes.
+
+    def test_docassist_metadata_line_under_h1_tolerated(self):
+        h = parse_header("# T\n"
+                         "<!-- @id: D-ABCDEF2345 | @annotation: root | @version: 0 | "
+                         "@status: draft | @changelog: CHANGELOGS/t.md -->\n"
+                         "id: t\nVersion: 1\nStatus: draft\nAbstraction: reference\n"
+                         "changelog-path: CHANGELOGS/t.changes.md\n")
+        self.assertEqual(h.fields["id"], "t")
+        self.assertEqual(set(h.fields), set(docmeta.REQUIRED_KEYS))
+
+    def test_comment_line_inside_block_tolerated(self):
+        h = parse_header("# T\nid: t\nVersion: 1.2.3\nStatus: draft\nAbstraction: reference\n"
+                         "changelog-path: CHANGELOGS/t.changes.md\n"
+                         "<!-- @id: D-ABCDEF2347 | @version: 0 -->\n")
+        self.assertEqual(h.fields["Version"], "1.2.3")
+
+    def test_comment_lines_between_h1_and_block_with_blanks_tolerated(self):
+        h = parse_header("# T\n\n<!-- one -->\n\n<!-- two -->\n"
+                         "id: t\nVersion: 1\nStatus: draft\nAbstraction: reference\n"
+                         "changelog-path: CHANGELOGS/t.changes.md\n")
+        self.assertEqual(h.fields["id"], "t")
+
+    def test_comment_only_block_still_reports_all_missing(self):
+        with self.assertRaises(DocMetaError) as ctx:
+            parse_header("# T\n<!-- @id: D-ABCDEF2345 -->\n", "d7.md")
+        for key in docmeta.REQUIRED_KEYS:
+            self.assertIn(key, ctx.exception.reason)
+
+    def test_unparsable_yaml_survives_comment_stripping(self):
+        with self.assertRaises(DocMetaError) as ctx:
+            parse_header("# T\n<!-- @id: D-ABCDEF2345 -->\nid: t\nVersion: [unclosed\n",
+                         "d7.md")
+        self.assertIn("unparsable YAML", ctx.exception.reason)
+
 
 class ParseHeaderErrors(unittest.TestCase):
     def _fail(self, text, reason_fragment):
