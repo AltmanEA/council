@@ -45,3 +45,9 @@ documenter.db-shm
 # documenter/ is intentionally NOT ignored: it holds git-tracked translation
 # provenance artifacts (documenter/artifacts/; ADR-014). The v0 audit registry
 # and intent state were deleted in the 2026-11-19 reconstruction.
+
+# docassist runtime cache under the corpus root — regenerable via `reindex`,
+# never committed (docassist INSTALL.md; polygon pilot consensus
+# sess-docassist-pilot Action Item 2). Staging copy under sessions/<id>/staging/
+# is already gitignored by the sessions/*/* rule above.
+docs/.docassist/
