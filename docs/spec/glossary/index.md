@@ -1,4 +1,5 @@
 # Glossary
+<!-- @id: D-8NH98WNVRY | @version: 0 | @status: active | @changelog: CHANGELOGS/council-live.md -->
 id: glossary
 Version: 0.30.0
 Status: active
@@ -12,6 +13,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 ---
 
 ## Roles & Agents
+<!-- @id: E-MNG04D2762 -->
 
 **Role** (Роль) A perspective-driven capacity assigned to an agent within the framework, defined by its viewpoint, areas of responsibility, and a prompt template. Roles are independent evaluators; they do not represent job titles or organizational positions.
 
@@ -50,6 +52,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 ---
 
 ## Session & Task
+<!-- @id: E-422Q9XDQ8Z -->
 
 **Session** (Сессия) A discrete collaborative planning unit with a unique identifier, assigned roles, and persisted state as files in `sessions/<id>/`. Sessions are short-lived and do not share data across discussions.
 
@@ -62,6 +65,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 ---
 
 ## Interaction Protocol
+<!-- @id: E-VQZJX0S8WT -->
 
 **Phase** (Фаза) A distinct stage in the interaction protocol with defined inputs, actions, and outputs. Five phases: Task Submission, Individual Review, Discussion Round, Consensus Check, Resolution Formation.
 
@@ -80,6 +84,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 ---
 
 ## Findings & Severity
+<!-- @id: E-CYEZRYE3WQ -->
 
 **Finding** (Вывод) A discrete observation produced by a role during review, tagged with severity, subject reference, optional stance, and — for critical severity only — a justification naming a concrete failure mode or attack scenario.
 
@@ -94,6 +99,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 ---
 
 ## Role Status
+<!-- @id: E-HQETTV74T9 -->
 
 **Role Status** (Статус роли) A final verdict declared by a role after completing its review. Drawn from a fixed enumeration: `agree`, `concerns`, `blocked-in-scope`, `blocked-escalation`. Only the status from the last phase counts for consensus evaluation.
 
@@ -112,6 +118,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 **Operator Surface** (Поверхность оператора) *Deprecated.* Former name of **Operator Ingress**; retained only for historical reference (ADR-018). Do not use in new text.
 
 ## Escalation
+<!-- @id: E-7D13RGC019 -->
 
 **Escalation** (Эскалация) A mechanism activated when the agent group cannot reach agreement or lacks required information, routing the problem to the human operator for resolution. Escalation is a normal outcome, not a system error. See also: **Disagreement**, **Consensus**.
 
@@ -128,6 +135,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 ---
 
 ## Artifacts
+<!-- @id: E-BQX4RHKB0F -->
 
 **Artifact** (Артефакт) A structured document produced by the framework, composed of a fixed set of elements that protocol rules depend on. Three artifacts: Role Review, Consensus Document, and Escalation record.
 
@@ -144,6 +152,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 ---
 
 ## Resolution
+<!-- @id: E-9KJY95T1ED -->
 
 **Resolution** (Резолюция) The final decision or outcome of a task processing cycle — either a fully resolved Consensus Document, a conditionally resolved document with reservations, or an escalated item forwarded to the human operator for a binding decision.
 
@@ -154,6 +163,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 ---
 
 ## Core Framework Concepts
+<!-- @id: E-SZBX39CNB6 -->
 
 **Council** (Консилиум) The AI-agent collaborative design framework as a whole: its protocol, roles, sessions, artifacts, and governance. Translated consistently as «Консилиум» in Russian documents; never «Совет» and never left untranslated in Russian text. Formerly a redundant term removed in v0.17.0 — restored in v0.21.0 because it is the project's own domain term and must be translation-controlled.
 
@@ -170,6 +180,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 **Supporting Service** (Вспомогательный сервис) A service outside the three-layer chain, invoked by Layer 2, may call Layer 1, never calls Layer 2 or Layer 0.
 
 ### Framework Principles
+<!-- @id: E-VVZRFVBTWC -->
 
 Canonical citation forms for the named principles of `project-concept` and `documenter-service`; the citation rule is `documentation-rules` §7.7 (bold name form only — acronyms and positional references prohibited).
 
@@ -194,6 +205,7 @@ Canonical citation forms for the named principles of `project-concept` and `docu
 ---
 
 ## Tooling & Services
+<!-- @id: E-67NGT7HRR8 -->
 
 **Documenter** (Документатор) The project's documentation quality concept and thin operational process, reconstructed in v1.5.0. It is not a Council participant and not a runtime service. The current system consists of: the Documentation Worker skill as the sole writer of `docs/`, `docs-manifest.yaml`, and `CHANGELOGS/`; deterministic tools under `tools/` (including `check_all.py` as the read-only advisory audit engine); in-chat operator approval (**Instant operator approval**); single-commit bundling; and git revert as the primary recovery path (**Commit audit as primary error control**). Audit findings are informational and never gating. Specification: `documenter-service/index.md`.
 
@@ -212,6 +224,7 @@ Canonical citation forms for the named principles of `project-concept` and `docu
 **Translation Opt-Out Flag** (Флаг отказа от перевода) A document frontmatter field (`no_auto_translation: true`) excluding a document from automatic Russian synchronization.
 
 ### Historical Documenter Terms (superseded by Documenter v1.5.0)
+<!-- @id: E-DDADKN5GF4 -->
 
 The terms below describe the superseded v0.x Documenter design (trust tiers, policy engine, dual interlock, approval surface, consent terminal, readiness sentinel, activation overlay, `documenter_service/` package). They are retained for reading archived documents and historical ADR/changelog context only; they are **not** current Documenter mechanisms.
 

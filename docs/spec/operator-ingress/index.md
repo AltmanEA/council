@@ -1,4 +1,5 @@
 # Operator Ingress & Escalation
+<!-- @id: D-TKM576ZS5Z | @version: 0 | @status: draft | @changelog: CHANGELOGS/council-live.md -->
 
 id: operator-ingress
 Version: 1.5.0
@@ -12,10 +13,12 @@ changelog-path: CHANGELOGS/operator-ingress.changes.md
 > Formerly "Operator Surface" — renamed per ADR-018 (Council session sess-term-operator-surface, 2026-11-18). Tool verbs (council.*, documenter.*), event names, wire strings and environment variables are unchanged code-level identifiers; the sentinel path was later renamed documenter/.operator_ingress_ready per ADR-019; "Operator Surface" in earlier ADR text (ADR-013/015/016) denotes this same component.
 
 ## Scope
+<!-- @id: E-9KC8CGKC9X -->
 
 Defines the single MVP transport, caller identity, operator verbs, the `pre_check` gate, escalation delivery and resume, Documenter invocation, and event delivery. Artifact fields are in `service-contract/index.md`; runtime semantics are in `execution-runtime/index.md`.
 
 ## Transport and Entry Point
+<!-- @id: E-XXTX0ENMMF -->
 
 <!-- STATUS: stdio transport implemented (p3 MVP); MCP registration is an operator act (AGENTS.md §1.7). -->
 
@@ -24,6 +27,7 @@ Defines the single MVP transport, caller identity, operator verbs, the `pre_chec
 MVP ships one transport: MCP over stdio. Operator Ingress (formerly Operator Surface) is an adapter in Layer 2: it authenticates the caller, validates input, and calls Layer 1. It contains no protocol logic and no LLM invocation. CLI and REST remain deferred adapters over the same library functions.
 
 ## Caller Identity and Authorization
+<!-- @id: E-BRCXMMGBS3 -->
 
 Three caller classes: `operator`, `agent`, `service`.
 
@@ -67,6 +71,7 @@ This table is the single transport-level permission and verb registry owned by t
 **Stub-swap record (historical).** Of the six deferred-tool envelopes drafted at implementation Step 2, five were superseded by real authenticated handlers in the MVP transport: `council.resolve_escalation` and `council.override_precheck` among them, together with the then-live `documenter.*` handlers. Their drafted CONFIG.001 texts remain the localization source for the withdrawn drafts. `council.get_artifacts` continues to serve its drafted deferred envelope.
 
 ## Security and Threat Model (MVP)
+<!-- @id: E-X0KNJSYKR6 -->
 
 <!-- STATUS: Describes the implemented MVP (p3 Steps 0-9, sess-operator-surface-split). -->
 
@@ -78,8 +83,10 @@ This table is the single transport-level permission and verb registry owned by t
 - **Out of MVP scope (threats accepted):** shared-secret rotation/revocation, replay protection, and state-root tamper resistance are deferred (see §Deferred).
 
 ## `pre_check` Gate
+<!-- @id: E-5XSBMKD0HN -->
 
 ### Scope and Enforcement Point
+<!-- @id: E-RCRZNGJEPW -->
 
 The `pre_check` gate is a protocol-integrity control at phase boundaries. It runs the CA-2 locked-core invariant predicate (deterministic, gating) and surfaces documentation-audit results (advisory, observability-only) — see `service-contract/error-management.md` §Pre-Check Gate Specification for the canonical two-check model. The gate returns a verdict to the caller within the same invocation; no "Documenter" service entity is involved.
 
@@ -89,6 +96,7 @@ The `pre_check` gate is a protocol-integrity control at phase boundaries. It run
 - **Verdict handoff to Layer 1:** the surface writes the verdict result (pass/fail/reason) into the manifest field `pre_check_override` on override or emits a `precheck.failed` event; the runtime reads this field/event at the next boundary evaluation and either proceeds or blocks accordingly.
 
 ### Verdict Logic
+<!-- @id: E-HPETF5ASM4 -->
 
 | Condition | Verdict | Action |
 |-----------|---------|--------|
@@ -101,6 +109,7 @@ Documentation-audit (`check_all.py`) findings are advisory and never set this ve
 The gate timeout is a boot-time constant: default 5 seconds, overridable once at startup via the `PRE_CHECK_TIMEOUT` environment variable; it is immutable for the process lifetime. Exceeding the timeout produces the `unavailable` verdict. A `precheck.running` event is emitted when the gate starts, so observers can distinguish an in-progress check from a stalled surface. (Operator Ingress MVP plan p3, ADR-015.)
 
 ### Pre-Check Failure — Override Mode
+<!-- @id: E-N4E21VPA83 -->
 
 When the pre-check fails (`fail` verdict) or cannot complete (`unavailable` timeout verdict), the moderator MVP MUST NOT block indefinitely. An authenticated `council.override_precheck(reason, operator_id)` may proceed despite the failure:
 
@@ -111,6 +120,7 @@ When the pre-check fails (`fail` verdict) or cannot complete (`unavailable` time
 - An override never bypasses Core-role presence, consensus rules, or escalation integrity gates.
 
 ## Escalation Model
+<!-- @id: E-KGD00Q19S7 -->
 
 Escalation is stop-and-resume. The runtime writes an `EscalationRecord`, sets `phase_state = awaiting-operator`, emits `escalation.opened`, and returns. The session is durable; the operator resolves it in a later invocation or lets `timeout_at` trigger automatic application of `fallback_strategy`.
 
@@ -120,6 +130,7 @@ Escalation is stop-and-resume. The runtime writes an `EscalationRecord`, sets `p
 - The fallback strategy is applied automatically at timeout; prior to that, the operator may accept or reject the request at any time.
 
 ## Escalation Presentation
+<!-- @id: E-7CZZW8WTCW -->
 
 The operator must see, in one view:
 
@@ -133,6 +144,7 @@ The operator must see, in one view:
 The view is a projection of `EscalationRecord`; it never paraphrases the request through an LLM.
 
 ## Escalation State Machine
+<!-- @id: E-WQ3Q98XR0C -->
 
 | From | To | Condition |
 |------|----|-----------|
@@ -145,6 +157,7 @@ The view is a projection of `EscalationRecord`; it never paraphrases the request
 Every transition records `operator_id`, `resolved_at`, and an optional note. A resolution without a matching `escalation_id` is `VAL.003`.
 
 ## Resolution Binding and Resume
+<!-- @id: E-1DX75FRS0H -->
 
 `council.resolve_escalation` requires `{session_id, escalation_id, decision, note, operator_id}`. The surface verifies that the caller is an operator and that the escalation is `pending`.
 
@@ -154,10 +167,12 @@ Every transition records `operator_id`, `resolved_at`, and an optional note. A r
 - On success, the runtime applies the decision, updates the record, emits `escalation.resolved`, and continues from `resume_phase`.
 
 ## Clarification Presentation
+<!-- @id: E-HC3XT1X7KM -->
 
 The Clarification Round (`protocol-core` §Phase 5 Extension) is **not an escalation**: it does not park the session (`phase_state` stays `resolved`), does not carry `timeout_at` or `fallback_strategy`, and is NOT rendered through the §Escalation Presentation view. `council.resolve_clarifications` requires `{session_id, answers: [{question_id, answer | DISMISS}], operator_id}`; the surface verifies the caller is an operator and that each `question_id` belongs to the session's `post_consensus_questions`. The view renders the checklist (question text, one-line `why`, origin role, options) with the status label `Resolved (clarifications pending)`; answers are written to the hash-chained supplement and the brief is amended (`brief_version++`). Learning-phase output is rendered as the one-page delta view only. `questionnaire.*` events and the footer log are the audit trail.
 
 ## Notices
+<!-- @id: E-JYAG81C9FP -->
 
 The surface MUST show operator-visible notices when any of the following occurs:
 
@@ -174,24 +189,29 @@ Notices map to the following event types in the canonical envelope: `notice.simp
 | `pre_check` override recorded | `precheck.overridden` |
 
 ## Documenter Integration
+<!-- @id: E-ECPEWERF7C -->
 
 <!-- DORMANT: Tier 2+ approval and gate-override workflow deleted 2026-11-19 (consensus sess-documenter-concept-revision); history archived -->
 
 The Tier 2+ approval and gate-override workflow was deleted on 2026-11-19 together with the Documenter service; its former specification is archived in `archive/documenter-service/tier2-workflow.md` (SUPERSEDED). No activation path exists.
 
 ## Event Delivery
+<!-- @id: E-Z1RY8270SM -->
 
 Events are appended to `sessions/<session_id>/events.jsonl` in the canonical envelope. This is the **single storage location** for all event data corpus-wide; no other location is valid. Events follow at-least-once delivery semantics; consumers deduplicate by `event_id`.
 
 ## Error Handling
+<!-- @id: E-RHWB3G6NRM -->
 
 Errors use the registry in `service-contract/index.md` and are localized by the Layer 2 lookup table. Responses contain a code, a localized message, and an operator action. Stack traces, raw provider payloads, and secrets are never returned to the operator.
 
 ## Deferred
+<!-- @id: E-J900M5KDP3 -->
 
 Deferred items (A10, p2 roadmap; source: p3 impl-plan out-of-scope list): crash-recovery roll-forward (OD-3); full error taxonomy; Typer CLI and REST transport; parallel mode and distributed locking; automatic escalation expiry; mid-phase checkpoint/resume (ADR-004); shared-secret rotation and revocation (roadmap SUBJ-003); Agent and Service caller classes; real Layer 1 / Moderator adapters; `council.get_artifacts` (the sole remaining deferred surface tool, roadmap KD-1). Tier 2+ writes are neither deferred nor gated: the write branch was **deleted** on 2026-11-19 (consensus `sess-documenter-concept-revision`) — there is no dormant code, no activation path; former mechanics are archived in `archive/documenter-service/tier2-workflow.md` (SUPERSEDED).
 
 ## Cross-References
+<!-- @id: E-WVZZQFBH1J -->
 
 - `service-contract/index.md` — artifact, event, and error schemas
 - `execution-runtime/index.md` — phase machine, persistence, escalation routing

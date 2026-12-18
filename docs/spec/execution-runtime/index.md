@@ -1,4 +1,5 @@
 # Execution Runtime & Session Lifecycle
+<!-- @id: D-VXTXVE5QXZ | @version: 0 | @status: draft | @changelog: CHANGELOGS/council-live.md -->
 
 id: execution-runtime
 Version: 0.9.0
@@ -10,10 +11,12 @@ changelog-path: CHANGELOGS/execution-runtime.changes.md
 ---
 
 ## Scope
+<!-- @id: E-07R3W8SVDJ -->
 
 Defines Layer 1 as the Execution Runtime: module boundaries, the deterministic control plane, the phase state machine, artifact assembly, session persistence, escalation routing, and the namespace rule between fallback and code Moderator. Artifact fields are defined in `service-contract/index.md`; operator delivery is defined in `operator-ingress/index.md`.
 
 ## Layer 1 Boundaries
+<!-- @id: E-8J3EXV5YAA -->
 
 Layer 1 is the Execution Runtime. It contains a deterministic Moderator and non-deterministic execution units (Role Agents and Auxiliary Agents). Layer 2 is External Interfaces / Adapters; it calls Layer 1 and never calls Layer 0. The Layer 0 rule is unchanged: only Layer 1 calls Layer 0.
 
@@ -27,10 +30,12 @@ Layer 1 is the Execution Runtime. It contains a deterministic Moderator and non-
 Import rules: `orchestrator/` may import the other modules; `agents/` MUST NOT import `orchestrator/`; only `agents/` may call `get_model()`; `orchestrator/` MUST NOT import it directly; Layer 1 MUST NOT import Layer 2.
 
 ## Deterministic Control Plane
+<!-- @id: E-TT8J1W0Q9X -->
 
 Moderator control flow and every phase, consensus, and escalation decision are deterministic functions of validated role outputs. No LLM participates in control flow or safety verification. The Moderator may read free text only for display; it never interprets it to make a decision. Scenario loading falls back to `default-council-session` (see `scenario/default-council-session.yaml`) when no explicit `scenario_id` is provided in the session manifest.
 
 ## Phase State Machine
+<!-- @id: E-4H4AQ357T8 -->
 
 States: `1` task submission, `2` individual review, `3` discussion, `4` consensus check, `5` resolution, plus `awaiting-operator`, `resolved`, `failed`.
 
@@ -54,10 +59,12 @@ States: `1` task submission, `2` individual review, `3` discussion, `4` consensu
 Only `orchestrator/` advances a phase. The operator never edits phase state directly; resolution arrives through the Operator Ingress (formerly Operator Surface). The `SUBJ-007` quick-review upgrade hook is reserved but not implemented at MVP.
 
 ## Role Status Handling
+<!-- @id: E-QZWNPERSFN -->
 
 `extract_role_status()` is the only source of truth for consensus. An `invalid-format` extraction is a blocking protocol error: the session enters `blocked-escalation` with `escalation_reason = information-gap` produced structurally by the extraction pipeline, the raw review is preserved, and the role is never counted as `agree`. A critical finding with invalid justification follows the same non-rejection principle (per `service-contract/error-management/index.md` §Critical Finding Validation Process): it is downgraded to `high` with the original text preserved, rather than causing an outright review rejection. A missing Core role is `blocked-escalation` with `escalation_reason = risk-threshold-breach`. Core-role presence is checked on every path, not only before simplification. The pre_check gate operates independently of role status extraction but must succeed before any protocol advancement.
 
 ## Artifact Assembly Order
+<!-- @id: E-0WWC8Z2F95 -->
 
 1. Pre-Phase 0 (clarification pass only, when active): persist `ca3-clarify.jsonl` role signals (`signal_input` records) before invoking CA-3 synthesis; persist synthesized questions (`synthesized_question` records) before operator presentation; on answer merge write the brief archive copy first (fsync), then atomically overwrite `task-brief.md`, then update the manifest (`brief_version++`, `pre_phase_0.state = complete`).
 2. Phase 2: persist one `RoleReview` per active role.
@@ -70,12 +77,14 @@ Only `orchestrator/` advances a phase. The operator never edits phase state dire
 A failed step aborts the remaining steps. The session remains at the last complete phase boundary.
 
 ## Escalation Routing
+<!-- @id: E-TFPSM5MX97 -->
 
 Escalation is stop-and-resume. The runtime writes an `EscalationRecord`, sets `phase_state = awaiting-operator`, emits `escalation.opened`, and returns control to the operator. No blocking stdin or background waiter at MVP: the runtime checks `timeout_at` on each subsequent session invocation. When the current time exceeds `timeout_at`, the runtime automatically applies the `fallback_strategy` defined in the `EscalationRecord` and transitions the phase forward. On manual invocation before timeout, the Operator Ingress owns the clock; the operator can also override via explicit approval.
 
 Resume requires an authenticated resolution bound to `escalation_id` and `operator_id`. On resume, the runtime applies the decision, sets `current_phase = resume_phase`, records the resolution in the escalation record and event log, and continues. A rejected or superseded escalation follows its `fallback_strategy`.
 
 ## Session Directory Contract
+<!-- @id: E-QFGJZZWVPN -->
 
 ```
 sessions/<session_id>/
@@ -93,6 +102,7 @@ sessions/<session_id>/
 Each phase file is `{schema_version, phase_id, status: complete|partial, artifacts: string[], updated_at}`. Phase files hold session-local review text; `manifest.json` and `events.jsonl` hold only redacted summaries, hashes, and identifiers. Runtime state is local-only and MUST NOT be committed to git; only configuration and schemas are versioned.
 
 ## Session Manifest
+<!-- @id: E-Q92SCEHWHF -->
 
 `manifest.json` follows `SessionManifest` in `service-contract/index.md`. Additional lifecycle rules:
 
@@ -102,6 +112,7 @@ Each phase file is `{schema_version, phase_id, status: complete|partial, artifac
 - `pending_operator_action` is the operator-facing projection of an open escalation.
 
 ## Persistence Mechanics
+<!-- @id: E-5C4GS3CPT2 -->
 
 - Writes use temp file → `fsync` → atomic `rename`.
 - Single-writer lock (stale-lock contract, consensus `sess-v3-d4-lock-contract`): the only locking mechanism is an exclusive advisory `flock(2)` on `.lock`; acquire and release are encapsulated in `persistence/` and invoked by `orchestrator/` at session start. `.lock` is an empty marker file: its content is intentionally ignored and writing to it is forbidden (locking operates via file descriptor, not content). A PID owner-marker is a rejected model (it reintroduces false staleness and PID-reuse races) and MUST NOT be used. No post-crash lock cleanup is defined: the kernel releases the flock when the owning process dies, by any cause. Lock acquisition blocks up to 30 seconds; on timeout the runtime stops and escalates through the standard escalation path — `EscalationRecord` with `raised_by_system`, `reason = infrastructure-error` (`service-contract` §Frozen Enumerations), `fallback_strategy = none`, `timeout_at = null` — plus an `escalation.opened` event; no dedicated lock-timeout event is introduced. The runtime MUST NOT wait longer, kill any process, release a foreign lock, or retry acquisition. The operator-facing message is self-contained and two-case: (a) held by another process — PID from `fuser sessions/<id>/.lock`, an instruction to verify the PID belongs to the code-moderator, and exit steps (no such process → restart; live second copy → stop it); (b) the lock cannot be created (permissions/filesystem) — an explicit notification, never silent degradation.
@@ -110,6 +121,7 @@ Each phase file is `{schema_version, phase_id, status: complete|partial, artifac
 - Readers may inspect a session without the lock; they MUST tolerate a missing last phase file and fall back to the previous complete boundary.
 
 ## Crash Semantics
+<!-- @id: E-4TQ2C5BDT5 -->
 
 MVP provides resume at phase boundaries, not mid-phase checkpoint (ADR-004 deferred).
 
@@ -131,6 +143,7 @@ Pre-Phase 0 clarification gate adds three resume rules, driven by `SessionManife
 
 
 ## Namespace Rule
+<!-- @id: E-F5TJG22ES8 -->
 
 Both modes share the session directory structure (`sessions/<session_id>/`) but differ in their internal artifacts:
 
@@ -138,10 +151,12 @@ Both modes share the session directory structure (`sessions/<session_id>/`) but 
 - **Fallback mode (exempt):** Uses plain-text Markdown files (`task-brief.md`, `review-*.md`, `consensus-doc.md`). Fallback sessions do NOT require `SessionManifest` or structured phase files; they follow the layout defined in `fallback/index.md`, §Session workspace convention. This exemption exists because the code-based Moderator is not yet implemented (§1.5 Project Stage in AGENTS.md). When the Moderator is available, an adapter MAY translate fallback outputs into the canonical schema.
 
 ## Supporting Service Rule (D3)
+<!-- @id: E-7RECE4RMM1 -->
 
 Documenter, fallback mode, and JSON persistence are Supporting services outside the layer chain. Documenter is invoked by the Layer 2 Operator Ingress and uses a Layer 1 execution port for LLM-backed writes (Documentation Worker). Supporting services never call Layer 2 or Layer 0 directly. Layer 2 contains no direct LLM invocation.
 
 ## Operator Status Projection
+<!-- @id: E-JV6C73VET6 -->
 
 The runtime exposes a read-only projection answering three questions:
 
@@ -154,10 +169,12 @@ The runtime exposes a read-only projection answering three questions:
 A hash chain proves integrity, not comprehensibility. This projection is mandatory and is rendered by the Operator Ingress.
 
 ## Migration Path
+<!-- @id: E-MT0GT42W8R -->
 
 If orchestration outgrows Layer 1, extract an Orchestration Core behind Layer 1's public interface (variant B). The layer boundaries, the Layer 0 rule, and the session contract remain unchanged.
 
 ## Cross-References
+<!-- @id: E-AN0SW2QZ65 -->
 
 - `service-contract/index.md` — artifact and event schemas
 - `operator-ingress/index.md` — transport, identity, escalation delivery

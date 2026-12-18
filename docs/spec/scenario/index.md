@@ -1,4 +1,5 @@
 # Scenarios
+<!-- @id: D-AKJV396K7K | @version: 0 | @status: draft | @changelog: CHANGELOGS/council-live.md -->
 
 id: scenario
 Version: 0.5.1
@@ -9,6 +10,7 @@ changelog-path: CHANGELOGS/scenario.changes.md
 ---
 
 ## Overview
+<!-- @id: E-89SEKP3MA1 -->
 
 A **Scenario** defines a set of active Roles and a parameterization of the base five-phase interaction protocol (see `protocol-core/index.md` §Interaction Protocol) for solving problems of a particular kind. It is a declarative recipe, not an execution instance: a Scenario is what gets selected; a Session is what gets created when a Scenario runs against a Task.
 
@@ -19,6 +21,7 @@ The scenario artifact is both a template and a runtime product: CA-2 service age
 ---
 
 ## Model Hierarchy
+<!-- @id: E-JR1AFRSGW6 -->
 
 The conceptual layering is:
 
@@ -34,6 +37,7 @@ A Scenario selects Roles from the available set defined in `protocol-core`. A Sc
 ---
 
 ## Schema
+<!-- @id: E-2GCZMB3Y4B -->
 
 Each Scenario declaration carries the following fields:
 
@@ -55,8 +59,10 @@ Each Scenario declaration carries the following fields:
 ---
 
 ## Constraints
+<!-- @id: E-TQW1339N2M -->
 
 ### Non-negotiable Invariants
+<!-- @id: E-6F7DEF4R5V -->
 
 1. **Protocol structure immutability.** Scenarios may parameterize the base five-phase protocol but never insert, remove, or reorder phases. The canonical sequence (Task Submission → Individual Review → Discussion Round → Consensus Check → Resolution Formation) is inviolable.
 
@@ -65,6 +71,7 @@ Each Scenario declaration carries the following fields:
 3. **Consensus computation unchanged.** The deterministic consensus rules (agree/concerns/blocked-in-scope/blocked-escalation evaluation) cannot be overridden by scenario configuration.
 
 ### Safety Guardrails
+<!-- @id: E-FCM69FCZA6 -->
 
 4. **Core tier inclusion.** All Core-tier roles (Architect, Reliability & Security Specialist, Human-Centric Designer) must be active by default. Omitting any Core role requires `excluded_core_roles` + `operator_approval: true` in SessionManifest. Additional Extended-tier roles may be included only when justified by the task scope.
 
@@ -75,6 +82,7 @@ Each Scenario declaration carries the following fields:
 ---
 
 ## Scenario Catalog
+<!-- @id: E-TE5VJCTMWK -->
 
 Scenarios are stored in the `scenario/` directory alongside this specification at MVP. The default scenario (`default-council-session.yaml`) is always available regardless of catalog contents. New scenarios must be added to both the catalog table below AND their own YAML file under `scenario/`.
 
@@ -87,6 +95,7 @@ When loaded from the filesystem, `scenario_id` is inferred from the filename (wi
 ---
 
 ## Relationships
+<!-- @id: E-W1DVWM3NAC -->
 
 - **Scenario vs Task:** A Task describes *what* needs solving. A Scenario describes *how* the system approaches that type of problem structurally.
 - **Scenario vs Session:** A Scenario is a template/recommendation; a Session is a concrete execution instance with a single Scenario bound to a single Task.
@@ -98,6 +107,7 @@ When loaded from the filesystem, `scenario_id` is inferred from the filename (wi
 ---
 
 ## Example Scenarios (Illustrative)
+<!-- @id: E-6SCRNJCTRN -->
 
 These problem-type patterns are proposed as illustrative examples of how CA-2 might classify incoming tasks and what configurations it would recommend. They are NOT part of the initial implementation — the initial implementation consists of documenting the Scenario abstraction itself. Future iterations will populate a curated catalog based on observed usage patterns.
 
@@ -109,6 +119,7 @@ These problem-type patterns are proposed as illustrative examples of how CA-2 mi
 ---
 
 ## Compliance Notes
+<!-- @id: E-P92F26ASH2 -->
 
 - This document complies with `documentation-rules/index.md` §7 line limit (≤200 lines excluding metadata and changelog entries).
 - This document is a spec; human-facing walkthroughs live in the guide tree (`documentation-rules` §3.2).
