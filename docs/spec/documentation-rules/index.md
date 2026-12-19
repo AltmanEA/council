@@ -1,7 +1,7 @@
 # Documentation Rules
-<!-- @id: D-0WCMVW0K05 | @annotation: Normative documentation rules (sections 2-8) relocated from AGENTS.md; read before any docs write | @version: 2 | @status: active | @changelog: applied p1-card2-rebuild-0K05 -->
+<!-- @id: D-0WCMVW0K05 | @annotation: Normative documentation rules (sections 2-8) relocated from AGENTS.md; read before any docs write | @version: 3 | @status: active | @changelog: applied m3-card1-xref-001 -->
 id: documentation-rules
-Version: 0.16.0
+Version: 0.16.1
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/documentation-rules.changes.md
@@ -120,8 +120,8 @@ The English portion of the glossary is the primary (machine-readable) version. R
 
 ### 5.1 Responsibility Split
 <!-- @id: E-FX9HQG646K | @annotation: Who does what: orchestrator vs Documentation Worker vs operator roles in a change -->
+Document structure, formatting, content drafting, manifest updates, cross-references, and version bumping → **Documentation Worker skill** (/.agents/skills/documentation/SKILL.md). Strategic decisions, ambiguity resolution, scope approval, and change-plan confirmation → **Primary agent**. All mechanical write operations go through the skill; reading files (manifest, documents, glossary, changelogs) is done directly by the primary agent. No document, manifest, or changelog may be modified until the operator's step-(5) `approve` is confirmed in-chat (principle **Instant operator approval**, canonical body in `docs/spec/documenter-service/index.md` §Principles; approve grammar in §Operating model step 3). All mechanical operations use the Documentation Worker skill; no other automation tools are operational at this stage. Parameterized write-scripts under `tools/` (when shipped) are dispatched exclusively by the Documentation Worker skill and only after step (5) Approve; scripts provide atomicity, not authority. Changeset write order is document content → changelog → manifest (manifest last).
 
-Document structure, formatting, content drafting, manifest updates, cross-references, and version bumping → **Documentation Worker skill** (/.agents/skills/documentation/SKILL.md). Strategic decisions, ambiguity resolution, scope approval, and change-plan confirmation → **Primary agent**. All mechanical write operations go through the skill; reading files (manifest, documents, glossary, changelogs) is done directly by the primary agent. No document, manifest, or changelog may be modified until the operator's step-(5) `approve` is confirmed in-chat (principle **Instant operator approval**, canonical body in `documenter-service` §Principles; approve grammar in §Operating model step 3). All mechanical operations use the Documentation Worker skill; no other automation tools are operational at this stage. Parameterized write-scripts under `tools/` (when shipped) are dispatched exclusively by the Documentation Worker skill and only after step (5) Approve; scripts provide atomicity, not authority. Changeset write order is document content → changelog → manifest (manifest last).
 
 ### 5.2 Document Processing Flow
 <!-- @id: E-JSRR5MQ4ZH | @annotation: Ordered steps of one documentation change from proposal to committed audit -->
@@ -198,8 +198,8 @@ Document version history in the changelog file using format `<!-- CHANGES vX.Y.Z
 
 ### 7.7 Principle Citation Form
 <!-- @id: E-P1ED2Y2BAF | @annotation: How operator principles are cited by name only; canonical bodies stay in one place -->
+Principles defined in project documents (Core Principles in `docs/spec/project-concept/index.md` §Core Principles; operator principles in `docs/spec/documenter-service/index.md` §Principles) MUST be cited by their canonical bold name form as defined in the governing document. Acronyms (`OP-1`, `CP-1`, …), positional references ("Principle 5", "principles 5/6", `#core-principles) 6`, `П1.6`), and decorative parenthetical numbers ("Code over instruction (principle 5)") are prohibited in `docs/`, `draft/`, `WIP.md`, and new session briefs. Principle names are controlled domain terms and carry glossary entries (per §4, audit rule 3). Historical artifacts (`docs/**/archive/`, `sessions/`, prior changelog entries) retain original nomenclature as observational records (consensus `sess-principle-identifiers`, 2026-11-25).
 
-Principles defined in project documents (Core Principles in `project-concept` §Core Principles; operator principles in `documenter-service` §Principles) MUST be cited by their canonical bold name form as defined in the governing document. Acronyms (`OP-1`, `CP-1`, …), positional references ("Principle 5", "principles 5/6", `#core-principles) 6`, `П1.6`), and decorative parenthetical numbers ("Code over instruction (principle 5)") are prohibited in `docs/`, `draft/`, `WIP.md`, and new session briefs. Principle names are controlled domain terms and carry glossary entries (per §4, audit rule 3). Historical artifacts (`docs/**/archive/`, `sessions/`, prior changelog entries) retain original nomenclature as observational records (consensus `sess-principle-identifiers`, 2026-11-25).
 
 ### 7.8 Versioning Regimes (Guides)
 <!-- @id: E-4MKAQ5S26Q | @annotation: Guide versioning regime: guides are exempt from bump classification -->
