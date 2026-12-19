@@ -8,11 +8,9 @@ only — requirements and specifications live in `docs/`.
 Тезис цикла: v4 = «инструмент и процесс, правки регламента (draft/) — по
 умолчанию нет»; правки draft — только пачками по дефектам, каждая пачка =
 freeze + окно (§1.8). Консенсус: `sessions/sess-v4-opening-consilium/consensus-doc.md`.
-Счётчик порога автономии (метрики только здесь, Q4=а): `dogfood windows completed: 0/5, prep-incidents: 0`
-— обновляет оркестратор atomic-коммитом каждого окна. Квалифицируемое окно:
-после freeze текущего draft-пина, единый пин, все сессии completed, 0 prep-инцидентов.
-prep-инцидент: инцидент подготовки сессии (ритуал, материализация движка, пины),
-обнаруженный до consensus-doc и потребовавший фикса вне draft/.
+(Метрика порога автономии удалена consensus `sess-v4-opassistant-rework` D9/Q4=B;
+определения квалифицируемого окна / prep-инцидента — единственный владелец
+`rehearsal-plan.md`, names only.)
 
 Зона 1 — Блокирует gate (кап ≤6; сейчас 2):
 - [ ] Протокольный догфуд-пробег окон Mode A/B под v3-пином, вердикт арбитра по arbiter-gate-rules · триггер: первая пачка правок draft/ (Q3=B) · объект приёмки v4.
@@ -30,7 +28,6 @@ prep-инцидент: инцидент подготовки сессии (ри�
 
 Зона 3 — Отложено (каждая — со сроком или триггером):
 - [ ] Re-entry наследия v3: BLG-sess-swi-3 / sel-2 / sel-3 / v3--2 / debt#6 · до 2027-03-02/07 · carry-over v4, диспозиция при пересмотре (Q1=B: дата+диспозиция; осознанный known-risk, без имени проверяющего и события сверки).
-- [ ] Порог автономии (go-point reduction) · метрика не начата: 0 из 5 квалифицируемых окон (окно G v3 не квалифицируется: pin-до/после) · пересмотр при 5/5.
 - [x] D4 Moderator — **ЗАКРЫТ операторским решением 2026-12-12** (consensus `sess-v4-fallback-primary`, approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4»): fallback — основной и бессрочный режим; reopen — только новым операторским решением; Step 6 «второй источник вывода» закрыт без замены; цикл ④ (автономный запуск агентов) отменён; эталон кода — тег `d4-closed-2026-12-12`. **ВЫПОЛНЕНО 2026-12-12** (пачка: `moderator/` + `moderator_cli.py` + 27 тест-файлов удалены, `_KNOWN_MODES`/tools-README/rehearsal-plan синхронно).
 - [ ] D5 backlog-archaeology · триггер: стабилизация new-intake.
 - [ ] Условия ①–⑤ swi-3 · предъявить повторно до go-live (отложены оператором 2026-12-11).
@@ -85,9 +82,9 @@ depends-on: none
 
 depends-on: none (`draft/` не трогается)
 
-- [x] 1. **Фаза A — acceptance aside** (закрыта 2026-12-19: копия удалена из council-dev; регистрация `opencode.jsonc` — абсолютный путь `/home/pn/projects/opencode-aside/plugin/aside` (V2 plugins-путь)); приёмка на коммите `a3adebb`: `node --test` 199/199 (база выросла из-за задачи 27), `tsc --noEmit` exit 0, live-подтверждение: сервер грузит `id=/home/pn/projects/opencode-aside/plugin/aside`, инструмент `aside_finish` в каталоге сессии; 3 красных теста — только в незакоммиченном WIP 27.1 (п.5 ниже)): `.opencode/plugins/aside/` в council-dev — untracked копия-двойник каталога `plugin/aside/` внешнего репозитория `~/projects/opencode-aside` (v0.4.0; там же 2 незакоммиченных файла WIP 27.1). Удалить копию из council-dev; в `opencode.jsonc` — регистрация плагина из машинной установки (по образцу human-helper, без симлинка в репо); acceptance в контуре opencode-aside: `npm install` + `node --test` (127/127) + `tsc --noEmit` (exit 0) + live-smoke `aside_finish`; sha приёмленного коммита — сюда же.
-- BLOCKER: фазы B/C не начинаются до закрытия фазы A (state «контракт удалён, канал не принят» недопустим; consensus-doc D4).
-- [ ] 2. **Фаза B — atomic-снос** (оркестратор, ОДИН коммит, пауза между правкой норм и удалением файлов запрещена): удалить `.agents/skills/operator-assistant/`, `.opencode/agents/operator-assistant.md`, `tests/test_operator_assistant_{contract,subagent_wiring}.py`; AGENTS.md — снос абзаца §1.7 и ритуала §1.8 + переносимые нормы (таблица D5: текстом п.1/2/5/8, указатели п.3/4/7; п.6 списан решением D1/D9) + строка path-reference контракта aside (класс §1.10); `rehearsal-plan.md` — правило 6 + чеклист П (позитивная формулировка D6) + определения qualified-window/prep-incident (D9); `WIP.md` — удалить счётчик/порог (строки 11–15 roadmap, запись Зона 3 «Порог автономии»). Критерий: pytest 743 passed (Δ−15) + 27 skipped, 0 failed; parity check_all (новых 0); grep-аудит `operator-assistant|Assistant ritual` пуст (кроме sessions/CHANGELOGS/dist/archive/WIP-истории).
+- [x] 1. **Фаза A — acceptance aside** (закрыта 2026-12-19: untracked копия-двойник `.opencode/plugins/aside/` удалена из council-dev; регистрация `opencode.jsonc` — абсолютный путь `/home/pn/projects/opencode-aside/plugin/aside` (V2 plugins-путь, без симлинка в репо); приёмка в контуре opencode-aside на коммите `a3adebb`: `node --test` 199/199 (база выросла из-за задачи 27; 127 был срезом до неё), `tsc --noEmit` exit 0, live-подтверждение: сервер грузит `id=/home/pn/projects/opencode-aside/plugin/aside`, инструмент `aside_finish` в каталоге сессии; 3 красных теста — только в незакоммиченном WIP 27.1 (п.5 ниже))
+- BLOCKER: none (фаза A закрыта 2026-12-19 — условие D4 «канал принят до сноса» выполнено).
+- [x] 2. **Фаза B — atomic-снос** (закрыта 2026-12-19, ОДИН коммит, без пауз: удалены SKILL.md + agent-файл + оба теста; AGENTS.md §1.7 aside-pointer + §1.8 window-prep-ritual с перенесёнными нормами D5 (текстом п.1/2/5/8, указатели п.3/4/7, п.6 списан); rehearsal-plan правило 6/1 + чеклист П + определения D9; WIP счётчик/порог убраны. Приёмка: pytest **743 passed / 27 skipped / 0 failed** (Δ−15 точно), check_all exit 0 (новых находок 0, только pre-existing low в sessions/), grep-аудит чист (остатки: guide-хвост → фаза C; WIP-план/история — допущены критерием). AGENTS.md 3.10.0→3.11.0 + changelog; rehearsal-plan 2.0.0→2.1.0)
 - [ ] 3. **Фаза C — guide-зачистка** (route Documentation Worker, approval card): секция «Операторский Ассистент» в `docs/guide/operator-workflow/index.md` удалить целиком, bump 0.2.0→0.3.0, changelog+manifest; срок — не позднее следующего окна.
 - [ ] 4. Project-Wide gate: BLG-cand-1 (arbiter rule 9 + pre-flight-артефакт), BLG-cand-2 (permission-профиль сессии) — диспозиция оператора APPROVE/DISMISS/DEFER, при APPROVE — extract-инструментом в backlog.
 - [ ] 5. aside WIP 27.1 (2 незакоммиченных файла в opencode-aside) — закрыть в контуре opencode-aside (не объём council-dev).

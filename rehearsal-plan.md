@@ -1,6 +1,6 @@
 # Rehearsal → Gate Plan (двухэтапный протокол dogfood-окон)
 
-Version: 2.0.0 (replay for v3 cycle, 2026-12-11)
+Version: 2.1.0 (window-prep ritual перенесён с Assistant на оркестратора + определения окон как единственный владелец — consensus `sess-v4-opassistant-rework`, 2026-12-19)
 Status: active (execution pending operator start — этап G цикла v3)
 Owner: operator; исполняет agent-оператор сессии
 Anchors: consensus `sess-branch-version-strategy` (`/home/pn/projects/council/sessions/sess-branch-version-strategy/consensus-doc.md`), `arbiter-gate-rules.md`, `switch-over-procedure.md`
@@ -50,7 +50,7 @@ GATE VERDICT: PASS ──► switch-over-procedure.md (v3 replay, 7 шагов)
 ## Правила (общие для окон)
 
 1. Теги freeze: `draft-freeze-<N>` (rehearsal-теги цикла v2 — история). Ставится по
-   двухшаговой процедуре autonomy matrix: propose (Assistant/оркестратор) → approve
+   двухшаговой процедуре autonomy matrix: propose (оркестратор) → approve
    оператора (tag+sha verbatim) → execute оркестратором.
 2. Окно G: каждая сессия — `task-brief.md` + `consensus-doc.md`, два пина в шапке,
    каноническая `MODE:`, без purpose-пометки репетиции.
@@ -62,9 +62,25 @@ GATE VERDICT: PASS ──► switch-over-procedure.md (v3 replay, 7 шагов)
    не влияет). Replay 2026-12-11 закрыл этот пункт для текстов процедуры.
 5. Файлы вне `draft/` (планы, правила, WIP) правятся и во время окна — запрет
    касается только `draft/`.
-6. Assistant-ритуал (AGENTS.md §1.8): каждая сессия окна открывается подготовкой
-   `skill("operator-assistant")`, pre-flight линия обязательна, window-сессии —
-   с draft-integrity guard kickoff hash.
+6. Подготовка окна (AGENTS.md §1.8, window preparation ritual): каждая сессия окна
+   открывается подготовкой оркестратора по чеклисту П.0 — pre-flight линия
+   (`PRE-FLIGHT · … · proceed`) обязательна (отсутствие линии = сессия
+   невалидна, кроме явно зафиксированного per-session решения оператора);
+   window-сессии — с draft-integrity guard kickoff hash. Сводки окна помечаются
+   `WINDOW STATUS · … · not a verdict`.
+
+## Определения (единственный владелец текста — этот файл; consensus `sess-v4-opassistant-rework`, D9/Q1=B)
+
+- **Квалифицируемое окно** — окно с единым пином: после freeze текущего
+  `draft-freeze-<N>`, один пин на все сессии окна, все сессии `completed`,
+  0 prep-инцидентов.
+- **Prep-инцидент** — инцидент подготовки сессии (ритуал, материализация
+  движка, пины), обнаруженный до `consensus-doc.md` и потребовавший фикса
+  вне `draft/`.
+
+Порог автономии (5 квалифицируемых окон / 0 инцидентов) и его счётчик удалены
+тем же консенсусом (D9/Q4=B) до решения о Moderator; определения сохраняются
+для статусов самих окон. AGENTS.md и WIP ссылаются на них по пути (names only).
 
 ## Pending-freeze amendment candidates (registered, not enforced)
 
@@ -84,8 +100,8 @@ GATE VERDICT: PASS ──► switch-over-procedure.md (v3 replay, 7 шагов)
 
 ### П.1–П.3 Окно G (3–5 сессий)
 Каждая сессия: Mode B `dev-dogfood`, `engine: draft@<sha-freeze-3>`,
-`arbiter: v2.0.0@0229e50` в шапке, assistant-ритуал, draft-guard kickoff==finish,
-статус `completed` с consensus-doc.
+`arbiter: v2.0.0@0229e50` в шапке, подготовка оркестратором по П.0 (pre-flight
+линия + draft-guard kickoff==finish), статус `completed` с consensus-doc.
 
 ### П.4 Gate-сессия арбитра
 - [ ] Одна сессия на движке v2 (`arbiter: v2.0.0@0229e50`), locked Core,
