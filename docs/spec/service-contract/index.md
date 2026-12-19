@@ -1,4 +1,5 @@
 # Cross-Service Artifact & Event Contract
+<!-- @id: D-NE7MC66854 | @version: 0 | @status: draft | @changelog: CHANGELOGS/council-live.md -->
 
 id: service-contract
 Version: 0.12.0
@@ -11,12 +12,14 @@ changelog-path: CHANGELOGS/service-contract.changes.md
 ---
 
 ## Scope
+<!-- @id: E-H4AQQX95T0 -->
 
 Field-level schemas for artifacts that cross a service boundary, the canonical event envelope, frozen enumerations, and the error-code registry. Only fields that a protocol rule reads or the Operator Ingress renders are specified; prose remains authoritative for everything else.
 
 Non-goals: full JSON Schema for every artifact, a schema migration chain, and provider-specific payloads (`SUBJ-006`, deferred).
 
 ## Common Conventions
+<!-- @id: E-C5NJXM73JD -->
 
 - UTF-8 JSON objects, `snake_case` keys, no duplicate keys.
 - `schema_version`: integer, currently `1`; required on `SessionManifest` and `EventEnvelope`, inherited by embedded artifacts.
@@ -27,6 +30,7 @@ Non-goals: full JSON Schema for every artifact, a schema migration chain, and pr
 - Escalation origin: human escalations name a role catalog ID in `raised_by_role`; automated escalations set `raised_by_system` to a `sys-*` identifier (`^sys-[a-z0-9][a-z0-9-]{2,63}$`, e.g. `sys-ca2-invariant-check`). Exactly one of the two is present.
 
 ## Frozen Enumerations
+<!-- @id: E-7BMRPMT0HH -->
 
 Wire values are lowercase kebab-case; display strings are localized by the Operator Ingress and never stored.
 
@@ -42,8 +46,10 @@ Wire values are lowercase kebab-case; display strings are localized by the Opera
 Glossary labels map to wire values: `information gap` → `information-gap`, `irresolvable conflict` → `irresolvable-conflict`, `risk threshold breach` → `risk-threshold-breach`, `invalid scenario preview` → `invalid-scenario-preview`, `infrastructure error` → `infrastructure-error`. The latter is raised only by deterministic system checks (`EscalationRecord.raised_by_system`): lock contention, hang, overload, filesystem fault, external-service loss. It is not structurally extractable from role review text (see §RoleReview, §RoleStatus); model failures as content or semantics remain outside this class.
 
 ## Artifact Schemas
+<!-- @id: E-JG4MMX1EQC -->
 
 ### Finding
+<!-- @id: E-Y1DMF33S9Z -->
 
 | Field | Type | Required | Rule |
 |-------|------|----------|------|
@@ -56,6 +62,7 @@ Glossary labels map to wire values: `information gap` → `information-gap`, `ir
 | `evidence_ref` | string \| null | no | Artifact path or hash; redacted |
 
 ### InvalidFormat
+<!-- @id: E-WCDV67KJW1 -->
 
 Produced by Layer 0 `extract_role_status()` when the review text cannot be parsed (status enum unrecognizable, required fields absent). Consumers MUST NOT infer a default status; the session enters `blocked-escalation` with `escalation_reason = information-gap`.
 
@@ -68,6 +75,7 @@ Produced by Layer 0 `extract_role_status()` when the review text cannot be parse
 | `session_id` | string \| null | no | If known from the envelope context; absent if the review itself is malformed |
 
 ### RoleReview
+<!-- @id: E-D343Z9WR6V -->
 
 | Field | Type | Required | Rule |
 |-------|------|----------|------|
@@ -84,6 +92,7 @@ Produced by Layer 0 `extract_role_status()` when the review text cannot be parse
 The review also carries `recommended_actions` and `open_questions` (string arrays, possibly empty), and `material_questions` (integer array, possibly empty): 0-based indices into `open_questions` whose answer could change the role's position. Materiality is promoted by the role, never assumed (default empty). Consumed by the Clarification Round (`protocol-core` §Phase 5 Extension).
 
 ### RoleStatus
+<!-- @id: E-YJ5CPJ6KGG -->
 
 Produced by Layer 0 `extract_role_status()`; the review's declared status is not trusted until it appears here.
 
@@ -97,6 +106,7 @@ Produced by Layer 0 `extract_role_status()`; the review's declared status is not
 | `extraction` | enum | yes | `parsed` or `invalid-format` |
 
 ### ConsensusVerdict
+<!-- @id: E-SEB6QPW0S1 -->
 
 | Field | Type | Required | Rule |
 |-------|------|----------|------|
@@ -112,6 +122,7 @@ Produced by Layer 0 `extract_role_status()`; the review's declared status is not
 | `consensus_hash` | string | yes | `sha256` of the canonical Consensus Document body; a consumer cross-checks the document's embedded `brief_version` against the manifest's current value — a mismatch marks the document superseded. |
 
 ### Consensus Document Structure
+<!-- @id: E-7T79JZZEMZ -->
 
 Two-zone findings layout: `## Task Findings` (primary zone) and `## Project-Wide
 Findings` (secondary zone; line format `BLG-… · [severity] · <summary ≤80> · why: <≤60>`);
@@ -120,6 +131,7 @@ Document footer carries the one-line backlog mention (active `BLG-…` IDs +
 resolved-since-last, or `— No cross-session findings.`).
 
 ### QuestionItem
+<!-- @id: E-9PP0Y91F98 -->
 
 | Field | Type | Required | Rule |
 |-------|------|----------|------|
@@ -133,6 +145,7 @@ resolved-since-last, or `— No cross-session findings.`).
 Answers are recorded in a hash-chained supplement artifact (`answers.md` in fallback mode) with `operator_id` per answer batch and a per-round `questionnaire_version` (monotonic per session), linked from `SessionManifest.artifacts`.
 
 ### Ca3ClarifyRecord
+<!-- @id: E-NF9KDMPG4A -->
 
 Typed records appended to the single CA-3 artifact `sessions/<session-id>/service-agents/ca3-clarify.jsonl` (`protocol-core` §Service Agents). Write-once append semantics; `sequence_id` is a monotonically increasing per-session integer starting at `1`; monotonicity is manually auditable in fallback mode, gap-validation deferred to the code-Moderator (advisory — `check_all.py` performs no `sequence_id` checks). One artifact per CA-3 run; role signals and synthesized questions share it.
 
@@ -148,6 +161,7 @@ Typed records appended to the single CA-3 artifact `sessions/<session-id>/servic
 | `brief_snapshot_hash` | string | conditional | Required on `answer_merge`: `sha256` of the task brief body at merge time; re-validated at each Phase 1 role invocation, mismatch is a `PROT.003` brief-chain failure |
 
 ### Action Item
+<!-- @id: E-DBQK5WA7R6 -->
 
 Rows of the Consensus Document `## Action Items` section — the sole cross-session
 carrier of project-wide concerns (consensus `sess-out-of-scope-findings-channel`):
@@ -165,10 +179,12 @@ The Finding schema carries no project-wide field; roles mark concerns by prose o
 | `justification_hash` | string \| null | conditional | Required when `scope = project`; `sha256` over the originating summary+justification at capture time (no backdating); audit-only, never rendered in the operator-facing Phase 5 block |
 
 ### ValidationResult
+<!-- @id: E-7H6T8GPC3J -->
 
 `{check: subject-reference|justification-format|status-extraction, subject_id: string|null, valid: boolean, code: VAL.*|PROT.*, message: string (redacted), severity: severity|null}` — `subject_id` and `severity` optional; the rest required.
 
 ### EscalationRecord
+<!-- @id: E-E15CDAQEDY -->
 
 | Field | Type | Required | Rule |
 |-------|------|----------|------|
@@ -187,6 +203,7 @@ The Finding schema carries no project-wide field; roles mark concerns by prose o
 | `resume_phase` | integer | yes | Exact phase to resume |
 
 ### SessionManifest
+<!-- @id: E-RX97HWG3YE -->
 
 | Field | Type | Required | Rule |
 |-------|------|----------|------|
@@ -219,12 +236,14 @@ The Finding schema carries no project-wide field; roles mark concerns by prose o
 | `pre_check_override` | string \| null | no | Reason recorded when `council.override_precheck` is invoked (operator verb). Empty or absent when no override was applied. Logged as a `precheck.overridden` event in the event log. |
 
 ## InvalidFormat Policy
+<!-- @id: E-SW1QDMNAHX -->
 
 `extract_role_status()` returns `RoleStatus.extraction = invalid-format` when the status cannot be parsed unambiguously. The runtime MUST NOT default to `agree` or `concerns`. The session enters `blocked-escalation` with `escalation_reason = information-gap`; the raw review text is preserved, and the role is not counted as agreeing. The operator may resume after supplying an interpretation or re-running the role.
 
 A missing Core role is a blocking protocol error, not a simplification: `blocked-escalation` with `escalation_reason = risk-threshold-breach`.
 
 ## Event Envelope
+<!-- @id: E-6NNDBZA727 -->
 
 One envelope for all services. Documenter's `documenter.issue` and `documenter.approval` are event types inside this envelope, not a separate contract.
 
@@ -249,10 +268,12 @@ Stub note (D7): `documenter.override_gate` is retained as a dormant stub only �
 Redaction rule: manifests and events MUST NOT contain secrets, full prompts, or document text. Hashes, identifiers, counts, and short summaries are allowed.
 
 ## Error Management
+<!-- @id: E-KHVNQ3PMCS -->
 
 Error codes, configuration precedence, schema versioning, critical finding validation, and golden fixtures are in `error-management.md`.
 
 ## Cross-References
+<!-- @id: E-BYP915Q48N -->
 
 - `error-management.md` — error codes, config, validation process, golden fixtures
 - `planned-architecture/layer-0.md` — functions consuming these schemas
