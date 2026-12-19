@@ -143,6 +143,23 @@ depends-on: none (implementation-территория, docs/ и draft/ не тр
 
 - BLOCKER: none.
 
+## Docassist write-path migration (операторское GO 2026-12-19)
+
+Вердикт GO по итогам верификации F-010 (documenter `fb81539`, релиз 0.1.3 `b966b3f`,
+full suite 733 passed, независимый e2e crash-recovery через CLI, BLG-sess-docassist-pilot-5
+resolved). Маршрут записи: AGENTS.md §2 disposition (a) — docassist CLI как механический
+писатель Documentation Worker'а.
+
+depends-on: none
+
+- [x] 1. Синхронизация host-контракта: `.agents/skills/documentation/SKILL.md` дополнен секцией docassist write route (AGENTS.md §2 disposition (a)) — когда prepare→apply `--intent --digest` vs прямые правки, ≤30 ops на Approval Card, санкционирование op kinds на пачку, annotation obligations, corpus-changelog = implementation artifact не manifest; версия скилла 3.0.2→3.1.0; закрыт BLG-sess-doc-1 в documenter backlog. **ВЫПОЛНЕНО 2026-12-19 (operator approve карты в чате)**.
+- [ ] 2. Dry-run op kinds `create_document`, `insert_after`, `move` на staging-копии перед первым live-применением (ни один не исполнялся против живого дерева; по одной малой карте на kind).
+- [ ] 3. Начало маршрутизации ordinary `docs/` записей через docassist под существующим Approval Card гейтом (карта ≤30 ops, prepare-дайджесты на карте, apply сразу после approve, коммит ровно `changed_paths`).
+- [ ] 4. Инкрементальная аннотация корпуса по BLG-sessmeta-1 (669 элементов вне 6 tier-A без @id/@annotation; no-bulk-window политика сохраняется).
+- [ ] 5. Standing hygiene: держать live-индекс свежим (`reindex` после внешних правок), прогонять `list --audit` рядом с `check_all.py`, отслеживать экономические пороги `sessions/sess-docassist-pilot/economics-protocol.md` (read ≤1.2× · multi-op ≤2× · approvals <2×; дедлайн no-natural-flow 2027-03-18).
+
+- BLOCKER: none.
+
 ## Archived
 
 2026-12-13: Migration: council-dev docs → Documenter (mirror, docs frozen) — повторный перенос на 0.1.2: 32 spec-документа (5 active / 15 draft / 12 archive), 670 changelog-записей, 20 в поиске, 625 чанков; verify 32=32 match, блоки 1–5 32/32, детерминизм OK, audit 149 low / 0 medium / 0 high; журналы: DOC-BUG-001/002/003/005 → verified, DOC-WISH-006/007 open; отчёт `sessions/sess-doc-migration/report.md`.
