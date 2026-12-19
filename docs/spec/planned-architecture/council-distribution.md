@@ -1,4 +1,5 @@
 # Council Distribution System
+<!-- @id: D-V67WCNF1FH | @version: 0 | @status: draft | @changelog: CHANGELOGS/council-live.md -->
 id: council-distribution
 Version: 0.2.0
 Status: draft
@@ -8,6 +9,7 @@ changelog-path: CHANGELOGS/council-distribution.changes.md
 ---
 
 ## 1. Purpose
+<!-- @id: E-H03YXHPG91 -->
 
 Define a zero-registry mechanism for propagating the Council framework
 (documenter pipeline, consensus protocol, fallback orchestration) into
@@ -21,6 +23,7 @@ Design constraints:
 - Must operate in subagent-capable environments (OpenCode, Claude Code, etc.).
 
 ## 2. Architecture Overview
+<!-- @id: E-BB34H1VQNJ -->
 
 Distribution is a self-contained archive assembled from the current checkout.
 
@@ -35,6 +38,7 @@ council-dist-<VERSION>.tar.gz
 ```
 
 ### 2.1 File Classification
+<!-- @id: E-6M50CCFCR8 -->
 
 | Category | Examples | Ownership | Updated by `update.sh` |
 |----------|----------|-----------|------------------------|
@@ -56,6 +60,7 @@ build-time remap keeps an empty `docs/guide/` branch so a later Option-Y opt-in
 ---
 
 ## 3. Build Stage
+<!-- @id: E-SGXXGVC5NG -->
 
 Command (from Council repository root):
 
@@ -80,8 +85,10 @@ The builder:
 ---
 
 ## 4. Installation
+<!-- @id: E-BNP57NWMY7 -->
 
 ### 4.1 New Project (`init`)
+<!-- @id: E-ZDWWZAY4PZ -->
 
 ```bash
 tar xzf council-dist-X.Y.Z.tar.gz
@@ -103,6 +110,7 @@ Effects:
 - `tools/install-hooks.sh` executed to set `core.hooksPath`.
 
 ### 4.2 Existing Project (`overlay`)
+<!-- @id: E-TJZG90MJJH -->
 
 ```bash
 cd my-existing-project
@@ -120,6 +128,7 @@ Effects:
 ---
 
 ## 5. Update Mechanism
+<!-- @id: E-F6G4CCHVDF -->
 
 After installation, each host project carries a self-updater:
 
@@ -158,6 +167,7 @@ Host-transition notices (Spec+Guide migration, C-3):
 ---
 
 ## 6. Dependencies & Environment
+<!-- @id: E-F4SENKBYFR -->
 
 | Dependency | Check | Action on missing |
 |------------|-------|-----------------|
@@ -172,6 +182,7 @@ post-install messages and reside in `AGENTS.md`.
 ---
 
 ## 7. Translation Engine — RETIRED
+<!-- @id: E-NV77MWZHCG -->
 
 The EN→RU translation engine was retired by consensus
 `sess-doc-redesign-spec-guide` (2026-11-27, Spec+Guide model): specs under
@@ -189,6 +200,7 @@ described in §5 (credential advisory, `docs/en/` drift notice).
 ---
 
 ## 8. Integration with Documenter
+<!-- @id: E-S2K9P53VPX -->
 
 The distribution system is an **implementation file** (per `AGENTS.md` §1.6)
 and operates outside Documenter scope. However, the documents it distributes
@@ -201,6 +213,7 @@ standard Documenter workflow applies: Documentation Worker skill,
 ---
 
 ## 9. Future Extensions (non-blocking)
+<!-- @id: E-Q5Q6SXX1RY -->
 
 | Extension | Trigger | Approximate effort |
 |-----------|---------|------------------|
@@ -213,6 +226,7 @@ standard Documenter workflow applies: Documentation Worker skill,
 ---
 
 ## 10. Acceptance Criteria
+<!-- @id: E-0CN5KTTEYH -->
 
 - [ ] `bash dist/build.sh` produces a valid tar.gz.
 - [ ] `install.sh --mode init` creates a runnable Council project.
