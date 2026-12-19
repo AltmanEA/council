@@ -1,4 +1,5 @@
 # Council Reference (Draft)
+<!-- @id: D-EG1Y012QEZ | @version: 0 | @status: draft | @changelog: CHANGELOGS/council-live.md -->
 id: project-reference
 Version: 0.5.2
 Status: draft
@@ -8,6 +9,7 @@ changelog-path: CHANGELOGS/project-reference.changes.md
 ---
 
 ## Technical Implementation
+<!-- @id: E-5HKQ8D1AS4 -->
 
 **Principle:** whatever is not hard to implement in code is done in code; everything else is delegated to AI. Code provides protocol predictability; AI provides the content of decisions.
 
@@ -26,6 +28,7 @@ Protocol phases → components: Moderator (the StateGraph orchestrator), Role Ag
 ---
 
 ## Project Context
+<!-- @id: E-BGME5S8YW6 -->
 
 The four roles — Architect, Reliability & Security Specialist, Human-Centric Designer, Operations Engineer — participate according to an activation tier model. Core tier (first three) is active by default; Extended adds additional roles when task scope justifies. Maximum five roles under the sequential protocol; beyond that, parallel review mode must be implemented first.
 
@@ -34,6 +37,7 @@ Pre-Phase 0 — before Phase 1 — two service agents populate the Scenario arti
 ---
 
 ## Project Artifacts
+<!-- @id: E-Y73B0BZBS1 -->
 
 The protocol revolves around three artifacts. Each has a fixed set of elements, and all protocol transitions are computed from these elements in code; the exact serialization format (file layout, field naming, schema syntax) is an implementation concern and is not specified here.
 
@@ -48,6 +52,7 @@ Mechanical constraints bind review elements (blocking requires medium+ severity,
 ---
 
 ## Roadmap
+<!-- @id: E-D014R0QYEE -->
 
 Council starts minimal and evolves organically.
 
@@ -62,6 +67,7 @@ Council evolves through staged capabilities. Current readiness status for each c
 ---
 
 ## Cross-References
+<!-- @id: E-XAMHNBTKMK -->
 
 - Roles & tier activation → protocol-core (#role-activation-rules)
 - Artifact schemas → service-contract (#session-manifest)

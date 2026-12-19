@@ -1,4 +1,5 @@
 # Decisions Index
+<!-- @id: D-P701N9NX01 | @version: 0 | @status: draft | @changelog: CHANGELOGS/council-live.md -->
 
 id: planned-architecture-decisions
 Version: 0.18.1
@@ -11,6 +12,7 @@ Source: ../index.md (planned-architecture)
 ---
 
 ## Overview
+<!-- @id: E-PSKC6G663W -->
 
 This is the central registry of binding architectural decisions. ADR identifiers are assigned here and nowhere else; any document introducing a new decision MUST first register it in this table (the identifiers are globally unique across the project).
 

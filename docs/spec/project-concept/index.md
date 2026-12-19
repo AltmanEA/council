@@ -1,4 +1,5 @@
 # Council
+<!-- @id: D-QJH2PF5DRX | @version: 0 | @status: draft | @changelog: CHANGELOGS/council-live.md -->
 id: project-concept
 Version: 0.4.0
 Status: draft
@@ -6,6 +7,7 @@ Abstraction: conceptual
 changelog-path: CHANGELOGS/project-concept.changes.md
 
 ## Purpose
+<!-- @id: E-0WZ63RK3QQ -->
 
 A framework for collaborative decision-making among multiple AI agents when designing systems that combine humans, AI models, and algorithmic software. It is applied during the specification and module- or function-planning stage — defining behavior, interfaces, and implementation approaches without generating code.
 
@@ -14,6 +16,7 @@ The primary output artifact is a structured consensus document that records deci
 ---
 
 ## Core Principles
+<!-- @id: E-Y14E08D21C -->
 
 1. **Multi-perspective evaluation.** Each design artifact is analyzed independently by different roles before agreement is reached. This prevents the "blind spots" that inevitably arise from a single-perspective view of a task.
 2. **Consensus before commitment.** A recommendation is not considered final until all participants converge or the escalation path is triggered. No single agent holds a monopoly on the decision.
@@ -33,6 +36,7 @@ The primary output artifact is a structured consensus document that records deci
 ---
 
 ## Out of Scope
+<!-- @id: E-YGKWERXBY6 -->
 
 - Software code generation or code analysis
 - Code execution or runtime monitoring
