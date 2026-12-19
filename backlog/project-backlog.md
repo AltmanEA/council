@@ -350,3 +350,23 @@
 - justification_hash: sha256:5a7ae444ee6b56c1b22c02fae25ab5f7037ea274942c218eeeb7b5fa4a2386eb
 
 
+## BLG-sess-v4--1
+- summary: Host separation principles D1-D7 lack canonical carrier in Council regulation
+- origin: sess-v4-docsep/reliability-security
+- related_subjects: SUBJ-002, SUBJ-003
+- severity: high
+- impact: session decisions bind neither installer nor hosts
+- status: open
+- justification_hash: sha256:bb4f92acc3ae78a9ad4368cdedda105fc961895c3a0e385a7d8eab97296d859c
+
+
+## BLG-sess-v4--2
+- summary: ENGINE marker before frontmatter breaks parsers and head-view readers
+- origin: sess-v4-docsep/integration-devex-engineer
+- related_subjects: SUBJ-004
+- severity: high
+- impact: each materialized engine is frontmatter-invalid for tooling
+- status: open
+- justification_hash: sha256:04665bdb96d48ec346cb641217f4a2ffdcc84a48a948f2313010f68e8f8c7064
+
+
