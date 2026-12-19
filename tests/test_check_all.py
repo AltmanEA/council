@@ -300,6 +300,29 @@ class TestRule1LineCount(unittest.TestCase):
         self.assertEqual(hits[0]["file"], "docs/en/beta/index.md")
         self.assertEqual(rc, 1 if not hits else 2)
 
+    def test_docassist_metadata_comments_not_counted(self):
+        """@id stamping is metadata: docassist metadata comment lines
+        (bare `<!-- @id: E-… -->` under headings, full doc line under H1)
+        never count toward the rule-1 ceiling (documentation-rules §7.3:
+        "excluding metadata")."""
+        root = _clean_root()
+        body = "\n".join(f"line {i}" for i in range(198))
+        _write_doc(root, "docs/en/beta/index.md",
+                   "# Beta Document\n"
+                   "<!-- @id: D-AAAAAAAAAA | @version: 0 | @status: draft "
+                   "| @changelog: CHANGELOGS/council-live.md -->\n"
+                   "id: beta\n"
+                   "Version: 0.1\n"
+                   "Status: draft\n"
+                   "Abstraction: conceptual\n"
+                   "changelog-path: CHANGELOGS/beta.changes.md\n\n"
+                   "## Purpose\n"
+                   "<!-- @id: E-BBBBBBBBBB -->\n\n" + body + "\n")
+        _touch_manifest(root)
+        rc, records = _jsonl(root)
+        self.assertEqual(_find(records, rule="line-count"), [])
+        self.assertEqual(rc, 0)
+
     def test_metadata_and_blank_lines_not_counted(self):
         root = _clean_root()
         body = "\n".join(f"line {i}" for i in range(197))
