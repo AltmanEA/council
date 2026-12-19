@@ -20,7 +20,7 @@ place — improvements go through the source repo and arrive with the next updat
 Isolated layout (consensus `sess-dist-isolated-install-2026-11-22`): the entire
 framework lives under the host's `.council/` directory. The host root contains
 only mandated wiring — `AGENTS.md`, the `opencode.jsonc` skills entry,
-`.opencode/agents/selector.md`, the host `docs-manifest.yaml`, and a managed
+the host `docs-manifest.yaml`, and a managed
 `.gitignore` block (`sessions/`).  Framework-internal ignores (backups,
 bytecode, telemetry) live in `.council/.gitignore`.
 No symlinks are used anywhere.
@@ -70,8 +70,6 @@ Expected output checks:
   `.council/skills` with OpenCode; a host config **without** a `skills` key is
   left untouched with a WARNING asking you to add `"./.council/skills"`
   manually — never silently rewritten;
-- `.opencode/agents/selector.md` — OpenCode registers the selector subagent;
-  host model/provider settings are left untouched;
 - the **Where is Council?** box — docs, tools, skills and updater locations;
 - PyYAML missing → WARNING with the list of broken tools; install it
   (`pip install pyyaml`) before running any `.council/tools/*.py`.

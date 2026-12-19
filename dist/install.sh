@@ -377,18 +377,6 @@ JSONC
   echo "  [opencode] created opencode.jsonc"
 fi
 
-# Install .opencode/agents/selector.md if not present
-SRC_SELECTOR="$SCRIPT_DIR/core/.opencode/agents/selector.md"
-if [[ -f "$SRC_SELECTOR" ]]; then
-  mkdir -p "$TARGET_ABS/.opencode/agents"
-  if [[ ! -f "$TARGET_ABS/.opencode/agents/selector.md" ]]; then
-    cp "$SRC_SELECTOR" "$TARGET_ABS/.opencode/agents/selector.md"
-    echo "  [selector] installed .opencode/agents/selector.md"
-  else
-    echo "  [selector] SKIP (exists): .opencode/agents/selector.md"
-  fi
-fi
-
 # ---------------------------------------------------------------------------
 # Council metadata (version.lock, core-manifest.txt, update.sh)
 # ---------------------------------------------------------------------------

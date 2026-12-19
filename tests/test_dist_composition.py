@@ -130,8 +130,6 @@ class TestDirtyTreeGuard(BuildHelper):
                 f.write("# check_all\n")
             os.makedirs(os.path.join(repo, ".agents", "skills"))
             os.makedirs(os.path.join(repo, ".opencode", "agents"))
-            with open(os.path.join(repo, ".opencode", "agents", "selector.md"), "w") as f:
-                f.write("# selector\n")
             for d in [
                 "docs/en/documentation-rules", "docs/en/documenter-service",
                 "docs/en/translation-project", "docs/en/protocol-core",
@@ -354,12 +352,6 @@ class TestContentSetCore(BuildHelper):
             self.assertEqual(ru_entries, [], f"docs/ru entries found: {ru_entries}")
             en_entries = [e for e in entries if ".council/docs/en/" in e]
             self.assertEqual(en_entries, [], f"docs/en entries found: {en_entries}")
-
-            # Check selector agent (with .council/ prefix)
-            self.assertTrue(
-                any(".council/.opencode/agents/selector.md" in e for e in entries),
-                "selector agent must be in core",
-            )
 
             # Check fallback (with .council/ prefix)
             self.assertTrue(
@@ -1058,7 +1050,7 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                       "docs/spec/glossary",
                       "docs/spec/archive",
                       "tools", ".agents/skills",
-                      ".agents/skills/documentation", ".agents/skills/selector",
+                      ".agents/skills/documentation",
                       ".opencode/agents"):
                 os.makedirs(os.path.join(repo, d), exist_ok=True)
             for fpath in ("fallback/index.md",
@@ -1067,9 +1059,8 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                           "docs/spec/protocol-core/index.md",
                           "docs/spec/glossary/index.md",
                           "docs/spec/archive/index.md",
-                          "tools/check_all.py", ".opencode/agents/selector.md",
-                          ".agents/skills/documentation/SKILL.md",
-                          ".agents/skills/selector/SKILL.md"):
+                          "tools/check_all.py",
+                          ".agents/skills/documentation/SKILL.md"):
                 with open(os.path.join(repo, fpath), "w") as f:
                     f.write("# placeholder\n")
             with open(os.path.join(repo, "AGENTS.md"), "w") as f:

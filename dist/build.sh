@@ -294,8 +294,6 @@ done
 python3 "$SCRIPT_DIR/remap_host_paths.py" \
   "$OUT_DIR/$DIST_NAME/templates/AGENTS.md.template" \
   "$OUT_DIR/$DIST_NAME/core/.agents/skills/documentation/SKILL.md" \
-  "$OUT_DIR/$DIST_NAME/core/.agents/skills/selector/SKILL.md" \
-  "$OUT_DIR/$DIST_NAME/core/.opencode/agents/selector.md" \
   --host-note
 
 # ---------------------------------------------------------------------------

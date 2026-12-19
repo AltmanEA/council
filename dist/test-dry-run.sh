@@ -2,7 +2,7 @@
 set -euo pipefail
 # test-dry-run.sh — smoke test for the dist/ channel.
 # Covers: build (archive + SHA256SUMS) → init install (manifest, variant-B
-# composition, selector agent, dev-.env exclusion, clean audit) → update (checksum
+# composition, dev-.env exclusion, clean audit) → update (checksum
 # verified) → [removed] branch + backup restore → tamper detection → overlay
 # install preserving host files.  Exit 0 = all checks pass, exit 1 = failure.
 #
@@ -83,8 +83,8 @@ fi
 # Variant-B: defaults/policy.yaml absent
 [[ ! -f "$WORK/host1/.council/defaults/policy.yaml" ]] || fail ".council/defaults/policy.yaml must NOT exist on host (Variant-B)"
 
-# Variant-B: selector agent
-[[ -f "$WORK/host1/.opencode/agents/selector.md" ]] || fail "selector agent not installed"
+# Variant-B: selector agent retired with f5cce93 — must NOT be installed
+[[ ! -f "$WORK/host1/.opencode/agents/selector.md" ]] || fail "selector agent must NOT be installed (retired)"
 
 # Templates purge: v0.x docs absent
 [[ ! -d "$WORK/host1/templates/docs/spec/operator-ingress" ]] || fail "operator-ingress must NOT be in templates (Variant-B)"
