@@ -79,6 +79,19 @@ depends-on: none
 - [ ] 5. Харнес-тесты (`tests/test_operator_dialog_plugin_conventions.py` + харнес-набор) + live-drill (две сессии параллельно: доставка не блокируется; рестарт mid-window: детектор жив). **ЧАСТИЧНО**: харнес-тесты A5 написаны в human-helper (коммит ca57e99 в council-dev — A5-фикс в index.ts + тесты), но live-drill не проведён; тесты переехали в `~/projects/human-helper/tests/`. **Переехал в контур human-helper 2026-12-12** (Q2=B, sess-v4-opening-consilium) — за пределами council-dev, вне карты v4.
 - BLOCKER: none.
 
+## Операторский Ассистент — снос и перенос норм (консилиум sess-v4-opassistant-rework, 2026-12-19, resolved, режим Mode A v3.0.0@3b7ea06)
+
+Решения D1–D9 consensus-doc (`sessions/sess-v4-opassistant-rework/consensus-doc.md`): снос скилл+subagent как перенос; aside = канал диалога (внешний репозиторий `~/projects/opencode-aside`, в council-dev только настройки); Negative Contract по таблице D5 в AGENTS.md; ритуал — позитивная формулировка в трёх местах; метрика 0/5 убирается (Q4=B); guide-секция удаляется (Q2=B); определения окон — rehearsal-plan (Q1=B).
+
+depends-on: none (`draft/` не трогается)
+
+- [ ] 1. **Фаза A — acceptance aside**: `.opencode/plugins/aside/` в council-dev — untracked копия-двойник каталога `plugin/aside/` внешнего репозитория `~/projects/opencode-aside` (v0.4.0; там же 2 незакоммиченных файла WIP 27.1). Удалить копию из council-dev; в `opencode.jsonc` — регистрация плагина из машинной установки (по образцу human-helper, без симлинка в репо); acceptance в контуре opencode-aside: `npm install` + `node --test` (127/127) + `tsc --noEmit` (exit 0) + live-smoke `aside_finish`; sha приёмленного коммита — сюда же.
+- BLOCKER: фазы B/C не начинаются до закрытия фазы A (state «контракт удалён, канал не принят» недопустим; consensus-doc D4).
+- [ ] 2. **Фаза B — atomic-снос** (оркестратор, ОДИН коммит, пауза между правкой норм и удалением файлов запрещена): удалить `.agents/skills/operator-assistant/`, `.opencode/agents/operator-assistant.md`, `tests/test_operator_assistant_{contract,subagent_wiring}.py`; AGENTS.md — снос абзаца §1.7 и ритуала §1.8 + переносимые нормы (таблица D5: текстом п.1/2/5/8, указатели п.3/4/7; п.6 списан решением D1/D9) + строка path-reference контракта aside (класс §1.10); `rehearsal-plan.md` — правило 6 + чеклист П (позитивная формулировка D6) + определения qualified-window/prep-incident (D9); `WIP.md` — удалить счётчик/порог (строки 11–15 roadmap, запись Зона 3 «Порог автономии»). Критерий: pytest 743 passed (Δ−15) + 27 skipped, 0 failed; parity check_all (новых 0); grep-аудит `operator-assistant|Assistant ritual` пуст (кроме sessions/CHANGELOGS/dist/archive/WIP-истории).
+- [ ] 3. **Фаза C — guide-зачистка** (route Documentation Worker, approval card): секция «Операторский Ассистент» в `docs/guide/operator-workflow/index.md` удалить целиком, bump 0.2.0→0.3.0, changelog+manifest; срок — не позднее следующего окна.
+- [ ] 4. Project-Wide gate: BLG-cand-1 (arbiter rule 9 + pre-flight-артефакт), BLG-cand-2 (permission-профиль сессии) — диспозиция оператора APPROVE/DISMISS/DEFER, при APPROVE — extract-инструментом в backlog.
+- [ ] 5. aside WIP 27.1 (2 незакоммиченных файла в opencode-aside) — закрыть в контуре opencode-aside (не объём council-dev).
+
 ## Вынос плагина в отдельный проект (2026-12-10, операторское решение)
 
 Плагин операторского диалога и question-gate ядра вынесены из council-dev в
