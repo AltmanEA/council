@@ -1,4 +1,5 @@
 # Documenter Implementation Guide
+<!-- @id: D-T1X2MK6RFS | @version: 0 | @status: active | @changelog: CHANGELOGS/council-live.md -->
 
 id: documenter-service-impl-guide
 Version: 0.7.1
@@ -11,6 +12,7 @@ references: [documenter-service, documentation-rules]
 ---
 
 ## Purpose and single-source clause
+<!-- @id: E-Z69MP8VSDX -->
 
 This guide decomposes the Documenter into parts and prescribes **how each
 part is implemented**: deterministic script under `tools/`, AI prompt (skill
@@ -25,6 +27,7 @@ those documents appear to conflict, they are authoritative for behavior and
 this guide is corrected. Rules are referenced, never restated.
 
 ## Component inventory and allocation matrix
+<!-- @id: E-HSARH2YVFQ -->
 
 Every part is labeled: **script** (deterministic, under `tools/`) or **prompt**
 (skill prose / agent judgment). This matrix allocates Documenter components to
@@ -52,6 +55,7 @@ disk-verified inventory is the `tools/README.md` tool table (consensus
 > `docs/spec/archive/translation-project/` — history, not authority.
 
 ## Capability-to-step mapping
+<!-- @id: E-VTC7MWW046 -->
 
 The skill is the sole writer (AGENTS.md §2) and drives every operating-loop
 step of `index.md` §Operating model:
@@ -65,6 +69,7 @@ step of `index.md` §Operating model:
 | 5 Post-commit audit / revert | operator runs `check_all.py`; `git revert` | script + operator |
 
 ## Deterministic core (scripts)
+<!-- @id: E-1NC9SFDD0H -->
 
 - **Audit engine `check_all.py`** — frozen contract (`index.md` §Audit tool):
   exit `0` clean / `1` findings / `2` critical; findings never gate (**Commit audit as primary error control**).
@@ -86,6 +91,7 @@ step of `index.md` §Operating model:
   the Spec+Guide model; there is no parity machinery (retired 2026-11-27).
 
 ## Prompt parts (skill and agent judgment)
+<!-- @id: E-XQADNTC6DA -->
 
 Reserved for judgment (never scripted): semantic rewrite content;
 mechanical/semantic classification proposal (semantic blindness is an
@@ -95,6 +101,7 @@ consistency (rule 5); orphan classification. The skill remains the sole
 writer of `docs/`, `docs-manifest.yaml`, `CHANGELOGS/`.
 
 ## Approval Card (in-chat artifact of the approve act)
+<!-- @id: E-3B831BJ98Q -->
 
 **Canonical template owner:** this section is the single normative home of the
 Approval Card template. The Documentation Worker skill delegates here — its
@@ -139,6 +146,7 @@ State: <final | intermediate>                          # staged work only
   (Council Layer 2, ADR-018).
 
 ## Approve grammar
+<!-- @id: E-7BGJJ5XDS0 -->
 
 (a) Bare `approve` approves a mechanical change. (b) A semantic change
 requires `approve: <noun phrase>` naming its object. (c) Boundary rulings:
@@ -147,6 +155,7 @@ version bump + changelog = mechanical; glossary term addition = semantic.
 buried in prose; the operator may override.
 
 ## Simplicity and displacement (guidance)
+<!-- @id: E-35BK1NQAVQ -->
 
 There is no fixed numeric ceiling on tooling. Under **Instant operator approval** the operator judges
 each addition on its merits at approval time; complexity is a decision, not a
@@ -161,6 +170,7 @@ checks moved into `check_drift.py` (Phase 1); `check_drift.py` and the whole
 This records what happened; it does not establish a rule.
 
 ## Phasing
+<!-- @id: E-T3FP099MB5 -->
 
 - **Phase 0 (prerequisite, one atomic changeset):** rewrite `check_all.py` to
   the frozen exit-code contract + rendering; sync all prose contracts in the
@@ -178,6 +188,7 @@ This records what happened; it does not establish a rule.
   changeset that creates it.
 
 ## Definition of done
+<!-- @id: E-CCA5RNM13Z -->
 
 Per **script** part: (a) fixture dry-run: fixtures live under
 `tools/tests/fixtures/` (convention — each script's dry-run data has a
@@ -192,6 +203,7 @@ new-human-operator acceptance test — a second operator completes the full
 operating loop using only this guide and the skill.
 
 ## Prose-contract synchronization
+<!-- @id: E-3E3G9TZ01E -->
 
 Each tool's behavioral contract is registered as a `Contract` column entry in
 the `tools/README.md` tool table (canonical anchor: README section, skill
@@ -200,6 +212,7 @@ MUST update its registered contract text in the same changeset; the audit of
 the changeset file list checks this, no new tool is created for it.
 
 ## Translation pipeline split (retired)
+<!-- @id: E-QYPSN940K8 -->
 
 Retired 2026-11-27 by consensus `sess-doc-redesign-spec-guide`. The external
 EN↔RU translation engine (`techdoc-translator`, lock file, `--contract-version`,
@@ -209,6 +222,7 @@ mode no longer exist. The former engine consumer contract is preserved at
 authority.
 
 ## Single-commit invariant and staging
+<!-- @id: E-9QH6CV48VG -->
 
 Ownership is singular: bundling and the content → changelog → manifest order
 are owned by `bump_version.py` / `gen_manifest.py`; the primary agent alone
@@ -217,6 +231,7 @@ Staging lives in the gitignored `sessions/<id>/staging/` area outside the
 `docs/` tree; `State:` guards partial bundles. Other sections reference this.
 
 ## References
+<!-- @id: E-3A7S2ZT5XF -->
 
 - `docs/spec/documenter-service/index.md` — concept spec (operator principles, loop, audit contract)
 - `docs/spec/documentation-rules/index.md` — audited rules (§2–§8)
