@@ -143,24 +143,46 @@ depends-on: none (implementation-территория, docs/ и draft/ не тр
 
 - BLOCKER: none.
 
-## Docassist write-path migration (операторское GO 2026-12-19)
-
-Вердикт GO по итогам верификации F-010 (documenter `fb81539`, релиз 0.1.3 `b966b3f`,
-full suite 733 passed, независимый e2e crash-recovery через CLI, BLG-sess-docassist-pilot-5
-resolved). Маршрут записи: AGENTS.md §2 disposition (a) — docassist CLI как механический
-писатель Documentation Worker'а.
+## Docassist: paired natural-flow economics measurement (дедлайн 2027-03-18)
 
 depends-on: none
 
-- [x] 1. Синхронизация host-контракта: `.agents/skills/documentation/SKILL.md` дополнен секцией docassist write route (AGENTS.md §2 disposition (a)) — когда prepare→apply `--intent --digest` vs прямые правки, ≤30 ops на Approval Card, санкционирование op kinds на пачку, annotation obligations, corpus-changelog = implementation artifact не manifest; версия скилла 3.0.2→3.1.0; закрыт BLG-sess-doc-1 в documenter backlog. **ВЫПОЛНЕНО 2026-12-19 (operator approve карты в чате)**.
-- [x] 2. Dry-run op kinds `create_document`, `insert_after`, `move` на staging-копии перед первым live-применением (ни один не исполнялся против живого дерева; по одной малой карте на kind). **ВЫПОЛНЕНО 2026-12-19** — снимок live `docs/` @ `2fafa2f` → `staging3/` (профиль corpus `staging3`, прецедент staging2); baseline 670/670/6. Три карты: D1 create_document **PASS** (digest `b4eab15d…`, `applied`, веха: op-level `annotation` НЕ переносится — doc-level MISSING_ANNOTATION+MISSING_ID в `unaddressed`; live-карты обязаны companion `replace_annotation`); D2 insert_after **PASS** (digest `68ea77c4…`, чистая: mint `E-E5Z90GN9YX`+annotation verbatim, версия 2→3, unaddressed 0); D3 move **PASS** (`move_digest fa05d63b…`, ID/bytes сохранены, обе changelog-записи; note: у move нет prepare/digest handshake — карточка несёт команду+changed_paths). Live `docs/` чист (git status пустой до/после), live-audit 669/669/6 без изменений. Отчёт `sessions/sess-docassist-pilot/staging3/dryrun-report.md`, логи `staging3/run-logs/`.
-- [x] 3. Начало маршрутизации ordinary `docs/` записей через docassist под существующим Approval Card гейтом (карта ≤30 ops, prepare-дайджесты на карте, apply сразу после approve, коммит ровно `changed_paths`). **ВЫПОЛНЕНО 2026-12-19 (первая карта маршрута, operator approve в чате)** — карта M3-1: 2 `replace_body` ops (kind санкционирован на карте) в `docs/spec/documentation-rules/index.md` (5.1, 7.7): три несвязанных §-ссылки привязаны к каноническим файлам; digest `a8bdac6f…` (prepare: status prepared, unaddressed 0); apply ok (stamp v2→3, changelog-запись в `docs/CHANGELOGS/council-live.md`); затем `bump_version.py` patch 0.16.0→0.16.1 (classify_bump: token-overlap-patch) — content→changelog→manifest; Advisory-аудит: 354→354 (−3 ambiguous-section-reference в documentation-rules 5→2, +3 guide-stale от патч-бампа — адвайзори relaxed-режима §7.8, пины обновятся при guide-sync; 0 high); docassist-аудит 669/669/6 без изменений; коммит `c8bf577` ровно карточных путей (4 файла, tree clean после). Артефакты: `sessions/sess-docassist-pilot/live-cards/intent-m3-card1.json`, `prepare-m3-card1.json`, `apply-m3-card1.json`. Маршрут считается открытым и действующим: ordinary docs-правки идут картами ≤30 ops с operator approve перед apply.
-- [x] 4. Инкрементальная аннотация корпуса по BLG-sessmeta-1. **ВЫПОЛНЕНО 2026-12-19 (весь governed-долг закрыт).** Инвентарь 669 = 397 exempt (archive/ru-legacy + guides, вне долга по class_map прецеденту P4) + 219 governed. Двухфазный паттерн (прецедент Phase-1): stamping = pure-insert `stamp-build.py` → аннотации = карты `replace_annotation` ≤30 ops prepare/apply, operator approve в чате на каждую карту. Кластеры: A (A-0 `820c943` + A-1 `2497bdc`), B (B-0 `e7d098b` + B-1/B-2/B-3 `6f9ba9c`), C (C-0 `82d97cb` + C-1 `bc36cf0`), D (D-0 `5177088` + D-1/D-2 `5ce470f`). Итого 170 element + 14 doc-level = 184 аннотации, 14 governed-файлов, все v0→1; MISSING_ID/MISSING_ANNOTATION 669→499/499, DEPTH 6; check_all 354 / 0 high неизменно; read-value `open --id` подтверждён. Побочный фикс (операторская диспозиция «Fix formula»): rule-1 `content_line_count` исключает D7-a @id-комментарии из content-подсчёта (§7.3 «excluding metadata»), TDD, коммит `f5beec3`. Артефакты: `sessions/sess-docassist-pilot/live-cards/` + полигоны staging5–8. Остаток на диспозицию оператора: 3 tier-A H4-остатка (error-management.md ×2, operator-ingress.md ×1), вне H2/H3-конвенции.
-- [x] 5. Standing hygiene: держать live-индекс свежим (`reindex` после внешних правок), прогонять `list --audit` рядом с `check_all.py`, отслеживать экономические пороги `sessions/sess-docassist-pilot/economics-protocol.md` (read ≤1.2× · multi-op ≤2× · approvals <2×; дедлайн no-natural-flow 2027-03-18). **ВЫПОЛНЕНО 2026-12-19 (первый полный прогон).** Индекс: 65/65 файлов, 0 stale (независимый re-hash vs disk). Аудит: docassist 499/499/6 + check_all 354 / 0 high — baseline удержан весь item-4 прогон. P4-дрейф 776→499 ПОЛНОСТЬЮ аттрибуирован по P4-политике (cutover −108 `3c69f92`, +1 corpus-файл, батч-степпы A−29/B−66/C−29/D−46; остаток 499 = archive/ru-legacy 300 + spec/archive 131 + guides 67 + corpus-changelog 1, governed 0, DEPTH 6 = известные tier-A H4). Экономика: paired natural-flow прогон ещё не исполнен (пороги привязаны к нему, verdict не заявляем); наблюдение для прогона — 13 карт / 264 ops прошли docassist-маршрут на реальных правках, 0 отказов, 0 revert, 0 apply-failures, approvals одноходовые; **дедлайн 2027-03-18 стоит**. Протокол прогона: `sessions/sess-docassist-pilot/hygiene/2026-12-19.md`. Каденция: re-run перед/после каждой live-партии + P4-переаттрибуция при изменении популяции файлов.
+Парный замер docassist-стека против текущего стека на natural-доке-задачах
+(одни и те же задачи на обоих стеках, где этически сопоставимо). Пороги
+пред-зарегистрированы в `sessions/sess-docassist-pilot/economics-protocol.md`
+(read ≤1.2× · multi-op ≤2× · approvals <2×, нарушение → NO-GO без
+post-hoc re-baselining). Дедлайн no-natural-flow: **2027-03-18**
+(consensus Action Item 6) — к этой дате либо paired-прогон исполнен, либо
+явная операторская диспозиция «unmeasurable on this corpus» (Ops risk line),
+отсрочка не может быть бесконечной. Наблюдательная база уже накоплена
+(см. hygiene/2026-12-19.md): 13 карт / 264 ops, 0 отказов, 0 revert,
+0 apply-failures, одноходовые approvals.
+
+- [ ] 1. Сформировать natural-flow task set (реальные docs-правки, сопоставимые на обоих стеках) и зафиксировать его ДО просмотра результатов.
+- [ ] 2. Прогнать paired-замер по wall-time-определению протокола (batched-usage амортизация per-op, startup исключён).
+- [ ] 3. Сверить с тремя порогами; вердикт (GO / NO-GO / unmeasurable) — отдельной карточкой оператору; результат append в `sessions/sess-docassist-pilot/economics-protocol.md`, breach репортится verbatim.
+
+- BLOCKER: none.
+
+## Tier-A H4 residuals disposition (3 heading)
+
+depends-on: none
+
+Три H4-заголовка вне H2/H3 cutover-конвенции несут все 6 DEPTH_VIOLATION
+findings живого корпуса (docassist audit; идентичны P4-baseline):
+`docs/spec/service-contract/error-management.md` ×2,
+`docs/spec/operator-ingress/index.md` ×1. Диспозиция оператора (варианты:
+застампить и их, подняв H4→H3 с проверкой канон-ссылок, либо принять
+как документированный шум):
+
+- [ ] 1. Операторский выбор диспозиции по трем заголовкам (approve в чате).
+- [ ] 2. Исполнение выбранной диспозиции (картой ≤30 ops либо pure-insert stamping-картой по двухфазному прецеденту); после исполнения — hygiene re-run + P4-переаттрибуция DEPTH 6 → 0.
 
 - BLOCKER: none.
 
 ## Archived
+
+2026-12-19: Docassist write-path migration (операторское GO 2026-12-19) — ЗАВЕРШЕНО И ПРИНЯТО оператором: host-контракт SKILL.md 3.1.0; dry-run op kinds (staging3, D1/D2/D3 PASS); маршрут ordinary-правок под Approval Card гейтом (первая карта M3-1 `c8bf577`); governed-аннотация кластеров A–D (184 аннотации, 14 файлов, 669→499 residual, все карты с операторским approve, коммиты `820c943`…`5ce470f`); побочный фикс rule-1 formula `f5beec3`; standing hygiene первый прогон (индекс 65/65, P4-дрейф полностью аттрибуирован). Остатки вынесены отдельными треками: paired economics (дедлайн 2027-03-18) и tier-A H4 disposition. Артефакты: `sessions/sess-docassist-pilot/` (live-cards, staging3–8, hygiene, economics-protocol).
 
 2026-12-13: Migration: council-dev docs → Documenter (mirror, docs frozen) — повторный перенос на 0.1.2: 32 spec-документа (5 active / 15 draft / 12 archive), 670 changelog-записей, 20 в поиске, 625 чанков; verify 32=32 match, блоки 1–5 32/32, детерминизм OK, audit 149 low / 0 medium / 0 high; журналы: DOC-BUG-001/002/003/005 → verified, DOC-WISH-006/007 open; отчёт `sessions/sess-doc-migration/report.md`.
 2026-12-13: Migration re-run on Documenter 0.1.4 (experimental, docs — source of truth) — свежая пересборка `documenter.db` из `docs/spec`: 32 документа, 670 changelog-записей, 20 в поиске, 625 чанков; `verify --expect` 32/32 match, блоки 1–5 32/32, детерминизм OK, audit 149 low / 0 medium / 0 high; журналы: DOC-BUG-009 → verified, DOC-WISH-006/009/012 → implemented, остальные 0.1.4-recheck; отчёт `sessions/sess-doc-migration/report-0.1.4.md`.
