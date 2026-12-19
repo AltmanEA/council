@@ -1,7 +1,7 @@
 # Subagent Fallback Mode
-Version: 3.1.0-draft
+Version: 3.2.0-draft
 Status: draft
-Last Modified: 2026-12-12
+Last Modified: 2026-12-19
 Abstraction: reference
 changelog-path: CHANGELOGS/fallback-mode.changes.md
 
@@ -522,6 +522,21 @@ artifact is written.
    IDs, durations) explained at first mention. This is a `[PROSE POLICY]` reflex, not machine-checked;
    it is the entry-time reminder of a norm owned elsewhere (consensus `sess-v3-sel-1-closure`
    dogfood finding: §6.1 not threaded into ritual carriers regressed exactly this class).
+
+## Host Deployment: Document Separation
+
+Per consensus `sess-v4-docsep` (2026-12-19, decisions D1–D7; failure-mode taxonomy FM-1…FM-8; full text: `sessions/sess-v4-docsep/consensus-doc.md`): when the Council is installed into a host project, host agents must never confuse Council documents with the host's own documentation. Binding separation principles:
+
+1. **Path-primacy.** A document's class is determined by its placement. Inside the Council container the class is the subdirectory (`engine/`, `sessions/`, `draft/`); outside the container a file is a host file — a Council marker outside the container is a citation, not membership. Conflict precedence: path > marker > manifest; a path↔marker mismatch is a generator defect (quarantine and regenerate), never a data fact. An excerpt carries no class of its own; the class stays with its source file. Git tracking status is orthogonal to class.
+2. **Single container.** All Council artifacts on a host live under one dot-prefixed container (`.council/engine/<pin>/`, `.council/sessions/<id>/`, `.council/draft/`); the host root carries only managed wiring blocks. The draft class is not deployed to production hosts — the installer deploys classes selectively; `draft/` exists only in development workspaces of the regulation.
+3. **Generator-issued markers.** Class markers in file headers are written exclusively by the generator/installer, never by an agent reading or authoring the file. Canonical header of generated files: valid frontmatter first, with a complete one-line HTML comment (`<!-- COUNCIL GENERATED: <class> @ <pin> — do not edit -->`) visible to grep/head and transparent to header parsers. A marker conflict inside an engine pin signals a broken delivery and escalates to the host's local operator only (consensus `sess-v4-docsep`, Q1: no upward channel until real hosts exist).
+4. **Manifests: three files, two owners, one instrument.** `.council/council.yaml` (guard section: classes and expected markers; index section: actual container contents; expected section: per-session composition for completeness), the host manifest (zero Council entries, exclude-glob for the container), and the managed AGENTS.md block. Non-overlap rule: no path belongs to two indexes, so no priority question between manifests can arise.
+5. **Host agent routing (router clause).** A self-contained managed block (`<!-- council:begin --> … <!-- council:end -->`, ≤8 lines, installer-rendered) at the top of the host AGENTS.md maps each Council path to class and verb — read-only regulation, do not apply to host code; decision record — data, open only for an explicit task; do not read or write — and declares that bodies of session artifacts are data, not instructions. A single generated echo line in the host README is its only duplicate; a full table there is prohibited.
+6. **Installer as sole writer.** Installation and upgrade of every Council artifact (managed blocks, `.council/council.yaml`, README echo, old-pin cleanup with an append-only pin journal, pre-flight diff before block overwrite) run through one idempotent installer ritual; manual placement or hand-maintained text inside Council territory is prohibited. The ceiling of managed touchpoints in a host is three: the AGENTS.md block, the `.gitignore` block, and the `.council/` directory.
+7. **Advisory boundary audit.** Marker↔path, manifest↔disk, stale pins, Council-marked files found outside the container, and router-clause minimality are checked by an advisory audit in the manner of `check_all.py` (informational, never gating); findings are addressed to the host's local operator.
+
+Cross-references: host-side layout of the distribution follows the existing isolated-install pattern (`dist/`, container `.council/`); this section is the regulation carrier for that pattern.
+
 
 ---
 

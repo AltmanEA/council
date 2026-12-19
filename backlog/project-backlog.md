@@ -356,7 +356,8 @@
 - related_subjects: SUBJ-002, SUBJ-003
 - severity: high
 - impact: session decisions bind neither installer nor hosts
-- status: open
+- status: resolved
+- closed: 2026-12-19 (operator disposition; see WIP Host document separation)
 - justification_hash: sha256:bb4f92acc3ae78a9ad4368cdedda105fc961895c3a0e385a7d8eab97296d859c
 
 
@@ -366,7 +367,8 @@
 - related_subjects: SUBJ-004
 - severity: high
 - impact: each materialized engine is frontmatter-invalid for tooling
-- status: open
+- status: resolved
+- closed: 2026-12-19 (operator disposition; see WIP Host document separation)
 - justification_hash: sha256:04665bdb96d48ec346cb641217f4a2ffdcc84a48a948f2313010f68e8f8c7064
 
 
