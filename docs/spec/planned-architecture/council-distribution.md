@@ -1,5 +1,5 @@
 # Council Distribution System
-<!-- @id: D-V67WCNF1FH | @version: 0 | @status: draft | @changelog: CHANGELOGS/council-live.md -->
+<!-- @id: D-V67WCNF1FH | @annotation: Zero-registry Council distribution: archive layout, init/overlay install, core-only updater with backup, retirement notes, acceptance criteria | @version: 1 | @status: draft | @changelog: applied b-b-2-d-v67wcnf1fh -->
 id: council-distribution
 Version: 0.2.0
 Status: draft
@@ -9,7 +9,7 @@ changelog-path: CHANGELOGS/council-distribution.changes.md
 ---
 
 ## 1. Purpose
-<!-- @id: E-H03YXHPG91 -->
+<!-- @id: E-H03YXHPG91 | @annotation: Propagate the framework downstream without package registries; supports init and overlay with independently updatable core -->
 
 Define a zero-registry mechanism for propagating the Council framework
 (documenter pipeline, consensus protocol, fallback orchestration) into
@@ -23,7 +23,7 @@ Design constraints:
 - Must operate in subagent-capable environments (OpenCode, Claude Code, etc.).
 
 ## 2. Architecture Overview
-<!-- @id: E-BB34H1VQNJ -->
+<!-- @id: E-BB34H1VQNJ | @annotation: Self-contained tar.gz layout: core/, templates/, install/update scripts, version and core-manifest files -->
 
 Distribution is a self-contained archive assembled from the current checkout.
 
@@ -38,7 +38,7 @@ council-dist-<VERSION>.tar.gz
 ```
 
 ### 2.1 File Classification
-<!-- @id: E-6M50CCFCR8 -->
+<!-- @id: E-6M50CCFCR8 | @annotation: Core (upstream-owned, updatable) versus templates (host-owned, never overwritten); spec-only content policy Option X -->
 
 | Category | Examples | Ownership | Updated by `update.sh` |
 |----------|----------|-----------|------------------------|
@@ -60,7 +60,7 @@ build-time remap keeps an empty `docs/guide/` branch so a later Option-Y opt-in
 ---
 
 ## 3. Build Stage
-<!-- @id: E-SGXXGVC5NG -->
+<!-- @id: E-SGXXGVC5NG | @annotation: dist/build.sh: copy core and stubs, generate core-manifest.txt, host path remap, embed installer scripts -->
 
 Command (from Council repository root):
 
@@ -85,10 +85,10 @@ The builder:
 ---
 
 ## 4. Installation
-<!-- @id: E-BNP57NWMY7 -->
+<!-- @id: E-BNP57NWMY7 | @annotation: Grouping section for the init and overlay install flows -->
 
 ### 4.1 New Project (`init`)
-<!-- @id: E-ZDWWZAY4PZ -->
+<!-- @id: E-ZDWWZAY4PZ | @annotation: Fresh install: destructive core copy, templates only if absent, .council/ metadata and git hooks -->
 
 ```bash
 tar xzf council-dist-X.Y.Z.tar.gz
@@ -110,7 +110,7 @@ Effects:
 - `tools/install-hooks.sh` executed to set `core.hooksPath`.
 
 ### 4.2 Existing Project (`overlay`)
-<!-- @id: E-TJZG90MJJH -->
+<!-- @id: E-TJZG90MJJH | @annotation: Merge install into existing repositories: core directories merged, existing files survive -->
 
 ```bash
 cd my-existing-project
@@ -128,7 +128,7 @@ Effects:
 ---
 
 ## 5. Update Mechanism
-<!-- @id: E-F6G4CCHVDF -->
+<!-- @id: E-F6G4CCHVDF | @annotation: update.sh algorithm: manifest union, timestamped backup before writes, deletion of removed paths, invariants and host-transition notices -->
 
 After installation, each host project carries a self-updater:
 
@@ -167,7 +167,7 @@ Host-transition notices (Spec+Guide migration, C-3):
 ---
 
 ## 6. Dependencies & Environment
-<!-- @id: E-F4SENKBYFR -->
+<!-- @id: E-F4SENKBYFR | @annotation: Python/PyYAML/Git checks warn instead of installing; no skill registration or MCP invocation by the installer -->
 
 | Dependency | Check | Action on missing |
 |------------|-------|-----------------|
@@ -182,7 +182,7 @@ post-install messages and reside in `AGENTS.md`.
 ---
 
 ## 7. Translation Engine — RETIRED
-<!-- @id: E-NV77MWZHCG -->
+<!-- @id: E-NV77MWZHCG | @annotation: EN→RU engine retired by Spec+Guide consensi; vendored artifacts deleted, recovery via git history only -->
 
 The EN→RU translation engine was retired by consensus
 `sess-doc-redesign-spec-guide` (2026-11-27, Spec+Guide model): specs under
@@ -200,7 +200,7 @@ described in §5 (credential advisory, `docs/en/` drift notice).
 ---
 
 ## 8. Integration with Documenter
-<!-- @id: E-S2K9P53VPX -->
+<!-- @id: E-S2K9P53VPX | @annotation: Distribution is an implementation file outside Documenter scope; distributed docs stay manifest-tracked -->
 
 The distribution system is an **implementation file** (per `AGENTS.md` §1.6)
 and operates outside Documenter scope. However, the documents it distributes
@@ -213,7 +213,7 @@ standard Documenter workflow applies: Documentation Worker skill,
 ---
 
 ## 9. Future Extensions (non-blocking)
-<!-- @id: E-Q5Q6SXX1RY -->
+<!-- @id: E-Q5Q6SXX1RY | @annotation: Trigger/effort table for deferred extensions: template repo, cookiecutter, version pinning, delta updates, Option Y -->
 
 | Extension | Trigger | Approximate effort |
 |-----------|---------|------------------|
@@ -226,7 +226,7 @@ standard Documenter workflow applies: Documentation Worker skill,
 ---
 
 ## 10. Acceptance Criteria
-<!-- @id: E-0CN5KTTEYH -->
+<!-- @id: E-0CN5KTTEYH | @annotation: Verification checklist: build, init/overlay/update behavior, backup, warnings, absence of translation artifacts -->
 
 - [ ] `bash dist/build.sh` produces a valid tar.gz.
 - [ ] `install.sh --mode init` creates a runnable Council project.

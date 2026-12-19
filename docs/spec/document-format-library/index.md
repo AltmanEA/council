@@ -1,5 +1,5 @@
 # Document Format Library
-<!-- @id: D-2REAFSTBHN | @version: 0 | @status: draft | @changelog: CHANGELOGS/council-live.md -->
+<!-- @id: D-2REAFSTBHN | @annotation: Read-side interface contract of the shared document-format library (A5 design): primitives, boundary, consumers, migration | @version: 1 | @status: draft | @changelog: applied b-b-1-d-2reafstbhn -->
 
 id: document-format-library
 Version: 0.1.0
@@ -10,7 +10,7 @@ changelog-path: CHANGELOGS/document-format-library.changes.md
 ---
 
 ## Purpose and Scope
-<!-- @id: E-NT8S2X6FK1 -->
+<!-- @id: E-NT8S2X6FK1 | @annotation: Design-only read contract (no code): shared format primitives for manifest, frontmatter, source bytes; implementation deferred behind A1 evidence -->
 
 This document specifies the **read-side interface** of a shared document-format library — a
 projective contract, **not an implementation**. No code accompanies this specification. It is
@@ -26,7 +26,7 @@ instead of each re-implementing parsing. The library MUST NOT encode any consume
 retrieval or write policy.
 
 ## Boundary (format-only)
-<!-- @id: E-7D4QVSTARH -->
+<!-- @id: E-7D4QVSTARH | @annotation: Knowledge bound to paths, versions, frontmatter, manifest structure; consumer policy and any write-side excluded -->
 
 The library's knowledge is bounded to document format. It knows **paths, versions, frontmatter,
 and manifest structure** and nothing more:
@@ -44,7 +44,7 @@ between its consumers (co-implementation is prohibited; migration is one consume
 see §Consumers and Migration).
 
 ### Boundary with the guarantee contract (`BLG-sess-sel-3`)
-<!-- @id: E-96P1VVQYJ2 -->
+<!-- @id: E-96P1VVQYJ2 | @annotation: This document's read-primitive 'how' versus BLG-sess-sel-3's guarantee 'what'; classes referenced, never reproduced -->
 
 `BLG-sess-sel-3` specifies **what** a non-fallback Selector runtime must enforce (output-shape
 guarantees: budgets, SHA-256, validators). This document specifies **how** the underlying
@@ -53,7 +53,7 @@ output fields and invariants; the primitives below name read operations and thei
 Guarantee classes are referenced, never reproduced here (see Selector §Guarantees matrix).
 
 ## Consumers and Migration
-<!-- @id: E-T0664VV748 -->
+<!-- @id: E-T0664VV748 | @annotation: Internal/dev-only placement; sequential migration Selector then Documenter, one consumer per card, phase-gated deletion -->
 
 - **Placement:** internal-only. The library serves `tools/` consumers; it is not a public
   stable API and carries no external compatibility obligation until a consumer exists.
@@ -65,7 +65,7 @@ Guarantee classes are referenced, never reproduced here (see Selector §Guarante
   (phase-gated deletion, `BLG-sess-sel-2`).
 
 ## Versioned API
-<!-- @id: E-PPDZB5Y84G -->
+<!-- @id: E-PPDZB5Y84G | @annotation: Single semver api_version independent of document versions; bind-time assertion, mismatch is a surfaced configuration error -->
 
 The library exposes a single `api_version` (semver) independent of document versions:
 
@@ -77,14 +77,14 @@ A caller MAY assert `api_version` at binding time; a minor/major mismatch agains
 range is a configuration error surfaced at bind time, not a silent read.
 
 ## Read-side Primitives (format contract)
-<!-- @id: E-XGW8NBD7QY -->
+<!-- @id: E-XGW8NBD7QY | @annotation: Declarative signatures for the three primitives; lowercase 64-hex sha256 strings -->
 
 Signatures are **declarative shapes only** — parameter names, types, and presence/format
 invariants. They are not an implementation nor a binding contract for a specific language.
 `sha256` values are lowercase 64-hex strings.
 
 ### `manifest_parser`
-<!-- @id: E-0F48Y3QRNB -->
+<!-- @id: E-0F48Y3QRNB | @annotation: Manifest parse to entries with manifest_sha256 anchor; structured error kinds; never partial entries -->
 
 Loads and validates the documentation manifest and returns its entries.
 
@@ -104,7 +104,7 @@ parse_manifest(path: string) ->
 (`abstraction` present for specs; `spec_refs?` present for guides).
 
 ### `frontmatter_accessor`
-<!-- @id: E-68D007CSRM -->
+<!-- @id: E-68D007CSRM | @annotation: Metadata fields without body; missing required field is a well-formedness error naming field and entry id -->
 
 Reads a document's metadata header without exposing the body.
 
@@ -119,7 +119,7 @@ read_frontmatter(entry: ManifestEntry) ->
 - Does not read or return the document body.
 
 ### `source_reader`
-<!-- @id: E-E2TMEAJDWB -->
+<!-- @id: E-E2TMEAJDWB | @annotation: Content bytes with per-source sha256 post-condition; strictly read-only -->
 
 Reads source content and reports per-source integrity.
 
@@ -133,7 +133,7 @@ read_source(entry: ManifestEntry) ->
 - Read-only: MUST NOT mutate the source.
 
 ## Guarantees
-<!-- @id: E-HFN0566C3R -->
+<!-- @id: E-HFN0566C3R | @annotation: Enforcement point, not an enforcement claim: nothing MACHINE ENFORCED today; guarantee classes live in the Selector matrix -->
 
 The primitives are a future enforcement **point**, not an enforcement claim. No code exists, so
 nothing here is `[MACHINE ENFORCED]` at present; the SHA-256 anchors in `manifest_parser` and
@@ -143,7 +143,7 @@ guarantees remains form-dependent and is governed by Selector §Guarantees matri
 `BLG-sess-sel-3`; this document does not restate or upgrade any guarantee class.
 
 ## Non-goals
-<!-- @id: E-GZ9N142791 -->
+<!-- @id: E-GZ9N142791 | @annotation: No code/tests/packaging, no write-side operations, no public API, no distribution to council-dist -->
 
 - Implementation code, tests, or a packaging/build contract (deferred behind A1 evidence).
 - Write-side operations of any kind (mutating documents, manifest, or changelogs).
@@ -151,7 +151,7 @@ guarantees remains form-dependent and is governed by Selector §Guarantees matri
 - Distribution to `council-dist` (dev-only; ship mechanics are out of scope here).
 
 ## Cross-References
-<!-- @id: E-09T99CQ2QN -->
+<!-- @id: E-09T99CQ2QN | @annotation: Pointers to Selector, Documenter, documentation-rules frontmatter conventions, manifest, origin consensus and BLGs -->
 
 - `docs/spec/selector/index.md` — primary future consumer (Layer-2 read-side); §Guarantees matrix is the home of guarantee classes.
 - `docs/spec/documenter-service/index.md` — second future consumer; write-side stays in Documenter, never in the library.
