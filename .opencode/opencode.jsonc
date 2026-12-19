@@ -1,7 +1,18 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "skills": ["./.agents/skills"],
-  "plugins": ["./plugins/force-subagent-model"],
+  "plugins": [
+    "./plugins/force-subagent-model",
+    {
+      "package": "/home/pn/projects/opencode-aside/plugin/aside",
+      "options": {
+        "keybind": "ctrl+alt+s",
+        "aside": {
+          "language": "ru"
+        }
+      }
+    }
+  ],
   "agents": {
     "general": {
       "description": "General-purpose agent — research, multi-step work, subagent orchestration",
