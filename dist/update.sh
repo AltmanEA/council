@@ -217,6 +217,65 @@ if [[ -d ".council/.agents/skills" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
+# SECTIONS (consensus sess-v4-dist-channel D3.1/D5, item-2 remainder): the
+# update path re-verifies the vendored bundle fail-closed EXACTLY like
+# install.sh (shared bundle_verify.sh — one implementation) and re-installs
+# the component sections whose completion markers the host carries.  The
+# council core itself is updated by the manifest loop above, never here.
+# ---------------------------------------------------------------------------
+# shellcheck disable=SC1091
+[[ -f "$NEW_DIR/components/lib/bundle_verify.sh" ]] && source "$NEW_DIR/components/lib/bundle_verify.sh"
+
+# Fragments reference $TARGET_ABS at source time (top-level variable
+# assignments) and update.sh runs with cwd = host project root:
+TARGET_ABS="$(pwd)"
+
+if [[ -f "$NEW_DIR/bundle.lock" ]]; then
+  echo "Verifying new archive bundle against bundle.lock ..."
+  if ! declare -f verify_bundle_against_lock >/dev/null; then
+    echo "ERROR: bundle_verify.sh missing from new archive — refusing section update."
+    exit 1
+  fi
+  verify_bundle_against_lock "$NEW_DIR/bundle.lock" "$NEW_DIR/vendor" || exit 1
+  echo "  [bundle] new archive verified"
+elif ls .council/.install/docassist.complete .council/.install/aside.complete >/dev/null 2>&1; then
+  echo "ERROR: host has component sections installed but the new archive has no"
+  echo "       bundle.lock/vendor — refusing to silently regress the bundle."
+  exit 1
+fi
+
+SECTION_RERUN=""
+if [[ -d "$NEW_DIR/components/install.d" ]]; then
+  for frag in "$NEW_DIR"/components/install.d/[0-9][0-9]-*.sh; do
+    [[ -e "$frag" ]] || continue
+    base=${frag##*/}; base=${base%%.sh}; base=${base#*[.-]}
+    SCRIPT_DIR="$NEW_DIR"
+    [[ "$base" == "council" ]] && continue   # council core: manifest loop owns it
+    if [[ -f ".council/.install/$base.complete" ]]; then
+      echo "Re-installing section: $base ..."
+      # shellcheck disable=SC1090
+      source "$frag"
+      if ! install_section_$base; then
+        echo "ERROR: section $base re-install failed — rolling back" >&2
+        rollback_section_$base
+        exit 1
+      fi
+      if ! verify_section_$base; then
+        echo "ERROR: section $base failed verification after update — rolling back" >&2
+        rollback_section_$base
+        exit 1
+      fi
+      echo "$base=$NEW_VERSION" > ".council/.install/$base.complete"
+      SECTION_RERUN="$SECTION_RERUN $base"
+    fi
+  done
+fi
+if [[ -f "$NEW_DIR/bundle.lock" ]]; then
+  cp "$NEW_DIR/bundle.lock" .council/bundle.lock
+  echo "  [bundle] host lock refreshed → .council/bundle.lock"
+fi
+
+# ---------------------------------------------------------------------------
 # Update metadata
 # ---------------------------------------------------------------------------
 cp "$NEW_DIR/version.txt" .council/version.lock
@@ -234,6 +293,9 @@ echo "========================================"
 echo "Update complete"
 echo "========================================"
 echo "  $CURRENT_VERSION → $NEW_VERSION"
+if [[ -n "$SECTION_RERUN" ]]; then
+  echo "  Sections re-installed:$SECTION_RERUN"
+fi
 echo "  Backup: $BACKUP_DIR"
 echo ""
 if [[ "$TRANSLATOR_REMOVED" == "1" ]]; then

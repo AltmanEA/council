@@ -16,6 +16,7 @@ PROJECT_NAME=""
 SKIP_DEPS=0
 ENABLE_TELEMETRY=0
 COMPONENTS=""
+UNINSTALL=0
 
 usage() {
   cat <<EOF
@@ -28,6 +29,7 @@ Options:
   --skip-deps-check        Skip Python / PyYAML / git checks
   --enable-telemetry       Create telemetry config and directories
   --components=a,b,c           Only install these sections (default: all)
+  --uninstall                  Uninstall contract (three worlds), then exit
 
 Examples:
   bash install.sh --target ../my-project --mode init --project-name my-project
@@ -48,6 +50,8 @@ while [[ $# -gt 0 ]]; do
       COMPONENTS="$2"; shift 2 ;;
     --components=*)
       COMPONENTS="${1#*=}"; shift ;;
+    --uninstall)
+      UNINSTALL=1; shift ;;
     -h|--help) usage ;;
     *) echo "Unknown option: $1"; usage ;;
   esac
@@ -151,6 +155,99 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# UNINSTALL CONTRACT — three worlds (consensus sess-v4-dist-channel D3.3,
+# acceptance A7): 1) config: managed entries removed from the host opencode
+# config (foreign entries untouched — warn-not-overwrite); 2) python world:
+# dedicated .council/venv removed (host .venv was never touched — D3.3);
+# 3) .council → backup rename (NOT deleted).  Per-world failures are loud
+# WARNINGs, never crash mid-world; exit 1 if any world failed.  --uninstall
+# is orthogonal to --components: everything managed goes, in one pass.
+# ---------------------------------------------------------------------------
+if [[ "$UNINSTALL" == "1" ]]; then
+  if [[ ! -d "$TARGET_ABS/.council" ]]; then
+    echo "FATAL: nothing to uninstall — $TARGET_ABS/.council does not exist." >&2
+    exit 1
+  fi
+  echo "Uninstalling Council from $TARGET_ABS (three worlds) ..."
+  UN_OK=1
+
+  # -- World 1: host config (managed entries only) --------------------------
+  CFG=""
+  [[ -f "$TARGET_ABS/opencode.jsonc" ]] && CFG="$TARGET_ABS/opencode.jsonc"
+  [[ -z "$CFG" && -f "$TARGET_ABS/opencode.json" ]] && CFG="$TARGET_ABS/opencode.json"
+  if [[ -n "$CFG" ]]; then
+    OUT=$(python3 "$SCRIPT_DIR/components/lib/managed_jsonc.py" remove-plugin \
+          "$CFG" "./.council/vendor/opencode-aside/plugin/aside" 2>&1) \
+      || { echo "  WARNING: [uninstall] config: $OUT"; UN_OK=0; }
+    [[ -n "$OUT" ]] && echo "  [uninstall] config: $OUT"
+    # Strip OUR literal skills path (exact string only; foreign entries stay).
+    python3 - "$CFG" <<'PYEOF' || echo "  WARNING: [uninstall] skills strip skipped (unparseable config?)"
+import sys, json
+path = sys.argv[1]
+def strip_comments(text):
+    out = []
+    for line in text.splitlines():
+        s, ins, esc, i = '', False, False, 0
+        while i < len(line):
+            c = line[i]
+            if esc: s += c; esc = False; i += 1; continue
+            if c == '\\' and ins: s += c; esc = True; i += 1; continue
+            if c == '"': ins = not ins; s += c; i += 1; continue
+            if not ins and c == '/' and i + 1 < len(line) and line[i+1] == '/': break
+            s += c; i += 1
+        out.append(s)
+    return '\n'.join(out)
+try:
+    with open(path) as fh:
+        data = json.loads(strip_comments(fh.read()))
+except (OSError, ValueError):
+    sys.exit(1)
+if isinstance(data, dict) and isinstance(data.get('skills'), list):
+    skills = [x for x in data['skills'] if x != './.council/skills']
+    if len(skills) != len(data['skills']):
+        data['skills'] = skills
+        with open(path, 'w') as fh:
+            fh.write(json.dumps(data, indent=2) + '\n')
+        print('  [uninstall] config: removed ./.council/skills entry')
+PYEOF
+    echo "  [uninstall] config world done"
+  else
+    echo "  [uninstall] config: no opencode config present — nothing to remove"
+  fi
+
+  # -- World 2: python (dedicated venv — host python never touched) ---------
+  rm -rf "$TARGET_ABS/.council/venv"
+  rm -f  "$TARGET_ABS/.council/.install/docassist.version" \
+         "$TARGET_ABS/.council/.install/docassist-pip.log" \
+         "$TARGET_ABS/.council/.install/docassist.complete" \
+         "$TARGET_ABS/.council/.install/aside.complete"
+  echo "  [uninstall] python: .council/venv removed"
+
+  # -- Section stashes (leftover rollback material) -------------------------
+  rm -rf "$TARGET_ABS/.council-rollback" \
+         "$TARGET_ABS/.council-rollback-docassist" \
+         "$TARGET_ABS/.council-rollback-aside"
+
+  # -- World 3: .council → backup (renamed, NOT deleted — D3.3) -------------
+  BACKUP="$TARGET_ABS/.council.uninstalled-$(date +%s)"
+  if mv "$TARGET_ABS/.council" "$BACKUP"; then
+    echo "  [uninstall] .council moved to $BACKUP (backup, not deleted)"
+  else
+    echo "  WARNING: [uninstall] could not move .council to backup" >&2
+    UN_OK=0
+  fi
+
+  echo "========================================"
+  if [[ "$UN_OK" == "1" ]]; then
+    echo "Uninstall complete — restore point: $BACKUP"
+    exit 0
+  else
+    echo "Uninstall completed WITH WARNINGS — see above"
+    exit 1
+  fi
+fi
+
+# ---------------------------------------------------------------------------
 # SECTION DISPATCH (consensus sess-v4-dist-channel D1/D3): components/install.d/
 # NN-<name>.sh fragments define install_section_<name> / verify_section_<name> /
 # rollback_section_<name>.  Completion markers under <target>/.council/.install/
@@ -165,25 +262,9 @@ MARKER_DIR="$TARGET_ABS/.council/.install"
 # authenticity by itself; integrity first).
 if [[ -f "$SCRIPT_DIR/bundle.lock" ]]; then
   echo "Verifying vendored bundle against bundle.lock ..."
-  lock_get() { grep "^$2=" "$1" 2>/dev/null | head -n1 | cut -d= -f2-; }
-  B_DA_WHEEL=$(lock_get "$SCRIPT_DIR/bundle.lock" docassist_wheel)
-  B_DA_SHA=$(lock_get "$SCRIPT_DIR/bundle.lock" docassist_wheel_sha256)
-  B_AS_SHA=$(lock_get "$SCRIPT_DIR/bundle.lock" aside_tree_sha256)
-  if [[ ! -f "$SCRIPT_DIR/vendor/wheels/$B_DA_WHEEL" ]]; then
-    echo "FATAL: bundle.lock present but vendor/wheels/$B_DA_WHEEL missing" >&2
-    exit 1
-  fi
-  ACT_SHA=$(sha256sum "$SCRIPT_DIR/vendor/wheels/$B_DA_WHEEL" | cut -d' ' -f1)
-  if [[ "$ACT_SHA" != "$B_DA_SHA" ]]; then
-    echo "FATAL: vendor wheel sha256 mismatch (lock $B_DA_SHA, found $ACT_SHA)" >&2
-    exit 1
-  fi
-  AS_TREE_SHA=$( cd "$SCRIPT_DIR/vendor/aside" && find . -type f -print0 | sort -z | \
-    while IFS= read -r -d '' f; do
-      printf '%s  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "${f#./}"
-    done | sha256sum | cut -d' ' -f1 )
-  if [[ "$AS_TREE_SHA" != "$B_AS_SHA" ]]; then
-    echo "FATAL: vendor aside tree sha256 mismatch (lock $B_AS_SHA, found $AS_TREE_SHA)" >&2
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/components/lib/bundle_verify.sh"
+  if ! verify_bundle_against_lock "$SCRIPT_DIR/bundle.lock" "$SCRIPT_DIR/vendor"; then
     exit 1
   fi
   echo "  [bundle] vendor hashes verified against bundle.lock"
@@ -252,6 +333,15 @@ for name in "${SELECTED[@]}"; do
   echo "  [section $name] complete (verified)"
   [[ "$name" == "council" ]] && RAN_COUNCIL=1
 done
+
+# Host provenance record (D5): the lock the host currently runs.  update.sh
+# compares and refreshes it; the uninstall contract leaves it in the backup.
+# AFTER dispatch on purpose — the council section wipes .council on init.
+if [[ -f "$SCRIPT_DIR/bundle.lock" ]]; then
+  mkdir -p "$TARGET_ABS/.council"
+  cp "$SCRIPT_DIR/bundle.lock" "$TARGET_ABS/.council/bundle.lock"
+  echo "  [bundle] host lock written → .council/bundle.lock"
+fi
 
 if [[ "${RAN_COUNCIL:-0}" == 1 ]]; then
   # ---------------------------------------------------------------------------
