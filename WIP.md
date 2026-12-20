@@ -12,9 +12,9 @@ freeze + окно (§1.8). Консенсус: `sessions/sess-v4-opening-consili
 определения квалифицируемого окна / prep-инцидента — единственный владелец
 `rehearsal-plan.md`, names only.)
 
-Зона 1 — Блокирует gate (кап ≤6; сейчас 2):
-- [ ] Протокольный догфуд-пробег окон Mode A/B под v3-пином, вердикт арбитра по arbiter-gate-rules · триггер: первая пачка правок draft/ (Q3=B) · объект приёмки v4.
-- [ ] Ручная hash-строка глосс-снапшота human-helper в чеклисте оркестратора для gate-сессий (без правок check_all.py) · [решение сессии] · вне гейта по исполнению, но чеклист — до первого gate-окна.
+Зона 1 — Блокирует gate (кап ≤6; сейчас 1):
+- [ ] Протокольный догфуд-пробег окон Mode A/B под v3-пином, вердикт арбитра по arbiter-gate-rules · триггер: первая пачка правок draft/ (Q3=B) · объект приёмки v4. · **триггер сработал 2026-12-19** (коммит `1759b5b` — первая пачка правок draft/); пробег ожидает планирования окна.
+- [x] Ручная hash-строка глосс-снапшота human-helper в чеклисте оркестратора для gate-сессий — **ЗАКРЫТО 2026-12-20 как obsolete** (операторское решение: репозиторий `~/projects/human-helper` удалён и больше не нужен; предмет задачи — чеклист-строка для контура human-helper — исчез вместе с контуром).
 
 Зона 2 — Работаем, вне гейта:
 - [x] Docassist 0.1.1 integrity re-validation (staging2 polygon, non-normative): **ВЫПОЛНЕНО 2026-12-18** — KC-1…4 ALL PASS, вердикт «integrity validated» (не «готов к миграции»; миграция — отдельное операторское решение MIGRATION.md); 120 ops 5 карт без отказов; новые находки F-009 (insert_after/mint пустые поля → PARSE_ERROR severity error), F-010 (heal-arm CLI gap); отчёт `sessions/sess-docassist-pilot/pilot-report-staging2.md`, логи `staging2/run-logs/`; live `docs/`/`draft/` не тронуты.
@@ -23,15 +23,15 @@ freeze + окно (§1.8). Консенсус: `sessions/sess-v4-opening-consili
 - [x] Docassist Phase-1 аннотационные карты — **ВЫПОЛНЕНО 2026-12-18 (operator approve карт 1–4)**: 108 replace_annotation ops применены (карты 30/24/24/30; commit cards 2–4 + card1 отдельным коммитом `docs(docassist): annotation card1`). Один честный recovery: STALE_PRECONDITION на card2/documentation-rules (base_version 0 vs v1 после card1 — двух-intent-дизайн одного файла карты; гейт отказал верно, нулевые записи) → пересборка intent из ТЕХ ЖЕ approved-текстов с fresh base_version 1 (7 ops) → apply ok. Итог: все 6 tier-A файлов аннотированы (documentation-rules v2, остальные v1), MISSING_ANNOTATION 776→669 (= 776+1 changelog-документ −108; та же аддитивная арифметика, что KC-2 staging), MISSING_ID 669 (+1 = changelog-документ, ожидаемо), DEPTH 6 без изменений, PARSE_ERROR 0, check_all HIGH=0, manifest parity без изменений; `docs/CHANGELOGS/council-live.md` создан (7 truthful-записей); resolve по doc-id отвечает с аннотацией (read-value подтверждён). Кап 4 карты ≤5, отказов сверх recovery = 0, kill-rules не сработали.
 - [x] Docassist Phase-1 гейты сняты (операторские решения 2026-12-18, три в одном вопросе): **ВЫПОЛНЕНО** — (1) карта профиля **P-A full-snapshot** approved → `docs/.docassist/profile.json` создан (gitignore .gitignore:53 подтверждён), reindex+`list --audit-summary` → P4-baseline `sessions/sess-docassist-pilot/phase1/P4-baseline-note.md` (64 файла: 26 governed+1 glossary+37 exempt; MISSING_ID/MISSING_ANNOTATION 776 = 64 docs + 712 заголовков, точная арифметика; DEPTH_VIOLATION 6 = известный KC-2 live); (2) **D7-a** почин в `tools/docmeta.py` — parse_header пропускает целые однострочные HTML-комментарии у H1/в блоке (fail-closed сохранён: незакрытый комментарий = unparsable YAML; только-комментарийный блок = все REQUIRED missing), tests-first 5 регресс-кейсов red→green, test_docmeta 34 OK + check_all rc=0 baseline неизменен, проза синхронизирована (docstring, tools/README) — commit `59c3cf2`; (3) **sole-writer disposition (a)** — docassist = механический писатель Documentation Worker'а, оговорка внесена в AGENTS.md §2 (Worker остаётся sole decision-authority; карточный гейт ≤30 ops + digest/precondition-hash/changelog; corpus-changelog = implementation artifact не manifest). Путь к первому `apply` live `docs/` открыт; следующий шаг — отдельная карта аннотаций (Option A, ≤30 ops: 92 carry-over + 10 drafts жгутся пачками под капом).
 - [ ] Host document separation (консилиум sess-v4-docsep, 2026-12-19, conditional-resolved, режим Mode A v3.0.0@3b7ea06): принципы D1–D7 приняты (path-primacy, контейнер `.council/`, генераторные маркеры, манифесты non-overlap, роутер-клаузула, installer-ритуал, advisory-аудит; ответы Q1=A/Q2=A; канон consensus-doc — `sessions/sess-v4-docsep/consensus-doc.md`). (1) **ВЫПОЛНЕНО 2026-12-19 (оператор «принципы перенести в устав»)**: секция «Host Deployment: Document Separation» вставлена в draft/index.md 3.1.0-draft→3.2.0-draft (BLG-sess-v4--1 resolved); freeze-тег НЕ поставлен — черновик остаётся объектом обсуждения, freeze+окно по §1.8 при решении оператора. (2) **ВЫПОЛНЕНО 2026-12-19 (оператор «дефект устранить»)**: gen_engine.sh — plain-text ENGINE-строка заменена comment-маркером `<!-- COUNCIL GENERATED: ... -->` (BLG-sess-v4--2 resolved, tests-first: 2 новых теста + 2 обновлённых, докмета-толерантность D7-a подтверждена тестом, проза синхронизирована gen_engine.sh+tools/README). Остаток: (3) installer-эволюция dist/install.sh (managed-блоки AGENTS.md/.gitignore, council.yaml, echo README, pre-flight diff, чистка пинов + append-only журнал; квартальный ручной ритуал, watcher вне объёма Q2=A) · Action Items 3–6 consensus-doc · триггер: первая host-установка.
-- [ ] B1 вопрос-гейт: регресс-фикстуры 3–5 выводов оператора · [WIP «В1» п.3] · внешний инструмент.
-- [ ] Live-хвосты плагина (drill) — в контуре human-helper · [WIP «Вынос плагина»] · Q2=B.
+- [x] B1 вопрос-гейт: регресс-фикстуры 3–5 выводов оператора · [WIP «В1» п.3] · **ЗАКРЫТО 2026-12-20 как obsolete** (репозиторий `~/projects/human-helper` удалён операторским решением 2026-12-20; дубликат «В1» п.3 снят тем же решением).
+- [x] Live-хвосты плагина (drill) — в контуре human-helper · [WIP «Вынос плагина»] · Q2=B · **ЗАКРЫТО 2026-12-20 как obsolete** (контур `~/projects/human-helper` удалён операторским решением 2026-12-20; drill исполнять негде и незачем).
 
 Зона 3 — Отложено (каждая — со сроком или триггером):
 - [ ] Re-entry наследия v3: BLG-sess-swi-3 / sel-2 / sel-3 / v3--2 / debt#6 · до 2027-03-02/07 · carry-over v4, диспозиция при пересмотре (Q1=B: дата+диспозиция; осознанный known-risk, без имени проверяющего и события сверки).
 - [x] D4 Moderator — **ЗАКРЫТ операторским решением 2026-12-12** (consensus `sess-v4-fallback-primary`, approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4»): fallback — основной и бессрочный режим; reopen — только новым операторским решением; Step 6 «второй источник вывода» закрыт без замены; цикл ④ (автономный запуск агентов) отменён; эталон кода — тег `d4-closed-2026-12-12`. **ВЫПОЛНЕНО 2026-12-12** (пачка: `moderator/` + `moderator_cli.py` + 27 тест-файлов удалены, `_KNOWN_MODES`/tools-README/rehearsal-plan синхронно).
 - [ ] D5 backlog-archaeology · триггер: стабилизация new-intake.
 - [ ] Условия ①–⑤ swi-3 · предъявить повторно до go-live (отложены оператором 2026-12-11).
-- [ ] F-5 остаток (guard-поля шаблона draft) · триггер: первая пачка правок draft/ (общая с Q3=B).
+- [ ] F-5 остаток (guard-поля шаблона draft) · триггер: первая пачка правок draft/ (общая с Q3=B) · **триггер сработал 2026-12-19** (коммит `1759b5b` — первая пачка правок draft/); задача ожидает планирования окна правок draft.
 
 Общий корень записей swi-3/sel-2/sel-3/D4-④ — code-Moderator — **закрыт операторским
 решением 2026-12-12** (consensus `sess-v4-fallback-primary`): боевой активации кодового
@@ -73,7 +73,7 @@ depends-on: none
 - [x] 2. A1+ — per-folder base: `baseDir()` включает рабочую папку (hash); lock/responses/decisions/completions per-project. Storage-ключи остаются общими (дедуп/зеркала кросс-процессно). **Сделано** (коммит `5b33b35`): `baseDir(ctx)` — hash = sha256(ctx.location.directory)[:16]; setup вызывает `baseDir(ctx)`; тесты проверяют per-folder scoping (разные папки → разные base). Харнес 172 passed.
 - [x] 3. A2 — кросс-экземплярный claim-дедуп ДО судьи: storage `operator_dialog:cycle-claim:<key>` ПЕРЕД долгой работой (прецедент `ee312cf`: claim до долгой работы); проигравший экземпляр молча skips без двойной цены судьи. **Сделано** (коммит `8d87280`): `claimCycle`/`cycleClaimKey` хелперы; в `processEvent` claim пишется до `judgeFn`; fail-open при сломанном storage. Харнес 172→176 (static+behavior).
 - [x] 4. A4 — requeue вместо молчаливой потери: busy → durable pending-cycle (`<base>/pending-cycles/<key>.json`) + boot-sweep в `runBootReconcile` (trigger есть, доставки нет → перепланировать). **Сделано** (коммит `f628b6e`): хелперы `pendingCyclesDirFor`/`requeueCycle`/`dropRequeue`/`readPendingCycles`; в `makeCycleHandler` requeue ПЕРЕД lock, drop после цикла; boot-sweep в `runBootReconcile` перепланирует. Харнес 176→180.
-- [ ] 5. Харнес-тесты (`tests/test_operator_dialog_plugin_conventions.py` + харнес-набор) + live-drill (две сессии параллельно: доставка не блокируется; рестарт mid-window: детектор жив). **ЧАСТИЧНО**: харнес-тесты A5 написаны в human-helper (коммит ca57e99 в council-dev — A5-фикс в index.ts + тесты), но live-drill не проведён; тесты переехали в `~/projects/human-helper/tests/`. **Переехал в контур human-helper 2026-12-12** (Q2=B, sess-v4-opening-consilium) — за пределами council-dev, вне карты v4.
+- [x] 5. Харнес-тесты (`tests/test_operator_dialog_plugin_conventions.py` + харнес-набор) + live-drill (две сессии параллельно: доставка не блокируется; рестарт mid-window: детектор жив). **ЗАКРЫТО 2026-12-20** (операторское решение по аудиту 2026-12-19): live-drill-обязательство снято как obsolete — контур `~/projects/human-helper` удалён, исполнять негде. Историческая справка по харнес-половине: харнес-тесты A5 написаны и закоммичены (коммит ca57e99 в council-dev — A5-фикс в index.ts + тесты), live-drill не проводился; тесты переехали в `~/projects/human-helper/tests/` (переезд 2026-12-12, Q2=B) и разделены с удалением репозитория 2026-12-20.
 - BLOCKER: none.
 
 ## Операторский Ассистент — снос и перенос норм (консилиум sess-v4-opassistant-rework, 2026-12-19, resolved, режим Mode A v3.0.0@3b7ea06)
@@ -105,7 +105,7 @@ depends-on: none
 ## v3 phase sequencing — dogfood windows → gate → code
 
 - [x] Phase 1 (остаток): решение оператора о gate-сессии арбитра на пине draft-freeze-2 @ 8251ec8 (окно 1 валидно, ≥3 completed выполнено механически — вердикт за арбитром); лимит 3 окна, остаток backlog — осознанный defer (критерии оператора 2026-12-06). **ЗАКРЫТО 2026-12-11**: операторское решение «закрывай окно 1» — вердикт окна 1 остаётся историей, привязанной к пину 8251ec8; переход к Phase 2 (реплей `switch-over-procedure.md` + `rehearsal-plan.md` 2.0.0 + `arbiter-gate-rules.md` под v3 — коммит 36a84c5).
-  - [ ] Post-window follow-up: revisit go-point reduction (full autonomy) + spec-activation threshold + rentability metric; precondition — 5 completed dogfood windows с 0 prep incidents (сейчас 1 — отложено).
+  - [x] Post-window follow-up: revisit go-point reduction (full autonomy) + spec-activation threshold + rentability metric — **ЗАКРЫТО 2026-12-20 как obsolete** (операторское решение по аудиту 2026-12-19: precondition-метрика — порог автономии 5 квалифицируемых окон / 0 инцидентов и счётчик — удалена consensus `sess-v4-opassistant-rework` D9/Q4=B; revisit не на чём строить).
 - [x] Phase 2 — финальный freeze + gate-окно: **ЗАКРЫТО 2026-12-11**: GATE VERDICT: PASS (sess-v3-gate-arbiter-g) утверждён оператором; исполнение `switch-over-procedure.md` — отдельное операторское расписание (решения Р1/Р2 при исполнении). Forward-port аудит прогнан (advisory: единственный MISSING-TRAILER на seed-коммите 51df205b — initial copy fallback/→draft/, не hotfix — принято как шум); freeze создан: `draft-freeze-3 @ a833b974b86f20861091970ad265d5eaf3237d13`.
   - [x] П.0 чеклиста `rehearsal-plan.md`: approve freeze → `git tag -a draft-freeze-3 a833b97` → gen_engine + engine-sync + gate preflight на новом пине. **ВЫПОЛНЕНО 2026-12-11** (engine-sync OK, gate preflight OK, .engine/draft-freeze-3 materialized).
   - [ ] Окно G: 3–5 completed dogfood-сессий, единый пин `engine: draft@a833b97`, `arbiter: v2.0.0@0229e50`, assistant-ритуал, draft-guard kickoff hash `c1ae20f7805f9ba1`. **ЗАКРЫТО 2026-12-11: 3 completed** (sess-v3-wing1-sw3reverify, sess-v3-wing2-d5verify, sess-v3-wing3-frictionlog — все: полный протокол, kickoff==finish, WAL полные пары), засчитаны арбитром. Реестр трения (session 3) — приложение к досье, исполнено арбитром.
@@ -116,7 +116,7 @@ depends-on: none
 ## v3 development cycle
 
 - [x] D1 swi-3 core + BLG-sess-fix-4: re-verify via fresh v3-draft dogfood post-V3 ("defer, do-not-close"). **ВЫПОЛНЕНО 2026-12-11** (сессия sess-v3-wing1-sw3reverify, окно G сессия 1, пин draft-freeze-3): ре-верификация живым догфудом — консенсус 3/3 «defer, do-not-close с условиями ①–⑤»; **оператор отложил принятие условий 2026-12-11** (все 4 решения гейта сессии — отложены) — BLG-sess-swi-3 остаётся deferred в текущем виде, проект условий ①–⑤ в consensus-doc сессии, повторное предъявление до go-live или при пересмотре. fix-4 уже resolved (2026-12-02).
-- [ ] D5 separate backlog-archaeology session after new-intake stabilizes.
+- [x] D5 separate backlog-archaeology session after new-intake stabilizes — **СВЕРНУТ 2026-12-20 как дубликат** (операторское решение по аудиту 2026-12-19: единственный носитель задачи — запись «D5 backlog-archaeology» Зоны 3 карты v4 выше).
   - BLOCKER: none.
 
 ## D4 Moderator — ЗАКРЫТ (2026-12-12)
@@ -128,14 +128,14 @@ depends-on: none
 
 ## Debt review 2026-12-03
 
-- [ ] cross-ref noise reopen watch (WITHIN criteria, no action) — 61 low vs thresholds total-low>100 OR single-token>15; `deferral_expires: 2027-03-02` — re-evaluate at expiry or breach.
+- [ ] cross-ref noise reopen watch (WITHIN criteria, no action) — 61 low vs thresholds total-low>100 OR single-token>15; `deferral_expires: 2027-03-02` — re-evaluate at expiry or breach. · [обновлено 2026-12-20 по аудиту: прогон check_all.py даёт 375 находок всего, из них сводно cross-ref-классы (ambiguous-section-reference 31 + unresolved-reference 24 + exempt-reference 4) = 59 low; цифра «61» устарела; критерий breach не пересматривался — триаж не перегонялся].
 - [ ] debt #6 A-2 (нормализация numeric cross-ref ссылок): консенсус `sess-v3-debt-xref-a2` Resolved 4/4 (2026-12-08, EXECUTE NOW по операторскому запросу), исполнение (Documentation Worker run: 23 numeric-ссылки → path-form, manifest regenerate, patch-bump, WIP-строка «A-2 EXECUTED») НЕ проведено — approval-card `sessions/sess-v3-debt-xref-a2/approval-card.md` (gitignored). Провенанс сессии закоммичен 2026-12-10. **Операторское решение 2026-12-10: ОТЛОЖИТЬ СНОВА** (вариант 3 из плагин-вопроса) — хвост остаётся открытым без исполнения; reopen-критерий debt #6 (total-low>100 OR single-token>15, deferral_expires 2027-03-02) не нарушен.
 - BLOCKER: none.
 
 ## В1 — вопрос-гейт (остаток хвостов)
 
-- [ ] 3. Регресс-фикстуры 3–5 реальных выводов оператора из `sessions/*/consensus-doc.md` (малый хвост, закрывается по решению оператора; ядро/судья в силе — поставщик предикатов для плагина).
-- [ ] 10. Условный хвост по решению оператора: норма «вопрос проходит гейт» в `draft/` (окно+перезапин) · синхрон предиката глоссов в `tools/README.md` · строка D5 · удаление обёртки при избыточности.
+- [x] 3. Регресс-фикстуры 3–5 реальных выводов оператора из `sessions/*/consensus-doc.md` — **ЗАКРЫТО 2026-12-20 как obsolete** (операторское решение по аудиту 2026-12-19: репозиторий `~/projects/human-helper` удалён, внешний инструмент для фикстур не нужен; дубликат-строка Зоны 2 «B1 вопрос-гейт» снята тем же решением; ядро/судья в силе — поставщик предикатов для плагина).
+- [ ] 10. Условный хвост по решению оператора: норма «вопрос проходит гейт» в `draft/` (окно+перезапин) · синхрон предиката глоссов в `tools/README.md` · строка D5 · удаление обёртки при избыточности. · [обновлено 2026-12-20 по аудиту: подпункт «синхрон предиката глоссов в `tools/README.md`» **уже сделан** (строки-указатели выноса landing в tools/README.md ~коммит `4ae6b07`, 2026-12-10); остаток хвоста — норма `draft/`, строка D5, удаление обёртки].
 - BLOCKER: none.
 
 ## Debt cleanup — baseline triage and implementation-only batch
@@ -143,6 +143,10 @@ depends-on: none
 Цель: снизить `check_all` baseline с 262 находок, разделив corpus на
 implementation-правки (сделать сейчас), docs-правки (route к Documentation Worker)
 и structural noise (accept/defer). `draft/` и `docs/` не трогаются без Worker-маршрута.
+· [обновлено 2026-12-20 по аудиту: актуальный baseline **375 находок** (прогон
+check_all.py 2026-12-19, predominant — 269 low review-language-compliance в
+sessions/); цифра 262 — срез 2026-12-10, задача при исполнении стартует от
+актуального count; триаж не перегонялся].
 
 depends-on: none (implementation-территория, docs/ и draft/ не трогаются)
 
