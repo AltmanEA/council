@@ -201,13 +201,13 @@ findings живого корпуса (docassist audit; идентичны P4-bas
 
 depends-on: тег-ритуал docassist (внешний блокатор D4 — git-тег на коммите, порождающем wheel, в контуре documenter; вне прав этого workspace)
 
-- [ ] 1. `dist/build.sh`: офлайн-вендоринг (wheel docassist из тегового чекаута, дерево aside по тегу без node_modules), генерация `bundle.lock`, fail-fast на dirty/неполном lock (consensus-doc D1/D5/D6, Action Items 1).
+- [x] 1. `dist/build.sh`: офлайн-вендоринг (wheel docassist из тегового чекаута, дерево aside по тегу без node_modules), генерация `bundle.lock`, fail-fast на dirty/неполном lock (consensus-doc D1/D5/D6, Action Items 1). **ВЫПОЛНЕНО 2026-12-20** (конвейер implementation, цикл impl-run-2026-12-20T18-30-1, чанки A/B/C/D; предусловие-тег: `v0.1.3` на `b966b3f` в контуре documenter, операторское решение 2026-12-20). Коммит `63123ac`: `vendor/wheels/`+`vendor/aside/` в корне архива (вне `core/`, assert манифеста), `bundle.lock` (6 пинов) в архиве и в `dist/`, FATAL-ветки (отсутствующий/неполный lock, mismatch коммита-пина, имена/хэши wheel и дерева aside, отсутствующий репозиторий), `--relock` (явный bump-ритуал из высших `v*`-тегов, без архива); воспроизводимость wheel через `SOURCE_DATE_EPOCH`+`pip wheel --no-index --no-deps --use-pep517 --no-build-isolation`. Боевой lock: docassist `v0.1.3@b966b3f` (хэш пересобранного wheel `116f2265…`, не лежалого колеса) + aside `v0.4.0` (`95f5b192…`). Приёмка: новые 9 тестов + фикстура-синхроны `test_dist_composition`/`test_build_exact_match`, полный регресс 757 OK / 22 skip, check_all rc=0.
 - [ ] 2. `dist/install.sh`: секционная архитектура `install|verify|rollback_section`, `--components`, fail-closed суммы на install и update, идемпотентный re-run (D1/D3; Action Items 2).
 - [ ] 3. Uninstall-контракт по трём мирам + managed-блок `plugins` (относительный путь aside) (D3.3/D3.5; Action Items 3).
 - [ ] 4. Combined dry-run A1–A9 (прецедент `dist/test-dry-run.sh`; расширение: вендор-хэши↔lock, относительный путь aside, консистентность `--components`, две машины, детерминизм пересборки) (D6; Action Items 4).
 - [ ] 5. Documentation Worker changeset (отдельный approve): promote `docs/spec/planned-architecture/council-distribution.md` draft→active — канон D1–D3/D5/D7/D8 + норма-разрешение записи opencode.jsonc + формулировка доктрины; затем вторым changeset'ом оркестратора — dist/README+RUNBOOK синхрон (D7; Action Items 5/7).
 - [ ] 6. Открытые вопросы к решению на этапе спецификации: владелец python-окружения для wheel (pipx-стиль vs `.council/venv`); аудитория внешних adopter'ов (archive-over-the-wall как явная норма спека) (consensus-doc Open Questions 1–2).
-- BLOCKER: docassist тег-ритуал (п.1 не стартует без тега в контуре documenter) — re-evaluate при следующей сессии.
+- BLOCKER: none (тег-ритуал закрыт операторским решением 2026-12-20: `v0.1.3` на `b966b3f` в `~/projects/documenter`).
 
 ## Archived
 
