@@ -371,6 +371,14 @@ echo "  [meta] removed __pycache__ and *.pyc from templates/"
 # ---------------------------------------------------------------------------
 # Installer & updater scripts
 # ---------------------------------------------------------------------------
+# Section fragments (consensus sess-v4-dist-channel D1): shipped at archive
+# root; install.sh sources components/install.d/NN-*.sh.
+if [[ -d "$SCRIPT_DIR/components" ]]; then
+  rm -rf "$OUT_DIR/$DIST_NAME/components"
+  cp -R "$SCRIPT_DIR/components" "$OUT_DIR/$DIST_NAME/components"
+  echo "  [meta] components/ (install.d section fragments)"
+fi
+
 cp "$SCRIPT_DIR/install.sh" "$OUT_DIR/$DIST_NAME/install.sh"
 cp "$SCRIPT_DIR/update.sh"  "$OUT_DIR/$DIST_NAME/update.sh"
 chmod +x "$OUT_DIR/$DIST_NAME/install.sh"
@@ -498,7 +506,7 @@ cp "$LOCK_FILE" "$OUT_DIR/$DIST_NAME/bundle.lock"
 echo "  [vendor] bundle.lock"
 
 # Vendored material must stay OUT of core-manifest (D6: not core)
-if grep -Eq 'vendor/|bundle\.lock' "$OUT_DIR/$DIST_NAME/core-manifest.txt"; then
+if grep -Eq 'vendor/|bundle\.lock|components/' "$OUT_DIR/$DIST_NAME/core-manifest.txt"; then
   echo "FATAL: core-manifest must not contain vendor/ or bundle.lock entries" >&2
   exit 1
 fi

@@ -154,6 +154,14 @@ def _make_minimal_dist():
                  "version: 0.0.0-test\nstatus: draft\n---\n\n# stub\n")
     with open(os.path.join(d, "templates", "AGENTS.md.template"), "w") as fh:
         fh.write("# {{PROJECT_NAME}} agent instructions\n")
+    # Mirror the sectioned dist composition (sess-v4-dist-channel): ship the
+    # real section fragment so the orchestrator finds components/install.d/.
+    frag_src = os.path.join(REPO, "dist", "components", "install.d")
+    frag_dst = os.path.join(d, "components", "install.d")
+    os.makedirs(frag_dst, exist_ok=True)
+    for fname in os.listdir(frag_src):
+        shutil.copy2(os.path.join(frag_src, fname),
+                     os.path.join(frag_dst, fname))
     install_dst = os.path.join(d, "install.sh")
     shutil.copy2(SRC_INSTALL, install_dst)
     return d
