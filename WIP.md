@@ -195,6 +195,20 @@ findings живого корпуса (docassist audit; идентичны P4-bas
 
 - BLOCKER: none.
 
+## Канал дистрибуции связки (консилиум sess-v4-dist-channel, 2026-12-20, resolved, режим Mode A v3.0.0@3b7ea06)
+
+Канон consensus-doc — `sessions/sess-v4-dist-channel/consensus-doc.md` (решения D1–D8). Форма: единый vendored-архив поверх dist/-канала (один install.sh, три секции `components/install.d/` с completion-маркерами и `--components`), bundle.lock с upstream-пинами+sha256, vendor aside в `.council/vendor/` с относительным managed-путём в opencode.jsonc; submodules отвергнуты обоим внешним компонентам; реестры/template-репо отвергнуты; «No package registry» подтверждена (вендоринг ≠ реестр).
+
+depends-on: тег-ритуал docassist (внешний блокатор D4 — git-тег на коммите, порождающем wheel, в контуре documenter; вне прав этого workspace)
+
+- [ ] 1. `dist/build.sh`: офлайн-вендоринг (wheel docassist из тегового чекаута, дерево aside по тегу без node_modules), генерация `bundle.lock`, fail-fast на dirty/неполном lock (consensus-doc D1/D5/D6, Action Items 1).
+- [ ] 2. `dist/install.sh`: секционная архитектура `install|verify|rollback_section`, `--components`, fail-closed суммы на install и update, идемпотентный re-run (D1/D3; Action Items 2).
+- [ ] 3. Uninstall-контракт по трём мирам + managed-блок `plugins` (относительный путь aside) (D3.3/D3.5; Action Items 3).
+- [ ] 4. Combined dry-run A1–A9 (прецедент `dist/test-dry-run.sh`; расширение: вендор-хэши↔lock, относительный путь aside, консистентность `--components`, две машины, детерминизм пересборки) (D6; Action Items 4).
+- [ ] 5. Documentation Worker changeset (отдельный approve): promote `docs/spec/planned-architecture/council-distribution.md` draft→active — канон D1–D3/D5/D7/D8 + норма-разрешение записи opencode.jsonc + формулировка доктрины; затем вторым changeset'ом оркестратора — dist/README+RUNBOOK синхрон (D7; Action Items 5/7).
+- [ ] 6. Открытые вопросы к решению на этапе спецификации: владелец python-окружения для wheel (pipx-стиль vs `.council/venv`); аудитория внешних adopter'ов (archive-over-the-wall как явная норма спека) (consensus-doc Open Questions 1–2).
+- BLOCKER: docassist тег-ритуал (п.1 не стартует без тега в контуре documenter) — re-evaluate при следующей сессии.
+
 ## Archived
 
 2026-12-19: Selector test-retirement repair (operator approve пачки S1/S2/S3a/S4, сессия 2026-12-19) — полное удаление selector-контра: 20 orphan-тестов `tests/test_selector_*` + мёртвые CLI `tools/selector_query.py`/`selector_verify.py` + inventory JSON/валидатор + 3 строки tools/README; dist-синхрон (build.sh remap, install.sh блок, README/RUNBOOK/test-dry-run, ассерты test_dist_composition/test_dist_isolated_layout). Приёмка: pytest 758 passed / 27 skipped / 0 failed / 0 errors (baseline был 122f/321e); check_all 361 находка — parity с до-состоянием, новых нет; guarantee-marker предикат не затронут (покрытие `tests/test_check_all_guarantee_marker.py`).
