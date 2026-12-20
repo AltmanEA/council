@@ -114,3 +114,6 @@ bundle.lock/sha256 дают целостность, не подлинность 
 ## Cost baseline
 - Запросов оператора за сессию (горизонт D5): **0** (роster делегирован при запуске; aside-канал не использовался).
 - Раунды: 1 (план Complex ≤2); артефакты: task-brief, analyzer (json+md), 6 review-*.md, discussion-round-1.md, wal.jsonl (9 парных transitions), consensus-doc.md.
+
+## Operator disposition
+- 2026-12-20: оператор утвердил итоги сессии (реплика «Утвердить итоги сессии»; объект — consensus-doc сессии sess-v4-dist-channel, решения D1–D8). Утверждение фиксирует D1–D8 как направление реализации; задача и BLOCKER (docassist тег-ритуал) остаются открытыми в WIP до исполнения Action Items.

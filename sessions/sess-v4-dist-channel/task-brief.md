@@ -3,7 +3,7 @@
 ## Provenance
 - **worktree-path:** /home/pn/projects/council-dev
 - **mode:** dev-engine
-- **engine:** v3-latest@3b7ea06
+- **engine:** v3.0.0@3b7ea06 (alias v3-latest resolved; engine-sync verified pin=v3-latest@3b7ea067)
 - **arbiter:** n/a (не gate-окно; analysis-сессия)
 - **session-id:** sess-v4-dist-channel
 - **operator-language-rule:** русский простой язык; каждый термин/аббревиатура/идентификатор — расшифровать inline при первом упоминании; в конце вывода — блок «Термины, впервые упомянутые в этом отзыве» (≤8 строк); норма — `docs/spec/documentation-rules/index.md` §6.1 (текст доктрины не копируется — ссылка по пути)

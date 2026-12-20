@@ -195,7 +195,7 @@ findings живого корпуса (docassist audit; идентичны P4-bas
 
 - BLOCKER: none.
 
-## Канал дистрибуции связки (консилиум sess-v4-dist-channel, 2026-12-20, resolved, режим Mode A v3.0.0@3b7ea06)
+## Канал дистрибуции связки (консилиум sess-v4-dist-channel, 2026-12-20, resolved, режим Mode A v3.0.0@3b7ea06; **итоги утверждены оператором 2026-12-20**)
 
 Канон consensus-doc — `sessions/sess-v4-dist-channel/consensus-doc.md` (решения D1–D8). Форма: единый vendored-архив поверх dist/-канала (один install.sh, три секции `components/install.d/` с completion-маркерами и `--components`), bundle.lock с upstream-пинами+sha256, vendor aside в `.council/vendor/` с относительным managed-путём в opencode.jsonc; submodules отвергнуты обоим внешним компонентам; реестры/template-репо отвергнуты; «No package registry» подтверждена (вендоринг ≠ реестр).
 
