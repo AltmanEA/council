@@ -13,7 +13,7 @@ freeze + окно (§1.8). Консенсус: `sessions/sess-v4-opening-consili
 `rehearsal-plan.md`, names only.)
 
 Зона 1 — Блокирует gate (кап ≤6; сейчас 1):
-- [ ] Протокольный догфуд-пробег окон Mode A/B под v3-пином, вердикт арбитра по arbiter-gate-rules · триггер: первая пачка правок draft/ (Q3=B) · объект приёмки v4. · **в работе 2026-12-21**: freeze `draft-freeze-4 @ 1759b5ba` поставлен (operator approve tag+sha); окно G цикла v4 идёт, единый пин `engine: draft@1759b5ba`, `arbiter: v3.0.0@3b7ea06` — сессия 1 `sess-v4-gate-1-docsep` completed (conditionally resolved, guard b31ab46abe45685d kickoff==finish); остаток: сессии 2 (Mode A v3.0.0@3b7ea06), 3 (реестр трения) + gate-сессия арбитра.
+- [ ] Протокольный догфуд-пробег окон Mode A/B под v3-пином, вердикт арбитра по arbiter-gate-rules · триггер: первая пачка правок draft/ (Q3=B) · объект приёмки v4. · **в работе 2026-12-21**: freeze `draft-freeze-4 @ 1759b5ba` поставлен (operator approve tag+sha); окно G цикла v4 идёт, единый пин `engine: draft@1759b5ba`, `arbiter: v3.0.0@3b7ea06` — сессии 1–2 `sess-v4-gate-1-docsep`, `sess-v4-gate-2-dogfood` completed (обе conditionally resolved, guard b31ab46abe45685d kickoff==finish, реестры находок 1–9 и 10–15 в consensus-docах); остаток: сессия 3 (реестр трения — по отдельному запуску оператора), Mode A Zone-1 сессия `v3.0.0@3b7ea06` (вне квоты gate ≥3), gate-сессия арбитра.
 - [x] Ручная hash-строка глосс-снапшота human-helper в чеклисте оркестратора для gate-сессий — **ЗАКРЫТО 2026-12-20 как obsolete** (операторское решение: репозиторий `~/projects/human-helper` удалён и больше не нужен; предмет задачи — чеклист-строка для контура human-helper — исчез вместе с контуром).
 
 Зона 2 — Работаем, вне гейта:
