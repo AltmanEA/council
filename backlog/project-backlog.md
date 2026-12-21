@@ -109,6 +109,8 @@
 - reopen_criteria: first production (non-dev) activation of the code-Moderator taking over amendment enforcement (consensus sess-v3-win1-backlog; document-norm must EXTEND the sel-1 marker vocabulary, not duplicate it; amend-flow volume post-freeze may bump severity)
 - deferral_expires: 2027-03-07 (+90d)
 - note: current mitigation is operator manual verification of each amendment (fallback)
+- annotation: sess-v4-fallback-primary (2026-12-12, operator approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4») — D4 code-Moderator ЗАКРЫТ операторским решением (fallback — основной бессрочный режим, reopen только новым операторским решением); stagnation-правило «code-Moderator materially не планируется в течение 2 операционных циклов» считать ВЫПОЛНЕННЫМ решением этой сессии; consumer (code-Moderator) больше не предвидится — reassessment записи теперь привязан к «появлению нового code-consumer ИЛИ операторскому решению», не к D4; эталон кода — git-тег d4-closed-2026-12-12.
+
 ## BLG-sess-sel-1
 - summary: Prose-only guarantees mislead as enforced; mark machine vs prose
 - origin: sess-selector-documenter-implementation-strategy/reliability-security
@@ -135,6 +137,8 @@
 - reopen_criteria: first deterministic caller of the selector (code-Moderator cycle 4 or equivalent); re-evaluate mandatorily at deferral_expires
 - deferral_expires: 2027-03-02 (+90d)
 - note: output-surface markers part already delivered via consensus sess-v3-sel-2-markers (BLG-sess-sel-1 closure annotation); residual = class-correctness consumer
+- annotation: sess-v4-fallback-primary (2026-12-12, operator approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4») — D4 code-Moderator ЗАКРЫТ операторским решением (fallback — основной бессрочный режим, reopen только новым операторским решением); stagnation-правило «code-Moderator materially не планируется в течение 2 операционных циклов» считать ВЫПОЛНЕННЫМ решением этой сессии; consumer (code-Moderator) больше не предвидится — reassessment записи теперь привязан к «появлению нового code-consumer ИЛИ операторскому решению», не к D4; эталон кода — git-тег d4-closed-2026-12-12.
+
 ## BLG-sess-sel-3
 - summary: Selector adapter needs binding output-shape guarantee contract, consumer-gated
 - origin: sess-selector-guarantee-contract/reliability-security
@@ -149,6 +153,8 @@
 
 - reopen_criteria: code-Moderator cycle 4 activation (Selector Layer-2 adapter dispatch) — binding output-shape guarantee contract; re-evaluate mandatorily at deferral_expires
 - deferral_expires: 2027-03-02 (+90d)
+- annotation: sess-v4-fallback-primary (2026-12-12, operator approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4») — D4 code-Moderator ЗАКРЫТ операторским решением (fallback — основной бессрочный режим, reopen только новым операторским решением); stagnation-правило «code-Moderator materially не планируется в течение 2 операционных циклов» считать ВЫПОЛНЕННЫМ решением этой сессии; consumer (code-Moderator) больше не предвидится — reassessment записи теперь привязан к «появлению нового code-consumer ИЛИ операторскому решению», не к D4; эталон кода — git-тег d4-closed-2026-12-12.
+
 ## BLG-sess-v3--1
 - summary: Four finding-classes discussed in parallel overload solo operator at intake
 - origin: sess-v3-opening-consilium/human-centric-designer
@@ -342,5 +348,27 @@
 - impact: footgun class removed at source, not ordered around
 - status: open
 - justification_hash: sha256:5a7ae444ee6b56c1b22c02fae25ab5f7037ea274942c218eeeb7b5fa4a2386eb
+
+
+## BLG-sess-v4--1
+- summary: Host separation principles D1-D7 lack canonical carrier in Council regulation
+- origin: sess-v4-docsep/reliability-security
+- related_subjects: SUBJ-002, SUBJ-003
+- severity: high
+- impact: session decisions bind neither installer nor hosts
+- status: resolved
+- closed: 2026-12-19 (operator disposition; see WIP Host document separation)
+- justification_hash: sha256:bb4f92acc3ae78a9ad4368cdedda105fc961895c3a0e385a7d8eab97296d859c
+
+
+## BLG-sess-v4--2
+- summary: ENGINE marker before frontmatter breaks parsers and head-view readers
+- origin: sess-v4-docsep/integration-devex-engineer
+- related_subjects: SUBJ-004
+- severity: high
+- impact: each materialized engine is frontmatter-invalid for tooling
+- status: resolved
+- closed: 2026-12-19 (operator disposition; see WIP Host document separation)
+- justification_hash: sha256:04665bdb96d48ec346cb641217f4a2ffdcc84a48a948f2313010f68e8f8c7064
 
 

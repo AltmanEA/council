@@ -6,8 +6,11 @@ set -euo pipefail
 #
 # Extracts ONLY files under the source directory (default: fallback/; use
 # --path draft/ for dogfood engines) from the given git ref using git plumbing
-# (no working-tree reads).  Each .md file receives an ENGINE header as its
-# first line.  A DIST-SOURCE manifest is written with tag, tree, commit,
+# (no working-tree reads).  Each .md file receives the COUNCIL GENERATED
+# comment marker as its
+# first line.  Each .md file receives a COUNCIL GENERATED one-line HTML
+# comment marker as its first line (grep-visible, parser-transparent).
+# A DIST-SOURCE manifest is written with tag, tree, commit,
 # and generated timestamp.
 #
 # Version naming:
@@ -91,7 +94,7 @@ fi
 rm -rf "$TARGET_DIR"
 mkdir -p "$TARGET_DIR"
 
-# --- copy each file with ENGINE header prepended ---------------------------
+# --- copy each file with COUNCIL GENERATED marker prepended -----------------
 while IFS= read -r filepath; do
     # filepath is like "fallback/index.md" (or "draft/index.md" with --path) → strip the prefix
     relpath="${filepath#"$SOURCE_PATH"}"
@@ -103,7 +106,11 @@ while IFS= read -r filepath; do
 
     if [[ "$filepath" == *.md ]]; then
         {
-            echo "ENGINE: $VERSION @ $SHORT_SHA — generated, do not edit"
+            # COUNCIL GENERATED marker (consensus sess-v4-docsep D3, BLG-sess-v4--2):
+            # a complete one-line HTML comment — grep/head-visible, transparent to
+            # H1-based header parsers (docmeta D7-a tolerance), unlike the former
+            # plain-text ENGINE line which broke frontmatter/H1-anchored tooling.
+            echo "<!-- COUNCIL GENERATED: $VERSION @ $SHORT_SHA — do not edit -->"
             echo ""
             printf '%s\n' "$content"
         } > "$dest"

@@ -5,7 +5,7 @@ Black-box subprocess tests for the target-task requirements AC-1..AC-10 (and
 AC-11 as a separate non-class test). Each test builds an archive via build.sh,
 installs into a fresh temp host, and asserts the expected .council/ layout.
 
-22 tests: AC-1 (2), AC-2 (2), AC-3 (3), AC-4 (1), AC-5 (2), AC-6 (1), AC-7 (2),
+21 tests: AC-1 (2), AC-2 (2), AC-3 (2), AC-4 (1), AC-5 (2), AC-6 (1), AC-7 (2),
 AC-8 (2), AC-9 (3), AC-11 (1).
 
 Run from repo root:
@@ -279,19 +279,6 @@ class TestAC3OpencodeWiring(BaseIsolatedLayout):
                       "Host opencode.jsonc keys must be preserved")
         self.assertIn("warning", result.stdout.lower() or result.stderr.lower(),
                       "Installer must warn about existing opencode.jsonc")
-
-    def test_selector_agent_installed(self):
-        """selector.md installed at .opencode/agents/selector.md."""
-        _run(
-            ["bash", "install.sh", "--target", self.host, "--mode", "init",
-             "--project-name", "testhost", "--skip-deps-check"],
-            cwd=self.dist_dir,
-        )
-
-        self.assertTrue(
-            os.path.isfile(os.path.join(self.host, ".opencode", "agents", "selector.md")),
-            ".opencode/agents/selector.md must be installed",
-        )
 
 
 # ---------------------------------------------------------------------------

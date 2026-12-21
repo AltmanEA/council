@@ -130,8 +130,6 @@ class TestDirtyTreeGuard(BuildHelper):
                 f.write("# check_all\n")
             os.makedirs(os.path.join(repo, ".agents", "skills"))
             os.makedirs(os.path.join(repo, ".opencode", "agents"))
-            with open(os.path.join(repo, ".opencode", "agents", "selector.md"), "w") as f:
-                f.write("# selector\n")
             for d in [
                 "docs/en/documentation-rules", "docs/en/documenter-service",
                 "docs/en/translation-project", "docs/en/protocol-core",
@@ -354,12 +352,6 @@ class TestContentSetCore(BuildHelper):
             self.assertEqual(ru_entries, [], f"docs/ru entries found: {ru_entries}")
             en_entries = [e for e in entries if ".council/docs/en/" in e]
             self.assertEqual(en_entries, [], f"docs/en entries found: {en_entries}")
-
-            # Check selector agent (with .council/ prefix)
-            self.assertTrue(
-                any(".council/.opencode/agents/selector.md" in e for e in entries),
-                "selector agent must be in core",
-            )
 
             # Check fallback (with .council/ prefix)
             self.assertTrue(
@@ -1058,7 +1050,7 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                       "docs/spec/glossary",
                       "docs/spec/archive",
                       "tools", ".agents/skills",
-                      ".agents/skills/documentation", ".agents/skills/selector",
+                      ".agents/skills/documentation",
                       ".opencode/agents"):
                 os.makedirs(os.path.join(repo, d), exist_ok=True)
             for fpath in ("fallback/index.md",
@@ -1067,9 +1059,8 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                           "docs/spec/protocol-core/index.md",
                           "docs/spec/glossary/index.md",
                           "docs/spec/archive/index.md",
-                          "tools/check_all.py", ".opencode/agents/selector.md",
-                          ".agents/skills/documentation/SKILL.md",
-                          ".agents/skills/selector/SKILL.md"):
+                          "tools/check_all.py",
+                          ".agents/skills/documentation/SKILL.md"):
                 with open(os.path.join(repo, fpath), "w") as f:
                     f.write("# placeholder\n")
             with open(os.path.join(repo, "AGENTS.md"), "w") as f:
@@ -1078,7 +1069,43 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
             shutil.copytree(DIST, os.path.join(repo, "dist"),
                             ignore=shutil.ignore_patterns("out", "__pycache__"))
 
+            # Vendoring prerequisites (sess-v4-dist-channel): synthetic
+            # component repos + a relock-generated bundle.lock (uncommitted —
+            # COUNCIL_ALLOW_DIRTY below already covers it).
+            fixtures = tempfile.mkdtemp()
+            da_repo = os.path.join(fixtures, "docassist")
+            os.makedirs(os.path.join(da_repo, "docassist"))
+            with open(os.path.join(da_repo, "pyproject.toml"), "w") as f:
+                f.write('[build-system]\nrequires = ["setuptools>=61"]\n'
+                        'build-backend = "setuptools.build_meta"\n\n'
+                        '[project]\nname = "docassist"\nversion = "0.0.1"\n')
+            with open(os.path.join(da_repo, "docassist", "__init__.py"), "w") as f:
+                f.write('__version__ = "0.0.1"\n')
+            as_repo = os.path.join(fixtures, "aside")
+            os.makedirs(os.path.join(as_repo, "plugin", "aside"))
+            with open(os.path.join(as_repo, "plugin", "aside", "index.ts"), "w") as f:
+                f.write("export const v = 1;\n")
+            git_id = ["-c", "user.name=Fix", "-c", "user.email=fix@example"]
+            for r_path, tag in ((da_repo, "v0.0.1"), (as_repo, "v0.0.1")):
+                subprocess.run(["git", "-C", r_path] + git_id + ["init", "-q"],
+                               check=True)
+                subprocess.run(["git", "-C", r_path] + git_id + ["add", "-A"],
+                               check=True)
+                subprocess.run(["git", "-C", r_path] + git_id +
+                               ["commit", "-q", "-m", "fixture"], check=True)
+                subprocess.run(["git", "-C", r_path] + git_id +
+                               ["tag", tag], check=True)
+            relock_env = os.environ.copy()
+            relock_env["COUNCIL_DOCASSIST_REPO"] = da_repo
+            relock_env["COUNCIL_ASIDE_REPO"] = as_repo
+            relock = _run(["bash", "dist/build.sh", "--relock"],
+                          env=relock_env, cwd=repo)
+            self.assertEqual(relock.returncode, 0,
+                             f"relock failed: {relock.stderr[:1000]}")
+
             env = os.environ.copy()
+            env["COUNCIL_DOCASSIST_REPO"] = da_repo
+            env["COUNCIL_ASIDE_REPO"] = as_repo
             env["COUNCIL_ALLOW_DIRTY"] = "1"
             result = _run(["bash", "dist/build.sh", "staging-test"],
                           env=env, cwd=repo)
@@ -1118,6 +1145,7 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                 shutil.rmtree(extract, ignore_errors=True)
         finally:
             shutil.rmtree(staging, ignore_errors=True)
+            shutil.rmtree(fixtures, ignore_errors=True)
 
 
 # ---------------------------------------------------------------------------

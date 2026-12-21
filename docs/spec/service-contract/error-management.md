@@ -1,4 +1,5 @@
 # Error Management & Policy
+<!-- @id: D-1737QJ8J0T | @annotation: Error management: code registry, critical-finding validation, remediation and gate contracts | @version: 1 | @status: draft | @changelog: applied p1-card4-8J0T -->
 
 id: service-contract-error-management
 Version: 0.6.0
@@ -10,6 +11,7 @@ changelog-path: CHANGELOGS/service-contract.changes.md
 ---
 
 ## Error Code Registry
+<!-- @id: E-R57B59M914 | @annotation: Registry of error codes with categories and fixed wire values -->
 
 | Code | Meaning | Operator action |
 |------|---------|-----------------|
@@ -50,14 +52,17 @@ Note: `PROT.008` formerly read "Pre-check integrity gate unavailable (Documenter
 Documenter mapping: `hash_mismatch` → `IO.002`; `trust_mismatch` → `VAL.004`; `audit_mismatch` → `VAL.005`; `blocking_finding` → `PROT.005`; `skill_failure` → `IO.004`; `operator_timeout` → `PROT.006`; `gate_failure` → `PROT.GATE.001`; `unknown` → `IO.999`.
 
 ## Configuration Precedence
+<!-- @id: E-VFFQ035ZFK | @annotation: Precedence order for error-handling configuration sources -->
 
 Highest to lowest: (1) explicit MCP request value; (2) scenario file (including service-agent parameters); (3) `defaults/policy.yaml`; (4) built-in safe defaults. The former `documenter_policy.yml` precedence level was removed with the Documenter v1.5 reconstruction (no Documenter policy file exists). No external schema-mapper file is shipped at MVP — `schema_versions.json` mentioned in prior drafts is explicitly reserved but non-runtime per ADR-005 (§Schema Versioning). A conflict between scenario and policy on a safety parameter is `CONFIG.002`, never a silent winner.
 
 ## Schema Versioning
+<!-- @id: E-TV2VAWFYDX | @annotation: Versioning of artifact schemas and the migration stance -->
 
 `schema_version` is reserved and fixed at `1` for MVP. Unknown versions are rejected with `VAL.001`. No migration chain ships at MVP; the field exists so a chain can be added without changing artifact identity. Any future migration MUST preserve the downgraded-critical transparency list. The file `schema_versions.json` referenced in prior drafts is **not shipped at MVP** — it is explicitly reserved (non-runtime) for a post-MVP migration decision per ADR-005. Producers MUST NOT emit events referencing it; consumers MUST ignore it if present.
 
 ## Critical Finding Validation Process
+<!-- @id: E-5FXE0F8R8D | @annotation: Validation process for critical findings: justification check and automatic downgrade -->
 
 Validation follows a strict three-phase pipeline. Each phase operates on the original text and its outputs feed into the next:
 
@@ -66,6 +71,7 @@ Validation follows a strict three-phase pipeline. Each phase operates on the ori
 3. **Transparency Record.** Every critical-or-downgraded finding is logged with its original severity, effective severity (after downgrade), and validation result. This log appears in the resolution document and is visible to the operator. No modification of the original text occurs in phases 1 or 2.
 
 ### Golden Fixtures
+<!-- @id: E-6Y96BWD28R | @annotation: Golden test fixtures defining canonical validation cases -->
 
 Golden fixtures live in `tests/fixtures/contracts/golden_test_cases.yaml`. Each fixture defines a concrete payload for validation against the canonical schemas (`service-contract/index.md` §Artifact Schemas) and error codes (§Error Code Registry). Before Layer 0 is coded, populate the `input_payload` field with concrete JSON/YAML matching the artifact schema, and set `validation_codes` per the table below.
 
@@ -99,6 +105,7 @@ Golden fixtures live in `tests/fixtures/contracts/golden_test_cases.yaml`. Each 
 Each entry must be validated by injecting the corresponding error_category into a documenter event and verifying the emitted registry code matches exactly. Duplicate mappings are prohibited.
 
 ## Blocking Event Remediation Map
+<!-- @id: E-Y44R16EE7B | @annotation: Remediation map for blocking events with the required operator response -->
 
 One row per remediation action. Causes that share the same operator action collapse into one row; split a row when two codes require different actions.
 
@@ -109,6 +116,7 @@ One row per remediation action. Causes that share the same operator action colla
 | CA-2 deterministic invariant check fails on scenario preview | `invalid-scenario-preview` | `PROT.GATE.001` | Review the scenario preview, reject it, resubmit; system falls back to full Core |
 
 ## Pre-Check Gate Specification (AI-instruction contract)
+<!-- @id: E-MK5HGFAZKZ | @annotation: AI-instruction contract for pre-check gate behavior -->
 
 Until Layer 0 is coded, the pre-check is enforced by instruction-level contract under the "everything first via AI instructions" principle. These pins are mandatory; when Layer 0 is coded they become assert/check calls verbatim (tracked obligation — see consensus `sess-service-contract-review`).
 
@@ -124,10 +132,12 @@ Until Layer 0 is coded, the pre-check is enforced by instruction-level contract 
 8. **Operator narrative.** Each `precheck.*` event carries a one-line human-readable summary naming the actual checker (e.g. "CA-2 role composition validated: 3/3 core roles present, 0 unauthorized roles detected"), rendered by Operator Ingress.
 
 ## Content Precedence (schema-level only)
+<!-- @id: E-T3EKSFEG8H | @annotation: Content precedence at schema level for conflicting field values -->
 
 Schema-level conflicts only (fields, enumerations, error codes, event schemas); documentation precedence lives in `documentation-rules` §2.7.
 
 ## Cross-References
+<!-- @id: E-VBCN5WBRQE | @annotation: Pointers to service-contract, protocol-core, operator-ingress for code definitions -->
 
 - `index.md` — main artifact & event schemas
 - `planned-architecture/layer-0.md` — functions consuming these schemas

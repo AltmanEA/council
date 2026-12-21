@@ -5,11 +5,15 @@ projects.
 
 ## Philosophy
 
-- **No package registry.**  Distribution is a self-contained archive + shell
-  scripts — the simplest possible contract.
+- **Channel doctrine lives in the spec.** Zero-registry model, vendoring
+  semantics ("vendoring into one pinnable hash-verifiable self-contained
+  archive is NOT a registry") and the host-configuration authorization norm
+  are normative in `docs/spec/planned-architecture/council-distribution.md`
+  (§1, §4.3–§4.6; consensus `sess-v4-dist-channel`). This README and
+  RUNBOOK.md are operational pointers, not doctrine bodies.
 - **Isolated install.**  The framework installs entirely under `.council/` of
   the host project; the host root contains only mandated wiring (`AGENTS.md`,
-  the `opencode.jsonc` skills entry, `.opencode/agents/selector.md`, the host
+  the `opencode.jsonc` managed entries, the host
   `docs-manifest.yaml`, a managed `.gitignore` block).  No Council file lands
   inside host-owned directories and there are **no symlinks** anywhere in the
   wiring.
@@ -45,11 +49,11 @@ can no longer be produced by accident. For non-release builds (CI, dry-run)
 pass the version explicitly: `bash dist/build.sh dev-custom-version`
 (no tag required, `dev-` names remain allowed there — never ship those).
 
-Before shipping an archive after any change to `dist/*.sh`, run the smoke
-test once:
+Before shipping an archive after any change to `dist/*.sh`, run the acceptance
+gate once:
 
 ```bash
-bash dist/test-dry-run.sh          # exit 0 = install → update → restore → overlay OK
+bash dist/test-dry-run.sh          # exit 0 = 13-stage matrix A1–A9 passed (see RUNBOOK §9)
 ```
 
 Copy BOTH `council-dist-<VERSION>.tar.gz` and `SHA256SUMS` to the host, then
@@ -69,8 +73,13 @@ Produces `dist/out/council-dist-<VERSION>.tar.gz` containing:
 
 ```
 council-dist/
-├── install.sh          # one-shot installer (init or overlay)
-├── update.sh           # core-only updater (copied into .council/ of host)
+├── install.sh          # one-shot installer (init | overlay | --uninstall) + section dispatcher
+├── update.sh           # core updater + section reinstall (copied into .council/ of host)
+├── components/         # installer sections install.d/NN-*.sh + shared lib/ (bundle_verify, managed_jsonc)
+├── bundle.lock         # upstream pins + sha256 of every vendored artifact (build --relock)
+├── vendor/
+│   ├── wheels/         # docassist wheel, rebuilt offline from the tagged checkout
+│   └── aside/          # opencode-aside source tree at tag (no node_modules)
 ├── RUNBOOK.md          # host-operator procedure (install/update/rollback/emergency)
 ├── version.txt         # release identifier
 ├── core-manifest.txt   # list of paths considered "core"
@@ -91,6 +100,15 @@ council-dist/
     └── CHANGELOGS/project-concept.changes.md
 ```
 
+> Vendored bundle (consensus `sess-v4-dist-channel`, D1/D5/D6): `vendor/` and
+> `bundle.lock` sit at the archive root, OUTSIDE `core/` and `core-manifest.txt`
+> — `update.sh` never treats them as core.  `build.sh --relock` refreshes the
+> pins from the highest `v*` tags of the upstream repos (env overrides
+> `COUNCIL_DOCASSIST_REPO` / `COUNCIL_ASIDE_REPO`); a missing, incomplete, or
+> stale lock is FATAL, and `install.sh`/`update.sh` verify vendored bytes
+> against the lock fail-closed before any section runs.  Rebuilds of one
+> checkout are byte-deterministic (`SOURCE_DATE_EPOCH`).
+
 > Spec+Guide composition (consensus `sess-dist-spec-guide-migration`,
 > 2026-11-27, **Option X**): the framework corpus ships under `docs/spec/`
 > (English, authoritative). The Russian guides under `docs/guide/` are **not**
@@ -107,9 +125,9 @@ council-dist/
 > and the council CHANGELOGS bulk do not ship to hosts.
 
 > Host path remap (build-time transform (d), `remap_host_paths.py`):
-> `AGENTS.md.template` and the shipped `SKILL.md` files (documentation,
-> selector) plus `.opencode/agents/selector.md` are verbatim source-repo
-> copies whose paths (`tools/`, framework `docs/spec/<id>/`, `.agents/skills/`,
+> `AGENTS.md.template` and the shipped `SKILL.md` file (documentation) are a
+> verbatim source-repo copy whose paths (`tools/`, framework
+> `docs/spec/<id>/`, `.agents/skills/`,
 > `fallback/`) do not resolve on a host where the framework is isolated under
 > `.council/`.  The remap prefixes every framework path with `.council/`, maps
 > `.agents/skills/` to the installer's `.council/skills/` location, adds
@@ -144,6 +162,25 @@ cd my-existing-project
 bash /path/to/council-dist/install.sh --target . --mode overlay --project-name "my-existing-project"
 ```
 
+## Selecting components / uninstalling
+
+Installation runs as independent sections `components/install.d/NN-<name>.sh`
+(`10-council` core, `20-docassist` wheel into the dedicated `.council/venv`,
+`30-aside` vendored plugin tree with a relative managed registration in
+`opencode.jsonc`).  A completion marker per section (`.council/.install/<name>.complete`)
+makes a repeated run idempotent — re-running `install.sh` IS the recovery path.
+
+```bash
+bash install.sh --target <host> --mode overlay --project-name <name> --components=council
+bash install.sh --target <host> --uninstall    # three-world contract, see RUNBOOK §11
+```
+
+`--components` restricts which sections run; unselected components leave no
+phantom state (no markers, vendor trees, or config entries).  `--uninstall`
+removes exactly the managed state (config entries, `.council/venv`,
+`.council/` → `.council.uninstalled-<epoch>` backup) and never touches
+foreign entries or files.
+
 ## Update core framework later
 
 ```bash
@@ -151,12 +188,16 @@ cd my-project
 bash .council/update.sh /path/to/council-dist-1.1.0.tar.gz
 ```
 
-`update.sh` iterates the **union** of the host's `.council/core-manifest.txt`
-and the new archive's manifest: entries present in the new archive are
-updated; entries listed in the host manifest but absent from the new release
-are **removed** (`[removed]`, with a restore path shown).  Project-specific
-templates are never touched.  A timestamped backup is made in
-`.council/backup-<timestamp>/` before any overwrite or removal.
+`update.sh` first re-verifies the new archive's vendored bytes against its
+embedded `bundle.lock` (fail-closed, same gate as install).  It then iterates
+the **union** of the host's `.council/core-manifest.txt` and the new archive's
+manifest: entries present in the new archive are updated; entries listed in
+the host manifest but absent from the new release are **removed**
+(`[removed]`, with a restore path shown).  Bundle sections are re-installed
+only where their completion markers were present.  Project-specific templates
+are never touched.  A timestamped backup is made in
+`.council/backup-<timestamp>/` before any overwrite or removal; the host copy
+`.council/bundle.lock` is refreshed.
 
 ## What gets installed
 
@@ -176,7 +217,10 @@ root, and they are the mandated wiring.
 | `.council/docs/spec/archive/index.md` | `core/` | **Yes** | Archive guard file (history-only convention marker) |
 | `.council/CHANGELOGS/` (seeds) | `core/` | **Yes** | Seed changelogs referenced by shipped core docs' frontmatter |
 | `.council/fallback/` | `core/` | Conditional | Fallback-mode procedure; shipped only when `fallback/` is present in the build source tree (guarded `copy_core`). Spec+Guide builds from the dev workspace ship without it — run council sessions per `.council/docs/spec/protocol-core/index.md` |
-| `.opencode/agents/selector.md` | `core/` | **Yes** (root) | Model-neutral selector subagent; host keeps its own model/provider config |
+| `.council/venv/` | `vendor/wheels/` (offline pip, `--no-index`) | sections re-install by markers | Dedicated python env for the docassist wheel — the host's python world is never touched |
+| `.council/vendor/opencode-aside/` | `vendor/aside/` | sections re-install by markers | Vendored plugin tree (relative managed registration in `opencode.jsonc`) |
+| `.council/bundle.lock` | archive root | **Yes** (refreshed each update) | Host copy of the pins — basis for update-time fail-closed re-verification |
+| `.council/.install/<name>.complete` | written per section | n/a (state) | Completion markers; a re-run skips completed sections |
 | `AGENTS.md` | `templates/` | **No** (root) | Host-project agent instructions (derived from template) |
 | `docs-manifest.yaml` (root) | generated at install | **No** | Host manifest, generated by `.council/tools/gen_manifest.py --root <target> --write` if absent; existing host manifest is kept |
 | `docs/spec/project-concept/` (root) | `templates/` | **No** | Host project description & principles |
@@ -187,8 +231,13 @@ root, and they are the mandated wiring.
 > `defaults/translation.lock`, `docs/spec/translation-project/`).
 
 Host-root wiring beyond the templates above: the installer creates or merges
-`opencode.jsonc` with `"skills": ["./.council/skills"]` (a host config without a
-`skills` key is never rewritten — the installer warns instead) and appends an
+`opencode.jsonc` with managed entries — `"skills": ["./.council/skills"]` and,
+when the aside section runs, a `plugins` entry
+`{"package": "./.council/vendor/opencode-aside/plugin/aside"}` — **relative
+paths only, never absolute** (two-machines rule).  An occupied key is never
+overwritten (warn-not-overwrite; the installer warns and asks the operator to
+add the entry manually), and `--uninstall` removes exactly these managed
+entries (`components/lib/managed_jsonc.py`).  The installer also appends an
 idempotent managed block to `.gitignore` (`sessions/` — session workspaces are
 local-only, per `documentation-rules`).  Framework-internal ignores
 (`backup-*/`, `**/__pycache__/`, `telemetry/**/*.jsonl`) live in
@@ -202,9 +251,7 @@ itself.
 Skills under `.council/skills/` are discovered through an explicit
 `opencode.jsonc` entry (`"skills": ["./.council/skills"]`) written by the
 installer — OpenCode does **not** auto-discover `.council/.agents/skills`, and
-symlinks are not used.  The shipped `.opencode/agents/selector.md` registers the
-selector subagent at its harness-fixed location without overriding the host's
-model/provider configuration — the source repo's `.opencode/opencode.jsonc` is
+symlinks are not used.  The source repo's `.opencode/opencode.jsonc` is
 deliberately not shipped.  When the build ships `fallback/` (see the table
 above), the `AGENTS.md` template also explains how to run fallback-mode Council
 sessions, including the Koda CLI profile in

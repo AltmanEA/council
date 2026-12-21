@@ -1,3 +1,4 @@
+<!-- CHANGES v0.16.1: Card M3-1 (docassist write-path migration item 3): bind unbound §-refs to canonical files in 5.1 and 7.7 (operator approve: cross-reference binding in documentation-rules, 2026-12-19) -->
 <!-- CHANGES v0.16.0: BLG-sess-fix-7 (consensus sess-v3-win1-backlog): drift reserve under ownership rule; mechanical predicate deferred to first detected drift incident -->
 <!-- CHANGES v0.15.0: Activate §7.10 output-surface markers + presence-only guarantee-marker predicate (consensus sess-v3-sel-2-markers, operator approve packet B) -->
 <!-- CHANGES v0.14.0: add §7.10 Guarantee Enforceability Marking (consensus sess-v3-sel-1-closure, BLG-sess-sel-1) -->

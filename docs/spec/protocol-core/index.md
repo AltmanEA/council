@@ -1,4 +1,5 @@
 # Protocol Core
+<!-- @id: D-M7EK0C0KEY | @annotation: Council protocol core: role model, capability lifecycle, service agents, five-phase interaction protocol with extensions, escalation protocol | @version: 1 | @status: active | @changelog: applied d-d-2-d-m7ek0c0key -->
 id: protocol-core
 Version: 0.14.0
 Status: active
@@ -6,10 +7,12 @@ Abstraction: protocol
 changelog-path: CHANGELOGS/protocol-core.changes.md
 
 ## Role Model
+<!-- @id: E-BZFHN6HS2A | @annotation: Task-context role assignment; each role defined by perspective, responsibilities, prompt template -->
 
 Roles are assigned based on task context. The initial set includes three key roles; new ones are added as Council evolves. Each role is defined by its perspective, areas of responsibility, and prompt template.
 
 ### Extending the Role Set
+<!-- @id: E-K487NEQWHB | @annotation: Five documented elements per new role plus responsibility-matrix audit against full overlap -->
 
 A new role is introduced by documenting:
 - Role name (nominative form)
@@ -23,6 +26,7 @@ Adding a new role is a separate process that requires agreement within the proje
 ---
 
 ## Capability Lifecycle
+<!-- @id: E-7VQCC7ENXV | @annotation: draft/tried/code statuses, promotion path, verified-into-code marker registry, anti-drift, service-agent self-application -->
 
 Each functional element in the protocol carries one of three statuses, reflecting whether it is implemented as a deterministic function or as an AI instruction (prompt-contract):
 
@@ -41,6 +45,7 @@ This principle applies to service agents themselves (CA-1/CA-2/CA-3 are today's 
 ---
 
 ### 1. Architect
+<!-- @id: E-8C4YA6XZBQ | @annotation: System-structure perspective: boundaries, integration points, information flow, scalability -->
 
 **Perspective:** the overall system structure. The architect reasons in terms of components, their relationships, and data flows. They assess how the proposed solution fits into the architecture as a whole and whether it breaks existing integrity.
 
@@ -54,6 +59,7 @@ This principle applies to service agents themselves (CA-1/CA-2/CA-3 are today's 
 **Typical questions:** "Will this coupling create excessive dependency?" "What will become a bottleneck in the future?"
 
 ### 2. Reliability & Security Specialist
+<!-- @id: E-E270R45302 | @annotation: Failure modes, recovery, vulnerabilities, compliance, confidentiality perspective -->
 
 **Perspective:** protecting the system from failures and vulnerabilities. This role examines the task through the lens of what can go wrong, how the system will behave under extreme conditions, and what security risks the proposed approach introduces.
 
@@ -67,6 +73,7 @@ This principle applies to service agents themselves (CA-1/CA-2/CA-3 are today's 
 **Typical questions:** "What happens if this service stops responding?" "Where could this solution leak data?"
 
 ### 3. Human-Centric Designer
+<!-- @id: E-QHGXC2FBTQ | @annotation: User workflows, cognitive load, accessibility, trust calibration, decision transparency -->
 
 **Perspective:** the human's interaction with the system. This role ensures the design accounts for the user's real capabilities, their cognitive limits, and their trust in the machine.
 
@@ -82,6 +89,7 @@ This principle applies to service agents themselves (CA-1/CA-2/CA-3 are today's 
 ---
 
 ### 4. Operations Engineer
+<!-- @id: E-6RKQKKFZSG | @annotation: Production-readiness perspective with explicit Architect and Reliability scope-boundary precedence rules -->
 
 **Perspective:** production-readiness and operational sustainability. The operations engineer reasons in terms of deployment mechanics, runtime behavior, observability, cost trajectory, and the continuity of user workflows under operational stress (ensuring users can still accomplish their goals even when systems degrade). Their focus is on how designs behave once deployed — not on structural design decisions themselves, which remain with the Architect.
 
@@ -102,6 +110,7 @@ This principle applies to service agents themselves (CA-1/CA-2/CA-3 are today's 
 ---
 
 ## Service Agents
+<!-- @id: E-36MX4R26ME | @annotation: CA-1/CA-2/CA-3 contracts, artifacts, quarantine, watermarks, pre-check invariant, observability trace, session economy skips -->
 
 Service agents operate before the base protocol phases. They dynamically populate the Scenario artifact from task brief fields; the resulting Scenario remains the canonical declarative declaration of activated roles and parameters (pre-phases are provided by the protocol, not by scenarios; §Scenario-driven assignment). When no analyzer output exists, tier-based defaults apply. Each run produces auditable artifacts stored under `sessions/<id>/service-agents/`.
 
@@ -120,6 +129,7 @@ Service agents operate before the base protocol phases. They dynamically populat
 ---
 
 ### Role Activation Rules
+<!-- @id: E-5R1ZDJXGBE | @annotation: Core/Extended tiers, five-role ceiling, excluded_core_roles plus operator_approval requirement, scenario-driven assignment -->
 
 Not all assigned roles participate in every session. As the role set grows, universal inclusion becomes unsustainable — each additional review adds linear latency while marginal insight diminishes due to overlapping concerns.
 
@@ -141,10 +151,12 @@ Not all assigned roles participate in every session. As the role set grows, univ
 ---
 
 ## Interaction Protocol
+<!-- @id: E-5NBZ0DYQD7 | @annotation: Grouping section: sequential phase sequence preamble -->
 
 The protocol defines the sequence of actions for the discussion participants. The base version uses a simple sequential process.
 
 ### Pre-Phase 0 — Task Analysis & Scenario Preview
+<!-- @id: E-NAMVKMT85V | @annotation: Five-step service-agent flow with operator preview approval and CA-3 clarification pass; simple-task skips -->
 
 Before Phase 1 begins, service agents analyze the task brief and produce a scenario preview (П2):
 
@@ -157,12 +169,14 @@ Before Phase 1 begins, service agents analyze the task brief and produce a scena
 This preview must be reviewed and approved by the operator *before* Phase 1 starts. For Simple tasks (classified Simple per `session-complexity-threshold.md`, a draft-workspace artifact) and meta-tasks, CA-1/CA-2 are skipped entirely (session economy rules, §Service Agents); CA-3 is likewise skipped on such tasks even when `enable_clarification_pass` is set, since their briefs are already complete by classification. When CA-1/CA-2 are skipped, the Scenario is populated from the default catalog entry with tier-based (Core) defaults, so every session has a valid scenario even without Pre-Phase 0 analysis.
 
 ### Protocol Defaults
+<!-- @id: E-HQFQ3GPHZD | @annotation: Parameter default table with scenario override pointers -->
 
 | Parameter | Default | Referenced by |
 |-----------|---------|---------------|
 | `protocol.max_discussion_rounds` | 3 | scenario §Schema (`round_timeout_minutes` default expression); overridable per scenario via `no_consensus_budget` and `round_timeout_minutes`. Runtime default lives in `defaults/policy.yaml`. |
 
 ### Phase 1 — Task Submission
+<!-- @id: E-5B6BYBTEAV | @annotation: Task formulation elements and canonical subject list establishment -->
 
 The user formulates the task, describing:
 - Scope (a module, function, or system capability)
@@ -173,6 +187,7 @@ The user formulates the task, describing:
 After the task is submitted, a canonical subject list is established: the components, interfaces, and decision points the task concerns, each with a stable identifier. Roles reference these identifiers in their findings; a role may propose a new subject, which is admitted to the list before the review round proceeds.
 
 ### Phase 2 — Individual Review
+<!-- @id: E-73CR6HBKB0 | @annotation: Review element set, severity/subject/stance/justification tagging, critical justification downgrade, status declaration rules -->
 
 Each assigned role independently examines the task and produces its review. The review contains the following elements:
 - A one-sentence summary position on the task
@@ -188,6 +203,7 @@ Each assigned role independently examines the task and produces its review. The 
 Upon completing the review, each role declares its status: agree (no material issues found), concerns (observations exist but do not block the decision), blocked-in-scope (a fundamental issue the agent group can potentially resolve itself), or blocked-escalation (a fundamental issue matching an escalation reason: information gap, irresolvable conflict, or risk threshold breach). Only findings of severity medium or above may block.
 
 ### Phase 3 — Discussion Round
+<!-- @id: E-KJEG38RH5C | @annotation: Cross-review responses, round limits, blocked-in-scope resolution round, final-status rule -->
 
 Agents receive the reviews of all other roles and respond. At this stage, each participant may reaffirm their position, adjust their argumentation based on colleagues' findings, raise a counterargument, or propose a compromise solution.
 
@@ -196,6 +212,7 @@ Multiple discussion rounds are possible — one or two are usually sufficient. A
 If any role declared blocked-in-scope, one additional targeted resolution round is held, focused solely on that blocker. If the block persists after this round, the role reclassifies it as blocked-escalation. Roles may change their status during any round; only the final status counts for the consensus check.
 
 ### Phase 4 — Consensus Check
+<!-- @id: E-SWQY00E6HS | @annotation: Deterministic moderator outcomes: agree, conditional, blocked, disagreement join; information-gap on insufficient structure -->
 
 After the discussion rounds, the moderator collects the final status from each role and applies the following rule:
 
@@ -210,6 +227,7 @@ Blocked — at least one participant's final status is blocked-escalation. The e
 Disagreement — two or more roles recorded opposite stances (support vs oppose) on the same subject identifier in their final-round findings. This is a deterministic code join, not a textual judgment. If the structured data is insufficient to determine whether roles agree on a subject (missing subject references, ambiguous stances), the moderator raises an information-gap escalation rather than inferring agreement or conflict.
 
 ### Outcome-to-Transition Table
+<!-- @id: E-ZBFB096XHA | @annotation: Canonical verdict-outcome to state-transition and escalation-reason routing table with budget and missing-role notes -->
 
 The following table maps each `ConsensusVerdict.outcome` value to its next state transition and escalation reason (if applicable). This is the canonical reference for outcome routing.
 
@@ -226,12 +244,14 @@ Where:
 - Missing Core role routes to `blocked-escalation` with `reason = risk-threshold-breach`, regardless of detection path (CA-2 invariant check, manifest validation, or direct inspection): the reason describes the outcome — a mandatory perspective is absent — not the detector. Invalid-format status routes to `blocked-escalation` with `reason = information-gap`. Both are checked independently of this table.
 
 ### Phase 5 — Resolution Formation
+<!-- @id: E-FTHDV5EZ4Y | @annotation: Consensus Document production in technical English with two-zone findings and footer backlog mention -->
 
 When consensus is reached, a final document is produced containing the decision taken, the rationale for the chosen approaches, a list of open questions, and a list of action items raised during the discussion. This document is written in technical English.
 
 The Consensus Document renders findings in two zones: `## Task Findings` (primary — findings that decide the task now) and `## Project-Wide Findings` (secondary — operator-approved cross-session promotions). Approved secondary-zone items are Action Items with `scope: project` (`service-contract` §Action Item). Every document footer carries the one-line backlog mention: active `BLG-…` IDs with status and IDs resolved since the previous session, or `— No cross-session findings.` (statelessness — the session never reads the backlog to decide anything).
 
 ### Phase 5 Extension — Clarification Round
+<!-- @id: E-JJTF7YZYE1 | @annotation: Bounded post-resolution overlay: qualification cap 3, batched delivery, hash-chained amendment, learning rounds, contradiction rule, manifest-carried lifecycle -->
 
 Status `[draft]` per §Capability Lifecycle (consensus `sess-post-council-questionnaire-v2`). The Clarification Round is a **bounded post-resolution overlay of Phase 5**, not a sixth numbered protocol phase: it closes residual information gaps after `consensus`/`conditional` without a full council re-run. The operator is the source of truth for the task statement; clarification answers are **authoritative task-statement data**, never advisory notes.
 
@@ -247,6 +267,7 @@ Flow (all steps bounded; manifest fields per `service-contract` §SessionManifes
 Lifecycle is carried by manifest counters, not by new states: `phase_state` remains `resolved` throughout; `supplement_rounds_used`/`supplement_rounds_max` (default maximum **2** = one general round + one targeted retry), `learning_complete`, and `consensus_hash` track the cycle. An answer introducing subjects outside the session scope sets `scope_diverged: true`, emits the informational `VAL.supplement_scope_widened` event, and escalates the learning round to **all** active roles — a flag, never a block (the operator may legitimately re-scope). Operator-facing status labels: `Resolved (clarifications pending)` while questions are open; `Resolved` or `Resolved (clarifications exhausted)` after close. In fallback mode the orchestrating agent performs the round with the file layout in `service-contract` §SessionManifest `artifacts` notes.
 
 ### Phase 5 Extension — Project-Wide Promotion Gate
+<!-- @id: E-7YWK4ETYJ7 | @annotation: Capture, single operator gate with severity cap, approve/dismiss/defer outcomes, atomic backlog append, emergence path -->
 
 Status `[draft]` per §Capability Lifecycle (consensus `sess-out-of-scope-findings-channel`). A single operator-curated gate inside Phase 5 — not a protocol phase, no new `phase_state` values.
 
@@ -261,10 +282,12 @@ Backlog: `backlog/project-backlog.md` — git-tracked implementation file outsid
 ---
 
 ## Escalation Protocol
+<!-- @id: E-C59YDN9BJC | @annotation: Grouping section: escalation as operator handover when agent means are exhausted -->
 
 Escalation is a mechanism that triggers when the agent group's internal means are exhausted. It allows the system to acknowledge its own limits and hand the problem over to the human operator.
 
 ### Escalation Reasons
+<!-- @id: E-V9DSPHKC6C | @annotation: Four routed reasons: information gap, irresolvable conflict, risk threshold breach, invalid scenario preview; justification-format veto force rule -->
 
 The system routes a task to the operator for one of the following four reasons.
 
@@ -279,10 +302,12 @@ The system routes a task to the operator for one of the following four reasons.
 The veto's force depends on form, not on persuasion: the escalation activates only if the critical finding carries a justification that passes format validation by the moderator (non-empty failure mode or attack scenario, naming at least one subject from the task's subject list). The moderator never judges whether the risk is real, plausible, or exaggerated — that assessment remains exclusive to the raising role and is passed to the operator verbatim. A finding that fails format validation cannot halt the branch; it is recorded, surfaced to the operator, and processed as a high-severity finding in the normal protocol flow.
 
 ### Escalation Document
+<!-- @id: E-ABJMFWANBW | @annotation: Structured operator request record fields including missing-Core-role wording requirements -->
 
 Every request to the operator is accompanied by a structured record. It includes the escalation type, the name of the role that raised the escalation, the severity level (medium, high, critical), a description of the blocker, the participants' positions (in case of a conflict), a specific request to the operator, and, where applicable, a fallback course of action for the case of no response within a defined time window. For an escalation raised because a Core role is missing (`risk-threshold-breach`, detector may be CA-2, the manifest validator, or direct inspection), the blocker description MUST state the configuration defect in plain terms — e.g. "The session manifest lacks Architect as an active role" — and the operator request MUST name the missing role identifier(s) and offer the two resolution paths (assign the role, or record an approved exclusion via `excluded_core_roles` + `operator_approval`); no design-risk judgment is implied.
 
 ### Escalation Resolution Paths
+<!-- @id: E-0G9X2QNHBN | @annotation: Three outcomes: operator intervention, deferred fallback on timeout, partial continuation -->
 
 There are three possible escalation outcomes:
 

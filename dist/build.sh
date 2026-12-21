@@ -20,14 +20,155 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+# ---------------------------------------------------------------------------
+# Vendored bundle (consensus sess-v4-dist-channel D1/D5/D6): the archive
+# embeds the docassist wheel (rebuilt offline from the pinned tag) and the
+# opencode-aside plugin tree (tagged checkout, tracked files only — node_modules
+# can never enter because git archive ships tracked content).  Pins live in the
+# committed dist/bundle.lock; every mismatch is FATAL (fail-closed).
+# The dirty-tree guard below already covers dist/bundle.lock: a dirty lock is a
+# dirty dist/ and refuses the build.
+DOCASSIST_REPO="${COUNCIL_DOCASSIST_REPO:-$HOME/projects/documenter}"
+ASIDE_REPO="${COUNCIL_ASIDE_REPO:-$HOME/projects/opencode-aside}"
+LOCK_FILE="$SCRIPT_DIR/bundle.lock"
+
+if [[ "${1:-}" == "--relock" ]]; then
+  # Explicit lock-bump ritual (D6): regenerate dist/bundle.lock from the
+  # current v*-tags of the component repos; produce NO archive.
+  RELOCK_ONLY=1
+  shift || true
+else
+  RELOCK_ONLY=0
+fi
+
 VERSION="${1:-}"
-if [[ -z "$VERSION" ]]; then
+if [[ -z "$VERSION" && "$RELOCK_ONLY" -eq 0 ]]; then
   VERSION=$(git -C "$ROOT_DIR" describe --tags --exact-match 2>/dev/null || true)
   if [[ -z "$VERSION" ]]; then
     echo "FATAL: not on a tagged commit; pass VERSION explicitly for non-release builds" >&2
     exit 1
   fi
 fi
+# ---------------------------------------------------------------------------
+# Bundle helpers
+# ---------------------------------------------------------------------------
+sha256_of() { sha256sum "$1" | cut -d' ' -f1; }
+
+# Deterministic digest over an exported tree: sha256 of the sorted listing
+# "<file-sha256>  <relpath>" (relpaths relative to $1).  Same routine on both
+# the --relock and the build side; a mismatch is FATAL.
+aside_tree_digest() {
+  ( cd "$1" && find . -type f -print0 | sort -z | while IFS= read -r -d '' f; do
+      printf '%s  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "${f#./}"
+    done | sha256sum | cut -d' ' -f1 )
+}
+
+lock_get() { grep "^$2=" "$1" 2>/dev/null | head -n1 | cut -d= -f2-; }
+
+# rebuild_wheel <repo> <tag> <dest_dir>: export the tagged tree and build the
+# wheel OFFLINE (pip --no-index --no-deps --no-build-isolation; setuptools is
+# provided by the system env, build isolation cannot fetch under --no-index).
+# SOURCE_DATE_EPOCH pins the tag commit time → reproducible wheel bytes.
+rebuild_wheel() {
+  local repo="$1" tag="$2" dest="$3" tmp src epoch whl
+  tmp=$(mktemp -d)
+  src="$tmp/src"; mkdir -p "$src"
+  git -C "$repo" archive "$tag" | tar -x -C "$src"
+  epoch=$(git -C "$repo" log -1 --format=%ct "$tag")
+  if ! SOURCE_DATE_EPOCH="$epoch" python3 -m pip wheel --no-deps --no-index \
+       --use-pep517 --no-build-isolation --wheel-dir "$tmp/whl" "$src" >/dev/null; then
+    echo "FATAL: offline wheel rebuild failed for tag '$tag' from $repo" >&2
+    rm -rf "$tmp"; exit 1
+  fi
+  whl=$(find "$tmp/whl" -maxdepth 1 -name '*.whl' | head -n1)
+  if [[ -z "$whl" ]]; then
+    echo "FATAL: wheel rebuild produced no wheel for tag '$tag'" >&2
+    rm -rf "$tmp"; exit 1
+  fi
+  mkdir -p "$dest"
+  mv "$whl" "$dest/"
+  rm -rf "$tmp"
+}
+
+require_git_repo() {
+  if ! git -C "$1" rev-parse --git-dir >/dev/null 2>&1; then
+    echo "FATAL: $2 repo not found: $1" >&2
+    exit 1
+  fi
+}
+
+# Parse + validate bundle.lock inputs fail-fast (lock keys, component repos,
+# docassist commit pin).  Exports DA_* / AS_* / WHEEL_* globals.
+LOCK_KEYS=(docassist_tag docassist_commit docassist_wheel
+           docassist_wheel_sha256 aside_tag aside_tree_sha256)
+validate_bundle_inputs() {
+  require_git_repo "$DOCASSIST_REPO" docassist
+  require_git_repo "$ASIDE_REPO" aside
+  if [[ ! -f "$LOCK_FILE" ]]; then
+    echo "FATAL: bundle.lock not found: $LOCK_FILE (run: bash dist/build.sh --relock)" >&2
+    exit 1
+  fi
+  local k
+  for k in "${LOCK_KEYS[@]}"; do
+    if [[ -z "$(lock_get "$LOCK_FILE" "$k")" ]]; then
+      echo "FATAL: bundle.lock incomplete — missing or empty key: $k" >&2
+      exit 1
+    fi
+  done
+  DA_TAG=$(lock_get "$LOCK_FILE" docassist_tag)
+  DA_COMMIT=$(lock_get "$LOCK_FILE" docassist_commit)
+  DA_WHEEL=$(lock_get "$LOCK_FILE" docassist_wheel)
+  DA_WHEEL_SHA=$(lock_get "$LOCK_FILE" docassist_wheel_sha256)
+  AS_TAG=$(lock_get "$LOCK_FILE" aside_tag)
+  AS_TREE_SHA=$(lock_get "$LOCK_FILE" aside_tree_sha256)
+  if ! git -C "$DOCASSIST_REPO" rev-parse -q --verify "refs/tags/$DA_TAG" >/dev/null; then
+    echo "FATAL: docassist tag not found in $DOCASSIST_REPO: $DA_TAG" >&2
+    exit 1
+  fi
+  if [[ "$(git -C "$DOCASSIST_REPO" rev-list -n1 "$DA_TAG")" != "$DA_COMMIT" ]]; then
+    echo "FATAL: bundle.lock docassist_commit mismatch for tag $DA_TAG" >&2
+    exit 1
+  fi
+  if ! git -C "$ASIDE_REPO" rev-parse -q --verify "refs/tags/$AS_TAG" >/dev/null; then
+    echo "FATAL: aside tag not found in $ASIDE_REPO: $AS_TAG" >&2
+    exit 1
+  fi
+}
+
+# --relock: regenerate the lock from the highest v*-tags of both repos.
+if [[ "$RELOCK_ONLY" -eq 1 ]]; then
+  echo "Re-locking bundle from component repos ..."
+  require_git_repo "$DOCASSIST_REPO" docassist
+  require_git_repo "$ASIDE_REPO" aside
+  DA_TAG=$(git -C "$DOCASSIST_REPO" tag -l 'v*' | sort -V | tail -n1)
+  AS_TAG=$(git -C "$ASIDE_REPO" tag -l 'v*' | sort -V | tail -n1)
+  if [[ -z "$DA_TAG" || -z "$AS_TAG" ]]; then
+    echo "FATAL: no v*-tag found (docassist: '$DA_TAG', aside: '$AS_TAG')" >&2
+    exit 1
+  fi
+  DA_COMMIT=$(git -C "$DOCASSIST_REPO" rev-list -n1 "$DA_TAG")
+  TMP_LOCK_DIR=$(mktemp -d)
+  rebuild_wheel "$DOCASSIST_REPO" "$DA_TAG" "$TMP_LOCK_DIR"
+  TMP_WHEEL=$(find "$TMP_LOCK_DIR" -maxdepth 1 -name '*.whl' | head -n1)
+  DA_WHEEL=$(basename "$TMP_WHEEL")
+  DA_WHEEL_SHA=$(sha256_of "$TMP_WHEEL")
+  mkdir -p "$TMP_LOCK_DIR/aside"
+  git -C "$ASIDE_REPO" archive "$AS_TAG" plugin/ | tar -x -C "$TMP_LOCK_DIR/aside/"
+  AS_TREE_SHA=$(aside_tree_digest "$TMP_LOCK_DIR/aside")
+  rm -rf "$TMP_LOCK_DIR"
+  {
+    echo "docassist_tag=$DA_TAG"
+    echo "docassist_commit=$DA_COMMIT"
+    echo "docassist_wheel=$DA_WHEEL"
+    echo "docassist_wheel_sha256=$DA_WHEEL_SHA"
+    echo "aside_tag=$AS_TAG"
+    echo "aside_tree_sha256=$AS_TREE_SHA"
+  } > "$LOCK_FILE"
+  echo "  [relock] wrote $LOCK_FILE:"
+  cat "$LOCK_FILE"
+  exit 0
+fi
+
 OUT_DIR="$SCRIPT_DIR/out"
 DIST_NAME="council-dist"
 ARCHIVE="$DIST_NAME-$VERSION.tar.gz"
@@ -70,6 +211,11 @@ if [[ "${COUNCIL_ALLOW_DIRTY:-0}" != "1" ]]; then
 else
   echo "WARNING: COUNCIL_ALLOW_DIRTY=1 — building despite dirty tree (dry-run / CI mode)."
 fi
+
+# ---------------------------------------------------------------------------
+# Bundle inputs validation (fail-fast: bad pins/lock/repo abort before staging)
+# ---------------------------------------------------------------------------
+validate_bundle_inputs
 
 # ---------------------------------------------------------------------------
 # CORE: framework files.  These are updated centrally by update.sh.
@@ -225,6 +371,14 @@ echo "  [meta] removed __pycache__ and *.pyc from templates/"
 # ---------------------------------------------------------------------------
 # Installer & updater scripts
 # ---------------------------------------------------------------------------
+# Section fragments (consensus sess-v4-dist-channel D1): shipped at archive
+# root; install.sh sources components/install.d/NN-*.sh.
+if [[ -d "$SCRIPT_DIR/components" ]]; then
+  rm -rf "$OUT_DIR/$DIST_NAME/components"
+  cp -R "$SCRIPT_DIR/components" "$OUT_DIR/$DIST_NAME/components"
+  echo "  [meta] components/ (install.d section fragments)"
+fi
+
 cp "$SCRIPT_DIR/install.sh" "$OUT_DIR/$DIST_NAME/install.sh"
 cp "$SCRIPT_DIR/update.sh"  "$OUT_DIR/$DIST_NAME/update.sh"
 chmod +x "$OUT_DIR/$DIST_NAME/install.sh"
@@ -294,8 +448,6 @@ done
 python3 "$SCRIPT_DIR/remap_host_paths.py" \
   "$OUT_DIR/$DIST_NAME/templates/AGENTS.md.template" \
   "$OUT_DIR/$DIST_NAME/core/.agents/skills/documentation/SKILL.md" \
-  "$OUT_DIR/$DIST_NAME/core/.agents/skills/selector/SKILL.md" \
-  "$OUT_DIR/$DIST_NAME/core/.opencode/agents/selector.md" \
   --host-note
 
 # ---------------------------------------------------------------------------
@@ -313,6 +465,51 @@ cd "$OUT_DIR/$DIST_NAME/core"
 find . -type f | sed 's|^\./|\.council/|' > "../core-manifest.txt"
 cd "$ROOT_DIR"
 echo "  [meta] core-manifest.txt ($(wc -l < "$OUT_DIR/$DIST_NAME/core-manifest.txt") files)"
+
+# ---------------------------------------------------------------------------
+# VENDOR: bundled components (consensus sess-v4-dist-channel D1/D5/D6).  Lives
+# at the archive ROOT, outside core/ — update.sh never treats it as core; the
+# manifest assertion below enforces the boundary.  Offline by construction.
+# ---------------------------------------------------------------------------
+echo ""
+echo "Vendoring bundle components ..."
+VENDOR_DIR="$OUT_DIR/$DIST_NAME/vendor"
+mkdir -p "$VENDOR_DIR/wheels"
+
+# docassist wheel: rebuilt offline from the pinned tag; name+sha fail-closed
+rebuild_wheel "$DOCASSIST_REPO" "$DA_TAG" "$VENDOR_DIR/wheels"
+VENDORED_WHEEL="$VENDOR_DIR/wheels/$DA_WHEEL"
+if [[ ! -f "$VENDORED_WHEEL" ]]; then
+  echo "FATAL: expected wheel not produced: $DA_WHEEL" >&2
+  exit 1
+fi
+WHEEL_SHA=$(sha256_of "$VENDORED_WHEEL")
+if [[ "$WHEEL_SHA" != "$DA_WHEEL_SHA" ]]; then
+  echo "FATAL: vendored wheel sha256 mismatch for $DA_WHEEL (lock $DA_WHEEL_SHA, built $WHEEL_SHA)" >&2
+  exit 1
+fi
+echo "  [vendor] wheels/$DA_WHEEL (sha256 verified)"
+
+# aside plugin tree: tagged checkout.  git archive ships TRACKED files only —
+# node_modules is untracked upstream, so the D6 exclusion holds by construction.
+mkdir -p "$VENDOR_DIR/aside"
+git -C "$ASIDE_REPO" archive "$AS_TAG" plugin/ | tar -x -C "$VENDOR_DIR/aside/"
+TREE_SHA=$(aside_tree_digest "$VENDOR_DIR/aside")
+if [[ "$TREE_SHA" != "$AS_TREE_SHA" ]]; then
+  echo "FATAL: aside tree sha256 mismatch for tag $AS_TAG (lock $AS_TREE_SHA, vendored $TREE_SHA)" >&2
+  exit 1
+fi
+echo "  [vendor] aside/plugin @ $AS_TAG (tree sha verified)"
+
+# bundle.lock rides at archive root (next to install.sh) for host-side verify
+cp "$LOCK_FILE" "$OUT_DIR/$DIST_NAME/bundle.lock"
+echo "  [vendor] bundle.lock"
+
+# Vendored material must stay OUT of core-manifest (D6: not core)
+if grep -Eq 'vendor/|bundle\.lock|components/' "$OUT_DIR/$DIST_NAME/core-manifest.txt"; then
+  echo "FATAL: core-manifest must not contain vendor/ or bundle.lock entries" >&2
+  exit 1
+fi
 
 # ---------------------------------------------------------------------------
 # Package
@@ -340,3 +537,4 @@ echo "  bash install.sh --target ../my-project --mode init --project-name my-pro
 echo ""
 echo "Overlay (existing project):"
 echo "  bash install.sh --target /path/to/existing --mode overlay --project-name existing"
+echo "Bundle: dist/bundle.lock pins docassist+aside (bump: bash dist/build.sh --relock)"

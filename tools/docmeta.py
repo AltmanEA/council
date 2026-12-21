@@ -6,6 +6,11 @@ Canonical header format (documentation-rules §2.2, configuration-guide §Manife
 Provenance): first `# ` H1 line, then a contiguous block of `Key: value`
 lines (no blank lines inside the block) parseable via yaml.safe_load as a
 single mapping. Blank lines between H1 and the block are tolerated.
+Complete single-line HTML comments (``<!-- … -->``, the docassist metadata
+line form) adjacent to the H1 or inside the block are transparent — skipped
+when locating the block and excluded from the YAML (D7-a, 2026-12-18,
+docassist coexistence; a line opening a comment without closing it stays and
+fails closed as unparsable YAML).
 
 Recognized keys: id, title, Version, Status, Abstraction, references
 (YAML flow list), allow_non_index_paths (bool), changelog-path, type,
@@ -132,13 +137,23 @@ def parse_header(text: str, filename: str = "<string>") -> HeaderData:
 
     # Metadata block: skip blank lines after H1, then take a contiguous
     # run of non-blank lines (no blank lines inside the block).
+    # D7-a (2026-12-18, docassist coexistence): COMPLETE single-line HTML
+    # comments (docassist metadata lines, "<!-- ... -->") adjacent to the H1
+    # or inside the block region are transparent here — skipped when locating
+    # the block start and excluded from the YAML text. A line merely OPENING
+    # a comment without closing it stays in the block and fails closed
+    # (unparsable YAML): this tolerance never swallows malformed headers.
+    def _is_comment(line):
+        s = line.strip()
+        return s.startswith("<!--") and s.endswith("-->") and len(s) > 7
+
     i = h1_index + 1
-    while i < len(lines) and not lines[i].strip():
+    while i < len(lines) and (not lines[i].strip() or _is_comment(lines[i])):
         i += 1
     block_start = i
     while i < len(lines) and lines[i].strip():
         i += 1
-    block_lines = lines[block_start:i]
+    block_lines = [l for l in lines[block_start:i] if not _is_comment(l)]
 
     if not block_lines:
         missing = ", ".join(REQUIRED_KEYS)

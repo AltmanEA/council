@@ -2,8 +2,8 @@
 """test_gen_engine.py — unit tests for tools/gen_engine.sh
 
 Tests pin the behavior of gen_engine.sh (Acceptance Criteria 1–4):
-  AC-1:  happy path — extracts fallback/.md files, adds ENGINE header,
-         produces DIST-SOURCE with tag/tree/generated.
+  AC-1:  happy path — extracts fallback/.md files, adds COUNCIL GENERATED
+         comment marker, produces DIST-SOURCE with tag/tree/generated.
   AC-2:  idempotency — second run yields same file set and content
          modulo the generated= timestamp.
   AC-3:  errors — missing arg, unknown ref, ref without fallback/ → exit 2.
@@ -67,11 +67,11 @@ class TestGenEngineHappyPath(unittest.TestCase):
 
             with open(md_file) as f:
                 content = f.read()
-            # Must have ENGINE header before H1
+            # Must have grep-visible comment marker before H1 (BLG-sess-v4--2)
             self.assertRegex(
                 content,
-                r"^ENGINE: test-tag @ [a-f0-9]+ — generated, do not edit\n",
-                "First line must be ENGINE header",
+                r"^<!-- COUNCIL GENERATED: test-tag @ [a-f0-9]+ — do not edit -->\n",
+                "First line must be COUNCIL GENERATED comment marker",
             )
             # Blank line after header
             lines = content.split("\n", 1)
@@ -396,8 +396,8 @@ class TestGenEnginePathFlag(unittest.TestCase):
             with open(os.path.join(engine_dir, "index.md")) as f:
                 content = f.read()
             self.assertTrue(
-                content.startswith("ENGINE: draft-pin @ "),
-                "ENGINE header must be prepended with --path",
+                content.startswith("<!-- COUNCIL GENERATED: draft-pin @ "),
+                "COUNCIL GENERATED marker must be prepended with --path",
             )
             # other/ must not leak
             self.assertFalse(os.path.exists(os.path.join(engine_dir, "..", "other")))
@@ -422,6 +422,69 @@ class TestGenEnginePathFlag(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn("gen_engine:", result.stderr)
             self.assertIn("missing/", result.stderr)
+
+
+class TestGenEngineMarkerContract(unittest.TestCase):
+    """AC-8 (BLG-sess-v4--2, consensus sess-v4-docsep D3): the marker is a
+    single-line HTML comment visible to grep/head and transparent to the
+    H1-based header parser (docmeta D7-a tolerance). Non-.md files stay raw."""
+
+    def test_non_md_files_stay_raw(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = os.path.join(tmpdir, "repo")
+            os.makedirs(os.path.join(repo, "fallback"))
+            with open(os.path.join(repo, "fallback", "index.md"), "w") as f:
+                f.write("# Hello World\n")
+            with open(os.path.join(repo, "fallback", "a.txt"), "w") as f:
+                f.write("plain\n")
+            _run(["git", "init"], cwd=repo)
+            _run(["git", "config", "user.email", "test@test.com"], cwd=repo)
+            _run(["git", "config", "user.name", "test"], cwd=repo)
+            _run(["git", "add", "."], cwd=repo)
+            _run(["git", "commit", "-m", "init"], cwd=repo)
+            _run(["git", "tag", "mix-tag"], cwd=repo)
+
+            outdir = os.path.join(repo, ".engine", "mix-tag")
+            result = _run(["bash", GEN_ENGINE, "mix-tag"], cwd=repo)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(sorted(os.listdir(outdir)),
+                             ["DIST-SOURCE", "a.txt", "index.md"])
+            with open(os.path.join(outdir, "index.md")) as f:
+                self.assertTrue(
+                    f.read().startswith("<!-- COUNCIL GENERATED: mix-tag @ "),
+                    ".md carries the comment marker first",
+                )
+            with open(os.path.join(outdir, "a.txt")) as f:
+                self.assertEqual(f.read(), "plain\n",
+                                 "non-.md content must stay raw")
+
+    def test_marker_survives_docmeta_h1_tolerant_parse(self):
+        """A generated file with a full canonical header still parses:
+        complete one-line HTML comments adjacent to H1 are transparent
+        (docmeta D7-a tolerance covers the marker line)."""
+        import sys
+        sys.path.insert(0, os.path.join(WORKTREE, "tools"))
+        import docmeta
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = os.path.join(tmpdir, "repo")
+            os.makedirs(os.path.join(repo, "fallback"))
+            with open(os.path.join(repo, "fallback", "index.md"), "w") as f:
+                f.write("# Title\nid: t-doc\nVersion: 0.1.0\nStatus: draft\n"
+                        "Abstraction: reference\n"
+                        "changelog-path: CHANGELOGS/x.changes.md\n")
+            _run(["git", "init"], cwd=repo)
+            _run(["git", "config", "user.email", "test@test.com"], cwd=repo)
+            _run(["git", "config", "user.name", "test"], cwd=repo)
+            _run(["git", "add", "."], cwd=repo)
+            _run(["git", "commit", "-m", "init"], cwd=repo)
+            _run(["git", "tag", "hdr-pin"], cwd=repo)
+            result = _run(["bash", GEN_ENGINE, "hdr-pin"], cwd=repo)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            path = os.path.join(repo, ".engine", "hdr-pin", "index.md")
+            with open(path) as f:
+                content = f.read()
+            data = docmeta.parse_header(content, "index.md")
+            self.assertEqual(data.h1_title, "Title")
 
 
 if __name__ == "__main__":

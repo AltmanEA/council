@@ -1,163 +1,204 @@
 # Council Distribution System
+<!-- @id: D-V67WCNF1FH | @annotation: Zero-registry bundle channel: vendored archive layout, sectional installer with fail-closed verification, three-world uninstall, bundle.lock pinning, authenticity scope, acceptance matrix | @version: 3 | @status: active | @changelog: applied oq2-archive-over-the-wall-2026-12-21 -->
 id: council-distribution
-Version: 0.2.0
-Status: draft
+Version: 0.3.1
+Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/council-distribution.changes.md
 
 ---
 
 ## 1. Purpose
+<!-- @id: E-H03YXHPG91 | @annotation: Propagate framework plus bundled components downstream without package registries; init and overlay with independently updatable core -->
 
 Define a zero-registry mechanism for propagating the Council framework
-(documenter pipeline, consensus protocol, fallback orchestration) into
-downstream projects.
+(documenter pipeline, consensus protocol, fallback orchestration) and its
+bundle components (DocAssistent wheel, opencode-aside plugin tree) into
+downstream projects, self-configuring without manual host configuration.
 
 Design constraints:
-- No package registry (PyPI, npm, Docker Hub).
+- **No package registry** (PyPI, npm, Docker Hub). Vendoring artifacts into
+  one pinnable, hash-verifiable, self-contained archive is NOT a registry:
+  runtime network is absent by construction and nothing is published into
+  third-party indexes (consensus `sess-v4-dist-channel`, D7/D8).
 - Must support both new projects (`init`) and existing repositories (`overlay`).
-- Core framework files must be independently updatable without touching
-  project-specific content.
+- Core files must be independently updatable without touching host content.
 - Must operate in subagent-capable environments (OpenCode, Claude Code, etc.).
 
 ## 2. Architecture Overview
+<!-- @id: E-BB34H1VQNJ | @annotation: Self-contained vendored tar.gz layout: core, templates, vendor wheels and aside tree, bundle.lock, installer sections, install/update entry points -->
 
-Distribution is a self-contained archive assembled from the current checkout.
+Distribution is a single self-contained vendored archive assembled from the
+current checkout (consensus `sess-v4-dist-channel`, D1; network bootstrap,
+template repository, public registries, git subtree — rejected there).
 
 ```
 council-dist-<VERSION>.tar.gz
 ├── core/              → framework files (centrally owned, updated)
 ├── templates/         → project scaffolding (installed once, never overwritten)
-├── install.sh         → init / overlay installer
-├── update.sh          → core-only updater (copied into .council/ of host)
+├── vendor/wheels/     → docassist wheel (rebuilt from the tagged checkout)
+├── vendor/aside/      → opencode-aside source tree at tag (no node_modules)
+├── bundle.lock        → upstream pins + sha256 of every vendored artifact
+├── components/        → installer sections (install.d/) and shared libs (lib/)
+├── install.sh         → single entry: init / overlay / --uninstall
+├── update.sh          → core updater + section reinstall (copied into .council/)
 ├── version.txt        → release identifier
 └── core-manifest.txt  → authoritative list of core paths
 ```
 
 ### 2.1 File Classification
+<!-- @id: E-6M50CCFCR8 | @annotation: Core (upstream-owned, updatable), templates (host-owned), vendored artifacts (pinned, outside core scope); Option X content policy -->
 
 | Category | Examples | Ownership | Updated by `update.sh` |
 |----------|----------|-----------|------------------------|
-| **Core** | `tools/`, `.agents/`, `.opencode/agents/`, `docs/spec/documentation-rules/`, `docs/spec/documenter-service/`, `docs/spec/protocol-core/`, `docs/spec/glossary/`, `docs/spec/archive/index.md` (guard), `CHANGELOGS/` (seeds), `fallback/` | Council upstream | **Yes** |
-| **Templates** | `AGENTS.md`, `docs/spec/project-concept/`, `CHANGELOGS/project-concept.changes.md` | Host project | **No** |
+| **Core** | `tools/`, `.agents/`, `.opencode/agents/`, `docs/spec/documentation-rules/`, `docs/spec/documenter-service/`, `docs/spec/protocol-core/`, `docs/spec/glossary/`, `CHANGELOGS/` (seeds), `fallback/` | Council upstream | **Yes** |
+| **Templates** | `AGENTS.md`, `docs/spec/project-concept/` | Host project | **No** |
+| **Vendored** | `vendor/wheels/`, `vendor/aside/`, `bundle.lock` | Build-time copies pinned in `bundle.lock` | **No** — outside `core/` and absent from `core-manifest.txt` |
 
-Rationale: normative rules, protocol definitions, and deterministic tooling
-evolve centrally. Project identity (purpose, scenarios) is owned by the host
-and must survive framework updates untouched.
+Content policy (`sess-dist-spec-guide-migration`, C-1, **Option X**): the
+core ships the framework `docs/spec/` subset only; Russian guides are not
+shipped and the former translation subsystem is retired (§7).
 
-Content policy (consensus `sess-dist-spec-guide-migration`, C-1, **Option X**):
-the core ships the framework `docs/spec/` subset only; the Russian guides
-under `docs/guide/` are not shipped to hosts. The path-prefix map used by the
-build-time remap keeps an empty `docs/guide/` branch so a later Option-Y opt-in
-(ship guides) is additive, not a rewrite. The former translation subsystem
-(`vendor/techdoc-translator/`, `defaults/translation.lock`,
-`docs/spec/translation-project/`) is no longer shipped (see §7).
+### 2.2 Bundle Lock
+<!-- @id: E-3BACR97ZDE | @annotation: bundle.lock contract: six pin keys, explicit --relock ritual, fail-fast on missing or stale pins, rebuild determinism -->
+
+`bundle.lock` is generated by the build and seals the tested triple
+(Council release, docassist, aside). Keys: `docassist_tag`,
+`docassist_commit`, `docassist_wheel`, `docassist_wheel_sha256`,
+`aside_tag`, `aside_tree_sha256`. It is updated only explicitly
+(`build.sh --relock`, recomputing pins from the highest release tags); a
+missing, incomplete, or stale lock is a FATAL build error (D6). Both vendored
+components are independent repositories, not submodules; the lock entry, not
+file placement, is the ownership boundary (D2).
 
 ---
 
 ## 3. Build Stage
+<!-- @id: E-SGXXGVC5NG | @annotation: dist/build.sh: core and stubs copy, core-manifest generation, host path remap, offline vendoring, bundle.lock generation -->
 
 Command (from Council repository root):
 
 ```bash
-bash dist/build.sh [VERSION]
+bash dist/build.sh [VERSION]      # also: --relock (pin refresh, no archive)
 ```
 
-Produces `dist/out/council-dist-<VERSION>.tar.gz`.
-
-The builder:
-1. Copies core paths verbatim from the working tree.
-2. Copies template paths (neutral project-concept stub from `dist/stubs/`).
-3. Generates `core-manifest.txt` — a flat list of every file under `core/`,
-   relative to `core/`, with the `.council/` host prefix baked in. This
-   manifest is the sole authority for what `update.sh` may overwrite.
-4. Applies host transformations to staged copies: the service-contract
-   cross-reference removal and the build-time path remap
-   (`remap_host_paths.py`) that prefixes framework paths with `.council/` in
-   `AGENTS.md.template` and the shipped skill files.
-5. Embeds `install.sh` and `update.sh`.
+Produces `dist/out/council-dist-<VERSION>.tar.gz`. The builder:
+1. Copies core paths verbatim and template paths (neutral stubs), generates
+   `core-manifest.txt` (sole authority for what `update.sh` may overwrite),
+   applies the host path remap, embeds the installers.
+2. Vendors the bundle: rebuilds the docassist wheel offline from the tagged
+   checkout (`SOURCE_DATE_EPOCH` from the tag commit) and copies the aside
+   source tree at tag with explicit exclusions (`node_modules` never ships).
+3. Generates or validates `bundle.lock` (§2.2). Rebuilding one checkout
+   yields byte-identical lock and vendor bytes (acceptance A9).
 
 ---
 
 ## 4. Installation
+<!-- @id: E-BNP57NWMY7 | @annotation: Grouping section: init and overlay flows over the shared sectional install model -->
 
 ### 4.1 New Project (`init`)
+<!-- @id: E-ZDWWZAY4PZ | @annotation: Fresh install: destructive core copy, templates only if absent, .council/ metadata, git hooks, host bundle.lock -->
 
 ```bash
 tar xzf council-dist-X.Y.Z.tar.gz
 cd council-dist
-bash install.sh --target ../my-project \
-                --mode init \
-                --project-name "my-project"
+bash install.sh --target ../my-project --mode init --project-name "my-project"
 ```
 
 Effects:
-- `git init` if target is not already a repository.
-- Core files copied into `<target>/.council/` (destructive: overwrites any
-  existing file of the same name).
-- Template files copied only if absent.
-- Template personalization: `{{PROJECT_NAME}}` substituted; `.template`
-  extensions stripped.
-- `.council/` metadata directory created with `version.lock`,
-  `core-manifest.txt`, and `update.sh`.
-- `tools/install-hooks.sh` executed to set `core.hooksPath`.
+- `git init` if the target is not already a repository.
+- Core files copied into `<target>/.council/` (destructive); templates copied
+  only if absent (`{{PROJECT_NAME}}` substituted); `tools/install-hooks.sh`
+  executed; `.council/` metadata created (`version.lock`,
+  `core-manifest.txt`, `update.sh`).
+- After section dispatch, the host copy `.council/bundle.lock` is written
+  (basis for update-time re-verification).
 
 ### 4.2 Existing Project (`overlay`)
+<!-- @id: E-TJZG90MJJH | @annotation: Merge install into existing repositories: core directories merged, existing files survive -->
 
 ```bash
-cd my-existing-project
-bash /path/to/council-dist/install.sh --target . \
-                                      --mode overlay \
-                                      --project-name "existing"
+bash /path/to/council-dist/install.sh --target . --mode overlay --project-name "existing"
 ```
 
-Effects:
-- Core directories are **merged** into `.council/`, not deleted.
-  Existing files survive.
-- Templates are installed only if absent.
-- All other steps identical to `init`.
+Core directories are **merged** into `.council/` (existing files survive);
+all other steps are identical to `init`.
+
+### 4.3 Sectional Install Model
+<!-- @id: E-2DY4H76F6J | @annotation: Sections components/install.d/NN-*.sh with install/verify/rollback interface, completion markers making re-run recovery, --components selection, fail-closed pre-section vendor verification -->
+
+Installation runs through one entry point (`install.sh`) over independent
+sections `components/install.d/NN-<name>.sh`, each implementing
+`install_section | verify_section | rollback_section` (heterogeneous logic
+merged into one path is prohibited, D1): `10-council` (core), `20-docassist`
+(wheel into `.council/venv`), `30-aside` (vendor tree + managed registration).
+
+- **Completion markers** (`.council/.install/<name>.complete`): a repeated
+  run skips completed sections — an idempotent re-run is the primary
+  recovery action (D3.2, acceptance A4).
+- **Fail-closed verification before any section**: vendored bytes are
+  checked against `bundle.lock`; a mismatch aborts with zero installed
+  state (D3.1, acceptance A1′/A5′).
+- **Selection**: `--components=council,docassist,aside` restricts which
+  sections run; unselected components leave no phantom state (A5′).
+
+### 4.4 Host Self-Configuration Authorization
+<!-- @id: E-WT6DSFS0RH | @annotation: Norm authorizing installer writes into host opencode.jsonc: managed entries only, relative .council/ paths, warn-not-overwrite, removal on uninstall -->
+
+The installer is authorized to write **managed entries** into the host
+`opencode.jsonc` under the `plugins` (and legacy `skills`) keys: paths are
+**relative** `.council/`-rooted paths only — absolute machine paths are
+forbidden (two-machines rule, acceptance A2′/A8); a key occupied by foreign
+entries is never overwritten (warn-not-overwrite, D3.5); managed entries are
+exactly what `--uninstall` removes and foreign configuration is not touched.
+
+### 4.5 Python Environment
+<!-- @id: E-KSPBSG4ERF | @annotation: Dedicated .council/venv owns the docassist wheel, offline pip; host python environment never touched (operator decision closing OQ1) -->
+
+The docassist wheel installs offline (`--no-index`) into a **dedicated
+`.council/venv`**, created by the installer. The host's python environment is
+never modified (operator decision 2026-12-21, closing consensus
+`sess-v4-dist-channel` Open Question 1).
+
+### 4.6 Uninstall (three worlds)
+<!-- @id: E-Y093Y63NXX | @annotation: install.sh --uninstall contract: managed config entries removed, dedicated venv removed, .council renamed to timestamped backup; warnings and non-zero exit on any world failure -->
+
+`bash install.sh --target <host> --uninstall` reverses the three worlds
+(D3.3, acceptance A7): (1) managed entries are removed from
+`opencode.jsonc`; (2) `.council/venv` is deleted; (3) `.council/` is
+renamed to `.council.uninstalled-<epoch>` (a backup, never deleted in
+place). Failure in any world is reported as a WARNING and exits non-zero;
+foreign entries and files are never removed. A successful uninstall leaves
+no rollback stashes (rollback material lives outside `.council/` only until
+success).
 
 ---
 
 ## 5. Update Mechanism
+<!-- @id: E-F6G4CCHVDF | @annotation: update.sh algorithm: manifest union, timestamped backup, deleted-path removal, section reinstall by markers, fail-closed lock re-verification, idempotence -->
 
-After installation, each host project carries a self-updater:
+After installation, each host carries a self-updater:
+`bash .council/update.sh /path/to/council-dist-X.Y.Z.tar.gz`. Algorithm:
+1. Re-verify the new archive's vendored bytes against its embedded
+   `bundle.lock` — fail-closed, identical to install-time verification.
+2. Read `.council/version.lock` and `.council/core-manifest.txt`; unpack the
+   archive; create `.council/backup-<timestamp>/` covering the union of old
+   and new core manifests; iterate the union (copy or delete removed paths).
+3. Re-install bundle sections **only where their completion markers were
+   present** (§4.3); the council core stays under the manifest cycle above.
+4. Write new `version.lock`, `core-manifest.txt`, refresh `update.sh` and
+   the host `.council/bundle.lock`; print restore instructions.
 
-```bash
-cd my-project
-bash .council/update.sh /path/to/council-dist-X.Y.Z.tar.gz
-```
-
-Algorithm:
-1. Read `.council/version.lock` and `.council/core-manifest.txt`.
-2. Unpack the new archive to a temporary directory.
-3. Create `.council/backup-<timestamp>/` containing every file listed in the
-   union of old and new core manifests.
-4. Iterate the union: for each path, copy from `new/core/` to host.
-   If a path no longer exists in the new distribution, delete it from host.
-5. Write new `version.lock`, `core-manifest.txt`, and refresh `update.sh`.
-6. Print restore instructions (`cp -R .council/backup-.../* .council/`).
-
-Safety invariants:
-- **Never touches templates.** `AGENTS.md`, `docs/spec/project-concept/`,
-  host changelogs, and all other template paths are outside updater scope.
-- **Atomic by backup.** Every overwritten file exists in the timestamped
-  backup directory before any write.
-- **Idempotent.** Re-running the same version is a no-op (unless `--force`).
-
-Host-transition notices (Spec+Guide migration, C-3):
-- **Credential advisory:** when the update removes any path under
-  `.council/vendor/techdoc-translator/` (retired translation engine), the
-  summary prints an explicit note that a stored `.env` is preserved in the
-  backup directory for the operator to move or destroy.
-- **`[action required]` drift notice:** when the old core manifest contained
-  `docs/en/` paths absent from the new one, the summary lists those paths so
-  the operator re-checks hand-edited host files (AGENTS.md, custom skills).
-  This is a notice, never a fail-stop gate.
+Safety invariants: never touches templates; atomic by backup; idempotent.
+Host-transition notices (Spec+Guide migration, C-3) remain: credential
+advisory on removed `.council/vendor/techdoc-translator/` paths and the
+`docs/en/` drift notice — notices, never fail-stops.
 
 ---
 
 ## 6. Dependencies & Environment
+<!-- @id: E-F4SENKBYFR | @annotation: Python/PyYAML/Git checks warn instead of installing; installer registers no skills and invokes no MCP tools -->
 
 | Dependency | Check | Action on missing |
 |------------|-------|-----------------|
@@ -165,62 +206,77 @@ Host-transition notices (Spec+Guide migration, C-3):
 | PyYAML | `python3 -c "import yaml"` | Warn with `pip install pyyaml` hint |
 | Git | `command -v git` | Warn; skip hook installation |
 
-Subagent environment: the installer does **not** register skills or invoke
-MCP tools. Setup instructions for the host's AI environment are printed in
-post-install messages and reside in `AGENTS.md`.
+The installer does **not** register skills or invoke MCP tools; post-install
+messages print a bundle map (components, pins, locations, owner, update
+command) and setup instructions for the host's AI environment.
 
 ---
 
 ## 7. Translation Engine — RETIRED
+<!-- @id: E-NV77MWZHCG | @annotation: EN→RU engine retired by Spec+Guide consensi; vendored artifacts deleted, recovery via git history only -->
 
 The EN→RU translation engine was retired by consensus
-`sess-doc-redesign-spec-guide` (2026-11-27, Spec+Guide model): specs under
-`docs/spec/` (English, authoritative) are not translated; Russian guides under
-`docs/guide/` are derivative documents, not translations. The vendored engine
-(`vendor/techdoc-translator/`), its pin (`defaults/translation.lock`), and the
-translation contract spec (`docs/spec/translation-project/`) were removed from
-the working tree (consensus `sess-fix-vendor-chain-delete`) and are no longer
-shipped by the distribution (consensus `sess-dist-spec-guide-migration`, C-3).
-Recovery of the retired artifacts is via git history only.
-
-Hosts migrating from a 0.1.x distribution receive the two transition notices
-described in §5 (credential advisory, `docs/en/` drift notice).
+`sess-doc-redesign-spec-guide` (2026-11-27): specs are not translated;
+Russian guides are derivative documents. The vendored engine, its pin, and
+its contract spec are no longer shipped; recovery is via git history only.
+Hosts migrating from a 0.1.x distribution receive the §5 transition notices.
 
 ---
 
 ## 8. Integration with Documenter
+<!-- @id: E-S2K9P53VPX | @annotation: Distribution is an implementation file outside Documenter scope; distributed docs stay manifest-tracked -->
 
 The distribution system is an **implementation file** (per `AGENTS.md` §1.6)
-and operates outside Documenter scope. However, the documents it distributes
-(`docs/spec/...`) are manifest-tracked project documents.
-
-When a host project edits its own `docs/spec/project-concept/index.md`, the
-standard Documenter workflow applies: Documentation Worker skill,
-`tools/check_all.py` audit, operator `approve`, single-commit bundling.
+and operates outside Documenter scope. The documents it distributes remain
+manifest-tracked project documents: a host editing its own project documents
+applies the standard Documenter workflow (Documentation Worker, audit,
+operator `approve`, single commit).
 
 ---
 
-## 9. Future Extensions (non-blocking)
-
-| Extension | Trigger | Approximate effort |
-|-----------|---------|------------------|
-| GitHub Template Repository | Operator decision | Low: mirror `templates/` into a template repo |
-| Cookiecutter variant | User demand for customization | Medium: interactive questions, filtered roles |
-| Version pinning in `defaults/` | Multiple Council versions in use | Low: add `council.version` to `defaults/policy.yaml` |
-| Delta-update (rsync-style) | Archive size grows | Medium: manifest + checksum based patch |
-| Option Y (ship RU guides) | Switch-over decision (D3) | Medium: populate `docs/guide/` branch of the remap prefix map; build-time gate `spec_refs[].version` ≤ shipped spec version; closed guide subset or link sanitization |
+## 9. Authenticity (v1 scope)
+<!-- @id: E-YY4YRTH8WH | @annotation: Honest v1 authenticity scope: lock gives integrity not authenticity, second-place digest publication as binding release obligation, optional signatures, archive-over-the-wall as normative delivery for the confirmed external-adopter audience (OQ2 closed) -->
+`bundle.lock` and sha256 give **integrity, not authenticity**: the sidecar
+is computed by the same builder as the artifacts (D8). Minimum v1 scope:
+release tags on artifact-producing commits, and publication of the release
+digest in a second independent place (release notes of a public repository)
+— a binding release obligation, not an advisory. GPG/detached signatures
+are optional (single-operator key-chain risk). Delivery to recipients
+without repository access is archive-over-the-wall: the archive travels as
+a file checked against the published digests. External adopters are a
+confirmed audience (operator decision 2026-12-21, closing
+`sess-v4-dist-channel` Open Question 2); this delivery mode is normative.
 
 ---
 
-## 10. Acceptance Criteria
+## 10. Future Extensions (non-blocking)
+<!-- @id: E-Q5Q6SXX1RY | @annotation: Trigger/effort table for deferred extensions: template repo, cookiecutter, version pinning, delta updates, Option Y, publication -->
 
-- [ ] `bash dist/build.sh` produces a valid tar.gz.
-- [ ] `install.sh --mode init` creates a runnable Council project.
-- [ ] `install.sh --mode overlay` merges into existing repo without deleting
-      existing files.
-- [ ] `update.sh` upgrades core files and leaves templates untouched.
-- [ ] Backup directory is created before any overwrite.
-- [ ] Missing dependencies produce warnings, not fatal errors.
-- [ ] Post-install messages guide the operator through next steps.
-- [ ] Shipped archive contains no translation machinery (`vendor/`,
-      `defaults/translation.lock`) and no legacy `docs/en/` corpus.
+Deferred (trigger → effort): GitHub Template Repository (operator decision →
+Low); Cookiecutter variant (customization demand → Medium); version pinning
+in `defaults/policy.yaml` (multiple versions in use → Low); delta-update,
+rsync-style (archive size growth → Medium); Option Y, ship RU guides
+(switch-over decision → Medium); publication to registries/npm (external
+demand → Medium, reverses only the "not published" clause of §1).
+
+---
+
+## 11. Acceptance Criteria
+<!-- @id: E-0CN5KTTEYH | @annotation: Acceptance matrix A1–A9 executed by dist/test-dry-run.sh: build sums, fail-closed vendor check, init/overlay, idempotence, component consistency, update, uninstall, two-machines, determinism -->
+
+The combined dry-run `bash dist/test-dry-run.sh` (13 stages) is the release
+acceptance gate; A1/A9 run on every change, the full matrix runs before any
+real host installation (consensus `sess-v4-dist-channel`, D6):
+
+- [ ] **A1/A1′** — build produces valid archive; vendored hashes match
+      `bundle.lock`; a corrupted vendor is refused fail-closed at install.
+- [ ] **A2/A2′** — init into an empty target runs; aside registers via the
+      relative managed path; `/home/`-style absolute paths forbidden.
+- [ ] **A3** — overlay merges into a dirty repository without deletion.
+- [ ] **A4** — idempotent re-run skips completed sections; host state survives.
+- [ ] **A5/A5′** — partial failure leaves no inconsistent state; `--components`
+      selection leaves no phantom registrations.
+- [ ] **A6** — update re-verifies the archive and re-installs marked sections.
+- [ ] **A7** — three-world uninstall (backup kept, foreign config survives).
+- [ ] **A8** — two-machines rule: host configs are machine-independent.
+- [ ] **A9** — rebuild determinism of lock and vendored bytes.

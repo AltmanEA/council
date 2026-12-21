@@ -1,3 +1,5 @@
+<!-- CHANGES v0.3.1: canonicalize archive-over-the-wall as normative for confirmed external-adopter audience; second-place digest publication as binding release obligation (closes sess-v4-dist-channel OQ2, operator decision 2026-12-21); strip invalid @version fields from element metadata lines (docassist ELEMENT_FIELDS allows only id/annotation/replaces) -->
+<!-- CHANGES v0.3.0: promote draft to active: rewrite under canonical D1-D8 of consensus sess-v4-dist-channel (vendored bundle channel, sectional installer, opencode.jsonc write authorization, doctrine wording, acceptance matrix A1-A9) -->
 <!-- CHANGES v0.2.0: Spec+Guide dist migration (consensus sess-dist-spec-guide-migration): Option X content policy, docs/spec corpus, translation subsystem retired (§7), host-transition notices (§5), Option-Y extension row, no-translation acceptance criterion -->
 # Council Distribution System Changelog
 

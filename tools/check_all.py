@@ -2118,8 +2118,11 @@ def check_ca3_skipguard(root: str) -> list:
 _canonical_re = re.compile(r"^(v?\d+\.\d+\.\d+|draft)@[0-9a-fA-F]{7,}$")
 
 #: Recognized mode prefixes; any declared mode whose first token does not
-#: start with one of these is flagged as unknown.
-_KNOWN_MODES = ("operational", "dev-engine", "dev-dogfood", "fallback", "dev-moderator")
+#: start with one of these is flagged as unknown. Note: `dev-moderator` was
+#: retired with the D4 code-Moderator closure (consensus sess-v4-fallback-primary,
+#: operator-approved 2026-12-12); historical briefs carrying that mode are
+#: flagged low by this advisory rule only (never-gating).
+_KNOWN_MODES = ("operational", "dev-engine", "dev-dogfood", "fallback")
 
 #: Reason-marker substrings that justify analyzer_enabled=false even when
 #: Classification demands truthy.

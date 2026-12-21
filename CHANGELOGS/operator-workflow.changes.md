@@ -1,3 +1,4 @@
+<!-- CHANGES v0.3.0: Removal of the Operator Assistant section (consensus sess-v4-opassistant-rework D8/Q2=B, operator approve 2026-12-19: guide cleanup, skill contract deleted with phase B) -->
 <!-- CHANGES v0.2.0: Операторский Ассистент: новая секция руководства (консенсусы sess-v3-operator-assistant, sess-v3-opassistant-lc) -->
 # Changelog — operator-workflow
 

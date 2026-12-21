@@ -2,7 +2,7 @@
 set -euo pipefail
 # test-dry-run.sh — smoke test for the dist/ channel.
 # Covers: build (archive + SHA256SUMS) → init install (manifest, variant-B
-# composition, selector agent, dev-.env exclusion, clean audit) → update (checksum
+# composition, dev-.env exclusion, clean audit) → update (checksum
 # verified) → [removed] branch + backup restore → tamper detection → overlay
 # install preserving host files.  Exit 0 = all checks pass, exit 1 = failure.
 #
@@ -29,7 +29,7 @@ V1="smoke1-$TS"
 V2="smoke2-$TS"
 
 # ---------------------------------------------------------------------------
-echo "[1/6] build: archive + SHA256SUMS ($V1)"
+echo "[1/13] build: archive + SHA256SUMS ($V1)"
 # ---------------------------------------------------------------------------
 # Override dirty-tree guard so we can build with uncommitted dist/*.sh edits
 COUNCIL_ALLOW_DIRTY=1 bash "$SCRIPT_DIR/build.sh" "$V1" >/dev/null
@@ -44,7 +44,7 @@ ARCH1="$WORK/keep/$(basename "$ARCH1")"
 pass "archive built, SHA256SUMS generated and verifies"
 
 # ---------------------------------------------------------------------------
-echo "[2/6] init install into empty host"
+echo "[2/13] init install into empty host"
 # ---------------------------------------------------------------------------
 mkdir -p "$WORK/d1" "$WORK/host1"
 tar xzf "$ARCH1" -C "$WORK/d1"
@@ -83,8 +83,8 @@ fi
 # Variant-B: defaults/policy.yaml absent
 [[ ! -f "$WORK/host1/.council/defaults/policy.yaml" ]] || fail ".council/defaults/policy.yaml must NOT exist on host (Variant-B)"
 
-# Variant-B: selector agent
-[[ -f "$WORK/host1/.opencode/agents/selector.md" ]] || fail "selector agent not installed"
+# Variant-B: selector agent retired with f5cce93 — must NOT be installed
+[[ ! -f "$WORK/host1/.opencode/agents/selector.md" ]] || fail "selector agent must NOT be installed (retired)"
 
 # Templates purge: v0.x docs absent
 [[ ! -d "$WORK/host1/templates/docs/spec/operator-ingress" ]] || fail "operator-ingress must NOT be in templates (Variant-B)"
@@ -103,7 +103,7 @@ fi
 pass "init install: variant-B composition correct, clean audit passes"
 
 # ---------------------------------------------------------------------------
-echo "[3/6] update to $V2 with checksum verification"
+echo "[3/13] update to $V2 with checksum verification"
 # ---------------------------------------------------------------------------
 COUNCIL_ALLOW_DIRTY=1 bash "$SCRIPT_DIR/build.sh" "$V2" >/dev/null
 mkdir -p "$WORK/upd"
@@ -117,7 +117,7 @@ echo "$OUT" | grep -q "Checksum OK" || fail "checksum verification did not run"
 pass "update: checksum OK, version.lock=$V2"
 
 # ---------------------------------------------------------------------------
-echo "[4/6] [removed] branch + backup restore"
+echo "[4/13] [removed] branch + backup restore"
 # ---------------------------------------------------------------------------
 # Part A — manifest-less archive (current path: update.sh falls back to old
 # manifest).  This tests the removal warning but not the UNION fix.
@@ -153,7 +153,7 @@ BACKUP2=$( ls -1d "$WORK/host1/.council/backup-"* | sort -t- -k2 -n | tail -1 )
 pass "removal works with manifest-present archive (UNION path, MF-3)"
 
 # ---------------------------------------------------------------------------
-echo "[5/6] tamper detection (corrupted archive refused)"
+echo "[5/13] tamper detection (corrupted archive refused)"
 # ---------------------------------------------------------------------------
 mkdir -p "$WORK/tamper"
 cp "$WORK/upd/council-dist-$V2.tar.gz" "$WORK/tamper/"
@@ -165,7 +165,7 @@ fi
 pass "corrupted archive refused (checksum failure)"
 
 # ---------------------------------------------------------------------------
-echo "[6/6] overlay install preserves host files + broken install precheck"
+echo "[6/13] overlay install preserves host files + broken install precheck"
 # ---------------------------------------------------------------------------
 mkdir -p "$WORK/host2"
 echo "HOST CUSTOM AGENTS CONTENT" > "$WORK/host2/AGENTS.md"
@@ -190,6 +190,149 @@ if echo "$OUT_BROKEN" | grep -q "installed successfully"; then
   fail "broken install should NOT print 'installed successfully'"
 fi
 pass "broken install: core/ absent → exits non-zero, no success banner"
+
+# ---------------------------------------------------------------------------
+echo "[7/13] A1' vendored hashes vs bundle.lock fail-closed at install"
+# ---------------------------------------------------------------------------
+# Test hook: COUNCIL_DRYRUN_INJECT_A1P_SKIP=1 skips the corruption (negative
+# anchor in tests/test_dist_dryrun_extensions.py: with a clean tree the
+# mismatch assertion below MUST fire — proving the stage has real bite).
+mkdir -p "$WORK/d4" "$WORK/host4"
+tar xzf "$ARCH1" -C "$WORK/d4"
+if [[ "${COUNCIL_DRYRUN_INJECT_A1P_SKIP:-0}" != "1" ]]; then
+  printf 'x' >> "$WORK/d4/council-dist/vendor/wheels/"*.whl
+fi
+OUT_A1P=$( cd "$WORK/d4" && bash council-dist/install.sh --target "$WORK/host4" \
+  --mode init --project-name dryrun-a1p 2>&1 ) && A1P_RC=0 || A1P_RC=$?
+if [[ "${COUNCIL_DRYRUN_INJECT_A1P_SKIP:-0}" == "1" ]]; then
+  # Hook mode: a clean tree must NOT fail — the stage fails on purpose to
+  # demonstrate the guard is load-bearing (test asserts non-zero exit).
+  [[ "$A1P_RC" == "0" ]] || fail "A1' hook: unexpected failure on clean tree: $OUT_A1P"
+  fail "A1' hook active: install accepted a CLEAN vendor tree (guard vacuous)"
+fi
+[[ "$A1P_RC" != "0" ]] || fail "A1' corrupted wheel accepted by install"
+echo "$OUT_A1P" | grep -q "mismatch" || fail "A1' failure must name mismatch: $OUT_A1P"
+# Nothing must be installed fail-closed:
+if [[ -f "$WORK/host4/.council/.install/council.complete" ]]; then
+  fail "A1' fail-closed violated: council marker present after refused install"
+fi
+# And the uncorrupted tree still installs:
+mkdir -p "$WORK/d4b"
+tar xzf "$ARCH1" -C "$WORK/d4b"
+( cd "$WORK/d4b" && bash council-dist/install.sh --target "$WORK/host4" \
+    --mode init --project-name dryrun-a1p --components=council >/dev/null ) \
+  || fail "A1' clean tree must install (council-only)"
+pass "A1' vendor<->lock mismatch refused, clean tree installs"
+
+# ---------------------------------------------------------------------------
+echo "[8/13] A2' aside registered relative, /home/ forbidden"
+# ---------------------------------------------------------------------------
+# Full component install into a fresh host for the config invariants.
+mkdir -p "$WORK/d4c" "$WORK/host4c"
+printf '{\n  "plugins": ["./plugins/mine"]\n}\n' > "$WORK/host4c/opencode.jsonc"
+tar xzf "$ARCH1" -C "$WORK/d4c"
+( cd "$WORK/d4c" && bash council-dist/install.sh --target "$WORK/host4c" \
+    --mode init --project-name dryrun-a2 >/dev/null ) \
+  || fail "A2' full install failed"
+grep -q '\./\.council/vendor/opencode-aside/plugin/aside' \
+  "$WORK/host4c/opencode.jsonc" || fail "A2' managed aside entry (relative) missing"
+grep -q '/home/' "$WORK/host4c/opencode.jsonc" \
+  && fail "A2' absolute /home/ path in host config"
+[[ -f "$WORK/host4c/.council/vendor/opencode-aside/plugin/aside/index.ts" ]] \
+  || fail "A2' vendored aside tree missing"
+pass "A2' relative managed registration, no /home/ in config"
+
+# ---------------------------------------------------------------------------
+echo "[9/13] A4 idempotent re-run (D3.2: re-run IS recovery)"
+# ---------------------------------------------------------------------------
+echo "SENTINEL" > "$WORK/host4c/.council/tools/DRYRUN-SENTINEL.txt"
+OUT_A4=$( cd "$WORK/d4c" && bash council-dist/install.sh --target "$WORK/host4c" \
+  --mode init --project-name dryrun-a2 2>&1 ) || fail "A4 re-run exited non-zero"
+echo "$OUT_A4" | grep -q "skipping" || fail "A4 re-run must skip completed sections"
+[[ -f "$WORK/host4c/.council/tools/DRYRUN-SENTINEL.txt" ]] \
+  || fail "A4 sentinel did not survive idempotent re-run"
+pass "A4 idempotent re-run skips completed sections, host state survives"
+
+# ---------------------------------------------------------------------------
+echo "[10/13] A5' fail-closed abort + --components consistency"
+# ---------------------------------------------------------------------------
+# (a) corrupted vendor + selected components => abort with NO partial state
+#     (orchestrator bundle gate fires before any section runs).
+mkdir -p "$WORK/d5" "$WORK/host5"
+tar xzf "$ARCH1" -C "$WORK/d5"
+printf 'x' >> "$WORK/d5/council-dist/vendor/wheels/"*.whl
+OUT_A5=$( cd "$WORK/d5" && bash council-dist/install.sh --target "$WORK/host5" \
+  --mode init --project-name dryrun-a5 --components=council,docassist 2>&1 ) \
+  && fail "A5' corrupted bundle accepted with --components" || true
+if [[ -d "$WORK/host5/.council/.install" ]] && \
+   compgen -G "$WORK/host5/.council/.install/*.complete" >/dev/null; then
+  fail "A5' fail-closed violated: markers present after refused install"
+fi
+# (b) --components=council only => no phantom registrations anywhere.
+mkdir -p "$WORK/d5b" "$WORK/host6"
+tar xzf "$ARCH1" -C "$WORK/d5b"
+( cd "$WORK/d5b" && bash council-dist/install.sh --target "$WORK/host6" \
+    --mode init --project-name dryrun-a5b --components=council >/dev/null ) \
+  || fail "A5' council-only install failed"
+grep -q "opencode-aside" "$WORK/host6/opencode.jsonc" \
+  && fail "A5' phantom aside registration in config"
+[[ -e "$WORK/host6/.council/vendor/opencode-aside" ]] \
+  && fail "A5' phantom vendored aside tree"
+[[ -e "$WORK/host6/.council/.install/docassist.complete" ]] \
+  && fail "A5' phantom docassist marker"
+[[ -e "$WORK/host6/.council/.install/aside.complete" ]] \
+  && fail "A5' phantom aside marker"
+pass "A5' fail-closed abort + --components consistency (no phantom state)"
+
+# ---------------------------------------------------------------------------
+echo "[11/13] A7 uninstall three worlds"
+# ---------------------------------------------------------------------------
+OUT_A7=$( cd "$WORK/d4c" && bash council-dist/install.sh --target "$WORK/host4c" \
+  --uninstall 2>&1 ) || fail "A7 uninstall exited non-zero: $OUT_A7"
+[[ ! -d "$WORK/host4c/.council" ]] || fail "A7 .council still present after uninstall"
+ls -d "$WORK/host4c/".council.uninstalled-[0-9]* >/dev/null 2>&1 \
+  || fail "A7 no .council.uninstalled-<epoch> backup"
+grep -q '\./plugins/mine' "$WORK/host4c/opencode.jsonc" \
+  || fail "A7 foreign plugin entry lost during uninstall"
+grep -q 'vendor/opencode-aside' "$WORK/host4c/opencode.jsonc" \
+  && fail "A7 managed aside entry survived uninstall"
+compgen -G "$WORK/host4c/.council-rollback*" >/dev/null \
+  && fail "A7 rollback stashes left behind"
+pass "A7 three-world uninstall (backup kept, foreign config untouched)"
+
+# ---------------------------------------------------------------------------
+echo "[12/13] A8 two-machines rule (configs machine-independent)"
+# ---------------------------------------------------------------------------
+mkdir -p "$WORK/d8" "$WORK/m1" "$WORK/m2"
+tar xzf "$ARCH1" -C "$WORK/d8"
+( cd "$WORK/d8" && bash council-dist/install.sh --target "$WORK/m1" \
+    --mode init --project-name m1 >/dev/null ) || fail "A8 install m1 failed"
+( cd "$WORK/d8" && bash council-dist/install.sh --target "$WORK/m2" \
+    --mode init --project-name m2 >/dev/null ) || fail "A8 install m2 failed"
+for h in "$WORK/m1" "$WORK/m2"; do
+  grep -q '/home/' "$h/opencode.jsonc" && fail "A8 /home/ leaked into $h config"
+  grep -qF "$WORK" "$h/opencode.jsonc" \
+    && fail "A8 machine-specific path $WORK leaked into $h config"
+done
+pass "A8 configs contain only relative paths (two independent hosts)"
+
+# ---------------------------------------------------------------------------
+echo "[13/13] A9 rebuild determinism (bundle.lock + vendor bytes)"
+# ---------------------------------------------------------------------------
+COUNCIL_ALLOW_DIRTY=1 bash "$SCRIPT_DIR/build.sh" "smoke9-$TS" >/dev/null
+ARCH9="$SCRIPT_DIR/out/council-dist-smoke9-$TS.tar.gz"
+[[ -f "$ARCH9" ]] || fail "A9 third build not produced"
+mkdir -p "$WORK/keep9"
+cp "$ARCH9" "$WORK/keep9/"
+ARCH9="$WORK/keep9/$(basename "$ARCH9")"
+mkdir -p "$WORK/x1" "$WORK/x9"
+tar xzf "$ARCH1" -C "$WORK/x1"
+tar xzf "$ARCH9" -C "$WORK/x9"
+cmp "$WORK/x1/council-dist/bundle.lock" "$WORK/x9/council-dist/bundle.lock" \
+  || fail "A9 bundle.lock differs between rebuilds"
+diff -r "$WORK/x1/council-dist/vendor" "$WORK/x9/council-dist/vendor" >/dev/null \
+  || fail "A9 vendored bytes differ between rebuilds (SOURCE_DATE_EPOCH?)"
+pass "A9 rebuild determinism: lock + vendor byte-identical across builds"
 
 echo ""
 echo "DRY-RUN PASSED"
