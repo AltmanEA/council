@@ -3,20 +3,70 @@
 Current work state of this workspace (see AGENTS.md §1.9). Operational state
 only — requirements and specifications live in `docs/`.
 
-## Дорожная карта v4 (утверждена 2026-12-12, sess-v4-opening-consilium)
+## Дорожная карта v5 (утверждена 2026-12-21, sess-v5-opening-consilium)
 
-Тезис цикла: v4 = «инструмент и процесс, правки регламента (draft/) — по
-умолчанию нет»; правки draft — только пачками по дефектам, каждая пачка =
-freeze + окно (§1.8). Консенсус: `sessions/sess-v4-opening-consilium/consensus-doc.md`.
-(Метрика порога автономии удалена consensus `sess-v4-opassistant-rework` D9/Q4=B;
-определения квалифицируемого окна / prep-инцидента — единственный владелец
-`rehearsal-plan.md`, names only.)
+Тезис цикла: «сделать роли Council обучаемыми» — ядро ролей (locked Core)
+обучается внутри проекта Council, extended-роли и части цикла реализации — на
+внешнем хост-продукте. Консенсус: `sessions/sess-v5-opening-consilium/consensus-doc.md`.
+Хост A = workspace Council (этот репозиторий: `draft/` + dogfood-окна).
+Хост B = внешний хост-продукт с установленным Council (`dist/RUNBOOK.md`,
+контейнер `.council/`, read-only регламент); все позиции зоны B — **вне гейта v5**.
+Правило цикла (standing rule): одновременно активных окон = 1; суммарно оконных
+позиций зоны gate ≤6; увеличение — только точечным approve оператора. Заметка
+шапки: импровизации приняты; doability условна — держится на ручных швах
+(`sessions/sess-v4-gate-arbiter/consensus-doc.md`, рек. 2).
+Легенда: «роль Council» = поведение роли сессии (Architect, R&S, HCD, Ops —
+locked core; остальные — extended по задаче); «роли конвейера реализации» =
+карточки `.agents/skills/implementation/roles/`; `- [ ]` = открыто, `- [x]` =
+закрыто с pointer'ом приёмки; статус «обучено» значим только при трёх полях
+критерия (носитель с freeze-пином / ≥1 сессия-доказательство на
+`v4.0.1@c65c2a11` / negative-check), проверяемых в gate-артефакте.
+Определения квалифицируемого окна / prep-инцидента — единственный владелец
+`rehearsal-plan.md` (names only). Объект gate-приёмки v5: вердикт арбитра по
+dogfood-окнам (`arbiter: v4.0.1@c65c2a11`) + чеклист достаточности карты
+(позиция о носителе обучения, трёхпольный критерий, dist-позиция с триггером,
+легенда) — нет любого пункта ⇒ окна не открывать.
 
-Зона 1 — Блокирует gate (кап ≤6; сейчас 1):
-- [ ] Протокольный догфуд-пробег окон Mode A/B под v3-пином, вердикт арбитра по arbiter-gate-rules · триггер: первая пачка правок draft/ (Q3=B) · объект приёмки v4. · **в работе 2026-12-21**: freeze `draft-freeze-4 @ 1759b5ba` поставлен (operator approve tag+sha); окно G цикла v4 идёт, единый пин `engine: draft@1759b5ba`, `arbiter: v3.0.0@3b7ea06` — сессии 1–3 `sess-v4-gate-1-docsep`, `sess-v4-gate-2-dogfood`, `sess-v4-gate-3-friction` completed (все conditionally resolved, guard b31ab46abe45685d kickoff==finish, реестры 1–9, 10–15 + реестр трения G3 [A10]–[A15]+G3-R1…R4 в consensus-doc'ах); **квота ≥3 completed закрыта**. Остаток: правка П.0 `rehearsal-plan.md` на цикл v4 (G3-R1/R4, до арбитра; operator approve порядка «Правка П.0 → Mode A → арбитр» 2026-12-21, реплей v2.2.0 применён, коммит `c4f7c5a`), Mode A Zone-1 сессия `sess-v4-zone1-modea` **completed 2026-12-21** (коммит — см. git log; пачка-таблица T/D/C + cut-журнал в её consensus-doc), gate-сессия арбитра `sess-v4-gate-arbiter` **completed 2026-12-21 — GATE VERDICT: PASS, оператор утвердил** (consensus-doc: 3/3 countable, critical-zero, 7 рекомендаций оператору, caveats). **Окно G закрыто, остаток: switch-over-procedure.md (replay v4, 7 шагов) + пост-gate пачка T/D/C (после диспозиции C2).**
-- [x] Ручная hash-строка глосс-снапшота human-helper в чеклисте оркестратора для gate-сессий — **ЗАКРЫТО 2026-12-20 как obsolete** (операторское решение: репозиторий `~/projects/human-helper` удалён и больше не нужен; предмет задачи — чеклист-строка для контура human-helper — исчез вместе с контуром).
+Зона 1 (A) — обучение идёт внутри Council (Хост A, окна на draft/):
+- [ ] A1 · первая пачка правок draft/ цикла v5 — поведенческие правки секции ролей Council-сессии (текст ролей в `draft/index.md`) · объект: `draft/index.md` §Base Roles / §Pre-Phase 0 Locked Core · основание: → операторский OQ1 consilium (форма пачки); после approve — freeze `draft-freeze-5` + окно по `rehearsal-plan.md`.
+- [x] A2 · позиция-решение «носитель обучения роли Council» · объект: секция ролей `draft/index.md` под freeze-пином (тег `draft-freeze-<N>`+sha) · принято: 2026-12-21 → `sessions/sess-v5-opening-consilium/consensus-doc.md` (отдельный журнал ролей отклонён по Maximum simplicity; доказательство — только tracked consensus-doc квалифицируемого окна).
+- [ ] A3 · contamination-норма (действует сразу, до открытия окон; владелец — оркестратор): находки из host-контекста получают обязательный хвост `profile: <host>` до promotion в `backlog/project-backlog.md`; universal-формулировка без второй проверки вне исходного профиля запрещена (schema `extract_project_findings.py` не меняется) · объект: promotion-канал (Phase 5 Extension) · основание: → `sessions/sess-v5-opening-consilium/consensus-doc.md` (acceptance event: первая promotion-запись с хвостом либо явное «применений пока нет»; прецедент BLG-sess-fix-1).
 
-Зона 2 — Работаем, вне гейта:
+Зона 2 (B) — обучение на внешнем хост-продукте (Хост B, вне гейта v5; пуста до первой внешней установки):
+_нет активных позиций; кандидатные позиции зоны B — в Зоне 3 с триггером «первый внешний хост» (transfer probe, цикл реализации)._
+
+Зона 3 — Отложено (каждая — со сроком или триггером):
+- [ ] dist-пересборка `v4.0.1` · объект: `../council/dist/build.sh` (dry-run строго до build, шаг 5 процедуры) · отложено · триггер: первый оператором подтверждённый фикс `fallback/` после `v4.0.1` ИЛИ первая попытка host-установки — что раньше · владелец: оркестратор (вне окон; оконный кап не тратит) · основание: → `council/sessions/sess-v4-switch-over/consensus-doc.md` (dist-wait).
+- [ ] host-установка по `../council/dist/RUNBOOK.md` (Хост B) · отложено · триггер: появление хост-проекта (off-map-заглушка; контур human-helper удалён 2026-12-20).
+- [ ] installer-эволюция `dist/install.sh` (остаток Host document separation, консилиум `sess-v4-docsep`: managed-блоки AGENTS.md/.gitignore, council.yaml, echo README, pre-flight diff, чистка пинов + append-only журнал) · отложено · триггер: первая host-установка (общий с предыдущей) · основание: → `sessions/sess-v4-docsep/consensus-doc.md` (Action Items 3–6).
+- [ ] перенос частей цикла реализации на Хост B (карточки конвейера реализации как обучающие примеры — names-only кандидаты: `reviewer.md`, `test-runner.md`; механика переноса — предмет первой реальной установки) · триггер: первый внешний хост (Хост B) · основание: → `sessions/sess-v5-opening-consilium/consensus-doc.md` (зона C отложена, trainee-дрейф скилла к `tools/`/`tests/`).
+- [ ] transfer probe extended-ролей (провал ⇒ статус «обучена на A», не «обучена») · триггер: первый внешний хост; synthetic-probe — только cheap-fallback с явной пометкой `probe-synthetic`, реального probe не заменяет · основание: → consensus-doc consilium (R&S/Architect r3).
+- [ ] Re-entry наследия v3: BLG-sess-swi-3 / sel-2 / sel-3 / v3--2 / debt#6 · до 2027-03-02/07 · carry-over v4→v5, диспозиция при пересмотре (known-risk; trained-роли условия ①–⑤ swi-3 не меняют — решение R&S r3).
+- [ ] D5 backlog-archaeology · триггер: стабилизация new-intake.
+- [ ] F-5 остаток (guard-поля шаблона draft) · триггер: первая пачка правок draft/ цикла v5 (общая с A1).
+
+Tools-трек (правки `tools/`, окна не открывают, кап не тратят; ре-adopt v4 — только явные решения consilium, disposition R2):
+- [ ] T1 · exact-token `_REASON_MARKERS` (latent-open spoofing, подтверждён `check_all.py:2129`) · основание: → `sessions/sess-v4-gate-arbiter/consensus-doc.md` рек. 3 (re-adopt, consilium 2026-12-21).
+- [ ] T2 · kickoff-hash presence-предикат (draft-guard-kickoff-hash без владельца-канона, [A12]/[A15]) · основание: → там же рек. 4 (анти-self-witness инвариант).
+- [ ] T3 · `gen_engine.sh`: alias-коллизия при `describe --exact-match` (semver-тег и алиас на одном коммите → каталог именуется по алиасу; кейс-список устарел) · обход: явный target-dir · основание: → `sessions/sess-v5-opening-consilium/consensus-doc.md` (находка сессии).
+
+Общий корень записей swi-3/sel-2/sel-3/D4-④ — code-Moderator — **закрыт операторским
+решением 2026-12-12** (consensus `sess-v4-fallback-primary`): боевой активации кодового
+оркестратора не будет; свести хвосты к датам 2027-03 (или ранее — по диспозициям записей).
+
+### Закрытая карта v4 (история цикла; перенос позиций запрещён disposition R2)
+
+Тезис цикла v4: «инструмент и процесс, правки регламента (draft/) — по
+умолчанию нет». Окно G закрыто 2026-12-21: freeze `draft-freeze-4 @ 1759b5ba`,
+сессии `sess-v4-gate-1-docsep`/`-2-dogfood`/`-3-friction` (3/3 completed,
+guard `b31ab46abe45685d`), Mode A `sess-v4-zone1-modea`, арбитр
+`sess-v4-gate-arbiter` — GATE VERDICT PASS (оператор утвердил); switch-over
+replay v4 исполнён (`v4.0.0`/`v4.0.1`), контроль 7.4 `sess-v4-op-control` PASS
+с fix-list. Пост-gate пачка T/D/C снята с плана (операторская диспозиция R2
+2026-12-21); консенсус-доки gate-сессий — история с правом явного re-adopt
+(использовано: рек. 2/3/4 → заметка шапки + T1/T2).
+
+### Исторические позиции снятых планов (переносятся в архив операторским росчерком)
 - [x] Docassist 0.1.1 integrity re-validation (staging2 polygon, non-normative): **ВЫПОЛНЕНО 2026-12-18** — KC-1…4 ALL PASS, вердикт «integrity validated» (не «готов к миграции»; миграция — отдельное операторское решение MIGRATION.md); 120 ops 5 карт без отказов; новые находки F-009 (insert_after/mint пустые поля → PARSE_ERROR severity error), F-010 (heal-arm CLI gap); отчёт `sessions/sess-docassist-pilot/pilot-report-staging2.md`, логи `staging2/run-logs/`; live `docs/`/`draft/` не тронуты.
 - [x] Docassist Phase-1 подготовка (по операторскому решению после staging2): **ВЫПОЛНЕНО 2026-12-18 без записей** — F-009 починен в documenter (commit 0e4c2e6, tests-first 3+2 кейса, suite 729 green, backlog pilot-4→resolved), релиз 0.1.2 (db75566) + установка в `.venv` (wheel sha256:ba400c7b…), end-to-end верификация фикса на колесе (label required → MALFORMED_INTENT zero-writes; annotation-less → bare `@id`, PARSE_ERROR=0); D7 эмпирически решён (ни один порядок frontmatter/metadata не устраивает оба парсера; рекомендован D7-a — правка `tools/docmeta.py` skip HTML-комментариев, shim-верифицирован); профиль live-контyра верифицирован read-only на копии (26 governed + glossary + 37 exempt = contour check_all, diff NONE); candidate-набор аннотаций Option A: 92 carry-over (byte-exact из staging2) + 10 proposed drafts (glossary-категории) в `sessions/sess-docassist-pilot/phase1/annotation-candidates-optionA.json`; карта профиля `phase1-card-profile.md` (P-A full-snapshot рекомендована, P-B tier-A).
 - [x] Docassist Phase-1 cutover — **ВЫПОЛНЕНО 2026-12-18 (operator approve)**: 108 metadata-строк (6 doc + 102 element, mint_id disjoint 108/108) вставлены в 6 tier-A файлов live `docs/`, frontmatter СОХРАНЁН (D7-a). Коммит `3c69f92` (чистые вставки: 108 insertions 0 deletions). Pre-commit аудит = точный acceptance PASS: MISSING_ID 776→668 (ровно −108), MISSING_ANNOTATION 776 без изменений, DEPTH 6 = P4-baseline, PARSE_ERROR 0; check_all: HIGH=0, manifest-drift/orphan=0 (прочие находки предсуществующие wal-vs-guard/brief-header/tools-inventory-ghost). Идентификаторы: `phase1/cutover-idmap-live.json`. Следующий шаг — аннотационные карты (4 карты ≤30 ops: 92 carry-over + 10 принятыых drafts + 6 doc-level из них 4 carry-over + 2 новых draft-текста glossary/operator-ingress на просмотр оператору).
@@ -25,17 +75,6 @@ freeze + окно (§1.8). Консенсус: `sessions/sess-v4-opening-consili
 - [ ] Host document separation (консилиум sess-v4-docsep, 2026-12-19, conditional-resolved, режим Mode A v3.0.0@3b7ea06): принципы D1–D7 приняты (path-primacy, контейнер `.council/`, генераторные маркеры, манифесты non-overlap, роутер-клаузула, installer-ритуал, advisory-аудит; ответы Q1=A/Q2=A; канон consensus-doc — `sessions/sess-v4-docsep/consensus-doc.md`). (1) **ВЫПОЛНЕНО 2026-12-19 (оператор «принципы перенести в устав»)**: секция «Host Deployment: Document Separation» вставлена в draft/index.md 3.1.0-draft→3.2.0-draft (BLG-sess-v4--1 resolved); freeze-тег НЕ поставлен — черновик остаётся объектом обсуждения, freeze+окно по §1.8 при решении оператора. (2) **ВЫПОЛНЕНО 2026-12-19 (оператор «дефект устранить»)**: gen_engine.sh — plain-text ENGINE-строка заменена comment-маркером `<!-- COUNCIL GENERATED: ... -->` (BLG-sess-v4--2 resolved, tests-first: 2 новых теста + 2 обновлённых, докмета-толерантность D7-a подтверждена тестом, проза синхронизирована gen_engine.sh+tools/README). Остаток: (3) installer-эволюция dist/install.sh (managed-блоки AGENTS.md/.gitignore, council.yaml, echo README, pre-flight diff, чистка пинов + append-only журнал; квартальный ручной ритуал, watcher вне объёма Q2=A) · Action Items 3–6 consensus-doc · триггер: первая host-установка.
 - [x] B1 вопрос-гейт: регресс-фикстуры 3–5 выводов оператора · [WIP «В1» п.3] · **ЗАКРЫТО 2026-12-20 как obsolete** (репозиторий `~/projects/human-helper` удалён операторским решением 2026-12-20; дубликат «В1» п.3 снят тем же решением).
 - [x] Live-хвосты плагина (drill) — в контуре human-helper · [WIP «Вынос плагина»] · Q2=B · **ЗАКРЫТО 2026-12-20 как obsolete** (контур `~/projects/human-helper` удалён операторским решением 2026-12-20; drill исполнять негде и незачем).
-
-Зона 3 — Отложено (каждая — со сроком или триггером):
-- [ ] Re-entry наследия v3: BLG-sess-swi-3 / sel-2 / sel-3 / v3--2 / debt#6 · до 2027-03-02/07 · carry-over v4, диспозиция при пересмотре (Q1=B: дата+диспозиция; осознанный known-risk, без имени проверяющего и события сверки).
-- [x] D4 Moderator — **ЗАКРЫТ операторским решением 2026-12-12** (consensus `sess-v4-fallback-primary`, approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4»): fallback — основной и бессрочный режим; reopen — только новым операторским решением; Step 6 «второй источник вывода» закрыт без замены; цикл ④ (автономный запуск агентов) отменён; эталон кода — тег `d4-closed-2026-12-12`. **ВЫПОЛНЕНО 2026-12-12** (пачка: `moderator/` + `moderator_cli.py` + 27 тест-файлов удалены, `_KNOWN_MODES`/tools-README/rehearsal-plan синхронно).
-- [ ] D5 backlog-archaeology · триггер: стабилизация new-intake.
-- [ ] Условия ①–⑤ swi-3 · предъявить повторно до go-live (отложены оператором 2026-12-11).
-- [ ] F-5 остаток (guard-поля шаблона draft) · триггер: первая пачка правок draft/ (общая с Q3=B) · **триггер сработал 2026-12-19** (коммит `1759b5b` — первая пачка правок draft/); задача ожидает планирования окна правок draft.
-
-Общий корень записей swi-3/sel-2/sel-3/D4-④ — code-Moderator — **закрыт операторским
-решением 2026-12-12** (consensus `sess-v4-fallback-primary`): боевой активации кодового
-оркестратора не будет; свести хвосты к датам 2027-03 (или ранее — по диспозициям записей).
 
 ## Секретарь оператора (operator_dialog v2) — ТЕКУЩИЙ ПЛАН РАЗРАБОТКИ ПЛАГИНА
 
