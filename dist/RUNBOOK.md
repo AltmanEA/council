@@ -60,16 +60,24 @@ bash .council/tools/install-hooks.sh .council/tools/hooks
 ```
 
 Expected output checks:
+- `Verifying vendored bundle against bundle.lock ...` + `[bundle] vendor
+  hashes verified` — fail-closed gate BEFORE any section runs; a `mismatch`
+  error aborts the install with nothing written (re-copy the archive);
 - `Locked version: <VERSION>` — this is the pinned version;
 - `Core manifest: N files` (entries carry the `.council/` prefix);
 - `Updater copied to .council/update.sh`;
+- `[section docassist]` / `[section aside]` lines when the bundle ships (the
+  docassist wheel installs into the dedicated `.council/venv`; the aside tree
+  lands in `.council/vendor/opencode-aside/` and registers with a RELATIVE
+  managed path); sections already complete print `skipping` (completion
+  markers under `.council/.install/` make a re-run idempotent — re-running
+  `install.sh` is the recovery path);
 - `generated .council/docs-manifest.yaml (core)` and `generated host
   docs-manifest.yaml` (or `already exists — kept host version` on overlay) —
   without them the Documentation Worker and `check_all.py` cannot run;
 - `[opencode] created opencode.jsonc` (or `merged skills into …`) — registers
-  `.council/skills` with OpenCode; a host config **without** a `skills` key is
-  left untouched with a WARNING asking you to add `"./.council/skills"`
-  manually — never silently rewritten;
+  `.council/skills` with OpenCode; an occupied key is never silently
+  rewritten — the installer WARNINGs and asks you to add the entry manually;
 - the **Where is Council?** box — docs, tools, skills and updater locations;
 - PyYAML missing → WARNING with the list of broken tools; install it
   (`pip install pyyaml`) before running any `.council/tools/*.py`.
@@ -120,6 +128,9 @@ bash .council/update.sh /path/to/council-dist-<NEW-VERSION>.tar.gz
 ```
 
 Behaviour:
+- **Bundle integrity (fail-closed):** the archive's vendored bytes are
+  re-verified against its embedded `bundle.lock` first — identical gate to
+  install. A `mismatch` aborts the update before anything is written.
 - **Integrity:** if `SHA256SUMS` sits next to the archive, the checksum is
   verified automatically before unpacking. On mismatch the update aborts —
   re-copy both files. If the file is missing, a loud WARNING is printed;
@@ -128,6 +139,9 @@ Behaviour:
   be broken after the update).
 - **Backup:** every core file is copied to `.council/backup-<timestamp>/`
   before being overwritten.
+- **Sections:** bundle sections (`docassist`, `aside`) are re-installed only
+  where their completion markers were present (idempotent per-section
+  re-install); the host `.council/bundle.lock` is refreshed.
 - **Removals:** files that were core in the old release but are absent from
   the new one are deleted — each deletion prints the preserved backup path.
   Read the `[removed]` lines; they are not silent.  Manifest entries carry the
@@ -266,11 +280,15 @@ core framework files.
 From the source repo:
 
 ```bash
-bash dist/test-dry-run.sh          # exit 0 = install → update → restore → overlay OK
+bash dist/test-dry-run.sh          # exit 0 = acceptance matrix A1–A9 passed (13 stages)
 ```
 
-Run it once after any change to `dist/*.sh`, before shipping an archive to a
-real host.
+The 13-stage gate covers: build + sums (A1), fail-closed vendor↔lock
+refusal (A1′), init-empty (A2), relative aside registration (A2′),
+overlay-dirty (A3), idempotent re-run (A4), fail-closed abort + `--components`
+consistency (A5′), update (A6), three-world uninstall (A7), two-machines rule
+(A8), rebuild determinism (A9).  Run it after any change to `dist/*.sh`,
+before shipping an archive to a real host.
 
 ## 10. First release (source repo side)
 
@@ -291,4 +309,36 @@ pass `VERSION` explicitly:
 bash dist/build.sh dev-custom-version   # explicit VERSION — no tag required
 ```
 
+`bash dist/build.sh --relock` refreshes `bundle.lock` from the highest `v*`
+tags of the upstream component repos (docassist, opencode-aside); the lock is
+committed together with the release.  A dirty or incomplete lock is FATAL —
+see `docs/spec/planned-architecture/council-distribution.md` §2.2 (spec
+`council-distribution`).
+
 See `dist/README.md` §Releasing.
+
+## 11. Uninstall (three worlds)
+
+```bash
+cd /path/to/council-dist
+bash install.sh --target /path/to/host --uninstall
+```
+
+The uninstall contract reverses exactly the three worlds the installer
+owns (spec `council-distribution` §4.6):
+
+1. **Config** — managed entries removed from `opencode.jsonc` (`plugins`
+   aside entry, legacy `./.council/skills` skills entry).  Foreign entries
+   are never touched; a foreign entry surviving uninstall is expected.
+2. **Python** — the dedicated `.council/venv/` is deleted.  The host's own
+   python environment was never touched by the installer, so there is
+   nothing to restore there.
+3. **`.council/`** — renamed to `.council.uninstalled-<epoch>` (a backup,
+   never deleted in place; the operator may move or destroy it later).
+
+A failure in any world prints a WARNING and the command exits non-zero;
+fix the cause and re-run — uninstall is idempotent.  A successful uninstall
+leaves no rollback stashes (rollback material lives outside `.council/` only
+until success).  Host-owned templates (`AGENTS.md`, `docs/spec/project-concept/`,
+host manifests and changelogs) are **not** part of the contract — they are
+host files; remove them via the host repo's own history if desired.
