@@ -47,8 +47,8 @@ documents:
   - id: council-distribution
     path: docs/spec/planned-architecture/council-distribution.md
     title: Council Distribution System
-    version: 0.2.0
-    status: draft
+    version: 0.3.0
+    status: active
     abstraction: protocol
     type: spec
     changelog-path: CHANGELOGS/council-distribution.changes.md
