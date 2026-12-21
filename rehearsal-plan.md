@@ -1,7 +1,7 @@
 # Rehearsal → Gate Plan (двухэтапный протокол dogfood-окон)
 
-Version: 2.1.0 (window-prep ritual перенесён с Assistant на оркестратора + определения окон как единственный владелец — consensus `sess-v4-opassistant-rework`, 2026-12-19)
-Status: active (execution pending operator start — этап G цикла v3)
+Version: 2.2.0 (реплей пинов/чеклиста на цикл v4 + расшифровки выходов preflight — findings G3-R1/R4 сессии `sess-v4-gate-3-friction`, 2026-12-21; предыдущее: window-prep ritual перенесён с Assistant на оркестратора + определения окон как единственный владелец — consensus `sess-v4-opassistant-rework`, 2026-12-19)
+Status: active (цикл v4: окно G на пине `draft-freeze-4 @ 1759b5ba` исполнено 3/3 completed 2026-12-21, ожидает gate-сессии арбитра)
 Owner: operator; исполняет agent-оператор сессии
 Anchors: consensus `sess-branch-version-strategy` (`/home/pn/projects/council/sessions/sess-branch-version-strategy/consensus-doc.md`), `arbiter-gate-rules.md`, `switch-over-procedure.md`
 changelog-path: none (implementation file, outside Documenter scope per AGENTS.md §1.6)
@@ -13,39 +13,44 @@ changelog-path: none (implementation file, outside Documenter scope per AGENTS.m
 > git history этого файла (до коммита replay 2026-12-11) и
 > `council/sessions/sess-switch-over-control/`.
 
-## Зачем (для цикла v3)
+> **История v3-цикла.** Текст версии 2.x исполнен полностью: этап R не
+> проводился, G = `draft-freeze-3 @ a833b97` → 3 completed dogfood-сессии
+> (`sess-gate-1/2/3`, движок v3 draft) + gate-сессия арбитра
+> `sess-v3-gate-arbiter-g` (`arbiter: v2.0.0@0229e50`) → GATE VERDICT PASS →
+> switch-over v3.0.0 @ 3b7ea06 (tag `v3.0.0`, 2026-12-11).
+
+## Зачем (протокол R→G)
 
 Двухэтапный протокол R→G был нужен для v2, когда `draft/` был пустым (баннерный
 diff от операционного `fallback/` v1) — формальный PASS на пустом черновике не
 покрывал v2-контент (решение №3 консенсуса `sess-branch-version-strategy`).
 
-Для цикла v3 **этап R не проводится**: `draft/` содержательно наполнен заранее
-(консилиумы и догфуд-сессии 2026-12-01…12-10: role analyzer, complexity threshold,
-grill/clarifications/out-of-scope каналы, норма операторского диалога, koda
-execution mode и т.д.), прошёл dogfood-окна 2026-12-01…12-07 (включая окно 1 на
-`draft-freeze-2 @ 8251ec8`, 3/3 completed). Основание сразу выходить на этап G —
-операторское решение по WIP «v3 phase sequencing» (Phase 2).
+Для цикла v4 **этап R не проводится**: `draft/` содержательно наполнен заранее
+(v3-цикл + доработки 2026-12-12…12-20: docsep-батч, хелперы сессии), прошёл
+dogfood-окна цикла v3 (включая окно G на `draft-freeze-3 @ a833b97`, 3/3
+completed). Основание сразу выходить на этап G — операторское решение
+2026-12-21 («Пропустить R, сразу G», прецедент v3-цикла).
 
-## Схема цикла v3
+## Схема цикла v4
 
 ```
-draft@a833b97 (после уборки следов плагина)
-  │ freeze draft-freeze-3 (propose → approve[tag+sha] → execute)
+draft@1759b5b (после docsep-батча)
+  │ freeze draft-freeze-4 (propose → approve[tag+sha] → execute) — ИСПОЛНЕНО 2026-12-21
   │ pre-flight + engine-sync
   ▼
-Окно G: 3–5 completed dogfood-сессий, единый пин engine: draft@<sha-freeze>
-  │ + gate-сессия арбитра на операционном движке v2
+Окно G: 3–5 completed dogfood-сессий, единый пин engine: draft@<sha-freeze-4> — ИСПОЛНЕНО 3/3
+  │ + gate-сессия арбитра на операционном движке v3
   ▼
-GATE VERDICT: PASS ──► switch-over-procedure.md (v3 replay, 7 шагов)
+GATE VERDICT: PASS ──► switch-over-procedure.md (v4 replay, 7 шагов)
 ```
 
 ## Пинов (разрешённые значения, никогда алиасы)
 
 | Объект | Пин | Разрешение |
 |---|---|---|
-| Движок окна G | `engine: draft@<sha-freeze-3>` | freeze-tag `draft-freeze-3` ставится на HEAD `v3-dev` на момент freeze (после `a833b97`, последнего содержательного коммита `draft/`); до freeze — любой сдвиг `draft/` сдвигает пин и требует нового propose |
-| Арбитр окна G | `arbiter: v2.0.0@0229e50` | операционный движок v2 (`v2-latest` peel = `0229e50` в `/home/pn/projects/council`); арбитр ведёт сессию на движке v2, locked Core |
-| Движок dogfood-сессий окна | `engine: draft@<sha-freeze-3>` | материализация: `bash tools/gen_engine.sh draft-freeze-3 --path draft/`; проверка: `python3 tools/check_engine_sync.py --engine-dir .engine/<dir> --ref draft-freeze-3` |
+| Движок окна G | `engine: draft@<sha-freeze-4>` | freeze-tag `draft-freeze-4` ставится на HEAD `v4-dev` на момент freeze (исполнено 2026-12-21: `1759b5b`, docsep-батч); до freeze — любой сдвиг `draft/` сдвигает пин и требует нового propose |
+| Арбитр окна G | `arbiter: v3.0.0@3b7ea06` | операционный движок v3 (`v3-latest` peel = `3b7ea067` в `../council`); арбитр ведёт сессию на движке v3, locked Core |
+| Движок dogfood-сессий окна | `engine: draft@<sha-freeze-4>` | материализация: `bash tools/gen_engine.sh draft-freeze-4 --path draft/`; проверка: `python3 tools/check_engine_sync.py --engine-dir .engine/draft-freeze-4 --ref draft-freeze-4` |
 
 ## Правила (общие для окон)
 
@@ -91,20 +96,21 @@ GATE VERDICT: PASS ──► switch-over-procedure.md (v3 replay, 7 шагов)
 ## Чеклист исполнения (для новой сессии)
 
 ### П.0 Подготовка (agent-оператор, ~5 мин)
-- [ ] Операторское решение Phase 1 закрыто (WIP «v3 phase sequencing»), лимит окон подтверждён.
-- [ ] Forward-port чист: `python3 tools/check_forward_port.py --base v2-stable --source HEAD --path fallback/ --branch v3-dev --against draft/` (из `council-dev/`) → пустой вывод.
-- [ ] Freeze: propose → approve оператора (tag+sha) → `git tag -a draft-freeze-3 <sha> -m "freeze: draft-freeze-3 — v3 gate"`; исполняет оркестратор.
-- [ ] Смоук старт-чеклиста: `bash tools/gen_engine.sh draft-freeze-3 --path draft/` → engine built;
-      `python3 tools/check_engine_sync.py --engine-dir .engine/<dir> --ref draft-freeze-3` → engine-sync OK + engine-links OK;
-      `python3 tools/check_gate_preflight.py --engine-dir .engine/<dir>` → preflight-links OK.
+- [ ] Операторское решение Phase 1 закрыто (WIP, зона текущего цикла), лимит окон подтверждён.
+- [ ] Forward-port чист: `python3 tools/check_forward_port.py --base v3-stable --source HEAD --path fallback/ --branch v4-dev --against draft/` (из `council-dev/`) → пустой вывод (advisory MISSING-TRAILER по seed-коммитам — documented noise, прецедент v3).
+- [ ] Freeze: propose → approve оператора (tag+sha) → `git tag -a draft-freeze-4 <sha> -m "freeze: draft-freeze-4 — v4 gate"`; исполняет оркестратор.
+- [ ] Смоук старт-чеклиста: `bash tools/gen_engine.sh draft-freeze-4 --path draft/` → engine built;
+      `python3 tools/check_engine_sync.py --engine-dir .engine/draft-freeze-4 --ref draft-freeze-4` → engine-sync OK + engine-links OK;
+      `python3 tools/check_gate_preflight.py --engine-dir .engine/draft-freeze-4` → preflight-links OK.
+- [ ] Расшифровки выходов preflight (G3-R4): `MISSING | no engine dir` = не передан обязательный `--engine-dir` (это НЕ «гейт упал») — перезапустить с флагом; `SKIPPED | v1 exempt` = пин ниже порога §7.9 (для v4 не применяется); `BROKEN <n>` = битые ссылки в материализованном движке → править источник в `draft/`, regen через gen_engine.sh, rerun.
 
 ### П.1–П.3 Окно G (3–5 сессий)
-Каждая сессия: Mode B `dev-dogfood`, `engine: draft@<sha-freeze-3>`,
-`arbiter: v2.0.0@0229e50` в шапке, подготовка оркестратором по П.0 (pre-flight
+Каждая сессия: Mode B `dev-dogfood`, `engine: draft@<sha-freeze-4>`,
+`arbiter: v3.0.0@3b7ea06` в шапке, подготовка оркестратором по П.0 (pre-flight
 линия + draft-guard kickoff==finish), статус `completed` с consensus-doc.
 
 ### П.4 Gate-сессия арбитра
-- [ ] Одна сессия на движке v2 (`arbiter: v2.0.0@0229e50`), locked Core,
+- [ ] Одна сессия на движке v3 (`arbiter: v3.0.0@3b7ea06`), locked Core,
       вход — completed-сессии окна G со всеми пинами.
 - [ ] Вердикт-секция: `GATE VERDICT: PASS|FAIL` + таблица статусов + обоснование
       (формат — `arbiter-gate-rules.md` правило 7).
@@ -112,5 +118,5 @@ GATE VERDICT: PASS ──► switch-over-procedure.md (v3 replay, 7 шагов)
       вердикт утверждает оператор.
 
 ### П.5 После PASS
-- [ ] `switch-over-procedure.md` (replay v3) — отдельное операторское расписание,
+- [ ] `switch-over-procedure.md` (replay v4) — отдельное операторское расписание,
       7 шагов; открытые решения Р1/Р2 — approve оператора при исполнении.
