@@ -366,6 +366,12 @@ mechanism copy (precedent `sess-fix-doctrine-duplication`).
 
 ### Mode — Programmatic Moderator (`dev-moderator`)
 
+> **СТАТУС РЕЖИМА (2026-12-21, подтверждённый дефект): режим выведен из эксплуатации** —
+> D4 code-Moderator закрыт операторским решением (consensus `sess-v4-fallback-primary`,
+> 2026-12-12); `tools/moderator_cli.py` удалён из репозитория. Секция ниже — историческое
+> описание, не исполнимый путь; сессии `dev-moderator` не регистрируются. Содержательная
+> правка/удаление секции — в плановой пачке (draft-слой, T/D/C).
+
 A dogfood session may run Phase 4 (Consensus Check) under the code-based
 Moderator instead of the operator acting as fallback Moderator. This is the
 `dev-moderator` brief mode (registered in `tools/check_all.py._KNOWN_MODES`);

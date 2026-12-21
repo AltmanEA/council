@@ -163,6 +163,7 @@ Structure:
 # Consensus Document
 
 ## Session Provenance
+<!-- Routing: для обычной операционной сессии шапка = operational-строки Provenance (MODE: operational/<версия>, engine: <версия>@<sha>, arbiter: n/a (причина)); блок COPY-ME ниже — для gate/dogfood сессий. -->
 <!-- COPY-ME — шапка (копировать дословно, заменить значения; обязана содержать два пина по rule 2):
 MODE: dev-dogfood/v3@9662fb7
 engine: draft@9662fb7

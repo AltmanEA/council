@@ -15,6 +15,7 @@ Copy the template below into a new file (`session-task-brief.md`) and fill every
 ## Task Brief
 
 ## Provenance (mandatory, copied to consensus-doc header)
+<!-- Routing: для обычной операционной сессии шапка = operational-строки Provenance этого файла (MODE: operational/<версия>, engine: <версия>@<sha>, arbiter: n/a (причина)); блок COPY-ME ниже — для gate/dogfood сессий. -->
 <!-- COPY-ME — шапка gate/dogfood сессии (копировать дословно, затем заменить значения; никогда не печатать вручную — form-gap = ADJUDICATION-1):
 MODE: dev-dogfood/v3@9662fb7
 engine: draft@9662fb7
