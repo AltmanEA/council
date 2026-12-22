@@ -94,6 +94,13 @@ Run the host audit with both roots:
 python3 .council/tools/check_all.py --root . --core-root .council
 ```
 
+The `host-boundary` rule group audits the `.council/` boundary itself
+(engine markers, `council.yaml` index↔disk, pins.log↔version.lock, the
+AGENTS.md managed block's minimum content): advisory-only, findings address
+you as the local host operator — rerun the installer to repair materialized
+artifacts (`--force-managed` only when the AGENTS.md block was edited by
+mistake). Filter it alone with `--rule host-boundary`.
+
 Council sessions may be run with Koda CLI instead of OpenCode named subagents:
 when the build ships `fallback/` (see `README.md`), use the execution profile in
 `.council/fallback/koda-execution-mode.md` (verified on

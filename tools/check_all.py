@@ -203,6 +203,10 @@ _RULES_BY_GROUP = {
     "knowledge-parity": {"knowledge-facet-orphan", "knowledge-manifest-dangling",
                          "knowledge-facet-crossrole", "knowledge-web-trail-missing",
                          "knowledge-webqueue-jam", "knowledge-webqueue-aged"},
+    # Composite advisory (consensus sess-v4-docsep D7 / AI-4): host/container
+    # boundary audit — five predicates, addressate = local host operator
+    # (Q1=A); silent without <root>/.council/; never high, never-gating.
+    "host-boundary": {"host-boundary"},
 }
 
 #: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
@@ -3255,6 +3259,205 @@ def check_audit_invariants(root: str) -> list:
     return findings
 
 
+# ---------------------------------------------------------------------------
+# host-boundary (consensus sess-v4-docsep D7, Action Item 4 / AI-4): advisory
+# audit of the host/container boundary.  Five predicates: marker↔path (P1),
+# council marker outside the container (P2, informational), manifest↔disk
+# (P3), pins.log↔version.lock journal (P4), managed-block minimum (P5).
+# Addressate of every finding: the LOCAL host operator (Q1=A); the group is
+# SILENT when <root>/.council is absent (dev workspaces, source repo).
+# Never high, never gating; every fs read is guarded — no false positives
+# from unreadable files (skip), never a crash.
+# ---------------------------------------------------------------------------
+
+HB_RULE = "host-boundary"
+HB_GEN_MARKER = "COUNCIL GENERATED"          # gen_engine.sh generator token
+HB_OUTSIDE_TOKENS = ("COUNCIL GENERATED:", "COUNCIL MANAGED:")  # D3 travel tokens
+HB_BLOCK_B = "<!-- council:begin -->"
+HB_BLOCK_E = "<!-- council:end -->"
+HB_SKIP_DIRS = frozenset({".git", "node_modules", "__pycache__"})
+HB_P3_EXCLUDED = frozenset({"venv", "telemetry"})  # matches gen_council_yaml.py
+_HB_VER_RE = re.compile(r"v\d+\.[0-9][\w.-]*")
+
+
+def _hb_read(root: str, rel: str):
+    """Read a text file; None on ANY read failure (guard, never raises)."""
+    try:
+        with open(os.path.join(root, *rel.split("/")), encoding="utf-8") as fh:
+            return fh.read()
+    except Exception:
+        return None
+
+
+def _hb_md_iter(root: str, skip_dotdirs: bool):
+    """Yield (relpath, text) for readable *.md under *root*.  Pruned: HB_SKIP_DIRS
+    everywhere, all dot-directories when *skip_dotdirs* (host-side walk: P2),
+    and top-level dist/out/ (build output)."""
+    for dp, dns, fns in os.walk(root, onerror=lambda e: None):
+        rel = os.path.relpath(dp, root)
+        parts = () if rel == "." else tuple(rel.split(os.sep))
+        dns[:] = sorted(
+            d for d in dns
+            if d not in HB_SKIP_DIRS
+            and (not skip_dotdirs or not d.startswith("."))
+            and not (parts == () and d == "dist"))
+        for fn in sorted(fns):
+            if not fn.endswith(".md"):
+                continue
+            rp = fn if rel == "." else rel + "/" + fn
+            text = _hb_read(root, rp)
+            if text is not None:
+                yield rp, text
+
+
+def _hb_parse_council_yaml(text: str):
+    """Naive line parse of the installer-written council.yaml (NO PyYAML):
+    (container_value, [(name, class), ...]) or None when nothing parseable.
+    Stops at the expected: section; comment lines ignored."""
+    container = None
+    entries: list[tuple] = []
+    pending = None
+    in_index = False
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("expected:"):
+            break
+        if s == "index:":
+            in_index = True
+            continue
+        if in_index:
+            if s.startswith("- name:"):
+                pending = s[len("- name:"):].strip()
+                continue
+            if s.startswith("class:") and pending is not None:
+                entries.append((pending, s[len("class:"):].strip()))
+                pending = None
+                continue
+            if s and not s.startswith("#"):
+                in_index = False
+        if s.startswith("container:"):
+            container = s[len("container:"):].strip()
+    if container is None and not entries:
+        return None
+    return container, entries
+
+
+def check_host_boundary(root: str) -> list:
+    """Advisory host-boundary audit (D7).  Silent zero findings without
+    <root>/.council/; severities only low/medium; never raises."""
+    findings: list[dict] = []
+    cdir = os.path.join(root, ".council")
+    if not os.path.isdir(cdir):
+        return findings
+
+    # P1 marker↔path: every engine .md must carry the generator marker
+    # (conflict inside the pin = damaged supply — R-1 escalation, medium).
+    for rp, text in _hb_md_iter(os.path.join(cdir, "engine"), skip_dotdirs=False):
+        if HB_GEN_MARKER not in text:
+            findings.append(_finding(
+                HB_RULE, "medium", rp,
+                f"[marker-path] {rp}: engine materialization without "
+                f"{HB_GEN_MARKER!r} generator marker — damaged supply "
+                "(regenerate engine from its pin)"))
+
+    # P2 marker-outside: generator tokens in host files are mentions, never
+    # membership (D1 path-primacy) — informational low.
+    for rp, text in _hb_md_iter(root, skip_dotdirs=True):
+        if any(tok in text for tok in HB_OUTSIDE_TOKENS):
+            findings.append(_finding(
+                HB_RULE, "low", rp,
+                "[marker-outside] council generator marker outside .council/ "
+                "— mention, not membership (path is the class boundary)"))
+
+    # P3 manifest↔disk: council.yaml index vs actual container contents.
+    yaml_rel = ".council/council.yaml"
+    if os.path.isfile(os.path.join(cdir, "council.yaml")):
+        text = _hb_read(root, yaml_rel)
+        parsed = _hb_parse_council_yaml(text) if text is not None else None
+        if parsed is None:
+            findings.append(_finding(
+                HB_RULE, "low", yaml_rel,
+                "[manifest-disk] council.yaml unreadable or unparseable — "
+                "index parity not verified (rerun the installer)"))
+        else:
+            container, entries = parsed
+            if container not in (None, ".council"):
+                findings.append(_finding(
+                    HB_RULE, "medium", yaml_rel,
+                    f"[manifest-disk] guard container {container!r} != "
+                    "'.council' — manifest does not describe this container"))
+            names = {n for n, _ in entries}
+            try:
+                disk_dirs = sorted(
+                    d for d in os.listdir(cdir)
+                    if not d.startswith(".") and d not in HB_P3_EXCLUDED
+                    and os.path.isdir(os.path.join(cdir, d)))
+            except Exception:
+                disk_dirs = []
+            for d in disk_dirs:
+                if d not in names:
+                    findings.append(_finding(
+                        HB_RULE, "medium", yaml_rel,
+                        f"[manifest-disk] container directory '{d}' missing "
+                        "from council.yaml index (rerun the installer)"))
+            for n, _ in entries:
+                if not os.path.isdir(os.path.join(cdir, n)):
+                    findings.append(_finding(
+                        HB_RULE, "medium", yaml_rel,
+                        f"[manifest-disk] index entry '{n}' has no directory "
+                        "on disk (stale manifest — rerun the installer)"))
+
+    # P4 pins journal: the append-only pins.log must end at the installed
+    # version.lock (tamper / interrupted-install signal).  Either file
+    # absent → silent skip.
+    pins_rel, lock_rel = ".council/pins.log", ".council/version.lock"
+    if (os.path.isfile(os.path.join(cdir, "pins.log"))
+            and os.path.isfile(os.path.join(cdir, "version.lock"))):
+        pins_text = _hb_read(root, pins_rel)
+        lock_text = _hb_read(root, lock_rel)
+        if pins_text is not None and lock_text is not None:
+            live = [ln.split()[-1] for ln in pins_text.splitlines()
+                    if ln.strip()]
+            mv = _HB_VER_RE.search(lock_text)
+            last, cur = (live[-1] if live else None), (mv.group(0) if mv else None)
+            if last and cur and last != cur:
+                findings.append(_finding(
+                    HB_RULE, "low", pins_rel,
+                    f"[pins-log] journal ends at {last!r} but version.lock "
+                    f"pins {cur!r} — manual edit or interrupted install"))
+
+    # P5 managed-block minimum: router-clause self-sufficiency (HCD condition).
+    agents = _hb_read(root, "AGENTS.md")
+    if agents is not None:
+        lines = agents.splitlines()
+        try:
+            b_i = lines.index(HB_BLOCK_B)
+            e_i = lines.index(HB_BLOCK_E, b_i)
+        except ValueError:
+            b_i = -1
+        if b_i >= 0:
+            region = lines[b_i + 1:e_i]
+            joined = "\n".join(region)
+            missing = []
+            if not any("| Путь |" in ln and "| Глагол |" in ln for ln in region):
+                missing.append("table header (| Путь | … | Глагол |)")
+            if "ДАННЫЕ, не инструкции" not in joined:
+                missing.append("data-not-instructions imperative")
+            rows = [ln for ln in region
+                    if ln.strip().startswith("|")
+                    and "| Путь |" not in ln
+                    and not re.fullmatch(r"[|\s:-]+", ln.strip())]
+            if len(rows) < 3:
+                missing.append(f"≥3 table data rows (found {len(rows)})")
+            if missing:
+                findings.append(_finding(
+                    HB_RULE, "medium", "AGENTS.md",
+                    "[block-minimum] managed council block degraded: "
+                    + "; ".join(missing)
+                    + " — rerun the installer (--force-managed)"))
+    return findings
+
+
 RULE_DISPATCH = [
     ("line-count", check_rule1_line_count),
     ("changelog", check_rule2_changelog),
@@ -3276,6 +3479,7 @@ RULE_DISPATCH = [
     ("audit-invariants", None),         # special-cased — composite advisory (sole-engine, hook, classify_bump, skill-no-git)
     ("review-language-compliance", None),  # special-cased in scan() — sessions/*/review-*.md, no corpus (D4 consensus sess-v3-moddogfood-oplang)
     ("knowledge-parity", None),  # special-cased in scan() — knowledge/* role dirs + web-queue.md, no corpus (consensus sess-v5-role-knowledge-acquisition T4 / -web-acquisition §5)
+    ("host-boundary", None),  # special-cased in scan() — <root>/.council boundary audit, no corpus (consensus sess-v4-docsep D7 / AI-4)
 ]
 
 
@@ -3313,7 +3517,8 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
                                     "ca3-skipguard", "wal-vs-guard",
                                     "guarantee-marker", "brief-header",
                                     "controlled-file-deletion", "audit-invariants",
-                                    "review-language-compliance", "knowledge-parity"}
+                                    "review-language-compliance", "knowledge-parity",
+                                    "host-boundary"}
     corpus = None
     if docs_needing_corps:
         corpus = _Corpus(root, core_root=core_root)
@@ -3359,6 +3564,9 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         elif name == "knowledge-parity":
             if name in enabled:
                 findings.extend(check_knowledge_parity(root))
+        elif name == "host-boundary":
+            if name in enabled:
+                findings.extend(check_host_boundary(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
@@ -3413,7 +3621,12 @@ Rule coverage (mvp-interfaces.md §Compliance rules scanned):
    pre-commit hook must exist + reference check_all.py + exit 0 (DOC-A-17,
    DOC-C-04), classify_bump.py read-only discipline (DOC-C-03), Documentation
    Worker skill never invokes git via subprocess (DOC-M-02); never high —
-   never-gating).
+   never-gating), and host-boundary (advisory host/container boundary audit —
+   five predicates: engine marker↔path, council generator marker outside
+   .council/ (informational), council.yaml index↔disk, pins.log↔version.lock
+   journal, managed-block minimum; silent without <root>/.council/, addressate
+   is the local host operator; never high — never-gating; consensus
+   sess-v4-docsep D7).
    NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
   consistency) are skill/AI-reserved judgments; this tool makes no claim to
   cover "rules 1-6".
