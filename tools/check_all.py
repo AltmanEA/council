@@ -905,9 +905,10 @@ class _Corpus:
         """Same-line file detection for §Name context.
 
         Returns (named_files, impl_named):
-          * named_files — resolvable docs/en paths named on the line (paths
+          * named_files — resolvable docs-tree paths named on the line (paths
             with or without backticks, bare `<file>.md` included, trailing
-            punctuation stripped, generic names like `index.md` skipped);
+            punctuation stripped, bare generic names like `index.md` skipped
+            — a `<dir>/index.md` token carries targeting and is kept);
           * impl_named — resolvable implementation files (AGENTS.md,
             fallback/, .agents/) named on the line.
         """
@@ -927,8 +928,12 @@ class _Corpus:
                 continue
             if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", tok):
                 continue  # external scheme (http:, mailto:)
-            if tok.rsplit("/", 1)[-1] in _GENERIC_MD_NAMES:
-                continue  # `index.md` etc. carry no targeting information
+            if ("/" not in tok
+                    and tok.rsplit("/", 1)[-1] in _GENERIC_MD_NAMES):
+                # bare `index.md` carries no targeting information; a
+                # `<dir>/index.md` token does (canonical identifier form)
+                # and must enter the named context
+                continue
             resolved = self.resolve_file(tok, rel)
             if resolved:
                 if resolved not in named:
@@ -942,8 +947,9 @@ class _Corpus:
     def _prose_hint_files(self, line: str) -> list:
         """Canonical ids mentioned on the line (bare or backticked), e.g.
         'protocol-core §Outcome-to-Transition' or '(`operator-ingress`)':
-        tokens matching a first-level docs/en directory name resolve to that
-        folder's index.md. Context hints only — never a missing-file signal."""
+        tokens matching a first-level directory name under the docs trees
+        (docs/spec/, docs/guide/, legacy docs/en/) resolve to that folder's
+        index.md. Context hints only — never a missing-file signal."""
         self._ensure_corpus_indexes()
         if not self._docs_roots:
             return []
@@ -951,10 +957,11 @@ class _Corpus:
         bare = _MD_LINK_RE.sub(" ", line)
         for tok in re.split(r"[^\w-]+", bare):
             if tok in self._docs_roots:
-                cand = f"docs/en/{tok}/index.md"
-                if cand not in out and os.path.isfile(
-                        os.path.join(self.root, *cand.split("/"))):
-                    out.append(cand)
+                for root in _DOC_ROOTS:
+                    cand = f"{root}{tok}/index.md"
+                    if cand not in out and os.path.isfile(
+                            os.path.join(self.root, *cand.split("/"))):
+                        out.append(cand)
         return out
 
     @staticmethod
