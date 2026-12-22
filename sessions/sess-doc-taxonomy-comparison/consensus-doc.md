@@ -193,16 +193,24 @@
 - OQ5: Принимает ли оператор, что потолок защиты диспозиций — advisory/blame-уровень
   (postura §8, never-gating), и достаточно ли этого на мотив «диспозиции теряются»?
 
+**Диспозиция оператора (2026-12-22, in-chat): Project-Wide gate исполнен —
+APPROVE: 1 3 · DISMISS: 2. Принятые 1 и 3 промоутированы Action Items
+проекта ниже (AI-5, AI-6); DISMISS-избыток — AI-2 (консенсус-доки
+история/склад — отклонён как отдельная позиция, остаётся следствием в тексте
+сессии). Счёт: 3 метки получено, 2 retained.**
+
 ## Action Items (research-only — кандидаты для операторской диспозиции, ничего не исполняется)
 
+- [x] AI-5 scope=project — маркер силы записи обязателен в любом реестре следов · `scope: project · origin: sess-doc-taxonomy-comparison/architect · review: review-arch-p3 · subjects: SUBJ-004 · severity: low · summary: Имя «результаты исследований» смешивает три класса; нужен маркер силы записи · impact: иначе оператор читает находку как директиву · hash: sha256:bf652866cb21742b2c0a0c3b48bf1033359bcdac0c42714d2b1173072bc1a8e3`
+- [x] AI-6 scope=project — категория 3 только указателем на каналы, не вторым входом · `scope: project · origin: sess-doc-taxonomy-comparison/hcd · review: review-hcd-p3 · subjects: SUBJ-004 · severity: low · summary: Категория 3 дублирует Phase 5/backlog/knowledge; вводить только указателем · impact: второй вход находок = две правды о находке · hash: sha256:1ccb824a6a76ac8bc1ce1b311b09dd72435150df124b046de2d0d0bd59541272`
 - [ ] AI-1 `scope: task` — ничего: сессия research-only, исполнение запрещено до
   операторской диспозиции.
-- [ ] AI-2 `scope: project` — собрать incident-sample 3 месяца (OQ1) — по
+- [ ] AI-2 scope=project — собрать incident-sample 3 месяца (OQ1) — по
   решению оператора; исполнитель — оркестратор, вне окон.
-- [ ] AI-3 `scope: project` — cheapest-first пилот: guide-страница
+- [ ] AI-3 scope=project — cheapest-first пилот: guide-страница
   `docs/guide/decision-map/` через Documentation Worker + операторский approve
     (цикл §5) — по решению оператора.
-- [ ] AI-4 `scope: project` — при принятии реестра: extract-style sole-writer +
+- [ ] AI-4 scope=project — при принятии реестра: extract-style sole-writer +
   advisory parity-предикат + authority/disclaimer-строки; специфицировать в
   отдельном consilium-заде (не в этой сессии).
 
@@ -232,7 +240,10 @@
 ## Footer
 
 - `backlog:` активных BLG из прошлых сессий не трогались; новые кандидаты — 3 строки
-  Project-Wide выше (на gate оператора). Резолвов с прошлой сессии: нет.
+  Project-Wide выше; по диспозиции оператора 2026-12-22 промоутированы в
+  `backlog/project-backlog.md` как BLG-sess-doc-1, BLG-sess-doc-2 (rc=0,
+  sole-writer `extract_project_findings.py`; footer-лог «3 marks received,
+  2 retained»). Резолвов с прошлой сессии: нет.
 - Cost baseline: фазы P1–P5, ролей 4, раундов обсуждения 1, точек оператора в сессии: 0
   (research-only), сессий-субагентов: 4 (+4 follow-up в тех же сессиях).
 - Статус сессии: **resolved (research-only, conditionally: 2 agree + 2 concerns

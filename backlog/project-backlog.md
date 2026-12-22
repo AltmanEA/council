@@ -372,3 +372,23 @@
 - justification_hash: sha256:04665bdb96d48ec346cb641217f4a2ffdcc84a48a948f2313010f68e8f8c7064
 
 
+## BLG-sess-doc-1
+- summary: Имя «результаты исследований» смешивает три класса; нужен маркер силы записи
+- origin: sess-doc-taxonomy-comparison/architect
+- related_subjects: SUBJ-004
+- severity: low
+- impact: иначе оператор читает находку как директиву
+- status: open
+- justification_hash: sha256:bf652866cb21742b2c0a0c3b48bf1033359bcdac0c42714d2b1173072bc1a8e3
+
+
+## BLG-sess-doc-2
+- summary: Категория 3 дублирует Phase 5/backlog/knowledge; вводить только указателем
+- origin: sess-doc-taxonomy-comparison/hcd
+- related_subjects: SUBJ-004
+- severity: low
+- impact: второй вход находок = две правды о находке
+- status: open
+- justification_hash: sha256:1ccb824a6a76ac8bc1ce1b311b09dd72435150df124b046de2d0d0bd59541272
+
+
