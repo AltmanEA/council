@@ -359,6 +359,85 @@ class TestGenEngineAliasDirNaming(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue(os.path.isdir(os.path.join(repo, ".engine", "v1.0.3")))
 
+    # ---- T3 (WIP tools-track): alias-suffix canon + collision determinism ----
+    # The former hardcoded case list (v1-latest|v1-stable|v2-pre-dev) rotted:
+    # any newer moving alias (v4-stable, v9-latest, …) sharing a commit with a
+    # semver tag could win `git describe --tags --exact-match` and name the
+    # directory by the alias, violating operator decision 4 (sess-branch-
+    # version-strategy). Canon: alias = tag ending in -latest/-stable/-pre-dev.
+
+    def test_alias_outside_old_list_names_dir_by_sha(self):
+        """Suffix-canon alias (v9-latest, NOT in the old case list) never
+        names the dir; short commit sha is used instead."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = _setup_repo(tmpdir, "index.md")
+            _run(["git", "tag", "-a", "v9-latest", "-m", "alias"], cwd=repo)
+            short_sha = _run(["git", "rev-parse", "--short=7",
+                              "v9-latest^{commit}"], cwd=repo).stdout.strip()
+
+            result = _run(["bash", GEN_ENGINE, "v9-latest"], cwd=repo)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(os.path.isdir(os.path.join(repo, ".engine", "v9-latest")))
+            self.assertTrue(os.path.isdir(os.path.join(repo, ".engine", short_sha)))
+
+    def test_stable_anchor_outside_old_list_names_dir_by_sha(self):
+        """-stable anchor (v4-stable shape, e.g. the real c65c2a11 collision)
+        never names the dir even as the only exact tag."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = _setup_repo(tmpdir, "index.md")
+            _run(["git", "tag", "-a", "v4-stable", "-m", "anchor"], cwd=repo)
+            short_sha = _run(["git", "rev-parse", "--short=7",
+                              "v4-stable^{commit}"], cwd=repo).stdout.strip()
+
+            result = ["bash", GEN_ENGINE, "v4-stable"]
+            r = _run(result, cwd=repo)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertFalse(os.path.isdir(os.path.join(repo, ".engine", "v4-stable")))
+            self.assertTrue(os.path.isdir(os.path.join(repo, ".engine", short_sha)))
+
+    def test_semver_alias_collision_never_names_dir_by_alias(self):
+        """Collision (semver + moving alias on the SAME commit — the real
+        v4-stable@1759b5ba case): the dir name is NEVER the alias (decision 4).
+        Depending on which tag `describe --exact-match` resolves, the outcome
+        is the semver tag or the short commit sha — both immutable; the alias
+        is recorded in DIST-SOURCE tag= either way."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = _setup_repo(tmpdir, "index.md")
+            _run(["git", "tag", "-a", "v4.0.1", "-m", "release"], cwd=repo)
+            _run(["git", "tag", "-a", "v4-stable", "-m", "anchor"], cwd=repo)
+            short_sha = _run(["git", "rev-parse", "--short=7",
+                              "v4-stable^{commit}"], cwd=repo).stdout.strip()
+
+            result = _run(["bash", GEN_ENGINE, "v4-stable"], cwd=repo)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(
+                os.path.isdir(os.path.join(repo, ".engine", "v4-stable")),
+                "alias must never name the engine dir on collision, got %s"
+                % os.listdir(os.path.join(repo, ".engine")))
+            dirs = set(os.listdir(os.path.join(repo, ".engine")))
+            self.assertTrue(
+                dirs & {"v4.0.1", short_sha},
+                "dir must be the semver tag or the short sha, got %s" % dirs)
+            ds_name = ("v4.0.1" if "v4.0.1" in dirs else short_sha)
+            with open(os.path.join(repo, ".engine", ds_name, "DIST-SOURCE")) as f:
+                self.assertIn("tag=v4-stable", f.read())  # requested ref recorded
+
+    def test_querying_semver_of_colliding_commit_names_dir_by_semver(self):
+        """Requesting the SEMVER tag of a commit that also carries a moving
+        alias must name the dir by the semver tag — describe picking the
+        alias must not steal the name (real case: v4.0.1 + v4-stable @ one
+        commit; regression check)."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = _setup_repo(tmpdir, "index.md")
+            _run(["git", "tag", "-a", "v4.0.1", "-m", "release"], cwd=repo)
+            _run(["git", "tag", "-a", "v4-stable", "-m", "anchor"], cwd=repo)
+
+            result = _run(["bash", GEN_ENGINE, "v4.0.1"], cwd=repo)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(os.path.isdir(os.path.join(repo, ".engine", "v4.0.1")),
+                            "got %s" % os.listdir(os.path.join(repo, ".engine")))
+            self.assertFalse(os.path.isdir(os.path.join(repo, ".engine", "v4-stable")))
+
 
 class TestGenEnginePathFlag(unittest.TestCase):
     """AC-10: --path flag selects the source directory (e.g. draft/ for dogfood

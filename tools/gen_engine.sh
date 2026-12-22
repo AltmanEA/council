@@ -68,13 +68,33 @@ SHORT_SHA="${COMMIT_SHA:0:7}"
 # --- determine engine version and target dir -------------------------------
 # Operator decision 4 (sess-branch-version-strategy): the engine directory is
 # named by an immutable identifier — an exact semver-shaped tag or the short
-# commit sha.  Moving/anchor aliases (v1-latest, v1-stable, v2-pre-dev) must
-# never appear in the path; they are recorded in DIST-SOURCE tag= only.
-if TAG=$(git -C "$ROOT_DIR" describe --tags --exact-match "$REF" 2>/dev/null); then
-    case "$TAG" in
-        v1-latest|v1-stable|v2-pre-dev) VERSION="$SHORT_SHA" ;;  # alias → short sha
-        *) VERSION="$TAG" ;;
-    esac
+# commit sha.  Moving/anchor aliases must never appear in the path; they are
+# recorded in DIST-SOURCE tag= only.
+# Alias canon is a SUFFIX PATTERN (-latest / -stable / -pre-dev), not a
+# hardcoded list: the former enumeration (v1-latest|v1-stable|v2-pre-dev)
+# rotted as anchors were added — a collision (alias + semver tag on one
+# commit) named the directory by the unlisted alias (WIP tools-track T3,
+# real case v4-stable@1759b5ba vs draft-freeze).  An alias-suffixed describe
+# result names the dir by the short commit sha, for any alias.
+_is_alias_tag() {
+    local t="${1:-}" p
+    for p in -latest -stable -pre-dev; do
+        [[ "$t" == *"$p" ]] && return 0
+    done
+    return 1
+}
+if git -C "$ROOT_DIR" rev-parse -q --verify "refs/tags/$REF" >/dev/null 2>&1 \
+        && ! _is_alias_tag "$REF"; then
+    # The requested ref IS an immutable tag (semver-shaped or draft-pin) —
+    # it names the directory; describe is not consulted, so a co-located
+    # moving alias on the same commit cannot steal the name (T3 collision).
+    VERSION="$REF"
+elif TAG=$(git -C "$ROOT_DIR" describe --tags --exact-match "$REF" 2>/dev/null); then
+    if _is_alias_tag "$TAG"; then
+        VERSION="$SHORT_SHA"   # alias (listed or not) → short sha, decision 4
+    else
+        VERSION="$TAG"
+    fi
 else
     VERSION="$SHORT_SHA"
 fi
