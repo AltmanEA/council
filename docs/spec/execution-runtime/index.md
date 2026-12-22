@@ -13,7 +13,7 @@ changelog-path: CHANGELOGS/execution-runtime.changes.md
 ## Scope
 <!-- @id: E-07R3W8SVDJ | @annotation: Module boundary of Layer 1: what it owns and what Layers 0 and 2 keep -->
 
-Defines Layer 1 as the Execution Runtime: module boundaries, the deterministic control plane, the phase state machine, artifact assembly, session persistence, escalation routing, and the namespace rule between fallback and code Moderator. Artifact fields are defined in `service-contract/index.md`; operator delivery is defined in `operator-ingress/index.md`.
+Defines Layer 1 as the Execution Runtime: module boundaries, the deterministic control plane, the phase state machine, artifact assembly, session persistence, escalation routing, and the namespace rule between fallback and code Moderator. Artifact fields are defined in `service-contract/index.md`; operator delivery is defined in `archive/operator-ingress/index.md` (SUPERSEDED, archived).
 
 ## Layer 1 Boundaries
 <!-- @id: E-8J3EXV5YAA | @annotation: Boundaries of Layer 1 and the ports it exposes upward and downward -->
@@ -61,7 +61,7 @@ Only `orchestrator/` advances a phase. The operator never edits phase state dire
 ## Role Status Handling
 <!-- @id: E-QZWNPERSFN | @annotation: Mapping from role status values to state transitions and escalation triggers -->
 
-`extract_role_status()` is the only source of truth for consensus. An `invalid-format` extraction is a blocking protocol error: the session enters `blocked-escalation` with `escalation_reason = information-gap` produced structurally by the extraction pipeline, the raw review is preserved, and the role is never counted as `agree`. A critical finding with invalid justification follows the same non-rejection principle (per `service-contract/error-management/index.md` §Critical Finding Validation Process): it is downgraded to `high` with the original text preserved, rather than causing an outright review rejection. A missing Core role is `blocked-escalation` with `escalation_reason = risk-threshold-breach`. Core-role presence is checked on every path, not only before simplification. The pre_check gate operates independently of role status extraction but must succeed before any protocol advancement.
+`extract_role_status()` is the only source of truth for consensus. An `invalid-format` extraction is a blocking protocol error: the session enters `blocked-escalation` with `escalation_reason = information-gap` produced structurally by the extraction pipeline, the raw review is preserved, and the role is never counted as `agree`. A critical finding with invalid justification follows the same non-rejection principle (per `archive/service-contract/error-management.md` §Critical Finding Validation Process; SUPERSEDED, archived): it is downgraded to `high` with the original text preserved, rather than causing an outright review rejection. A missing Core role is `blocked-escalation` with `escalation_reason = risk-threshold-breach`. Core-role presence is checked on every path, not only before simplification. The pre_check gate operates independently of role status extraction but must succeed before any protocol advancement.
 
 ## Artifact Assembly Order
 <!-- @id: E-0WWC8Z2F95 | @annotation: Fixed order in which session artifacts are assembled at resolution -->
@@ -177,7 +177,7 @@ If orchestration outgrows Layer 1, extract an Orchestration Core behind Layer 1'
 <!-- @id: E-AN0SW2QZ65 | @annotation: Pointers to service-contract, operator-ingress, protocol-core for field-level detail -->
 
 - `service-contract/index.md` — artifact and event schemas
-- `operator-ingress/index.md` — transport, identity, escalation delivery
+- `archive/operator-ingress/index.md` — transport, identity, escalation delivery (SUPERSEDED, archived)
 - `planned-architecture/layer-1.md` — architecture summary
 - `planned-architecture/layer-0.md` — deterministic protocol functions
 - `fallback/index.md` — manual fallback procedure

@@ -1,9 +1,9 @@
 # Error Management & Policy
-<!-- @id: D-1737QJ8J0T | @annotation: Error management: code registry, critical-finding validation, remediation and gate contracts | @version: 1 | @status: draft | @changelog: applied p1-card4-8J0T -->
+<!-- @id: D-1737QJ8J0T | @annotation: Error management: code registry, critical-finding validation, remediation and gate contracts | @version: 1 | @status: archive | @changelog: archived v0.x remnant (Tier-A H4 disposition) -->
 
 id: service-contract-error-management
 Version: 0.6.0
-Status: draft
+Status: archive
 Abstraction: format
 allow_non_index_paths: true
 changelog-path: CHANGELOGS/service-contract.changes.md

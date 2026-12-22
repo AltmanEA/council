@@ -255,5 +255,5 @@ At the end of any session that modifies documentation files, perform a final com
 - `.agents/skills/documentation/SKILL.md` — Documentation Worker skill (sole write executor)
 - `fallback/index.md` — fallback-mode operator workflow
 - §2.7 — Content Authority and Precedence (this document)
-- `service-contract/error-management.md` — schema-level conflicts only
+- `archive/service-contract/error-management.md` — schema-level conflicts only (SUPERSEDED, archived)
 - `docs/spec/selector/index.md` §Guarantees matrix — canonical detailed carrier under §7.10 (detailed classes owned there, requirement owned here)

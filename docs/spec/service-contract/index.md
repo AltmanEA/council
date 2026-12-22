@@ -263,21 +263,21 @@ One envelope for all services. Documenter's `documenter.issue` and `documenter.a
 
 Actor carries two distinct fields: `actor.kind` is the caller class (`operator`, `agent`, or `service`); `actor.id` is the principal identifier (e.g. `op-...` for operators, UUID for agents). The envelope also implicitly records the auth layer's validation result via `severity` when an auth-related event is emitted (see AUTH.* error codes below).
 
-Stub note (D7): `documenter.override_gate` is retained as a dormant stub only — the Documenter service was deleted in the v1.5 reconstruction and no live producer emits this event; the operational path is `council.override_precheck` with `precheck.overridden`. The entry persists solely for replay compatibility with archived session event logs. `precheck.unavailable` likewise has no live producer under the current two-check pre-check model (see `error-management.md` §Pre-Check Gate Specification); it is retained as a reserved stub for a future readiness probe.
+Stub note (D7): `documenter.override_gate` is retained as a dormant stub only — the Documenter service was deleted in the v1.5 reconstruction and no live producer emits this event; the operational path is `council.override_precheck` with `precheck.overridden`. The entry persists solely for replay compatibility with archived session event logs. `precheck.unavailable` likewise has no live producer under the current two-check pre-check model (see `../archive/service-contract/error-management.md` §Pre-Check Gate Specification); it is retained as a reserved stub for a future readiness probe.
 
 Redaction rule: manifests and events MUST NOT contain secrets, full prompts, or document text. Hashes, identifiers, counts, and short summaries are allowed.
 
 ## Error Management
 <!-- @id: E-KHVNQ3PMCS | @annotation: Pointer section: codes, precedence, schema versioning, golden fixtures live in error-management.md -->
 
-Error codes, configuration precedence, schema versioning, critical finding validation, and golden fixtures are in `error-management.md`.
+Error codes, configuration precedence, schema versioning, critical finding validation, and golden fixtures are in `../archive/service-contract/error-management.md` (archived v0.x remnant, history only).
 
 ## Cross-References
 <!-- @id: E-BYP915Q48N | @annotation: Pointers to error-management, layers, execution runtime, operator ingress, archived configuration guide -->
 
-- `error-management.md` — error codes, config, validation process, golden fixtures
+- `archive/service-contract/error-management.md` — error codes, config, validation process, golden fixtures (SUPERSEDED, archived)
 - `planned-architecture/layer-0.md` — functions consuming these schemas
 - `planned-architecture/layer-1.md` — producers of role artifacts
 - `execution-runtime/index.md` — phase and persistence semantics
-- `operator-ingress/index.md` — rendering and escalation delivery
+- `archive/operator-ingress/index.md` — rendering and escalation delivery (SUPERSEDED, archived)
 - `archive/documenter-service/configuration-guide.md` — Documenter event payloads (SUPERSEDED, archived)

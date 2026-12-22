@@ -244,10 +244,10 @@ documents:
     changelog-path: CHANGELOGS/guide-index.changes.md
 
   - id: operator-ingress
-    path: docs/spec/operator-ingress/index.md
+    path: docs/spec/archive/operator-ingress/index.md
     title: Operator Ingress & Escalation
     version: 1.5.0
-    status: draft
+    status: archive
     abstraction: protocol
     type: spec
     changelog-path: CHANGELOGS/operator-ingress.changes.md
@@ -386,10 +386,10 @@ documents:
     allow_non_index_paths: true
 
   - id: service-contract-error-management
-    path: docs/spec/service-contract/error-management.md
+    path: docs/spec/archive/service-contract/error-management.md
     title: Error Management & Policy
     version: 0.6.0
-    status: draft
+    status: archive
     abstraction: format
     type: spec
     changelog-path: CHANGELOGS/service-contract.changes.md

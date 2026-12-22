@@ -240,8 +240,8 @@ findings живого корпуса (docassist audit; идентичны P4-bas
 застампить и их, подняв H4→H3 с проверкой канон-ссылок, либо принять
 как документированный шум):
 
-- [ ] 1. Операторский выбор диспозиции по трем заголовкам (approve в чате).
-- [ ] 2. Исполнение выбранной диспозиции (картой ≤30 ops либо pure-insert stamping-картой по двухфазному прецеденту); после исполнения — hygiene re-run + P4-переаттрибуция DEPTH 6 → 0.
+- [x] 1. Операторский выбор диспозиции по трем заголовкам (approve в чате). **ВЫПОЛНЕНО 2026-12-22 — диспозиция C «архивировать»** (операторский in-chat approve с названным объектом: «approve: архивация error-management.md и operator-ingress в docs/spec/archive/»; третий вариант, предъявленный Worker'ом как recommended: осколки снятой линейки v0.x, оба файла Status draft, один заголовок сам помечен DEPRECATED).
+- [x] 2. Исполнение выбранной диспозиции. **ВЫПОЛНЕНО 2026-12-22** (один атомарный коммит — коммит этого changeset'а, message `docs(archive): архивация error-management.md и operator-ingress в docs/spec/archive/`, Documentation Worker + оркестратор): git mv обоих файлов в `docs/spec/archive/` (status→archive, Version заморожен по прецеденту spec-v0 2026-11-19 — bump_version structurally отказывает на архивных путях, акт в changelog CHANGES-строкой); 12 путь-указателей ретаргетированы в 6 живых документах (+3 ADR-цитаты в decisions/index.md — вынуждены hard-fail docs-manifest-link, механический прецедент v1.1.1); archive/index.md Contents расширен; manifest regen `--check` rc=0. Приёмка: **DEPTH_VIOLATION 6→0** (docassist reindex: governed 26→24, audit summary пуст, PARSE_ERROR 0); check_all high=0, rc=1, total 467→465 (−2 ambiguous −1 exempt +1 ADR-022 §'Clarification Presentation' medium false-positive класс by design, never-gating); полный регресс 773 passed / 27 skipped; dist-незатронутость подтверждена (Variant-B: оба файла не поставлялись хостам, dist/README называл их superseded v0.x). Оконный кап не потрачен.
 
 - BLOCKER: none.
 

@@ -21,4 +21,4 @@ Archive rules:
 
 Layout: one folder per archived document id (`docs/en/archive/<id>/` with primary `index.md`), Russian mirrors under `docs/ru/archive/<id>/`.
 
-Contents: `documenter-service/` — the superseded v0.x Documenter suite (guard: `documenter-service/index.md`).
+Contents: `documenter-service/` — the superseded v0.x Documenter suite (guard: `documenter-service/index.md`); `service-contract/` — `error-management.md`, the superseded v0.x error-code companion of `service-contract/index.md`; `operator-ingress/` — the superseded v0.x Layer 2 ingress spec (MCP transport, `pre_check` gate; the service was deleted in the 2026-11-19 reconstruction).

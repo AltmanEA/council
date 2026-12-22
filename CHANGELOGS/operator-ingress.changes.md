@@ -1,3 +1,4 @@
+<!-- CHANGES v1.5.0: Marked archive and relocated to docs/spec/archive/operator-ingress/index.md per Tier-A H4 disposition (operator approve 2026-12-22, Documentation Worker card); version frozen at archive time per Archive convention (spec-v0 precedent 2026-11-19); live pointers in execution-runtime/index.md, service-contract/index.md and planned-architecture/layer-2.md retargeted to archive path -->
 <!-- CHANGES v1.5.0: Add council.resolve_clarifications verb and Clarification Presentation non-escalation view (consensus sess-post-council-questionnaire-v2) -->
 <!-- CHANGES v1.4.0: извлечение спящего Tier 2+ контента из operator-ingress в архив с консолидацией таблицы глаголов (consensus sess-operator-ingress-reconciliation) -->
 <!-- CHANGES v1.3.2: fix stale trust-tiers cross-reference to post-reconstruction documenter-service spec (consensus sess-planned-architecture-alignment) -->

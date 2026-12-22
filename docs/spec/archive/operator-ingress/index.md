@@ -1,9 +1,9 @@
 # Operator Ingress & Escalation
-<!-- @id: D-TKM576ZS5Z | @annotation: Operator ingress surface: MCP transport entry, pre-check gate, escalation model, presentation and resume binding | @version: 1 | @status: draft | @changelog: applied p1-card4-ZS5Z -->
+<!-- @id: D-TKM576ZS5Z | @annotation: Operator ingress surface: MCP transport entry, pre-check gate, escalation model, presentation and resume binding | @version: 1 | @status: archive | @changelog: archived v0.x remnant (Tier-A H4 disposition) -->
 
 id: operator-ingress
 Version: 1.5.0
-Status: draft
+Status: archive
 Abstraction: protocol
 references: [service-contract, execution-runtime]
 changelog-path: CHANGELOGS/operator-ingress.changes.md
