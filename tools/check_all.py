@@ -196,6 +196,13 @@ _RULES_BY_GROUP = {
     "audit-invariants": {"audit-invariants"},
     # Composite advisory: review-language-compliance (advisory low — presence-only regex scan of sessions/*/review-*.md for unexplained sess-/BLG identifiers and >3-char all-caps acronyms lacking a Russian same-line gloss; never high, never-gating; consensus sess-v3-moddogfood-oplang D4).
     "review-language-compliance": {"review-language-compliance"},
+    # Advisory medium/low: knowledge facet↔manifest parity + web trail/queue
+    # (consensus sess-v5-role-knowledge-acquisition T4 P1/P2/cross-role +
+    # sess-v5-role-knowledge-web-acquisition §5 W1/W2; never-gating, never high;
+    # hardcoded glob knowledge/* — role directory names frozen by approve A4).
+    "knowledge-parity": {"knowledge-facet-orphan", "knowledge-manifest-dangling",
+                         "knowledge-facet-crossrole", "knowledge-web-trail-missing",
+                         "knowledge-webqueue-jam", "knowledge-webqueue-aged"},
 }
 
 #: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
@@ -1710,6 +1717,122 @@ def check_guide_stale(root: str) -> list:
     return findings
 
 
+#: Facet token in a role manifest row: any ``name.md`` word, backticks optional.
+#: Role dirs frozen by A4 — hardcoded ``knowledge/*`` scan, no config.
+_KNOW_FACET_TOK_RE = re.compile(r"([\w.-]+\.md)")
+
+
+def check_knowledge_parity(root: str, today=None) -> list:
+    """Advisory MEDIUM/LOW: knowledge facet↔manifest parity + web trail/queue.
+
+    Consensus basis: ``sess-v5-role-knowledge-acquisition`` (T4 P1/P2/cross-
+    role) and ``sess-v5-role-knowledge-web-acquisition`` (§5 W1/W2). Never-
+    gating; no finding is high. Broken data silently skipped — never raises.
+    """
+    import datetime
+
+    def read(p):
+        try:
+            with open(p, encoding="utf-8") as fh:
+                return fh.read()
+        except (OSError, UnicodeDecodeError):
+            return None
+
+    findings: list = []
+    kbase = os.path.join(root, "knowledge")
+    if not os.path.isdir(kbase):
+        return []
+    roles = sorted(d for d in os.listdir(kbase)
+                   if os.path.isdir(os.path.join(kbase, d)))
+
+    # facets[role] = .md names (sans index.md); tok_rows[role] = [(tokens, low)].
+    facets: dict[str, list] = {}
+    tok_rows: dict[str, list] = {}
+    tok_roles: dict[str, list] = {}  # token -> listing roles (first per role only)
+    for role in roles:
+        try:
+            entries = sorted(os.listdir(os.path.join(kbase, role)))
+        except OSError:
+            continue
+        facets[role] = [n for n in entries if n.endswith(".md") and n != "index.md"]
+        rows, listed = [], set()
+        for line in (read(os.path.join(kbase, role, "index.md")) or "").splitlines():
+            s = line.strip()
+            if not s.startswith("|") or re.match(r"^\|[\s:|-]+\|$", s):
+                continue  # non-table line / separator |---|---|
+            toks = {t for t in _KNOW_FACET_TOK_RE.findall(s) if t != "index.md"}
+            rows.append((toks, s.lower()))
+            for t in toks - listed:
+                tok_roles.setdefault(t, []).append(role)
+                listed.add(t)
+        tok_rows[role] = rows
+
+    all_facets = set().union(*facets.values()) if facets else set()
+    # P2 dangling: token matches no facet file anywhere under knowledge/.
+    for tok, owners in sorted(tok_roles.items()):
+        if tok not in all_facets:
+            findings.append(_finding(
+                "knowledge-manifest-dangling", "medium",
+                f"knowledge/{owners[0]}/index.md".replace(os.sep, "/"),
+                f"manifest token `{tok}` matches no file under knowledge/"))
+
+    emitted_cross: set[str] = set()
+    for role in roles:
+        for name in facets.get(role, []):
+            rel = f"knowledge/{role}/{name}".replace(os.sep, "/")
+            mentioning = tok_roles.get(name, [])
+            others = [r for r in mentioning if r != role]
+            if others:  # crossrole: one finding per file; suppresses P1
+                if name not in emitted_cross:
+                    emitted_cross.add(name)
+                    findings.append(_finding(
+                        "knowledge-facet-crossrole", "medium", rel,
+                        f"facet referenced by other role manifest(s) "
+                        f"({', '.join(sorted(others))}); move the row to its owner"))
+            elif not mentioning:
+                findings.append(_finding(
+                    "knowledge-facet-orphan", "medium", rel,
+                    "facet file is listed in no role manifest — add a row or remove it"))
+            elif any(name in toks and ("веб" in lw or "web" in lw)
+                     for toks, lw in tok_rows[role]):
+                # W1: own manifest's row marks channel веб/web → trail required.
+                body = read(os.path.join(kbase, role, name))  # None: dangling
+                ok = body is not None and any(
+                    l.lstrip().startswith("источник:") and "http" in l
+                    and "«" in l and "»" in l for l in body.splitlines())
+                if not ok:
+                    findings.append(_finding(
+                        "knowledge-web-trail-missing", "medium", rel,
+                        "channel marked веб/web but the facet lacks an "
+                        "`источник:` line with http URL and «quoted citation»"))
+
+    # W2: web queue — live-row jam (>10) and age (>30 days vs *today*).
+    qtext = read(os.path.join(kbase, "web-queue.md")) or ""
+    ref = today if isinstance(today, datetime.date) else datetime.date.today()
+    live_dates: list[tuple[str, object]] = []
+    for line in qtext.splitlines():
+        s = line.lstrip("-* \t").lower()
+        m = re.match(r"^(\d{4}-\d{2}-\d{2})\s·", s)
+        if not m or any(w in s for w in ("потреблено", "закрыто", "отменено")):
+            continue
+        try:
+            day = datetime.date.fromisoformat(m.group(1))
+        except ValueError:
+            continue  # unparseable date → not live (silent)
+        live_dates.append((m.group(1), day))
+    if len(live_dates) > 10:
+        findings.append(_finding(
+            "knowledge-webqueue-jam", "low", "knowledge/web-queue.md",
+            f"{len(live_dates)} live queue rows (>10) — drain or close items"))
+    for iso, day in live_dates:
+        if (ref - day).days > 30:
+            findings.append(_finding(
+                "knowledge-webqueue-aged", "low", "knowledge/web-queue.md",
+                f"live queue row dated {iso} is {(ref - day).days} days old"))
+
+    return findings
+
+
 # ---------------------------------------------------------------------------
 # manifest-source-drift (advisory low/medium) — manifest entry ↔ source frontmatter
 # ---------------------------------------------------------------------------
@@ -3110,6 +3233,7 @@ RULE_DISPATCH = [
     ("controlled-file-deletion", None),  # special-cased — git ls-files --deleted + manifest overlay
     ("audit-invariants", None),         # special-cased — composite advisory (sole-engine, hook, classify_bump, skill-no-git)
     ("review-language-compliance", None),  # special-cased in scan() — sessions/*/review-*.md, no corpus (D4 consensus sess-v3-moddogfood-oplang)
+    ("knowledge-parity", None),  # special-cased in scan() — knowledge/* role dirs + web-queue.md, no corpus (consensus sess-v5-role-knowledge-acquisition T4 / -web-acquisition §5)
 ]
 
 
@@ -3147,7 +3271,7 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
                                     "ca3-skipguard", "wal-vs-guard",
                                     "guarantee-marker", "brief-header",
                                     "controlled-file-deletion", "audit-invariants",
-                                    "review-language-compliance"}
+                                    "review-language-compliance", "knowledge-parity"}
     corpus = None
     if docs_needing_corps:
         corpus = _Corpus(root, core_root=core_root)
@@ -3190,6 +3314,9 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         elif name == "review-language-compliance":
             if name in enabled:
                 findings.extend(check_review_language_compliance(root))
+        elif name == "knowledge-parity":
+            if name in enabled:
+                findings.extend(check_knowledge_parity(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
