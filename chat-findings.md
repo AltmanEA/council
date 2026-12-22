@@ -13,4 +13,6 @@ Surface ожидания находок и операторских актов, 
 
 ## Находки
 
+- 2026-12-22 · Council уже установлен в трёх хост-проектах (ai_tutor/docassist/opencode-aside, .council/ + bundle.lock docassist v0.1.3@b966b3f + aside v0.4.0, установки 2026-12-21), WIP-позиции Зоны 3 «host-установка/dist-пересборка» не отражали события; в хостах регламент 3.2.0-draft ≠ v4.0.1 · канал: WIP-позиция (аннотации триггеров внесены)
+- 2026-12-22 · операторский акт: Хост B = docassist (Вариант A из предъявки кандидатов); триггер B2 наступил, исполнение B2 тем же разговором (named-approve пакета посева роли ops, 5 граней) · канал: knowledge owner-line (seeding-строка `knowledge/frequently-used-roles.md`)
 - 2026-12-22 · docassist `replace_body` на glossary pseudo-heading shape поглощает соседний H3-элемент и теряет blank-line shape (INCONSISTENT на пересекающихся ranges + silent element drop) — governed-правки глоссария только прямыми edit'ами Worker'а до фикса парсера · канал: backlog через Phase 5 Extension (носитель — внешний репозиторий documenter/docassist)
