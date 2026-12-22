@@ -13,4 +13,4 @@ Surface ожидания находок и операторских актов, 
 
 ## Находки
 
-- 2026-12-22 · docassist `replace_body` на glossary pseudo-heading shape поглощает соседний H3-элемент и теряет blank-line shape (INCONSISTENT на пересекающихся ranges + silent element drop) — governed-правки глоссария только прямыми edit'ами Worker'а до фикса парсера · канал: knowledge owner-line (кандидат backlog через Phase 5 Extension)
+- 2026-12-22 · docassist `replace_body` на glossary pseudo-heading shape поглощает соседний H3-элемент и теряет blank-line shape (INCONSISTENT на пересекающихся ranges + silent element drop) — governed-правки глоссария только прямыми edit'ами Worker'а до фикса парсера · канал: backlog через Phase 5 Extension (носитель — внешний репозиторий documenter/docassist)
