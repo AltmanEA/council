@@ -271,27 +271,17 @@ if [[ -f "$SCRIPT_DIR/update.sh" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# AC-7: Host .gitignore — append managed block (idempotent)
-# The host block covers host-root Council paths only (session workspaces).
-# Everything internal to the framework lives in .council/.gitignore below.
+# AC-7: Host .gitignore — managed block is owned by installer wiring
+# (council_gitignore_sync in components/lib/managed_block.sh, run by
+# install.sh after section dispatch): it adds sessions/ AND .council/**
+# idempotently and upgrades older managed blocks in place.  Nothing else
+# here touches the host file except ensuring it exists.
 # ---------------------------------------------------------------------------
 echo ""
 echo "Ensuring .gitignore ..."
 GITIGNORE="$TARGET_ABS/.gitignore"
 if [[ ! -f "$GITIGNORE" ]]; then
   touch "$GITIGNORE"
-fi
-if ! grep -q "# Council framework (managed block)" "$GITIGNORE"; then
-  printf '\n# Council framework (managed block)\nsessions/\n' >> "$GITIGNORE"
-  echo "  [gitignore] appended Council-managed block (sessions/)"
-else
-  # Self-heal hosts installed with an older block that lacked sessions/.
-  if ! grep -qx "sessions/" "$GITIGNORE"; then
-    printf 'sessions/\n' >> "$GITIGNORE"
-    echo "  [gitignore] added missing sessions/ to existing managed block"
-  else
-    echo "  [gitignore] Council-managed block already present (idempotent)"
-  fi
 fi
 
 # .council/.gitignore — owns ignores for framework-internal runtime artifacts.

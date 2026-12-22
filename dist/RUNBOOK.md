@@ -78,6 +78,12 @@ Expected output checks:
 - `[opencode] created opencode.jsonc` (or `merged skills into …`) — registers
   `.council/skills` with OpenCode; an occupied key is never silently
   rewritten — the installer WARNINGs and asks you to add the entry manually;
+- `Syncing host wiring ...` + `  [managed] …` / `  [council.yaml] generated
+  (N entries)` — the AGENTS.md router-clause block, the README echo line, the
+  `.gitignore` block (`sessions/` + `.council/**`), `.council/pins.log` and
+  `.council/council.yaml` (managed touchpoints per `sess-v4-docsep`; ceiling
+  3 + echo).  A manually edited AGENTS.md block is KEPT with a WARNING and a
+  diff — overwrite deliberately with `--force-managed`;
 - the **Where is Council?** box — docs, tools, skills and updater locations;
 - PyYAML missing → WARNING with the list of broken tools; install it
   (`pip install pyyaml`) before running any `.council/tools/*.py`.
@@ -330,6 +336,12 @@ owns (spec `council-distribution` §4.6):
 1. **Config** — managed entries removed from `opencode.jsonc` (`plugins`
    aside entry, legacy `./.council/skills` skills entry).  Foreign entries
    are never touched; a foreign entry surviving uninstall is expected.
+   Host-wiring managed blocks are also stripped here: the AGENTS.md
+   `council:begin/end` router clause and the README `council:echo` region are
+   removed **only while intact** (byte-equal to the installer's render —
+   compared via `.council/managed-block.md` before `.council/` is moved); a
+   manually edited block is LEFT in place with a WARNING naming the file, so
+   host edits are never destroyed silently.
 2. **Python** — the dedicated `.council/venv/` is deleted.  The host's own
    python environment was never touched by the installer, so there is
    nothing to restore there.

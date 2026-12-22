@@ -17,6 +17,7 @@ SKIP_DEPS=0
 ENABLE_TELEMETRY=0
 COMPONENTS=""
 UNINSTALL=0
+FORCE_MANAGED=0
 
 usage() {
   cat <<EOF
@@ -29,6 +30,7 @@ Options:
   --skip-deps-check        Skip Python / PyYAML / git checks
   --enable-telemetry       Create telemetry config and directories
   --components=a,b,c           Only install these sections (default: all)
+  --force-managed              Overwrite manually-edited managed host blocks (AGENTS.md)
   --uninstall                  Uninstall contract (three worlds), then exit
 
 Examples:
@@ -52,6 +54,8 @@ while [[ $# -gt 0 ]]; do
       COMPONENTS="${1#*=}"; shift ;;
     --uninstall)
       UNINSTALL=1; shift ;;
+    --force-managed)
+      FORCE_MANAGED=1; shift ;;
     -h|--help) usage ;;
     *) echo "Unknown option: $1"; usage ;;
   esac
@@ -215,6 +219,18 @@ PYEOF
     echo "  [uninstall] config: no opencode config present — nothing to remove"
   fi
 
+  # Strip intact host-wiring managed blocks (AGENTS.md / README.md) BEFORE
+  # .council is moved: council_wiring_uninstall compares against DIST_VERSION
+  # or falls back to the persisted .council/managed-block.md render.  Edited
+  # blocks are kept with a loud WARNING (test contract); never fatal here.
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/components/lib/managed_block.sh" \
+    || echo "  WARNING: [wiring] managed_block.sh not loadable — skipped"
+  if declare -f council_wiring_uninstall >/dev/null 2>&1; then
+    council_wiring_uninstall \
+      || echo "  WARNING: [uninstall] managed: block stripping failed"
+  fi
+
   # -- World 2: python (dedicated venv — host python never touched) ---------
   rm -rf "$TARGET_ABS/.council/venv"
   rm -f  "$TARGET_ABS/.council/.install/docassist.version" \
@@ -341,6 +357,30 @@ if [[ -f "$SCRIPT_DIR/bundle.lock" ]]; then
   mkdir -p "$TARGET_ABS/.council"
   cp "$SCRIPT_DIR/bundle.lock" "$TARGET_ABS/.council/bundle.lock"
   echo "  [bundle] host lock written → .council/bundle.lock"
+fi
+
+# ---------------------------------------------------------------------------
+# HOST WIRING (AI-3 / managed_block.sh): after sections + bundle lock, sync
+# AGENTS.md managed block, README echo region, .gitignore managed block,
+# pins.log and council.yaml.  Only when the council section ran this pass
+# (fresh OR marker-skip rerun) so docassist/aside-only runs never touch host
+# docs.  Every step is non-fatal: set -e must never abort install on a wiring
+# hiccup.  FORCE_MANAGED (default 0) governs overwrite of manual edits.
+# ---------------------------------------------------------------------------
+if [[ "${RAN_COUNCIL:-0}" == 1 ]]; then
+  echo ""
+  echo "Syncing host wiring ..."
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/components/lib/managed_block.sh" || echo "  WARNING: [wiring] managed_block.sh not loadable — skipped"
+  if declare -f council_agents_sync >/dev/null 2>&1; then
+    [[ "$FORCE_MANAGED" == "1" ]] && export FORCE_MANAGED
+    council_agents_sync        || echo "  WARNING: [wiring] AGENTS.md sync failed (non-fatal)"
+    council_readme_sync        || echo "  WARNING: [wiring] README.md sync failed (non-fatal)"
+    council_gitignore_sync     || echo "  WARNING: [wiring] .gitignore sync failed (non-fatal)"
+    council_pins_log           || echo "  WARNING: [wiring] pins.log append failed (non-fatal)"
+    python3 "$SCRIPT_DIR/components/lib/gen_council_yaml.py" "$TARGET_ABS/.council" \
+      || echo "  WARNING: [council.yaml] generation failed (non-fatal)"
+  fi
 fi
 
 if [[ "${RAN_COUNCIL:-0}" == 1 ]]; then

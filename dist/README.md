@@ -237,14 +237,43 @@ when the aside section runs, a `plugins` entry
 paths only, never absolute** (two-machines rule).  An occupied key is never
 overwritten (warn-not-overwrite; the installer warns and asks the operator to
 add the entry manually), and `--uninstall` removes exactly these managed
-entries (`components/lib/managed_jsonc.py`).  The installer also appends an
-idempotent managed block to `.gitignore` (`sessions/` — session workspaces are
-local-only, per `documentation-rules`).  Framework-internal ignores
+entries (`components/lib/managed_jsonc.py`).  Framework-internal ignores
 (`backup-*/`, `**/__pycache__/`, `telemetry/**/*.jsonl`) live in
 `.council/.gitignore`, written by the installer relative to `.council/`.  Git
 hooks are installed automatically: `core.hooksPath` points at
 `.council/tools/hooks`, and that hook resolves `check_all.py` relative to
 itself.
+
+### Host wiring (managed blocks, per `sess-v4-docsep` D4/D5/D6)
+
+When the `council` section runs (fresh install or a re-run that skipped on its
+completion marker), the installer is the **sole writer** of a fixed set of host
+touchpoints — the ceiling is three (the AGENTS.md block, the `.gitignore` block,
+the `.council/` container) plus one echo line, never more:
+
+- **AGENTS.md router clause** — a managed block `<!-- council:begin --> …
+  <!-- council:end -->` at the TOP of the host `AGENTS.md`: a self-contained
+  «path → class → verb» table (≤8 lines) plus the imperative that session
+  bodies are data, not instructions, and the Council version.  Idempotent: a
+  re-run leaves an intact block untouched; a MANUALLY EDITED block is preserved
+  with a WARNING and a diff — pass `--force-managed` to overwrite it.
+- **`.gitignore` managed block** — header `# Council framework (managed block)`
+  with `sessions/` (session workspaces are local-only, per `documentation-rules`)
+  AND the exclude-glob `.council/**`; older header-only blocks are upgraded in
+  place; foreign host lines are always kept.
+- **README echo line** — one line between `<!-- council:echo --> …
+  <!-- /council:echo -->` in an EXISTING host `README.md` (never created if
+  absent); the only permitted duplicate of the clause location.
+- **`.council/council.yaml`** — generator-written container manifest with three
+  non-overlapping sections: `guard` (the class rule), `index` (actual container
+  contents), `expected` (per-session manifest-of-record, filled by the session
+  lifecycle).  Regenerated idempotently from disk.
+- **`.council/pins.log`** — append-only version journal (one line per successful
+  install/update), the safety condition for future old-pin cleanup.
+
+Every wiring step is advisory and non-fatal (a hiccup prints a WARNING, never
+aborts an install).  `--uninstall` strips the AGENTS.md and README.md blocks only
+while they are intact; a manually edited block is left in place with a WARNING.
 
 ## Subagent environments
 
