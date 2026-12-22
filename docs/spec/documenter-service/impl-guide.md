@@ -1,8 +1,8 @@
 # Documenter Implementation Guide
-<!-- @id: D-T1X2MK6RFS | @annotation: Documenter implementation guide: script-versus-prompt allocation, deterministic core, Approval Card template canon, approve grammar, phasing | @version: 1 | @status: active | @changelog: applied c1-d-t1x2mk6rfs -->
+<!-- @id: D-T1X2MK6RFS | @annotation: Documenter implementation guide: script-versus-prompt allocation, deterministic core, Approval Card template canon, approve grammar, phasing | @version: 2 | @status: active | @changelog: applied debt-a2-v2-D-T1X2MK6RFS -->
 
 id: documenter-service-impl-guide
-Version: 0.7.1
+Version: 0.7.2
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/documenter-service-impl-guide.changes.md
@@ -70,7 +70,6 @@ step of `index.md` §Operating model:
 
 ## Deterministic core (scripts)
 <!-- @id: E-1NC9SFDD0H | @annotation: Frozen check_all contract and token rules, sole manifest writer, atomic bump order, guide-stale freshness signal -->
-
 - **Audit engine `check_all.py`** — frozen contract (`index.md` §Audit tool):
   exit `0` clean / `1` findings / `2` critical; findings never gate (**Commit audit as primary error control**).
   Rendering: clean is silent; otherwise `⚠ findings: N` or `🚨 critical: N`
@@ -82,7 +81,7 @@ step of `index.md` §Operating model:
   targets.
   Shipped behavior matches this contract (Phase 0 landed).
 - **Manifest** — `gen_manifest.py --write` is the sole writer; `--check`
-  verifies parity. Hand-editing prohibited (documentation-rules §2.2).
+  verifies parity. Hand-editing prohibited (`docs/spec/documentation-rules/index.md` §2.2).
 - **Version writing** — `bump_version.py` owns the normative order content →
   changelog → manifest, atomic with rollback. Scripts provide atomicity, not
   authority: dispatched only by the skill post-Approve.
@@ -90,15 +89,16 @@ step of `index.md` §Operating model:
   (a guide pinned below its referenced spec versions), the freshness signal of
   the Spec+Guide model; there is no parity machinery (retired 2026-11-27).
 
+
 ## Prompt parts (skill and agent judgment)
 <!-- @id: E-XQADNTC6DA | @annotation: Reserved-for-judgment list: semantic content, classification proposals, glossary and abstraction compliance -->
-
 Reserved for judgment (never scripted): semantic rewrite content;
 mechanical/semantic classification proposal (semantic blindness is an
 accepted risk — operator naming of semantic approvals is the forcing
-function); glossary compliance (documentation-rules §8 rule 3); abstraction
+function); glossary compliance (`docs/spec/documentation-rules/index.md` §8 rule 3); abstraction
 consistency (rule 5); orphan classification. The skill remains the sole
 writer of `docs/`, `docs-manifest.yaml`, `CHANGELOGS/`.
+
 
 ## Approval Card (in-chat artifact of the approve act)
 <!-- @id: E-3B831BJ98Q | @annotation: Canonical sole home of the fixed <=10-line Approval Card template, field conditions, and archive/translation line rules -->
@@ -232,10 +232,10 @@ Staging lives in the gitignored `sessions/<id>/staging/` area outside the
 
 ## References
 <!-- @id: E-3A7S2ZT5XF | @annotation: Pointers to concept spec, rules, skill, tool inventory, retired contract archive, producing consensus -->
-
 - `docs/spec/documenter-service/index.md` — concept spec (operator principles, loop, audit contract)
-- `docs/spec/documentation-rules/index.md` — audited rules (§2–§8)
+- `docs/spec/documentation-rules/index.md` — audited rules (`docs/spec/documentation-rules/index.md`, numbered sections)
 - `.agents/skills/documentation/SKILL.md` — skill (sole writer; behavioral authority)
 - `tools/README.md` — tool inventory and prose-contract registry
 - `docs/spec/archive/translation-project/index.md` + `contract.md` — retired external engine contract (ADR-014; history, not authority)
 - `sessions/sess-documenter-impl-design/consensus-doc.md` — producing consensus (implementation file, not authority)
+

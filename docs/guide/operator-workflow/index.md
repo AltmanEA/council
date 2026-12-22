@@ -2,14 +2,14 @@
 
 title: Operator Workflow
 id: operator-workflow
-Version: 0.3.0
+Version: 0.3.1
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/operator-workflow.changes.md
 spec_refs:
   - {id: "protocol-core", version: "0.14.0"}
   - {id: "documentation-rules", version: "0.16.1"}
-  - {id: "documenter-service", version: "2.2.0"}
+  - {id: "documenter-service", version: "2.2.1"}
 
 ---
 
@@ -85,7 +85,7 @@ approval**): вы просматриваете превью и одобряет�
 Любая правка артефактов документации — файлы под `docs/`, манифест
 `docs-manifest.yaml` и `CHANGELOGS/` — идёт **только** через Documentation
 Worker и только после вашего шага (5) **Approve** в этом же чате
-(`documentation-rules` §5, `documenter-service`; принцип **Instant operator
+(`docs/spec/documentation-rules/index.md` §5, `documenter-service`; принцип **Instant operator
 approval**). Порядок:
 
 1. Агент готовит изменения и прогоняет advisory-аудит `tools/check_all.py`

@@ -17,7 +17,7 @@ documents:
   - id: architecture-principles
     path: docs/guide/architecture-principles/index.md
     title: Architecture Principles
-    version: 0.1.0
+    version: 0.1.1
     status: active
     abstraction: reference
     type: guide
@@ -74,7 +74,7 @@ documents:
   - id: documenter-service
     path: docs/spec/documenter-service/index.md
     title: Documenter
-    version: 2.2.0
+    version: 2.2.1
     status: active
     abstraction: conceptual
     type: spec
@@ -106,7 +106,7 @@ documents:
   - id: documenter-service-impl-guide
     path: docs/spec/documenter-service/impl-guide.md
     title: Documenter Implementation Guide
-    version: 0.7.1
+    version: 0.7.2
     status: active
     abstraction: reference
     type: spec
@@ -214,7 +214,7 @@ documents:
   - id: getting-started
     path: docs/guide/getting-started/index.md
     title: Начало работы с Консилиумом
-    version: 0.2.0
+    version: 0.2.1
     status: active
     abstraction: reference
     type: guide
@@ -228,7 +228,7 @@ documents:
   - id: glossary
     path: docs/spec/glossary/index.md
     title: Glossary
-    version: 0.31.0
+    version: 0.31.1
     status: active
     abstraction: reference
     type: spec
@@ -237,7 +237,7 @@ documents:
   - id: guide-index
     path: docs/guide/index.md
     title: Guide Index
-    version: 0.3.0
+    version: 0.3.1
     status: active
     abstraction: reference
     type: guide
@@ -258,7 +258,7 @@ documents:
   - id: operator-workflow
     path: docs/guide/operator-workflow/index.md
     title: Operator Workflow
-    version: 0.3.0
+    version: 0.3.1
     status: active
     abstraction: reference
     type: guide
@@ -268,7 +268,7 @@ documents:
       - id: documentation-rules
         version: 0.16.1
       - id: documenter-service
-        version: 2.2.0
+        version: 2.2.1
     changelog-path: CHANGELOGS/operator-workflow.changes.md
 
   - id: planned-architecture
@@ -358,7 +358,7 @@ documents:
   - id: scenario
     path: docs/spec/scenario/index.md
     title: Scenarios
-    version: 0.5.1
+    version: 0.5.2
     status: draft
     abstraction: protocol
     type: spec
@@ -398,7 +398,7 @@ documents:
   - id: session-scenarios
     path: docs/guide/session-scenarios/index.md
     title: Session Scenarios
-    version: 0.1.1
+    version: 0.1.2
     status: active
     abstraction: reference
     type: guide
@@ -406,7 +406,7 @@ documents:
       - id: protocol-core
         version: 0.14.0
       - id: scenario
-        version: 0.5.1
+        version: 0.5.2
       - id: project-concept
         version: 0.4.0
     changelog-path: CHANGELOGS/session-scenarios.changes.md
@@ -456,7 +456,7 @@ documents:
   - id: version-workflow
     path: docs/guide/version-workflow/index.md
     title: Version Development Workflow
-    version: 0.1.0
+    version: 0.1.1
     status: active
     abstraction: reference
     type: guide

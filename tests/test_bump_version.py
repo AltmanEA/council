@@ -263,6 +263,30 @@ class AtomicityAndRollback(unittest.TestCase):
         self.assertEqual(new_lines[diffs[0]], "Version: 0.3.0-draft")
 
 
+class CommentTolerance(unittest.TestCase):
+    def test_docassist_comment_line_before_metadata_block(self):
+        """Regression (debt A-2 2026-12-22): a docassist `@id` HTML-comment line
+        between H1 and the metadata block (D7-a tolerance, docmeta.parse_header)
+        must not make the Version-line locator refuse the document."""
+        root = _copy_corpus()
+        doc = _doc_path(root, "alpha")
+        with open(doc, encoding="utf-8") as fh:
+            text = fh.read()
+        lines = text.splitlines(keepends=True)
+        h1 = next(i for i, ln in enumerate(lines) if ln.startswith("# "))
+        lines.insert(h1 + 1,
+                     "<!-- @id: D-TESTTEST11 | @annotation: injected comment -->\n")
+        with open(doc, "w", encoding="utf-8") as fh:
+            fh.write("".join(lines))
+        rc, _, err = _run(root, "--id", "alpha", "--kind", "patch",
+                          "--note", "comment-line tolerance")
+        self.assertEqual(rc, 0, err)
+        with open(doc, encoding="utf-8") as fh:
+            after = fh.read()
+        self.assertIn("Version: 0.2.1-draft", after)
+        self.assertIn("<!-- @id: D-TESTTEST11", after)
+
+
 class DryRun(unittest.TestCase):
     def test_dry_run_plan_printed_zero_fs_changes(self):
         """Scenario 8: --dry-run prints the plan, leaves all files untouched."""

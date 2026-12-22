@@ -1,8 +1,8 @@
 # Scenarios
-<!-- @id: D-AKJV396K7K | @annotation: Scenario model: declarative role-activation configuration — schema, constraints, catalog | @version: 1 | @status: draft | @changelog: applied p1-card3-6K7K -->
+<!-- @id: D-AKJV396K7K | @annotation: Scenario model: declarative role-activation configuration — schema, constraints, catalog | @version: 2 | @status: draft | @changelog: applied debt-a2-v2-D-AKJV396K7K -->
 
 id: scenario
-Version: 0.5.1
+Version: 0.5.2
 Status: draft
 Abstraction: protocol
 changelog-path: CHANGELOGS/scenario.changes.md
@@ -120,7 +120,7 @@ These problem-type patterns are proposed as illustrative examples of how CA-2 mi
 
 ## Compliance Notes
 <!-- @id: E-P92F26ASH2 | @annotation: Compliance checks applicable to scenario artifacts -->
-
 - This document complies with `documentation-rules/index.md` §7 line limit (≤200 lines excluding metadata and changelog entries).
-- This document is a spec; human-facing walkthroughs live in the guide tree (`documentation-rules` §3.2).
+- This document is a spec; human-facing walkthroughs live in the guide tree (`docs/spec/documentation-rules/index.md` §3.2).
 - Version bumps follow `documentation-rules/index.md` §7 conventions: patch for typos/formatting, minor (X.**Y**.Z) for structural additions, major (**X**.Y.Z) for foundational changes.
+

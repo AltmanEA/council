@@ -1,6 +1,6 @@
 # Начало работы с Консилиумом
 id: getting-started
-Version: 0.2.0
+Version: 0.2.1
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/getting-started.changes.md
@@ -38,7 +38,7 @@ spec_refs:
 
 ## Где читать формальные правила
 
-Формальные протоколы, фазы, форматы и инварианты — в дереве спецификаций `docs/spec/` (английский). Для русскоязычного читателя это первоисточник: guide никогда не переопределяет spec (documentation-rules §2.7, уровень 1).
+Формальные протоколы, фазы, форматы и инварианты — в дереве спецификаций `docs/spec/` (английский). Для русскоязычного читателя это первоисточник: guide никогда не переопределяет spec (`docs/spec/documentation-rules/index.md` §2.7, уровень 1).
 
 ## Термины
 

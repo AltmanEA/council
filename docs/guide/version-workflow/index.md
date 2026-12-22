@@ -2,7 +2,7 @@
 
 title: Version Development Workflow
 id: version-workflow
-Version: 0.1.0
+Version: 0.1.1
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/version-workflow.changes.md
@@ -19,7 +19,7 @@ spec_refs:
 vN → vN+1; фактические тексты процедур принадлежат implementation-файлам
 (см. «Владельцы текста» ниже) — здесь они собраны в последовательность для
 чтения целиком. Guide не переопределяет ни spec, ни implementation-файлы
-(`documentation-rules` §2.7).
+(`docs/spec/documentation-rules/index.md` §2.7).
 
 ## Обзор для новичка
 
@@ -187,4 +187,4 @@ forward-port-аудит, сверка пинов, merge в магистраль 
 ---
 
 *Производный guide: при расхождении с canonical-владельцами верны владельцы
-(documentation-rules §2.7).*
+(`docs/spec/documentation-rules/index.md` §2.7).*

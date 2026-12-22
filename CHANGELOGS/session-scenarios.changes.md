@@ -1,3 +1,4 @@
+<!-- CHANGES v0.1.2: debt A-2: numeric documentation-rules section references normalized to file-bound path form (consensus sess-v3-debt-xref-a2, operator approve 2026-12-22) -->
 # Changelog — session-scenarios
 
 <!-- CHANGES v0.1.1: Simple-scenario wording aligned with the redesigned complexity criterion (replaces broken "Все порог классификации D1–D4 зелёные"); spec_refs re-pinned protocol-core 0.13.0 -> 0.13.1 per consensus sess-fix-complexity-criteria (fix-list L32). -->

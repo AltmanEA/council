@@ -1,3 +1,4 @@
+<!-- CHANGES v0.31.1: debt A-2: numeric documentation-rules section references normalized to file-bound path form (consensus sess-v3-debt-xref-a2, operator approve 2026-12-22) -->
 <!-- CHANGES v0.31.0: add controlled terms Consilium proposal (Предложение consilium) and Operator disposition (Диспозиция оператора) per operator disposition 2026-12-22, consensus sess-doc-taxonomy-adaptation -->
 <!-- CHANGES v0.30.0: add Infrastructure Error term; extend Escalation Reason fixed set per consensus sess-v3-d4-lock-contract -->
 <!-- CHANGES v0.29.0: Add Guarantee Enforceability Class term with (PP)/(ME)/(LS) tokens (consensus sess-v3-sel-2-markers, operator Q1=A) -->

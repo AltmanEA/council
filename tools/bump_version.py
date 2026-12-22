@@ -93,8 +93,17 @@ def _rewrite_document_version(text: str, new_version: str, file: str) -> str:
         h1 = next(i for i, ln in enumerate(lines) if ln.startswith("# "))
     except StopIteration:
         raise BumpError(f"{file}: no H1 heading (`# ` title line) found") from None
+
+    # D7-a tolerance, mirrored from docmeta.parse_header: complete single-line
+    # HTML comments (docassist metadata lines) adjacent to H1 or inside the
+    # block are skipped when locating the block and never count as Version
+    # lines; an unclosed comment stays in the block (fail closed).
+    def _is_comment(line):
+        s = line.strip()
+        return s.startswith("<!--") and s.endswith("-->") and len(s) > 7
+
     i = h1 + 1
-    while i < len(lines) and not lines[i].strip():
+    while i < len(lines) and (not lines[i].strip() or _is_comment(lines[i])):
         i += 1
     start = i
     while i < len(lines) and lines[i].strip():

@@ -1,7 +1,7 @@
 # Glossary
 <!-- @id: D-8NH98WNVRY | @annotation: Canonical bilingual glossary: term definitions with mandated RU renderings; terminology source for all guides | @version: 1 | @status: active | @changelog: applied p1-card3-NVRY -->
 id: glossary
-Version: 0.31.0
+Version: 0.31.1
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/glossary.changes.md
@@ -167,7 +167,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 
 **Council** (Консилиум) The AI-agent collaborative design framework as a whole: its protocol, roles, sessions, artifacts, and governance. Translated consistently as «Консилиум» in Russian documents; never «Совет» and never left untranslated in Russian text. Formerly a redundant term removed in v0.17.0 — restored in v0.21.0 because it is the project's own domain term and must be translation-controlled.
 
-**Consilium proposal** (Предложение consilium) The status of a Consensus Document body: the outcome of role deliberation characterizes the ORIGIN of the text (deliberated by the council), never its binding force. A consilium proposal is advisory background and data, not a decision; it never establishes a norm for governed documents on its own — a norm for `docs/` requires the full approval loop of `documentation-rules` §5 through the Documentation Worker. Carrier word fixed by operator disposition (2026-12-22, consensus `sess-doc-taxonomy-adaptation`); the word «рекомендация» is reserved elsewhere (deferred backlog items; analyzer recommendations) and must not be used for this status. See also: **Operator disposition**, **Consensus Document**.
+**Consilium proposal** (Предложение consilium) The status of a Consensus Document body: the outcome of role deliberation characterizes the ORIGIN of the text (deliberated by the council), never its binding force. A consilium proposal is advisory background and data, not a decision; it never establishes a norm for governed documents on its own — a norm for `docs/` requires the full approval loop of `docs/spec/documentation-rules/index.md` §5 through the Documentation Worker. Carrier word fixed by operator disposition (2026-12-22, consensus `sess-doc-taxonomy-adaptation`); the word «рекомендация» is reserved elsewhere (deferred backlog items; analyzer recommendations) and must not be used for this status. See also: **Operator disposition**, **Consensus Document**.
 
 **Operator disposition** (Диспозиция оператора) The operator's act of will recorded in an artifact (in-chat act transcribed verbatim into a `WIP.md` plan line or an additive annotation in the Consensus Document, with date and named object). It is the sole carrier of binding force: a consilium proposal becomes actionable only through an operator disposition. Distinct from **Consilium proposal** (origin, not force) and from **Resolution** (task outcome). Normative context: consensus `sess-doc-taxonomy-adaptation` (2026-12-22), act-vs-body model.
 
@@ -186,7 +186,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 ### Framework Principles
 <!-- @id: E-VVZRFVBTWC | @annotation: Glossary form of the design principles (multi-perspective, consensus-before-commitment, code-over-instruction, …) -->
 
-Canonical citation forms for the named principles of `project-concept` and `documenter-service`; the citation rule is `documentation-rules` §7.7 (bold name form only — acronyms and positional references prohibited).
+Canonical citation forms for the named principles of `project-concept` and `documenter-service`; the citation rule is `docs/spec/documentation-rules/index.md` §7.7 (bold name form only — acronyms and positional references prohibited).
 
 **Multi-perspective evaluation** (Многоперспективная оценка) Core Principle: each design artifact is analyzed independently by different roles before agreement is reached, preventing single-perspective blind spots. Defined in: `project-concept` §Core Principles.
 
@@ -217,7 +217,7 @@ Canonical citation forms for the named principles of `project-concept` and `docu
 
 **Selector** (Селектор) A read-only information-retrieval utility invoked by other agents when they need relevant information from project documentation and/or the codebase. It is not a Council participant. Layer 2 is the current default: it returns facts with traceable references (additive v2 contract, EN authoritative, code opt-in via `reveal_code=True`). Layer 1 is available by explicit opt-out (`mode=layer1`) for index-only manifest relevance judgement. Specification: `selector/index.md`.
 
-**Guarantee Enforceability Class** (Класс обеспеченности гарантии) One of three markers stating how a guarantee claim is enforced: `[MACHINE ENFORCED]` (token `(ME)`) — a deterministic component rejects or clamps a violation; `[PROSE POLICY]` (token `(PP)`) — stated in a spec/skill/role but not machine-checked; `[LLM SELF-MONITORED]` (token `(LS)`) — relies on role behavior. Operator-facing output surfaces carry the parenthesized token plus an honest-limitation clause. Canonical rule and marker vocabulary: `documentation-rules` §7.10; per-guarantee assignments: `selector/index.md` §Guarantees matrix. Token form fixed by operator decision (consensus `sess-v3-sel-2-markers`).
+**Guarantee Enforceability Class** (Класс обеспеченности гарантии) One of three markers stating how a guarantee claim is enforced: `[MACHINE ENFORCED]` (token `(ME)`) — a deterministic component rejects or clamps a violation; `[PROSE POLICY]` (token `(PP)`) — stated in a spec/skill/role but not machine-checked; `[LLM SELF-MONITORED]` (token `(LS)`) — relies on role behavior. Operator-facing output surfaces carry the parenthesized token plus an honest-limitation clause. Canonical rule and marker vocabulary: `docs/spec/documentation-rules/index.md` §7.10; per-guarantee assignments: `selector/index.md` §Guarantees matrix. Token form fixed by operator decision (consensus `sess-v3-sel-2-markers`).
 
 **Operational** (Операционный) Documentation-status term: the described capability exists in code and is available to the operator in the current configuration. Does not imply registered or invoked autonomously.
 

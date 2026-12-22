@@ -2,7 +2,7 @@
 
 title: Architecture Principles
 id: architecture-principles
-Version: 0.1.0
+Version: 0.1.1
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/architecture-principles.changes.md
@@ -20,7 +20,7 @@ spec_refs:
 Формальная архитектура описана в [`planned-architecture`](../../spec/planned-architecture/index.md)
 и документах слоёв layer-0/1/2. Здесь — человеческое объяснение: зачем нужны
 три слоя, какие инварианты защищают систему и как это выглядит с позиции
-оператора. При расхождении приоритет за spec (`documentation-rules` §2.7).
+оператора. При расхождении приоритет за spec (`docs/spec/documentation-rules/index.md` §2.7).
 
 ## Зачем три слоя
 
