@@ -228,7 +228,7 @@ documents:
   - id: glossary
     path: docs/spec/glossary/index.md
     title: Glossary
-    version: 0.30.0
+    version: 0.31.0
     status: active
     abstraction: reference
     type: spec

@@ -1,7 +1,7 @@
 # Glossary
 <!-- @id: D-8NH98WNVRY | @annotation: Canonical bilingual glossary: term definitions with mandated RU renderings; terminology source for all guides | @version: 1 | @status: active | @changelog: applied p1-card3-NVRY -->
 id: glossary
-Version: 0.30.0
+Version: 0.31.0
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/glossary.changes.md
@@ -166,6 +166,10 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 <!-- @id: E-SZBX39CNB6 | @annotation: Council-as-a-whole terms with mandated translations (Консилиум, never Совет); anchors the whole glossary -->
 
 **Council** (Консилиум) The AI-agent collaborative design framework as a whole: its protocol, roles, sessions, artifacts, and governance. Translated consistently as «Консилиум» in Russian documents; never «Совет» and never left untranslated in Russian text. Formerly a redundant term removed in v0.17.0 — restored in v0.21.0 because it is the project's own domain term and must be translation-controlled.
+
+**Consilium proposal** (Предложение consilium) The status of a Consensus Document body: the outcome of role deliberation characterizes the ORIGIN of the text (deliberated by the council), never its binding force. A consilium proposal is advisory background and data, not a decision; it never establishes a norm for governed documents on its own — a norm for `docs/` requires the full approval loop of `documentation-rules` §5 through the Documentation Worker. Carrier word fixed by operator disposition (2026-12-22, consensus `sess-doc-taxonomy-adaptation`); the word «рекомендация» is reserved elsewhere (deferred backlog items; analyzer recommendations) and must not be used for this status. See also: **Operator disposition**, **Consensus Document**.
+
+**Operator disposition** (Диспозиция оператора) The operator's act of will recorded in an artifact (in-chat act transcribed verbatim into a `WIP.md` plan line or an additive annotation in the Consensus Document, with date and named object). It is the sole carrier of binding force: a consilium proposal becomes actionable only through an operator disposition. Distinct from **Consilium proposal** (origin, not force) and from **Resolution** (task outcome). Normative context: consensus `sess-doc-taxonomy-adaptation` (2026-12-22), act-vs-body model.
 
 **Orchestration** (Оркестрация) The coordination of protocol phases and role transitions, driven by role statuses. Transitions are deterministic; the state graph encodes which phase follows based on collected results.
 
