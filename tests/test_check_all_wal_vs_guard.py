@@ -466,5 +466,105 @@ class TestGuardHashAnchor(unittest.TestCase):
         self.assertEqual(fx.findings(), [])
 
 
+# ── [A15] presence-predicates for window-session guard-chain carriers ───────
+# Target task T2(WIP), sess-v4-gate-arbiter rek. 4 (anti-self-witness): an
+# in-scope brief — mode startswith ``dev-dogfood``, engine ^draft@[0-9a-f]{7,},
+# non-empty pin — must carry both draft-guard fields; silent absence is no
+# longer compensated by post-hoc recompute. Findings are marked ``kickoff-hash
+# presence [A15]`` / ``finish hash carrier [A15]`` to tell them apart from
+# hash-anchor findings (same rule id); values stay unexamined here.
+
+_KICKOFF_PAIRS_WAL = _wal_lines(
+    {"transition": "starter-ritual", "status": s} for s in ("pre", "post"))
+
+
+def _presence_brief(mode="dev-dogfood", engine="draft@abc1234", *, pin=None,
+                    kickoff=None):
+    """Minimal session-provenance brief with optional pin/kickoff lines."""
+    text = f"# Session Task Brief\n\n## Session Provenance\n\n- worktree-path: /home/pn/projects/council-dev\n- mode: {mode}\n- engine: {engine}\n"
+    if pin is not None:
+        text += f"- pin: {pin}\n"
+    if kickoff is not None:
+        text += f"- draft-guard-kickoff-hash: {kickoff}\n"
+    return text
+
+
+class TestKickoffHashPresence(unittest.TestCase):
+    """(c) Presence of the kickoff/finish hash carriers on D2-legitimized
+    window-session briefs (scope: dev-dogfood + draft@<hex> + declared pin)."""
+
+    def setUp(self):
+        self.root = os.path.join(tempfile.mkdtemp(), "repo")
+        self.sess = os.path.join(self.root, "sessions", "sess-demo")
+        os.makedirs(self.sess)
+
+    def build(self, brief, consensus=None, wal=_KICKOFF_PAIRS_WAL):
+        for name, content in (("task-brief.md", brief), ("consensus-doc.md",
+                              consensus), ("wal.jsonl", wal)):
+            if content is not None:
+                with open(os.path.join(self.sess, name), "w") as fh:
+                    fh.write(content)
+
+    def presence_findings(self):
+        """Keep only [A15]-marked findings — the contract puts the distinction
+        from hash-anchor siblings in the description."""
+        return [f for f in check_all.check_wal_vs_guard(self.root)
+                if "[a15]" in f.get("description", "").lower()]
+
+    def test_scope_kickoff_missing_fires(self):
+        """In-scope brief without `draft-guard-kickoff-hash:` → exactly 1
+        presence finding (rule wal-vs-guard, severity medium, file=brief)."""
+        self.build(_presence_brief(pin="draft-freeze-test"))
+        fs = self.presence_findings()
+        self.assertEqual(len(fs), 1)
+        self.assertEqual((fs[0]["rule"], fs[0]["severity"]), (_RULE, "medium"))
+        self.assertIn("task-brief.md", fs[0]["file"])
+        self.assertIn("kickoff-hash presence [A15]", fs[0]["description"])
+
+    def test_scope_kickoff_present_silent(self):
+        """16-hex kickoff hash + complete wal pair → all predicates silent."""
+        self.build(_presence_brief(pin="draft-freeze-test", kickoff="a" * 16))
+        self.assertEqual(check_all.check_wal_vs_guard(self.root), [])
+
+    def test_scope_finish_missing_fires(self):
+        """Kickoff present, consensus-doc exists but lacks `guard-finish:` →
+        1 presence finding pointing at consensus-doc.md."""
+        self.build(_presence_brief(pin="draft-freeze-test", kickoff="a" * 16),
+                   consensus="# Consensus Document\n\n## Decision\nok\n")
+        fs = self.presence_findings()
+        self.assertEqual(len(fs), 1)
+        self.assertIn("consensus-doc.md", fs[0]["file"])
+        self.assertIn("finish hash carrier [A15]", fs[0]["description"])
+        self.assertEqual((fs[0]["rule"], fs[0]["severity"]), (_RULE, "medium"))
+
+    def test_scope_finish_present_silent(self):
+        """Kickoff + `guard-finish:` (16 hex) in consensus → 0 presence."""
+        self.build(_presence_brief(pin="draft-freeze-test", kickoff="a" * 16),
+                   consensus=_CONSENSUS_TEMPLATE.format(
+                       pin="draft-freeze-test", hash="b" * 16))
+        self.assertEqual(self.presence_findings(), [])
+
+    def test_out_scope_mode_engine_silent(self):
+        """mode dev-engine + semver engine, no kickoff, no pin → out of scope."""
+        self.build(_presence_brief(mode="dev-engine", engine="v3.0.0@3b7ea06"))
+        self.assertEqual(self.presence_findings(), [])
+
+    def test_out_scope_no_pin_silent(self):
+        """dogfood+draft@ but no `pin:` line → historical exempt by scope."""
+        self.build(_presence_brief(kickoff="a" * 16))
+        self.assertEqual(self.presence_findings(), [])
+
+    def test_kickoff_garbage_not_presence_concern(self):
+        """kickoff value 'zzz' (not 16 hex) → presence stays silent; the
+        value is checked by the hash-anchor predicate (its territory)."""
+        self.build(_presence_brief(pin="draft-freeze-test", kickoff="zzz"))
+        self.assertEqual(self.presence_findings(), [])
+
+    def test_no_consensus_silent(self):
+        """In scope + kickoff present, consensus-doc absent → 0 presence."""
+        self.build(_presence_brief(pin="draft-freeze-test", kickoff="a" * 16))
+        self.assertEqual(self.presence_findings(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

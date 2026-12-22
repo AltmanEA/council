@@ -2600,17 +2600,59 @@ def _declared_field(lines: list, key: str):
     return None
 
 
+def _kickoff_presence_findings(root: str, sess_dir: str, brief_rel: str,
+                               brief_lines: list) -> list:
+    """(c) Kickoff-hash presence predicate [A15] (anti-self-witness carrier;
+    consensus sess-v4-gate-arbiter rec. 4): a window-session brief — mode
+    startswith ``dev-dogfood``, engine ``draft@<7+ hex>``, non-empty ``pin:``
+    — must carry both draft-guard fields. Presence only: the hash VALUE is
+    the sibling hash-anchor predicate's territory; a missing consensus-doc is
+    silent (punished by other checks). Advisory medium, never-gating."""
+    findings = []
+    mode = _declared_field(brief_lines, "mode") or ""
+    engine = _declared_field(brief_lines, "engine") or ""
+    ref = _declared_field(brief_lines, "pin") or ""
+    if not (mode.lower().startswith("dev-dogfood")
+            and re.match(r"^draft@[0-9a-fA-F]{7,}", engine)
+            and ref.lower() not in ("", "n/a", "none")):
+        return findings
+    if not _declared_field(brief_lines, "draft-guard-kickoff-hash"):
+        findings.append(_finding(
+            "wal-vs-guard", "medium", brief_rel,
+            "window-session brief lacks `draft-guard-kickoff-hash:` — "
+            "kickoff-hash presence [A15] (anti-self-witness carrier, "
+            "consensus sess-v4-gate-arbiter rec. 4)"))
+    consensus_path = os.path.join(sess_dir, "consensus-doc.md")
+    if os.path.isfile(consensus_path):
+        try:
+            with open(consensus_path, encoding="utf-8") as fh:
+                consensus_lines = fh.read().splitlines()
+        except (OSError, UnicodeDecodeError):
+            consensus_lines = []
+        if not _declared_field(consensus_lines, "guard-finish"):
+            findings.append(_finding(
+                "wal-vs-guard", "medium",
+                os.path.relpath(consensus_path, root),
+                "window-session consensus-doc lacks `guard-finish:` — "
+                "finish hash carrier [A15] (anti-self-witness, consensus "
+                "sess-v4-gate-arbiter rec. 4)"))
+    return findings
+
+
 def _guard_hash_findings(root: str, sess_dir: str, brief_rel: str,
                          brief_lines: list) -> list:
     """(b) Hash-anchor predicate (measure F-5): a brief declaring
     ``draft-guard-kickoff-hash:`` must match an independent recompute of the
     draft tree at the declared ``pin:`` ref; a consensus-doc declaring
     ``guard-finish:`` is checked the same way. Silent when the recompute is
-    impossible (no git, missing ref) or the fields are absent."""
+    impossible (no git, missing ref) or the fields are absent. Also extends
+    (c) presence predicate [A15]: D2-legitimized window-session briefs must
+    merely CARRY both guard fields (advisory medium, never-gating)."""
     findings = []
     ref = _declared_field(brief_lines, "pin")
     if not ref or ref.lower() in ("n/a", "none"):
-        return findings
+        return _kickoff_presence_findings(root, sess_dir, brief_rel,
+                                          brief_lines)
     computed_cache = {}
 
     def computed():
@@ -2646,6 +2688,8 @@ def _guard_hash_findings(root: str, sess_dir: str, brief_rel: str,
                     f"independent recompute of draft/ at pin `{ref}` "
                     f"(declared {finish}, recomputed {actual}) — hash anchor "
                     "F-5"))
+    findings.extend(_kickoff_presence_findings(
+        root, sess_dir, brief_rel, brief_lines))
     return findings
 
 
