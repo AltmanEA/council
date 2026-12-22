@@ -61,3 +61,9 @@ Raw data: `baseline-strict.jsonl` (484 JSON lines, `check_all.py --strict --json
 - (b) Worker-карта: 29 (unresolved-reference 26 + guide-stale 3)
 - (c) deferral: 426 = 360 review + 29 ambiguous + 3 exempt + 11 brief-header + 4 wal-historical + 19 engine-link (484 − 1 − 28 − 29)
 - high = 0 во всех классах; rc baseline = 1
+
+## Аддендум исполнения (2026-12-22, post-triage)
+
+- Batch A: ghost-row `moderator_cli.py` исправлен (`retired→archived`), коммит `c7a7ccc`; re-baseline default-срез 465→464; регресс 773 passed / 27 skipped.
+- Worker-карта (approve «Worker-карта residual — guide-stale + ADR-citations, numeric принять (3b)»): guide-stale 3→0 (spec_refs 0.16.0→0.16.1, прецедент `2140387`), ADR-цитат ×2 file-bound к `archive/operator-ingress/index.md` (medium 2→0), numeric 24 low приняты accept-as-convention (3b) → перенесены в (c) deferral.
+- **Финальный baseline трека: default-срез 459** (465 → 464 → 459), high 0, manifest parity rc=0, docassist reindex чист (65 docs). Deferral-реестр: 450 находок (426 + 24 numeric) с reopen_criteria/deferral_expires 2027-03-02; вне реестра — 28 (a-owned untracked WIP, диспозиция оператора при коммите сессий).

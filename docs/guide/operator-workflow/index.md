@@ -8,7 +8,7 @@ Abstraction: reference
 changelog-path: CHANGELOGS/operator-workflow.changes.md
 spec_refs:
   - {id: "protocol-core", version: "0.14.0"}
-  - {id: "documentation-rules", version: "0.16.0"}
+  - {id: "documentation-rules", version: "0.16.1"}
   - {id: "documenter-service", version: "2.2.0"}
 
 ---
