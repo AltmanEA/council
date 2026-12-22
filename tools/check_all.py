@@ -2254,12 +2254,12 @@ _canonical_re = re.compile(r"^(v?\d+\.\d+\.\d+|draft)@[0-9a-fA-F]{7,}$")
 #: flagged low by this advisory rule only (never-gating).
 _KNOWN_MODES = ("operational", "dev-engine", "dev-dogfood", "fallback")
 
-#: Reason-marker substrings that justify analyzer_enabled=false even when
-#: Classification demands truthy.
+#: Exact reason-marker WORD TOKENS that justify analyzer_enabled=false even
+#: when Classification demands truthy (T1(2), consensus sess-v4-gate-arbiter
+#: rec. 3: substring matching was spoofable — "meta" inside "metamorphosis"
+#: passed; tokens are lowercased and split on hyphens/parens, membership is
+#: exact word equality, never substring). Single source of truth for Check C.
 _REASON_MARKERS = [
-    " ",  # space before parenthetical reason
-    "(",  # opening paren of reason
-    ")",  # closing paren of reason
     "because",
     "meta",
     "economy",
@@ -2437,18 +2437,16 @@ def check_brief_header(root: str) -> list:
                 if sep:
                     val_portion = tail.strip()
             # Tokenise value tokens: first must be true/false; rest are reason.
+            # T1(2) (sess-v4-gate-arbiter rec. 3): EXACT-token membership —
+            # parens/hyphens are delimiters, a reason word must equal a
+            # _REASON_MARKERS token; substring inclusion is spoofable.
             val_tokens = val_portion.split()
             has_reason = False
             if len(val_tokens) > 1:
-                # Check if remaining tokens indicate a reason
-                reason_part = " ".join(val_tokens[1:])
+                reason_words = re.split(r"[^a-z0-9]+",
+                                        " ".join(val_tokens[1:]).lower())
                 has_reason = any(
-                    marker in reason_part.lower()
-                    for marker in ["because", "meta", "economy",
-                                   "simple", "operator"]
-                )
-            elif "(" in val_portion:
-                has_reason = True
+                    w in _REASON_MARKERS for w in reason_words if w)
             if is_complex and is_false and not has_reason:
                 findings.append(_finding(
                     "brief-header-analyzer", "medium", rel,
