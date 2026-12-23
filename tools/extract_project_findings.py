@@ -2,8 +2,9 @@
 """Parse → validate → dedup → patch project-wide Action Items from consensus.
 
 Reads a session's ``consensus-doc.md``, finds project-scope Action Items,
-validates their metadata, deduplicates against an existing backlog, and
-appends fresh entries atomically.
+validates their metadata (including the mandatory ``profile:`` tail —
+host name or ``universal``, A3/B1 fail-by-construction), deduplicates
+against an existing backlog, and appends fresh entries atomically.
 
 Exit codes:
   0  clean (all appended or exact-skipped; no-op if no project items)
@@ -92,7 +93,7 @@ def parse_action_items(consensus_text: str, session_id: str) -> list[dict]:
     ``## Action Items`` heading.
 
     Returns a list of dicts, one per valid ``scope: project`` item, with keys:
-      origin, review, subjects, severity, summary, impact, hash, defer
+      origin, review, subjects, severity, profile, summary, impact, hash, defer
     (defer defaults to None).
     """
     m = _ACTION_ITEMS_RE.search(consensus_text)
@@ -123,7 +124,7 @@ def parse_action_items(consensus_text: str, session_id: str) -> list[dict]:
             continue
         item = {}
         for k in ("origin", "review", "subjects", "severity",
-                  "summary", "impact", "hash"):
+                  "profile", "summary", "impact", "hash"):
             item[k] = fields.get(k, "")
         item["defer"] = fields.get("defer", "").lower() == "true"
         items.append(item)
@@ -136,6 +137,7 @@ def parse_action_items(consensus_text: str, session_id: str) -> list[dict]:
 
 _VALID_SEVERITIES = {"low", "medium", "high", "critical"}
 _SUBJECT_RE = re.compile(r"^SUBJ-[0-9]{3}$")
+_PROFILE_HOST_RE = re.compile(r"[a-z0-9][a-z0-9-]{1,62}")
 
 
 def validate_item(item: dict, session_id: str) -> str | None:
@@ -145,6 +147,12 @@ def validate_item(item: dict, session_id: str) -> str | None:
         if not item.get(fld):
             return f"ERROR: {fld!r} is required (empty or missing)"
 
+    # profile mandate (A3/B1 fail-by-construction): 'universal' literal
+    # or a host name [a-z0-9][a-z0-9-]{1,62}; form-only check (D2).
+    if not item.get("profile"):
+        return (f"ERROR: 'profile' is required (host name or 'universal'), "
+                f"got {item.get('profile', '')!r}")
+
     # origin format: <session-id>/<role> — validate structure only
     origin = item["origin"]
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{2,63}/[a-z0-9-]+$", origin):
@@ -153,6 +161,11 @@ def validate_item(item: dict, session_id: str) -> str | None:
     # review format: review-<name> (fails on bare 'r' in test_origin_session_mismatch)
     if not re.fullmatch(r"review-[a-z0-9-]+", item["review"]):
         return f"ERROR: review must be 'review-<name>', got {item['review']!r}"
+
+    profile = item["profile"]
+    if profile != "universal" and not _PROFILE_HOST_RE.fullmatch(profile):
+        return (f"ERROR: profile must be 'universal' or a host name "
+                f"[a-z0-9][a-z0-9-]{{1,62}}, got {profile!r}")
 
     if item["severity"] not in _VALID_SEVERITIES:
         return f"ERROR: severity must be one of {sorted(_VALID_SEVERITIES)}, got {item['severity']!r}"
@@ -241,6 +254,7 @@ _BACKLOG_ENTRY_TEMPLATE = (
     "- summary: {summary}\n"
     "- origin: {origin}\n"
     "- related_subjects: {related_subjects}\n"
+    "- profile: {profile}\n"
     "- severity: {severity}\n"
     "- impact: {impact}\n"
     "- status: {status}\n"
@@ -258,6 +272,7 @@ def _build_entry_block(item: dict, bid: str) -> str:
         summary=item["summary"],
         origin=item["origin"],
         related_subjects=related_subjects,
+        profile=item.get("profile", ""),
         severity=item["severity"],
         impact=item["impact"],
         status=status,

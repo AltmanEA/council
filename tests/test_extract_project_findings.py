@@ -116,6 +116,7 @@ _GOOD_ITEM = (
     f" \xb7 review: review-operations"
     f" \xb7 subjects: SUBJ-001,SUBJ-002"
     f" \xb7 severity: high"
+    f" \xb7 profile: universal"
     f" \xb7 summary: {SUMMARY_OK}"
     f" \xb7 impact: {IMPACT_OK}"
     f" \xb7 hash: {_HASH_OK}`\n"
@@ -133,6 +134,7 @@ _CONSENSUS_MULTIPLE = (
     f" \xb7 review: review-meta"
     f" \xb7 subjects: SUBJ-003"
     f" \xb7 severity: medium"
+    f" \xb7 profile: universal"
     f" \xb7 summary: {SUMMARY_OK}_second"
     f" \xb7 impact: Meta update"
     f" \xb7 hash: {_seed_hash((SUMMARY_OK + '_second' + ' Meta update').lower())}`\n"
@@ -146,6 +148,7 @@ _DEFERRED_ITEM = (
     f" \xb7 review: review-migrate"
     f" \xb7 subjects: SUBJ-010"
     f" \xb7 severity: low"
+    f" \xb7 profile: universal"
     f" \xb7 summary: Defer DB migration"
     f" \xb7 impact: No risk this sprint"
     f" \xb7 defer: true"
@@ -293,6 +296,7 @@ class TestNearDuplicate(unittest.TestCase):
             f" \xb7 review: review-near"
             f" \xb7 subjects: SUBJ-005"
             f" \xb7 severity: medium"
+            f" \xb7 profile: universal"
             f" \xb7 summary: {near_summary}"
             f" \xb7 impact: {near_impact}"
             f" \xb7 hash: {near_hash}`\n"
@@ -318,6 +322,7 @@ class TestNearDuplicate(unittest.TestCase):
             f" \xb7 review: review-cand"
             f" \xb7 subjects: SUBJ-005"
             f" \xb7 severity: medium"
+            f" \xb7 profile: universal"
             f" \xb7 summary: {near_summary}"
             f" \xb7 impact: {near_impact}"
             f" \xb7 hash: {near_hash}`\n"
@@ -345,6 +350,7 @@ class TestValidationFailure(unittest.TestCase):
                f" \xb7 review: review-x"
                f" \xb7 subjects: SUBJ-001"
                f" \xb7 severity: low"
+               f" \xb7 profile: universal"
                f" \xb7 summary: Short summary"
                f" \xb7 impact: Low impact`\n")
         self.tmp.write_consensus(_SESSION_ID, f"# C\n\n## Action Items\n\n{bad}")
@@ -358,6 +364,7 @@ class TestValidationFailure(unittest.TestCase):
                f" \xb7 review: r"
                f" \xb7 subjects: SUBJ-001"
                f" \xb7 severity: extreme"
+               f" \xb7 profile: universal"
                f" \xb7 summary: S"
                f" \xb7 impact: I"
                f" \xb7 hash: {_seed_hash('S I')}`\n")
@@ -373,6 +380,7 @@ class TestValidationFailure(unittest.TestCase):
                f" \xb7 review: r"
                f" \xb7 subjects: SUBJ-001"
                f" \xb7 severity: low"
+               f" \xb7 profile: universal"
                f" \xb7 summary: {long_summary}"
                f" \xb7 impact: i"
                f" \xb7 hash: {_seed_hash(long_summary + ' i')}`\n")
@@ -387,6 +395,7 @@ class TestValidationFailure(unittest.TestCase):
                f" \xb7 review: r"
                f" \xb7 subjects: "
                f" \xb7 severity: low"
+               f" \xb7 profile: universal"
                f" \xb7 summary: S"
                f" \xb7 impact: I"
                f" \xb7 hash: {_seed_hash('S I')}`\n")
@@ -401,6 +410,7 @@ class TestValidationFailure(unittest.TestCase):
                f" \xb7 review: r"
                f" \xb7 subjects: SUBJ-001,SUBJ-002,SUBJ-003,SUBJ-004"
                f" \xb7 severity: low"
+               f" \xb7 profile: universal"
                f" \xb7 summary: S"
                f" \xb7 impact: I"
                f" \xb7 hash: {_seed_hash('S I')}`\n")
@@ -417,6 +427,7 @@ class TestValidationFailure(unittest.TestCase):
                f" \xb7 severity: low"
                f" \xb7 summary: S"
                f" \xb7 impact: I"
+               f" \xb7 profile: universal"
                f" \xb7 hash: sha256:zzzz`\n")
         self.tmp.write_consensus(_SESSION_ID, f"# C\n\n## Action Items\n\n{bad}")
         rc, _, err = _run_session(self.tmp, _SESSION_ID)
@@ -429,6 +440,7 @@ class TestValidationFailure(unittest.TestCase):
                f" \xb7 review: r"
                f" \xb7 subjects: SUBJ-001"
                f" \xb7 severity: low"
+               f" \xb7 profile: universal"
                f" \xb7 summary: S"
                f" \xb7 impact: I"
                f" \xb7 hash: {_seed_hash('S I')}`\n")
@@ -531,6 +543,7 @@ class TestMixed(unittest.TestCase):
             f" \xb7 review: review-n"
             f" \xb7 subjects: SUBJ-002"
             f" \xb7 severity: high"
+            f" \xb7 profile: universal"
             f" \xb7 summary: {close_summary}"
             f" \xb7 impact: {close_impact}"
             f" \xb7 hash: {close_hash}`\n"
@@ -544,6 +557,7 @@ class TestMixed(unittest.TestCase):
             f" \xb7 review: review-t"
             f" \xb7 subjects: SUBJ-003"
             f" \xb7 severity: low"
+            f" \xb7 profile: universal"
             f" \xb7 summary: {clean_summary}"
             f" \xb7 impact: {clean_impact}"
             f" \xb7 hash: {clean_hash}`\n"
@@ -580,6 +594,92 @@ class TestPipeSeparator(unittest.TestCase):
         rc2, out2, _ = _run_session(self.tmp, _SESSION_ID)
         self.assertEqual(rc2, 0)
         self.assertIn("skip (exact duplicate", out2)
+
+
+class TestProfileMandate(unittest.TestCase):
+    """A3/B1 fail-by-construction: project-scope item needs a valid
+    `profile:` tail; otherwise exit 2 and nothing is written."""
+    def setUp(self):
+        self.tmp = _TempRoot()
+
+    def tearDown(self):
+        self.tmp.tearDown()
+
+    @staticmethod
+    def _item(n, summary, impact, profile=None):
+        h = _seed_hash((summary + " " + impact).lower())
+        tail = f" \xb7 profile: {profile}" if profile is not None else ""
+        return (f"{n}. {summary} `scope: project"
+                f" \xb7 origin: {_SESSION_ID}/ops"
+                f" \xb7 review: review-pm"
+                f" \xb7 subjects: SUBJ-020"
+                f" \xb7 severity: medium{tail}"
+                f" \xb7 summary: {summary}"
+                f" \xb7 impact: {impact}"
+                f" \xb7 hash: {h}`\n")
+
+    def test_item_without_profile_rejected(self):
+        s, i = "Missing profile tail", "Contamination risk"
+        self.tmp.write_consensus(_SESSION_ID, f"# C\n\n## Action Items\n\n{self._item(1, s, i)}")
+        rc, _, err = _run_session(self.tmp, _SESSION_ID)
+        self.assertEqual(rc, 2)
+        self.assertIn("profile", err.lower())
+        self.assertFalse(os.path.exists(self.tmp.backlog_path))
+
+    def test_profile_invalid_forms_rejected(self):
+        for bad in ("My Host", "a/b", "x", "UNIVERSAL"):
+            with self.subTest(profile=bad):
+                root = _TempRoot()
+                try:
+                    s, i = f"S for {bad!r}", f"I for {bad!r}"
+                    root.write_consensus(_SESSION_ID,
+                                         f"# C\n\n## Action Items\n\n{self._item(1, s, i, profile=bad)}")
+                    rc, _, _ = _run_session(root, _SESSION_ID)
+                    self.assertEqual(rc, 2, f"profile {bad!r} must be rejected")
+                    self.assertFalse(os.path.exists(root.backlog_path))
+                finally:
+                    root.cleanup()
+
+    def test_profile_universal_accepted(self):
+        s, i = "Universal profile item", "Safe promotion path"
+        text = f"# C\n\n## Action Items\n\n{self._item(1, s, i, profile='universal')}"
+        self.tmp.write_consensus(_SESSION_ID, text)
+        rc, out, _ = _run_session(self.tmp, _SESSION_ID)
+        self.assertEqual(rc, 0)
+        self.assertIn("- profile: universal", self.tmp.read_backlog())
+        self.assertIn(f"appended BLG-{_SESS8}-1:", out)
+
+    def test_profile_host_accepted(self):
+        s, i = "Host profile item", "Docassist origin"
+        text = f"# C\n\n## Action Items\n\n{self._item(1, s, i, profile='docassist')}"
+        self.tmp.write_consensus(_SESSION_ID, text)
+        rc, _, _ = _run_session(self.tmp, _SESSION_ID)
+        self.assertEqual(rc, 0)
+        self.assertIn("- profile: docassist", self.tmp.read_backlog())
+
+    def test_history_backlog_without_profile_ok(self):
+        hs, hi = "Historical entry old style", "Pre-mandation record"
+        self.tmp.write_backlog(
+            f"## BLG-{_SESS8}-1\n"
+            f"- summary: {hs}\n"
+            f"- origin: {_SESSION_ID}/old\n"
+            f"- related_subjects: SUBJ-090\n"
+            f"- severity: low\n"
+            f"- impact: {hi}\n"
+            f"- status: open\n"
+            f"- justification_hash: {_seed_hash((hs + ' ' + hi).lower())}\n")
+        # exact duplicate of the historical entry → skip, exit 0
+        dup = f"# C\n\n## Action Items\n\n{self._item(1, hs, hi, profile='universal')}"
+        self.tmp.write_consensus(_SESSION_ID, dup)
+        rc, out, _ = _run_session(self.tmp, _SESSION_ID)
+        self.assertEqual(rc, 0)
+        self.assertIn("skip (exact duplicate", out)
+        # new promotion with profile tail passes alongside history
+        new = f"# C\n\n## Action Items\n\n{self._item(2, 'Fresh profiled entry', 'Post-history promotion', profile='universal')}"
+        self.tmp.write_consensus(_SESSION_ID, new)
+        rc, out, _ = _run_session(self.tmp, _SESSION_ID)
+        self.assertEqual(rc, 0)
+        self.assertIn(f"appended BLG-{_SESS8}-2:", out)
 
 
 if __name__ == "__main__":
