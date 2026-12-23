@@ -32,6 +32,9 @@ dist/out/
 __pycache__/
 *.pyc
 
+# Tool-written runtime state (e.g. classify_bump JSONL decision log)
+tools/state/
+
 # Local virtualenv for the Documenter tool (see documenter README)
 .venv/
 

@@ -367,3 +367,21 @@ leaves no rollback stashes (rollback material lives outside `.council/` only
 until success).  Host-owned templates (`AGENTS.md`, `docs/spec/project-concept/`,
 host manifests and changelogs) are **not** part of the contract — they are
 host files; remove them via the host repo's own history if desired.
+
+## 12. Host-project knowledge acquisition (Host B)
+
+Host-session roles may contribute host-specific knowledge facets; no new code
+runs on the host and the `.council/` container stays read-only. Every host
+action has one owner line below — an action without its line is forbidden
+(consensus `sess-v5-role-knowledge-acquisition` §4c; consensus
+`sess-v5-role-knowledge-web-acquisition` B2):
+
+| Action | Owner line (what to do) |
+|---|---|
+| Facet birth | The host-session role agent writes the facet file under `<host-repo>/knowledge/<role>/` — in the host git project, OUTSIDE `.council/` (path primacy; the container is installer-only). |
+| Profile tail | Take `profile: <host>` from `.council/council.yaml` (guard section, installer-managed; reading the container is allowed, never edit it). Never type the host value by hand. |
+| Promotion shim | Send the finding to Council through the single channel: `tools/extract_project_findings.py` with the mandatory `profile: <host>` tail; a record without a valid tail is refused by construction. |
+| No backflow | Council → host backflow is forbidden; host approvals have no force for Council. All host-originated entries pass the existing promotion gate (cap ≤3, verbatim block); quarantine `unverified-source` is the default, removed only by an in-chat approve of the Council operator naming the object. |
+
+Host approvals never carry authority for Council; the only Council approval
+lives in the Council operator's in-chat thread.
