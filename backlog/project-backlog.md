@@ -15,12 +15,25 @@
 > (with `superseded_by:`). See `draft/index.md` §Phase 5 Extension — Project-Wide
 > Promotion Gate (consensus `sess-out-of-scope-findings-channel`).
 
-> **Cleanup 2026-11-30 (operator decision).** Entries resolved or belonging to
-> the un-worked fix-list remainder were removed: BLG-sess-doc-1/4/5/6 (resolved;
-> history in git and consensus docs), BLG-sess-doc-2/3/7/8 and BLG-sess-fix-3
-> (fix-list remainder class — not to be worked off; superseded by fresh dogfood
-> sessions on the v3 draft). Retained entries are candidates for the v3 opening
-> consilium and the code-Moderator scope.
+> **Cleanup 2026-11-30 (operator decision, commit 894f2c2, история).** Ранние
+> resolved/fix-list записи удалены из файла; историю — см. git и consensus-доки.
+
+> **Closure canon (D5 archaeology, consensus `sess-v5-d5-backlog-archaeology`, 2026-12-23).**
+> (1) Каждая `resolved`/`superseded` запись обязана нести ровно одну форму
+> доказательства закрытия: `- annotation:` с ≥1 машино-проверяемым токеном
+> (git-sha или путь существующего файла), либо `- closed: <дата> (<тип> <id>)`.
+> Запись без них — defect-класс cosmetic-resolved (носитель конвенции: annotation
+> BLG-sess-v3--6 + `sessions/sess-v3-debt-blhg/consensus-doc.md`; запись
+> BLG-sess-debt--3, упоминавшаяся в брифах как носитель, никогда не существовала —
+> расхождение фиксировано D5). (2) Ghost-criteria правило: объект `reopen_criteria`
+> исчез (удалён коммитом / закрыт операторским решением) → поле удаляется вместе с
+> `deferral_expires` тем же edits'ом и заменяется строкой `- criteria void:` с
+> указанием коммита/решения. (3) Аннотации append-only: существующие слои не
+> переписываются (прецедент v3--4 «Evidence records immutable», OP-3). (4)
+> `justification_hash` — анти-дедуп хэш summary+impact при рождении
+> (`extract_project_findings.py`), НЕ доказательство закрытия. (5) Ответчик:
+> **Open: 0 (сверено 2026-12-23, sess-v5-d5-backlog-archaeology; фальсифицируется
+> грепом `- status: open`)**.
 
 ## BLG-sess-fix-1
 - summary: fate of generic ca-run.jsonl trace (CA-1/CA-2) deferred to code-Moderator
@@ -29,6 +42,7 @@
 - severity: medium
 - impact: orphaned trace contract may rot as claim-vs-truth case
 - status: resolved
+- closed: 2026-12-06 (consensus sess-v3-win1-backlog @ commit 22b67ce; prose-носитель: docs/spec/protocol-core/index.md §Observability, именованная ссылка BLG-sess-fix-1; D5 archaeology 2026-12-23)
 - justification_hash: sha256:136b1dcdfb98d959457c3a7d43d2d4516b416e35b385af33336b62276bda410f
 
 ## BLG-sess-fix-2
@@ -38,6 +52,7 @@
 - severity: medium
 - impact: Moderator resume behavior ambiguous on artifact corruption
 - status: resolved
+- closed: 2026-12-06 (consensus sess-v3-win1-backlog @ commit 22b67ce; prose-носитель: docs/spec/execution-runtime/index.md corrupt-artifact guardrail rule 4, именованная ссылка BLG-sess-fix-2; D5 archaeology 2026-12-23)
 - justification_hash: sha256:31fbcf571e42ffa9264f3e51d08c5e30f2073e84dfd953222c56ec2450a343fc
 
 ## BLG-sess-fix-4
@@ -59,6 +74,7 @@
 - severity: low
 - impact: future code-Moderator cannot log planned economy skip
 - status: resolved
+- closed: 2026-12-06 (consensus sess-v3-win1-backlog @ commit 22b67ce; prose-носитель: docs/spec/service-contract/index.md skip_reason enum economy_skip, именованная ссылка BLG-sess-fix-5; D5 archaeology 2026-12-23)
 - justification_hash: sha256:9d854c2689af71e055dc647faad900379dd500f476918b594e2bc19c8af0c9d0
 
 ## BLG-sess-fix-6
@@ -68,6 +84,7 @@
 - severity: low
 - impact: ritual mandate unenforced in fallback; no JSON verdict
 - status: resolved
+- closed: 2026-12-06 (consensus sess-v3-win1-backlog @ commit 22b67ce; prose-носитель: arbiter-gate-rules.md правило 8 + tools/check_gate_preflight.py, именованная ссылка BLG-sess-fix-6; D5 archaeology 2026-12-23)
 - justification_hash: sha256:5dfd9a47f6e01471b30dbdae4e5bffc9a590bd4e6b561996416a5460ea6fce00
 
 ## BLG-sess-fix-7
@@ -77,6 +94,7 @@
 - severity: low
 - impact: pointer-деградация может обрасти пересказами
 - status: resolved
+- closed: 2026-12-06 (consensus sess-v3-win1-backlog @ commit 22b67ce; prose-носитель: docs/spec/documentation-rules/index.md Drift reserve BLG-sess-fix-7, именованная ссылка; D5 archaeology 2026-12-23)
 - justification_hash: sha256:6ded458522327134e7873495123caf3d8d328d8bb2b37424f50cc73d8ad84734
 
 ## BLG-sess-swi-1
@@ -86,6 +104,7 @@
 - severity: medium
 - impact: resume can mix stale interphase files with fresh consensus
 - status: resolved
+- closed: 2026-12-01 (commit 5b23e03 — R2 crash-resume atomicity, two-entry WAL contract in draft/index.md; D5 archaeology 2026-12-23)
 - justification_hash: sha256:b6c0764a2fa0396ca76cb6d2a794f7fbdc85353e8b7fba59959d4a64706edb69
 
 ## BLG-sess-swi-2
@@ -95,6 +114,7 @@
 - severity: medium
 - impact: every generated artifact re-incurs the adjudication tax
 - status: resolved
+- closed: 2026-12-01 (commit 9793f18 — R1 skeleton fix, canonical MODE/pin COPY-ME snippets in draft/index.md; D5 archaeology 2026-12-23)
 - justification_hash: sha256:b4a0cd17bd28487a241e9a87c0194e86fa6aa5abfed336b515e72c9fcd98a74f
 
 ## BLG-sess-swi-3
@@ -106,8 +126,7 @@
 - status: resolved
 - justification_hash: sha256:16731826c0591b161af3be667a53251facbb94b57983801baebdc3c7dc457636
 
-- reopen_criteria: first production (non-dev) activation of the code-Moderator taking over amendment enforcement (consensus sess-v3-win1-backlog; document-norm must EXTEND the sel-1 marker vocabulary, not duplicate it; amend-flow volume post-freeze may bump severity)
-- deferral_expires: 2027-03-07 (+90d)
+- criteria void: 2026-12-23 (reopen_criteria «first production activation of the code-Moderator» погашен: объект закрыт операторским решением 2026-12-12, эталон-тег d4-closed-2026-12-12; D5 archaeology, consensus sess-v5-d5-backlog-archaeology D2)
 - note: current mitigation is operator manual verification of each amendment (fallback)
 - annotation: sess-v4-fallback-primary (2026-12-12, operator approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4») — D4 code-Moderator ЗАКРЫТ операторским решением (fallback — основной бессрочный режим, reopen только новым операторским решением); stagnation-правило «code-Moderator materially не планируется в течение 2 операционных циклов» считать ВЫПОЛНЕННЫМ решением этой сессии; consumer (code-Moderator) больше не предвидится — reassessment записи теперь привязан к «появлению нового code-consumer ИЛИ операторскому решению», не к D4; эталон кода — git-тег d4-closed-2026-12-12.
 - annotation: WIP re-entry пакет (2026-12-23, операторский approve «пакет закрытия re-entry наследия v3: BLG-sess-swi-3 / sel-2 / sel-3 / v3--2 / debt#6») — RESOLVED как принятый known-risk бессрочно: consumer не предвидится (D4 закрыт 2026-12-12), митигация «ручная верификация оператором каждой поправки» — постоянный режим бессрочного fallback (AGENTS.md §1.5); восстановление принудительного исполнения поправок — только новым проектом.
@@ -122,8 +141,8 @@
 - justification_hash: sha256:09c566218028909c3e5dbbe26bf868ad5980e4367b16dc87c09aa591f9a18632
 - annotation: sess-v3-sel-1-closure (2026-12-02, operator approve of changeset A) — prose-layer closure landed: canon `docs/spec/documentation-rules/index.md` §7.10 (marker vocabulary + MUST NOT claim higher class; Selector matrix stays detailed carrier, now cross-refed) + advisory stub rule `guarantee-marker` registered in `tools/check_all.py` (empty predicate, named owner: operator). One defect class with BLG-sess-swi-3 per operator Q1. Status deferred (not resolved — operator Q5): output-surface markers `(PP)/(ME)/(LS)` + honest-limitation lines + checker activation DEFERRED to BLG-sess-sel-2 code consumer.
 - annotation: sess-v3-sel-2-markers (2026-12-02, operator approve of packet B) — deferred package LANDED: reopen_criteria satisfied by first production Selector invocation with live guarantee-class markers (operator Q3=A: audit-file evidence sufficient) + output-surface markers deployed on the three §7.10 surfaces (PRE-FLIGHT, WAL actionability, Selector audit template) + `guarantee-marker` predicate ACTIVATED presence-only (precedent ca3-skipguard) + fallback-mode (ME) guard (operator Q2=A) + glossary term (Q1=A). Closure chain (BLG-sess-v3--6): activation owner BLG-sess-sel-2 stays open (class-correctness + honest-computation still gated on its code consumer); BLG-sess-sel-3 stays open (adapter contract); BLG-sess-swi-3 reverted to open (deferred_by link discharged, NOT auto-closed).
-- reopen_criteria: first production Selector invocation whose output (audit record per operator Q3 answer: audit-file evidence sufficient, runtime not required) carries the guarantee-class marker; re-evaluate mandatorily at deferral_expires
-- deferral_expires: 2027-03-02 (+90d)
+- annotation: D5 archaeology (2026-12-23, consensus sess-v5-d5-backlog-archaeology D1) — противоречие статуса снято аддитивно: «Status deferred (not resolved)» от 2026-12-02 описывал deferred-пакет, который был перенесён в BLG-sess-sel-2 и закрыт там как obsolete 2026-12-23 (a5fa0e0, Selector удалён d2a609c); prose-слой §7.10 + presence-only guarantee-marker остаются носителем resolved-статуса этой записи.
+- criteria void: 2026-12-23 (reopen_criteria «first production Selector invocation … guarantee-class marker» погашен: Selector-контур удалён полностью коммитом d2a609c, события не может наступить; D5 archaeology D2)
 
 ## BLG-sess-sel-2
 - summary: Enforced guarantee without a code caller is sunk cost; defer until consumer
@@ -135,8 +154,7 @@
 - annotation: sess-v3-sel-2-markers (2026-12-02, operator approve of packet B) — output-surface markers + PRESENCE-ONLY `guarantee-marker` predicate activated via the first live-marker dogfood (operator Q2=C "earlier of the two"; consumer-event = sessions/sess-v3-sel-2-markers/selector-SEL-SEL2-001.md), discharged the deferred_by: BLG-sess-sel-1 link. Entry REMAINS OPEN: class-correctness validation + honestly-computed (ME) tokens still require the deterministic code consumer (code-Moderator or equivalent programmatic caller); stagnation rule inherited (2 operational council cycles).
 - justification_hash: sha256:b93d4e2d3800c301c3f92c4fcedc8dfd7c04f57f3fb0f28f7c937feb587fb9b4
 
-- reopen_criteria: first deterministic caller of the selector (code-Moderator cycle 4 or equivalent); re-evaluate mandatorily at deferral_expires
-- deferral_expires: 2027-03-02 (+90d)
+- criteria void: 2026-12-23 (reopen_criteria «first deterministic caller of the selector» погашен: ни code-consumer (тег d4-closed-2026-12-12), ни Selector-контура (удалён d2a609c) — объект отсутствует; D5 archaeology D2)
 - note: output-surface markers part already delivered via consensus sess-v3-sel-2-markers (BLG-sess-sel-1 closure annotation); residual = class-correctness consumer
 - annotation: sess-v4-fallback-primary (2026-12-12, operator approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4») — D4 code-Moderator ЗАКРЫТ операторским решением (fallback — основной бессрочный режим, reopen только новым операторским решением); stagnation-правило «code-Moderator materially не планируется в течение 2 операционных циклов» считать ВЫПОЛНЕННЫМ решением этой сессии; consumer (code-Moderator) больше не предвидится — reassessment записи теперь привязан к «появлению нового code-consumer ИЛИ операторскому решению», не к D4; эталон кода — git-тег d4-closed-2026-12-12.
 - annotation: WIP re-entry пакет (2026-12-23, операторский approve «пакет закрытия re-entry наследия v3: BLG-sess-swi-3 / sel-2 / sel-3 / v3--2 / debt#6») — CLOSED AS OBSOLETE: ни code-consumer (D4 закрыт 2026-12-12), ни проверяемого Selector-контура нет — селектор удалён полностью коммитом `d2a609c` (orphan-тесты, CLI, dist- wiring; root cause f5cce93); class-correctness discriminator не имеет объекта; presence-only предикат `guarantee-marker` в check_all.py остаётся постоянным носителем §7.10; возрождение — только новым проектом.
@@ -153,8 +171,7 @@
 - justification_hash: sha256:ace381683b09f19d4568b6daf40daf1941e49c84eff012769db5963b2a3d3bc8
 
 
-- reopen_criteria: code-Moderator cycle 4 activation (Selector Layer-2 adapter dispatch) — binding output-shape guarantee contract; re-evaluate mandatorily at deferral_expires
-- deferral_expires: 2027-03-02 (+90d)
+- criteria void: 2026-12-23 (reopen_criteria «code-Moderator cycle 4 activation (Selector Layer-2 adapter dispatch)» погашен: контракт bind-ился на удалённый Selector-контур (d2a609c), программный потребитель закрыт (d4-closed-2026-12-12); D5 archaeology D2)
 - annotation: sess-v4-fallback-primary (2026-12-12, operator approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4») — D4 code-Moderator ЗАКРЫТ операторским решением (fallback — основной бессрочный режим, reopen только новым операторским решением); stagnation-правило «code-Moderator materially не планируется в течение 2 операционных циклов» считать ВЫПОЛНЕННЫМ решением этой сессии; consumer (code-Moderator) больше не предвидится — reassessment записи теперь привязан к «появлению нового code-consumer ИЛИ операторскому решению», не к D4; эталон кода — git-тег d4-closed-2026-12-12.
 - annotation: WIP re-entry пакет (2026-12-23, операторский approve «пакет закрытия re-entry наследия v3: BLG-sess-swi-3 / sel-2 / sel-3 / v3--2 / debt#6») — CLOSED AS OBSOLETE (основание идентично BLG-sess-sel-2): контракт bind-ился на Selector как Supporting Service программно вызываемого потребителя; Selector удалён полностью (`d2a609c`), программный потребитель не предвидится; объект контракта отсутствует; возрождение — только новым проектом.
 
@@ -180,8 +197,7 @@
 - justification_hash: sha256:e130f32977d02785fba56daba3367838b70c7e5eb24e31c63aaceb2810d543dd
 
 
-- reopen_criteria: first tool automatically checking at least one consistency invariant (linked-deferral pair with BLG-sess-v3--4 consumption; consensus sess-v3-win1-backlog)
-- deferral_expires: 2027-03-07 (+90d)
+- criteria void: 2026-12-23 (reopen_criteria «first tool automatically checking at least one consistency invariant» УДОВЛЕТВОРЁН до закрытия — инварианты check_all.py (wal-vs-guard hash-anchor, knowledge-parity, host-boundary, audit-invariants); закрыт a5fa0e0 2026-12-23; срок не продлевался; D5 archaeology D2)
 - note: human check is a known fallback-mode characteristic; Starter Ritual lines give detectability
 - annotation: WIP re-entry пакет (2026-12-23, операторский approve «пакет закрытия re-entry наследия v3: BLG-sess-swi-3 / sel-2 / sel-3 / v3--2 / debt#6») — RESOLVED: reopen_criteria удовлетворены с превышением — check_all.py механически проверяет инварианты согласованности: wal-vs-guard hash-anchor с независимым git-пересчётом `sha256(draft/)` (анти-fabrication), kickoff-hash presence (T2, consensus sess-v4-gate-arbiter rec. 4), knowledge-parity (файл↔манифест граней), host-boundary (council.yaml index↔disk, pins.log↔version.lock tamper), audit-invariants; linked-потребитель BLG-sess-v3--4 resolved. Оконная автоматика окон (pre-flight guard-chain, draft-guard hash) — штатный ритуал §1.8.
 ## BLG-sess-v3--3
@@ -192,6 +208,7 @@
 - impact: Silent scope growth via new services breaks simplicity
 - status: superseded
 - superseded_by: docs/spec/documenter-service/index.md §Principles (Maximum simplicity) + arbiter-gate-rules.md rule 6 — canonical carriers per consensus sess-v3-win1-backlog (rejected as redundant; a backlog entry implied the principle needs a formal record to act)
+- closed: 2026-12-06 (consensus sess-v3-win1-backlog @ commit 22b67ce — rejected as redundant, note ниже; D5 archaeology 2026-12-23)
 - justification_hash: sha256:ab80b76501bf08b5f951ccae16ef28a733c8b5beef010e311a8aada56bc82f0f
 
 
@@ -229,8 +246,7 @@
 - impact: future closures repeat cosmetic-resolved class
 - status: resolved
 - annotation: sess-v3-debt-blhg (2026-12-02, operator approve of changeset D-1..D-4) — closure-convention applied to this entry itself; future entries exhibiting this finding shall carry reopen_criteria. Convention demonstrated on chained entries: BLG-sess-sel-1 (resolved, full chain: annotation + reopen_criteria + deferral_expires) + BLG-sess-sel-2/sel-3/swi-3 (open с ясными criteria, ни одна не закрыта вслепую); self-applicable finding pattern confirmed. Convention checklist for any closure: chained-linked-entries present? reopen_criteria defined? deferral_expires set?
-- reopen_criteria: повторное применение cosmetic-resolved без chained-linked entries / reopen_criteria / deferral_expires к любой backlog-записи; re-evaluate mandatorily at deferral_expires
-- deferral_expires: 2027-03-02 (+90d)
+- criteria void: 2026-12-23 (reopen_criteria-событие «повторное применение cosmetic-resolved…» переходит под машинное наблюдение advisory-предиката backlog-evidence-exists (Phase 5 Extension, Tools-трек) — событие больше не ждёт человеческой памяти; решение — consensus-doc sessions/sess-v5-d5-backlog-archaeology/consensus-doc.md D2/D3 (запись закрыта ранее commit fbfc37b, 2026-12-02); конвенция живёт в governance-шапке файла)
 - justification_hash: sha256:6931b222f80f46a9affdf628f6977c0cbd1abce889acb238fb33091939fe79b9
 
 
@@ -241,6 +257,7 @@
 - severity: medium
 - impact: guarantee matrix misstates enforcement of real ME checks
 - status: resolved
+- closed: 2026-12-06 (commit 4512c20 — selector verifier hardening Track A, ID in commit message; D5 archaeology 2026-12-23)
 - justification_hash: sha256:dff2624557b25d926e549ef7328c30daf53b4ecbd1c1514172d71cd6e41bb045
 
 
@@ -251,6 +268,7 @@
 - severity: medium
 - impact: budget guarantee claimed ME passes 999999 tokens unflagged
 - status: resolved
+- closed: 2026-12-06 (commit 4512c20 — selector verifier hardening Track A, ID in commit message; D5 archaeology 2026-12-23)
 - justification_hash: sha256:fb6e08e852121c20646370df2994cbcb0713a03498f7a51612088fa7fe51bc27
 
 
@@ -261,6 +279,7 @@
 - severity: medium
 - impact: injection detection promised, unverified by post-call gate
 - status: resolved
+- closed: 2026-12-06 (commit 4512c20 — selector verifier hardening Track A, ID in commit message; D5 archaeology 2026-12-23)
 - justification_hash: sha256:32211e71aef4d5f818ab000655f8c6a664e77bafb45acf92464a99c424ccd192
 
 
@@ -271,6 +290,7 @@
 - severity: medium
 - impact: telemetry honesty bound not machine-verified for inflation
 - status: resolved
+- closed: 2026-12-06 (commit 4512c20 — selector verifier hardening Track A, ID in commit message; D5 archaeology 2026-12-23)
 - justification_hash: sha256:19382cde88031c8711bd9fd6f9bdb0d15bad81052be4bf89e34eefe36542d522
 
 
@@ -281,6 +301,7 @@
 - severity: low
 - impact: audit-file presence claim weakly verified
 - status: resolved
+- closed: 2026-12-06 (commit e402ff8 — verifier Tracks B+C, ID in commit message; D5 archaeology 2026-12-23)
 - justification_hash: sha256:8657455d738559c1644843368d9b0a9858622fa175116355669280ed34decfa4
 
 
@@ -291,6 +312,7 @@
 - severity: low
 - impact: duplicate hash field creates silent-pass tamper target
 - status: resolved
+- closed: 2026-12-06 (commit 4512c20 — selector verifier hardening Track A, ID in commit message; D5 archaeology 2026-12-23)
 - justification_hash: sha256:445471d94fd14057b95e5b7c45b03e2cf1090708d9b62a7c6dd1387d630b2505
 
 
@@ -301,6 +323,7 @@
 - severity: low
 - impact: non-author cannot locate checked field or fix source fast
 - status: resolved
+- closed: 2026-12-06 (commit e402ff8 — verifier Tracks B+C, ID in commit message; D5 archaeology 2026-12-23)
 - justification_hash: sha256:f36fb1497300f99b1a7408687d6571c8710f1cc535fe850ecd685f37c20ca5c7
 
 
@@ -311,6 +334,7 @@
 - severity: medium
 - impact: regressions in gates can silently return
 - status: resolved
+- closed: 2026-12-06 (commit 4512c20 — selector verifier hardening Track A, ID in commit message; D5 archaeology 2026-12-23)
 - justification_hash: sha256:cd02d63150681e946386a1ee911d896cbe3ce69d9b97dc7b454fd0bf9d933766
 
 
@@ -321,6 +345,7 @@
 - severity: low
 - impact: form mislabeling misleads consumers of envelope summaries
 - status: resolved
+- closed: 2026-12-06 (commit e402ff8 — verifier Tracks B+C, ID in commit message; D5 archaeology 2026-12-23)
 - justification_hash: sha256:8ea50113fc7aec67f2783dc684276b6d20230d3695cfcfc583f0563b8a55f82b
 
 
@@ -331,6 +356,7 @@
 - severity: low
 - impact: prose-contract drift: undocumented accepted value
 - status: resolved
+- closed: 2026-12-06 (commit e402ff8 — verifier Tracks B+C, ID in commit message; D5 archaeology 2026-12-23)
 - justification_hash: sha256:cb21965b1465fba840f684b29081c9250a78978d3a84c5ad77806b8fdefe54a9
 
 
