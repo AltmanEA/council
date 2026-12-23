@@ -207,6 +207,10 @@ _RULES_BY_GROUP = {
     # boundary audit — five predicates, addressate = local host operator
     # (Q1=A); silent without <root>/.council/; never high, never-gating.
     "host-boundary": {"host-boundary"},
+    # Advisory low (consensus sess-v5-d5-backlog-archaeology D5): backlog
+    # evidence carriers — cited git shas + session paths/ids must exist;
+    # presence/evidence-only, never-gating.
+    "backlog-evidence-exists": {"backlog-evidence-exists"},
 }
 
 #: Backwards-compatible alias for existing callers that reference RULE_GROUPS.
@@ -3279,6 +3283,21 @@ HB_SKIP_DIRS = frozenset({".git", "node_modules", "__pycache__"})
 HB_P3_EXCLUDED = frozenset({"venv", "telemetry"})  # matches gen_council_yaml.py
 _HB_VER_RE = re.compile(r"v\d+\.[0-9][\w.-]*")
 
+# ---------------------------------------------------------------------------
+# backlog-evidence-exists (consensus sess-v5-d5-backlog-archaeology D5).
+# Advisory low, never-gating: for every `- annotation:`/`- closed:` line of
+# backlog/project-backlog.md — cited git shas must exist (`git cat-file -e`,
+# `<tok>..` sha256-prefix form exempt) and cited session paths / bare
+# `sess-…` ids must resolve on disk. Silent without the backlog file or a
+# non-git root (sha sub-predicate only); path sub-predicate always active.
+# Read-only subprocess git plumbing in tools/ is permitted (DOC-M-02 class).
+# ---------------------------------------------------------------------------
+
+BE_RULE = "backlog-evidence-exists"
+_BE_SHA_RE = re.compile(r"(?<![0-9a-fA-F])[0-9a-f]{7,40}(?![0-9a-fA-F])")
+_BE_SESSION_PATH_RE = re.compile(r"(?:archive/)?sessions/[A-Za-z0-9._/-]+")
+_BE_BARE_ID_RE = re.compile(r"(?<![A-Za-z0-9_-])sess-[a-z0-9-]+")
+
 
 def _hb_read(root: str, rel: str):
     """Read a text file; None on ANY read failure (guard, never raises)."""
@@ -3458,6 +3477,80 @@ def check_host_boundary(root: str) -> list:
     return findings
 
 
+def check_backlog_evidence_exists(root: str) -> list:
+    """Advisory evidence-existence scan of backlog entries (consensus
+    sess-v5-d5-backlog-archaeology D5; class F1 — an entry citing a proof
+    carrier that never existed). For every ``- annotation:``/``- closed:``
+    line of ``backlog/project-backlog.md``: (1) git-sha tokens are probed
+    once per unique sha via ``git cat-file -e``; (2) explicit
+    ``(archive/)?sessions/...`` paths and bare ``sess-…`` ids must resolve on
+    disk. Silent without the backlog file or in a non-git root (the sha
+    sub-predicate goes quiet there; the path sub-predicate keeps working);
+    low only — never-gating."""
+    findings: list = []
+    rel = "backlog/project-backlog.md"
+    try:
+        with open(os.path.join(root, rel), encoding="utf-8") as fh:
+            lines = fh.read().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return findings
+
+    is_git_repo = False
+    try:
+        probe = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=root,
+                               capture_output=True, text=True)
+        is_git_repo = probe.returncode == 0
+    except OSError:
+        pass
+
+    seen_shas = set()
+    for i, line in enumerate(lines):
+        if not re.search(r"- (?:annotation|closed):", line):
+            continue
+        # (1) git-sha tokens; '<tok>..' form = manifest sha256 prefixes, skipped.
+        for m in _BE_SHA_RE.finditer(line):
+            if line[m.end():m.end() + 2].startswith(".."):
+                continue
+            tok = m.group(0)
+            if tok in seen_shas:
+                continue
+            seen_shas.add(tok)
+            if not is_git_repo:
+                continue
+            try:
+                proc = subprocess.run(["git", "cat-file", "-e", tok], cwd=root,
+                                      capture_output=True)
+            except OSError:
+                continue
+            if proc.returncode != 0:
+                findings.append(_finding(
+                    BE_RULE, "low", rel,
+                    f"[sha] line {i}: git object '{tok}' absent — cited "
+                    "commit sha does not exist (`git cat-file -e` failed)"))
+        # (2a) explicit sessions paths must exist relative to <root>.
+        spans = []
+        for m in _BE_SESSION_PATH_RE.finditer(line):
+            tok = m.group(0).rstrip(".,;:)`")  # trailing punctuation isn't part of a path
+            spans.append((m.start(), m.end()))  # containment by MATCH span: bare ids inside a path token are never separate findings
+            if not os.path.exists(os.path.join(root, *tok.split("/"))):
+                findings.append(_finding(
+                    BE_RULE, "low", rel,
+                    f"[session-path] line {i}: session path '{tok}' does not "
+                    "exist under the repository root"))
+        # (2b) bare sess-ids outside any explicit path on the same line.
+        for bm in _BE_BARE_ID_RE.finditer(line):
+            if any(s <= bm.start() < e for s, e in spans):
+                continue
+            sid = bm.group(0).rstrip(".,;)")
+            if not (os.path.exists(os.path.join(root, "sessions", sid))
+                    or os.path.exists(os.path.join(root, "archive", "sessions", sid))):
+                findings.append(_finding(
+                    BE_RULE, "low", rel,
+                    f"[session-id] line {i}: bare session id '{sid}' resolves "
+                    "neither under sessions/ nor archive/sessions/"))
+    return findings
+
+
 RULE_DISPATCH = [
     ("line-count", check_rule1_line_count),
     ("changelog", check_rule2_changelog),
@@ -3480,6 +3573,7 @@ RULE_DISPATCH = [
     ("review-language-compliance", None),  # special-cased in scan() — sessions/*/review-*.md, no corpus (D4 consensus sess-v3-moddogfood-oplang)
     ("knowledge-parity", None),  # special-cased in scan() — knowledge/* role dirs + web-queue.md, no corpus (consensus sess-v5-role-knowledge-acquisition T4 / -web-acquisition §5)
     ("host-boundary", None),  # special-cased in scan() — <root>/.council boundary audit, no corpus (consensus sess-v4-docsep D7 / AI-4)
+    ("backlog-evidence-exists", None),  # special-cased in scan() — backlog/project-backlog.md evidence carriers, no corpus (consensus sess-v5-d5-backlog-archaeology D5)
 ]
 
 
@@ -3518,7 +3612,7 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
                                     "guarantee-marker", "brief-header",
                                     "controlled-file-deletion", "audit-invariants",
                                     "review-language-compliance", "knowledge-parity",
-                                    "host-boundary"}
+                                    "host-boundary", "backlog-evidence-exists"}
     corpus = None
     if docs_needing_corps:
         corpus = _Corpus(root, core_root=core_root)
@@ -3567,6 +3661,9 @@ def scan(root: str, rules=None, strict_links: bool = False, core_root: str = Non
         elif name == "host-boundary":
             if name in enabled:
                 findings.extend(check_host_boundary(root))
+        elif name == "backlog-evidence-exists":
+            if name in enabled:
+                findings.extend(check_backlog_evidence_exists(root))
         elif name in enabled:
             if name == "link-integrity":
                 findings.extend(fn(corpus, strict_links=strict_links))
@@ -3626,7 +3723,12 @@ Rule coverage (mvp-interfaces.md §Compliance rules scanned):
    .council/ (informational), council.yaml index↔disk, pins.log↔version.lock
    journal, managed-block minimum; silent without <root>/.council/, addressate
    is the local host operator; never high — never-gating; consensus
-   sess-v4-docsep D7).
+   sess-v4-docsep D7), and backlog-evidence-exists (advisory low: every
+   - annotation:/- closed: line of backlog/project-backlog.md must cite real
+   evidence carriers — git shas via `git cat-file -e` (sha256-prefix `<tok>..`
+   exempt) and session paths/bare ids resolving on disk; silent without the
+   backlog file or a non-git root; never high — never-gating; consensus
+   sess-v5-d5-backlog-archaeology D5).
    NOT implemented: rule 3 (glossary terms) and rule 5 (abstraction
   consistency) are skill/AI-reserved judgments; this tool makes no claim to
   cover "rules 1-6".
