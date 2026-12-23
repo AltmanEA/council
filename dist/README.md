@@ -261,9 +261,11 @@ the `.council/` container) plus one echo line, never more:
   with `sessions/` (session workspaces are local-only, per `documentation-rules`)
   AND the exclude-glob `.council/**`; older header-only blocks are upgraded in
   place; foreign host lines are always kept.
-- **README echo line** — one line between `<!-- council:echo --> …
+- **README echo line** — ONE line between `<!-- council:echo --> …
   <!-- /council:echo -->` in an EXISTING host `README.md` (never created if
-  absent); the only permitted duplicate of the clause location.
+  absent); a pure pointer declaring the AGENTS.md managed block the single
+  source of reading rules — it duplicates no layout facts and never carries
+  the router table (AI-6 / `sess-v4-docsep` AI-6: single-source guard).
 - **`.council/council.yaml`** — generator-written container manifest with three
   non-overlapping sections: `guard` (the class rule), `index` (actual container
   contents), `expected` (per-session manifest-of-record, filled by the session

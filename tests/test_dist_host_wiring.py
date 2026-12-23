@@ -347,8 +347,11 @@ class TestHostWiring(unittest.TestCase):
         beg = text.index(ECHO_BEGIN)
         fin = text.index(ECHO_END)
         region = text[beg:fin + len(ECHO_END)]
-        self.assertIn(".council/", region,
-                      "echo region must point at .council/: %r" % region)
+        # AI-6/sess-v4-docsep D5: echo is a pure pointer to the AGENTS.md
+        # managed block, not a copy of layout facts (.council/ wording).
+        self.assertIn("AGENTS.md", region,
+                      "echo region must point at the single source "
+                      "(managed block in AGENTS.md): %r" % region)
         self.assertIn(HOST_BODY_SENTINEL, text,
                       "host README text outside the region must survive")
 
@@ -675,6 +678,89 @@ class PruneEngineHostTests(unittest.TestCase):
             after = f.read()
         self.assertEqual(after, before,
                          "pins.log must stay byte-identical on the no-op path")
+
+
+# ===========================================================================
+# AI-6 echo-formulation D5 (sess-v4-docsep): the README echo line must be a
+# PURE pointer to the single source of reading rules (AGENTS.md managed
+# block) and must not duplicate layout facts (no table spread into README).
+# Expected RED until MB_LINE in dist/components/lib/managed_block.sh is
+# rewritten (old line lacks «единственный источник»).
+# ===========================================================================
+
+
+class ReadmeEchoD5Tests(unittest.TestCase):
+    """Standalone per-class build (same fixture pattern as
+    TestHostWiringGitignoreUninstall — one independent archive per class;
+    extract_root redirected only for the class' duration)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._cleanup_dirs, dist_dir = _build_archive_workspace()
+        cls.extract_root = os.path.dirname(dist_dir)
+        cls._prev_extract_root = getattr(TestHostWiring, "extract_root", None)
+        TestHostWiring.extract_root = cls.extract_root
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls._prev_extract_root is None:
+            delattr(TestHostWiring, "extract_root")
+        else:
+            TestHostWiring.extract_root = cls._prev_extract_root
+        for d in getattr(cls, "_cleanup_dirs", []):
+            shutil.rmtree(d, ignore_errors=True)
+
+    def setUp(self):
+        self.target = tempfile.mkdtemp(prefix="hw-echo-target.")
+        self.addCleanup(shutil.rmtree, self.target, ignore_errors=True)
+        readme = os.path.join(self.target, "README.md")
+        with open(readme, "w", encoding="utf-8") as f:
+            f.write("# Host readme\n\n%s\n" % HOST_BODY_SENTINEL)
+        rc, out = _install(self.target)
+        self.assertEqual(rc, 0, "install failed:\n%s" % out[-3000:])
+        with open(readme, encoding="utf-8") as f:
+            text = f.read()
+        beg = next(i for i, ln in enumerate(text.splitlines())
+                   if ln.strip() == ECHO_BEGIN)
+        fin = next(i for i, ln in enumerate(text.splitlines())
+                   if ln.strip() == ECHO_END and i > beg)
+        # Region INCLUSIVE of both markers: exactly begin + ONE line + end.
+        self.lines = text.splitlines()[beg:fin + 1]
+
+    def test_echo_region_exactly_three_lines(self):
+        self.assertEqual(len(self.lines), 3,
+                         "echo region (markers inclusive) must be exactly "
+                         "3 lines (begin, ONE echo line, end): %r"
+                         % (self.lines,))
+        self.assertEqual(self.lines[0].strip(), ECHO_BEGIN)
+        self.assertEqual(self.lines[2].strip(), ECHO_END)
+        self.assertTrue(self.lines[1].strip(),
+                        "the single echo line must be non-empty")
+
+    def test_echo_region_no_table_tokens(self):
+        echo_line = self.lines[1]
+        self.assertNotIn("|", echo_line,
+                         "echo line must not carry table tokens (%r): %s"
+                         % (echo_line, self.lines))
+        for word in ("Путь", "Класс", "Глагол"):
+            self.assertNotIn(word, echo_line,
+                             "echo line must not spread the routing table "
+                             "(found %r in %s)" % (word, echo_line))
+
+    def test_echo_declares_single_source(self):
+        echo_line = self.lines[1]
+        self.assertIn("единственный источник", echo_line,
+                      "echo line must declare the single source of reading "
+                      "rules: %s" % echo_line)
+        self.assertIn("AGENTS.md", echo_line,
+                      "echo line must point at the AGENTS.md managed block: "
+                      "%s" % echo_line)
+
+    def test_echo_carries_no_layout_facts(self):
+        echo_line = self.lines[1]
+        self.assertNotIn("регламент и сессии", echo_line,
+                         "echo line must not duplicate old layout facts "
+                         "(second source of truth): %s" % echo_line)
 
 
 if __name__ == "__main__":

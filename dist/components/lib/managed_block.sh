@@ -10,7 +10,8 @@
 MB_B="<!-- council:begin -->" MB_E="<!-- council:end -->"
 MB_RB="<!-- council:echo -->" MB_RE="<!-- /council:echo -->"
 MB_GH="# Council framework (managed block)"
-MB_LINE="Council регламент и сессии — в .council/; правила чтения — в AGENTS.md (managed-блок)."
+# AI-6 sess-v4-docsep (pure pointer, single source)
+MB_LINE="Council правила чтения — единственный источник: managed-блок в AGENTS.md. Это — указатель, не правило."
 
 _mb_line() { local n; n=$(grep -Fn -- "$2" "$1" | head -n1 | cut -d: -f1 || true); echo "${n:-}"; }
 _mb_has() { grep -Fxq -- "$1" "$2" && return 0 || return 1; }
