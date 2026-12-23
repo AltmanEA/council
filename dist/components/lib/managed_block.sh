@@ -224,3 +224,27 @@ council_wiring_uninstall() {
   esac
   return 0
 }
+
+# AI-5 host-ready engine prune — consensus sess-v4-docsep D6 (one journal file).
+# Per D2 the engine is not deployed on prod hosts today: pure no-op now, so the
+# first host that DOES materialize engines gets cleanup for free. Never gating.
+council_engine_prune() {
+  [[ -n "${TARGET_ABS:-}" ]] || return 0
+  local engine="${TARGET_ABS}/.council/engine" d base src tag sha
+  [[ -d "$engine" ]] || return 0
+  shopt -s nullglob
+  for d in "$engine"/*/; do
+    d="${d%/}"; base="${d##*/}"
+    [[ "$base" == "${DIST_VERSION:-}" ]] && continue   # live pin: keep
+    src="$d/DIST-SOURCE"
+    [[ -f "$src" ]] || continue                        # foreign dir: never touch
+    tag=$(grep -m1 '^tag=' "$src" 2>/dev/null | cut -d= -f2- || true); tag="${tag:--}"
+    sha=$(grep -m1 '^commit=' "$src" 2>/dev/null | cut -d= -f2- || true)
+    sha="${sha:0:7}"; sha="${sha:--}"
+    printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+      "prune-engine $base tag=$tag commit=$sha" >> "${TARGET_ABS}/.council/pins.log"
+    rm -rf -- "$d"
+  done
+  shopt -u nullglob
+  return 0
+}

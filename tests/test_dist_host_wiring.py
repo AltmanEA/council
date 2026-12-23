@@ -578,5 +578,104 @@ class TestHostWiringGitignoreUninstall(unittest.TestCase):
                         "WARNING must name AGENTS:\n%s" % out[-2000:])
 
 
+# AI-5 host-side engine prune (T8; expected RED until the impl lands)
+
+PRUNE_DIST_VERSION = "hwprune"
+
+
+class PruneEngineHostTests(unittest.TestCase):
+    """Contract: council_engine_prune (bash, managed_block.sh functions-only)
+    keeps the $DIST_VERSION dir under .council/engine/, deletes every other
+    DIST-SOURCE-bearing dir journalling `prune-engine` + dir name into
+    pins.log BEFORE deletion; foreign dirs untouched; absent engine/ is a
+    no-op (exit 0, pins.log byte-identical)."""
+
+    def setUp(self):
+        self.target = tempfile.mkdtemp(prefix="hw-prune-target.")
+        self.addCleanup(shutil.rmtree, self.target, ignore_errors=True)
+
+    def run_prune(self):
+        """Source managed_block.sh from the WORKING TREE (never an archive
+        copy) with TARGET_ABS/DIST_VERSION exported; return CompletedProcess."""
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        lib = os.path.join(root, "dist", "components", "lib", "managed_block.sh")
+        self.assertTrue(os.path.isfile(lib), "missing %s" % lib)
+        env = os.environ.copy()
+        env["TARGET_ABS"] = self.target
+        env["DIST_VERSION"] = PRUNE_DIST_VERSION
+        return _run(["bash", "-c",
+                     "set -euo pipefail; source '%s'; council_engine_prune" % lib],
+                    env=env)
+
+    def mk_dir(self, name, dist_source=None):
+        d = os.path.join(self.target, ".council", "engine", name)
+        os.makedirs(d, exist_ok=True)
+        if dist_source is not None:
+            with open(os.path.join(d, "DIST-SOURCE"), "w", encoding="utf-8") as f:
+                f.write(dist_source)
+        return d
+
+    def seed_pins(self):
+        path = os.path.join(self.target, ".council", "pins.log")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        prior = "2026-12-23T00:00:00Z %s\n" % PRUNE_DIST_VERSION
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(prior)
+        return prior.encode("utf-8")
+
+    def test_stale_pruned_live_kept(self):
+        live = self.mk_dir(PRUNE_DIST_VERSION, "generated=2026-12-23")
+        old = self.mk_dir("old1", "generated=2026-01-01")
+        r = self.run_prune()
+        self.assertEqual(r.returncode, 0, "prune failed:\n%s" % (r.stdout + r.stderr))
+        self.assertFalse(os.path.exists(old), "stale dir must be gone: %s" % old)
+        self.assertTrue(os.path.isdir(live), "live dir ($DIST_VERSION) must survive")
+        lines = [ln for ln in open(os.path.join(self.target, ".council",
+                           "pins.log"), encoding="utf-8").read().splitlines()
+                 if "prune-engine" in ln]
+        self.assertEqual(len(lines), 1,
+                         "exactly one prune line expected, got %r" % lines)
+        self.assertIn("old1", lines[0])
+
+    def test_journal_line_per_deletion(self):
+        self.mk_dir("stale-a", "generated=2026-02-01")
+        self.mk_dir("stale-b", "generated=2026-03-01")
+        self.seed_pins()
+        r = self.run_prune()
+        self.assertEqual(r.returncode, 0, "prune failed:\n%s" % (r.stdout + r.stderr))
+        text = open(os.path.join(self.target, ".council", "pins.log"),
+                    encoding="utf-8").read()
+        for d in ("stale-a", "stale-b"):
+            hits = [ln for ln in text.splitlines()
+                    if "prune-engine" in ln and d in ln]
+            self.assertEqual(len(hits), 1,
+                             "one journal line per deletion: expected exactly "
+                             "one carrying %r, got %r" % (d, hits))
+
+    def test_foreign_no_dist_source_survives(self):
+        foreign = self.mk_dir("foreign-thing")  # NO DIST-SOURCE file
+        stale = self.mk_dir("old2", "generated=2026-01-01")
+        r = self.run_prune()
+        self.assertEqual(r.returncode, 0, "prune failed:\n%s" % (r.stdout + r.stderr))
+        self.assertTrue(os.path.isdir(foreign),
+                        "foreign dir without DIST-SOURCE must NEVER be touched")
+        self.assertFalse(os.path.exists(stale), "DIST-SOURCE stale dir must go")
+        text = open(os.path.join(self.target, ".council", "pins.log"),
+                    encoding="utf-8").read()
+        self.assertNotIn("foreign-thing", text,
+                         "foreign dir must NOT appear in the journal:\n%s" % text)
+
+    def test_no_engine_dir_noop(self):
+        before = self.seed_pins()
+        r = self.run_prune()
+        self.assertEqual(r.returncode, 0,
+                         "absent .council/engine/ must be exit 0, got %d:\n%s"
+                         % (r.returncode, r.stdout + r.stderr))
+        with open(os.path.join(self.target, ".council", "pins.log"), "rb") as f:
+            after = f.read()
+        self.assertEqual(after, before,
+                         "pins.log must stay byte-identical on the no-op path")
+
+
 if __name__ == "__main__":
     unittest.main()

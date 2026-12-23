@@ -83,7 +83,11 @@ Expected output checks:
   `.gitignore` block (`sessions/` + `.council/**`), `.council/pins.log` and
   `.council/council.yaml` (managed touchpoints per `sess-v4-docsep`; ceiling
   3 + echo).  A manually edited AGENTS.md block is KEPT with a WARNING and a
-  diff — overwrite deliberately with `--force-managed`;
+  diff — overwrite deliberately with `--force-managed`; stale materialized
+  engine dirs under `.council/engine/` (any dir other than the live
+  `DIST_VERSION`, only when it carries `DIST-SOURCE`) are pruned journalling
+  one `prune-engine` line into `.council/pins.log` first (AI-5; no-op while
+  no engine is deployed — D2);
 - the **Where is Council?** box — docs, tools, skills and updater locations;
 - PyYAML missing → WARNING with the list of broken tools; install it
   (`pip install pyyaml`) before running any `.council/tools/*.py`.

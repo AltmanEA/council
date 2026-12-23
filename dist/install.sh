@@ -362,10 +362,11 @@ fi
 # ---------------------------------------------------------------------------
 # HOST WIRING (AI-3 / managed_block.sh): after sections + bundle lock, sync
 # AGENTS.md managed block, README echo region, .gitignore managed block,
-# pins.log and council.yaml.  Only when the council section ran this pass
-# (fresh OR marker-skip rerun) so docassist/aside-only runs never touch host
-# docs.  Every step is non-fatal: set -e must never abort install on a wiring
-# hiccup.  FORCE_MANAGED (default 0) governs overwrite of manual edits.
+# pins.log, engine prune (AI-5) and council.yaml.  Only when the council
+# section ran this pass (fresh OR marker-skip rerun) so docassist/aside-only
+# runs never touch host docs.  Every step is non-fatal: set -e must never
+# abort install on a wiring hiccup.  FORCE_MANAGED (default 0) governs
+# overwrite of manual edits.
 # ---------------------------------------------------------------------------
 if [[ "${RAN_COUNCIL:-0}" == 1 ]]; then
   echo ""
@@ -378,6 +379,7 @@ if [[ "${RAN_COUNCIL:-0}" == 1 ]]; then
     council_readme_sync        || echo "  WARNING: [wiring] README.md sync failed (non-fatal)"
     council_gitignore_sync     || echo "  WARNING: [wiring] .gitignore sync failed (non-fatal)"
     council_pins_log           || echo "  WARNING: [wiring] pins.log append failed (non-fatal)"
+    council_engine_prune       || echo "  WARNING: [wiring] engine prune failed (non-fatal)"
     python3 "$SCRIPT_DIR/components/lib/gen_council_yaml.py" "$TARGET_ABS/.council" \
       || echo "  WARNING: [council.yaml] generation failed (non-fatal)"
   fi
