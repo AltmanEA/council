@@ -7,6 +7,9 @@ set -euo pipefail
 #   explicitly for non-release builds (CI, dry-run) — then no tag is required.
 #   Release builds must never be dev-labeled (consensus sess-branch-version-strategy).
 # Output: dist/out/council-dist-<VERSION>.tar.gz  +  dist/out/SHA256SUMS
+#   Override the output directory with COUNCIL_OUT_DIR (BLG-sess-v3--18):
+#   test-dry-run.sh points it into its private $WORK so smoke archives can
+#   never clobber release artifacts staged in dist/out/.
 #
 # Variant-B composition: see consensus sess-dist-content-review (2026-11-22).
 # Spec+Guide migration (consensus sess-dist-spec-guide-migration, 2026-11-27):
@@ -169,7 +172,7 @@ if [[ "$RELOCK_ONLY" -eq 1 ]]; then
   exit 0
 fi
 
-OUT_DIR="$SCRIPT_DIR/out"
+OUT_DIR="${COUNCIL_OUT_DIR:-$SCRIPT_DIR/out}"
 DIST_NAME="council-dist"
 ARCHIVE="$DIST_NAME-$VERSION.tar.gz"
 

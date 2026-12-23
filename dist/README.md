@@ -49,6 +49,18 @@ can no longer be produced by accident. For non-release builds (CI, dry-run)
 pass the version explicitly: `bash dist/build.sh dev-custom-version`
 (no tag required, `dev-` names remain allowed there — never ship those).
 
+Verify the pair before shipping (releaser and host integrity stories symmetric):
+
+```bash
+(cd dist/out && sha256sum -c SHA256SUMS)                    # archive integrity
+[[ "$(cat dist/out/council-dist/version.txt)" == "$(git describe --tags --exact-match)" ]] \
+  || echo "FATAL: version.txt does not match the release tag"
+```
+
+The host side runs the same pair at update time (`Checksum OK` + `version.lock`
+vs the archive's `version.txt`), so the release gate mirrors what the host will
+check.  (BLG-sess-v3--17.)
+
 Before shipping an archive after any change to `dist/*.sh`, run the acceptance
 gate once:
 

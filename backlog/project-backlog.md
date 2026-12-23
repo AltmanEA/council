@@ -340,8 +340,9 @@
 - related_subjects: SUBJ-001
 - severity: low
 - impact: releaser and host integrity stories asymmetric
-- status: open
+- status: resolved
 - justification_hash: sha256:46a1e42935abdbe52307e3f1823f828fd5dd7d0e0de2d31a1182c25af753c9a7
+- annotation: WIP v5 эксплуатация (2026-12-23, оркестратор, implementation-пачка «недостатки эксплуатации») — RESOLVED: dist/README §Releasing дополнен парой проверок (`sha256sum -c SHA256SUMS` в dist/out/ + сверка `version.txt` с `git describe --tags --exact-match`), с указанием симметрии host-side гейта (Checksum OK + version.lock); dist/README — implementation-файл, вне Worker-контроля
 
 
 ## BLG-sess-v3--18
@@ -350,8 +351,9 @@
 - related_subjects: SUBJ-001
 - severity: low
 - impact: footgun class removed at source, not ordered around
-- status: open
+- status: resolved
 - justification_hash: sha256:5a7ae444ee6b56c1b22c02fae25ab5f7037ea274942c218eeeb7b5fa4a2386eb
+- annotation: WIP v5 эксплуатация (2026-12-23, оркестратор, implementation-пачка «недостатки эксплуатации», tests-first) — RESOLVED: прежняя митигация была частичной (private copy архива, но сами сборки писали в dist/out/ и зтирали смонтированный релизный артефакт — кейс dist-пересборки 2026-12-22). Теперь build.sh признаёт COUNCIL_OUT_DIR (дефолт dist/out/ прежний), test-dry-run.sh экспортирует COUNCIL_OUT_DIR="$WORK/out" — все smoke-сборки живут в приватном mktemp-каталоге прогона; ни одного чтения из $SCRIPT_DIR/out не осталось. Анти-reversed-baseline тесты TestSmokeArchivesIsolated (2, статические, класс T1) в tests/test_dist_dryrun_extensions.py
 
 
 ## BLG-sess-v4--1
@@ -382,8 +384,9 @@
 - related_subjects: SUBJ-004
 - severity: low
 - impact: иначе оператор читает находку как директиву
-- status: open
+- status: resolved
 - justification_hash: sha256:bf652866cb21742b2c0a0c3b48bf1033359bcdac0c42714d2b1173072bc1a8e3
+- annotation: WIP v5 эксплуатация (2026-12-23, оркестратор, governance-route bullet-edit, прецедент d1d467e) — RESOLVED ПО ФАКТУ: находка закрыта консенсусом `sess-doc-taxonomy-adaptation` (2026-12-22, 4/4) + диспозицией оператора 2026-12-22 (OQ1 имя «предложение consilium»; OQ4 короткое поле `сила:`); носители — глоссарий v0.31.0 (коммит `0222105`: Consilium proposal / Operator disposition) + AGENTS.md v4.2.0 §1.6 (default-rule act-vs-body) и §1.9 (формула + поле `сила:`). Маркер силы записи существует и обязателен
 
 
 ## BLG-sess-doc-2
@@ -392,7 +395,8 @@
 - related_subjects: SUBJ-004
 - severity: low
 - impact: второй вход находок = две правды о находке
-- status: open
+- status: resolved
 - justification_hash: sha256:1ccb824a6a76ac8bc1ce1b311b09dd72435150df124b046de2d0d0bd59541272
+- annotation: WIP v5 эксплуатация (2026-12-23, оркестратор, governance-route bullet-edit, прецедент d1d467e) — RESOLVED ПО ФАКТУ: условие «только указателем» исполнено AGENTS.md v4.2.0 §1.6 — категории введены описательными именами (descriptive, диспозиция OQ5) без ведения списка членства, membership определяется существующими режимами (§§1.6–1.9, documentation-rules §2); «но второй вход ни в один канал» — норма chat-findings.md (площадка ожидания, дренаж существующими каналами их writers'ами, не второй backlog-вход); consumer-guard §1.6 (norm для docs/ — только цикл documentation-rules §5). Единственная правда о находке — Phase 5 Extension/backlog/knowledge-каналы
 
 

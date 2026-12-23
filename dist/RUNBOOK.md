@@ -305,7 +305,9 @@ refusal (A1′), init-empty (A2), relative aside registration (A2′),
 overlay-dirty (A3), idempotent re-run (A4), fail-closed abort + `--components`
 consistency (A5′), update (A6), three-world uninstall (A7), two-machines rule
 (A8), rebuild determinism (A9).  Run it after any change to `dist/*.sh`,
-before shipping an archive to a real host.
+before shipping an archive to a real host.  Smoke builds go to a private temp
+dir via `COUNCIL_OUT_DIR` — the run never touches release artifacts staged in
+`dist/out/` (BLG-sess-v3--18).
 
 ## 10. First release (source repo side)
 

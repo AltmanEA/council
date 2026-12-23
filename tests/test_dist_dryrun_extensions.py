@@ -95,6 +95,38 @@ class TestDryRunStaticTags(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
+# T1b — static guard (BLG-sess-v3--18): smoke archives never clobber dist/out/
+# ---------------------------------------------------------------------------
+BUILD_SH_SRC = os.path.join(WORKTREE, "dist", "build.sh")
+
+
+class TestSmokeArchivesIsolated(unittest.TestCase):
+    """BLG-sess-v3--18 (origin sess-v3-control-procfix/architect): smoke builds
+    from test-dry-run.sh must land in the script's PRIVATE temp dir, never the
+    release-staging dist/out/ — and build.sh must honour the redirect via
+    COUNCIL_OUT_DIR.  Runs NOTHING — constant cost, same class of guard as T1."""
+
+    def test_dry_run_redirects_build_output(self):
+        with open(DRY_RUN_SH_SRC) as f:
+            src = f.read()
+        self.assertIn("COUNCIL_OUT_DIR", src,
+                      "dry-run must redirect build output via COUNCIL_OUT_DIR "
+                      "(BLG-sess-v3--18)")
+        # No build artifact may be read from the release-staging directory:
+        # every archive path must go through the redirected OUT_DIR/keep copies.
+        self.assertNotIn('$SCRIPT_DIR/out', src,
+                         "dry-run must not read archives from $SCRIPT_DIR/out "
+                         "(release staging clobber class, BLG-sess-v3--18)")
+
+    def test_build_sh_honors_out_dir_override(self):
+        with open(BUILD_SH_SRC) as f:
+            src = f.read()
+        self.assertIn('COUNCIL_OUT_DIR:-$SCRIPT_DIR/out', src,
+                      "build.sh must default OUT_DIR to dist/out/ but honour "
+                      "COUNCIL_OUT_DIR override (BLG-sess-v3--18)")
+
+
+# ---------------------------------------------------------------------------
 # Shared live-run machinery (T2/T3): hermetic scratch repo + fixture env
 # ---------------------------------------------------------------------------
 def _seed_host_manifest_corpus(repo):
