@@ -8,8 +8,9 @@
     "run_id": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]+$" },
     "session": { "type": "string", "description": "session id, e.g. sess-implement-skill" },
     "worktree": { "type": "string", "description": "worktree name, e.g. impl-run-<run-id>" },
+    "tier": { "enum": ["T1", "T2", "T3"], "description": "selected per the activation matrix at pre-gate; may escalate T1→T2 mid-run if the diff exceeds the T1 bound" },
     "iteration": { "type": "integer", "minimum": 1 },
-    "phase": { "enum": ["pre-gate", "write-test", "baseline-run", "write-code", "run-test", "analyze", "merge", "done", "escalated"] },
+    "phase": { "enum": ["pre-gate", "plan-options", "write-test", "baseline-run", "write-code", "run-test", "analyze", "review", "merge", "done", "escalated"] },
     "status": { "enum": ["running", "completed", "escalated", "operator-approved"] },
     "fail_count": { "type": "integer", "minimum": 0, "description": "incremented only for stalled/regressing iterations; improving does not increment" },
     "progress": { "enum": ["improving", "stalled", "regressing", "none"], "description": "computed deterministically: pass-count delta + worktree diff comparison" },
@@ -21,7 +22,7 @@
       "description": "role -> version of prompt last used; unchanged prompt may not be reused across iterations",
       "additionalProperties": { "type": "integer", "minimum": 1 }
     },
-    "stop_reason": { "enum": ["TIMEOUT", "GOVERNANCE", "MAX_ITERATIONS", "CRITICAL_BLOCKER", null] },
+    "stop_reason": { "enum": ["TIMEOUT", "GOVERNANCE", "MAX_ITERATIONS", "CRITICAL_BLOCKER", "REVIEW_REWORK_EXHAUSTED", null] },
     "started_at": { "type": "string" },
     "elapsed_seconds": { "type": "number" }
   }
