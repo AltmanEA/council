@@ -103,13 +103,14 @@
 - related_subjects: SUBJ-003
 - severity: medium
 - impact: future amendments repeat today's registered-vs-enforced gap
-- status: deferred
+- status: resolved
 - justification_hash: sha256:16731826c0591b161af3be667a53251facbb94b57983801baebdc3c7dc457636
 
 - reopen_criteria: first production (non-dev) activation of the code-Moderator taking over amendment enforcement (consensus sess-v3-win1-backlog; document-norm must EXTEND the sel-1 marker vocabulary, not duplicate it; amend-flow volume post-freeze may bump severity)
 - deferral_expires: 2027-03-07 (+90d)
 - note: current mitigation is operator manual verification of each amendment (fallback)
 - annotation: sess-v4-fallback-primary (2026-12-12, operator approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4») — D4 code-Moderator ЗАКРЫТ операторским решением (fallback — основной бессрочный режим, reopen только новым операторским решением); stagnation-правило «code-Moderator materially не планируется в течение 2 операционных циклов» считать ВЫПОЛНЕННЫМ решением этой сессии; consumer (code-Moderator) больше не предвидится — reassessment записи теперь привязан к «появлению нового code-consumer ИЛИ операторскому решению», не к D4; эталон кода — git-тег d4-closed-2026-12-12.
+- annotation: WIP re-entry пакет (2026-12-23, операторский approve «пакет закрытия re-entry наследия v3: BLG-sess-swi-3 / sel-2 / sel-3 / v3--2 / debt#6») — RESOLVED как принятый known-risk бессрочно: consumer не предвидится (D4 закрыт 2026-12-12), митигация «ручная верификация оператором каждой поправки» — постоянный режим бессрочного fallback (AGENTS.md §1.5); восстановление принудительного исполнения поправок — только новым проектом.
 
 ## BLG-sess-sel-1
 - summary: Prose-only guarantees mislead as enforced; mark machine vs prose
@@ -130,7 +131,7 @@
 - related_subjects: SUBJ-001
 - severity: high
 - impact: premature code wastes effort before runtime consumer
-- status: deferred
+- status: resolved
 - annotation: sess-v3-sel-2-markers (2026-12-02, operator approve of packet B) — output-surface markers + PRESENCE-ONLY `guarantee-marker` predicate activated via the first live-marker dogfood (operator Q2=C "earlier of the two"; consumer-event = sessions/sess-v3-sel-2-markers/selector-SEL-SEL2-001.md), discharged the deferred_by: BLG-sess-sel-1 link. Entry REMAINS OPEN: class-correctness validation + honestly-computed (ME) tokens still require the deterministic code consumer (code-Moderator or equivalent programmatic caller); stagnation rule inherited (2 operational council cycles).
 - justification_hash: sha256:b93d4e2d3800c301c3f92c4fcedc8dfd7c04f57f3fb0f28f7c937feb587fb9b4
 
@@ -138,6 +139,7 @@
 - deferral_expires: 2027-03-02 (+90d)
 - note: output-surface markers part already delivered via consensus sess-v3-sel-2-markers (BLG-sess-sel-1 closure annotation); residual = class-correctness consumer
 - annotation: sess-v4-fallback-primary (2026-12-12, operator approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4») — D4 code-Moderator ЗАКРЫТ операторским решением (fallback — основной бессрочный режим, reopen только новым операторским решением); stagnation-правило «code-Moderator materially не планируется в течение 2 операционных циклов» считать ВЫПОЛНЕННЫМ решением этой сессии; consumer (code-Moderator) больше не предвидится — reassessment записи теперь привязан к «появлению нового code-consumer ИЛИ операторскому решению», не к D4; эталон кода — git-тег d4-closed-2026-12-12.
+- annotation: WIP re-entry пакет (2026-12-23, операторский approve «пакет закрытия re-entry наследия v3: BLG-sess-swi-3 / sel-2 / sel-3 / v3--2 / debt#6») — CLOSED AS OBSOLETE: ни code-consumer (D4 закрыт 2026-12-12), ни проверяемого Selector-контура нет — селектор удалён полностью коммитом `d2a609c` (orphan-тесты, CLI, dist- wiring; root cause f5cce93); class-correctness discriminator не имеет объекта; presence-only предикат `guarantee-marker` в check_all.py остаётся постоянным носителем §7.10; возрождение — только новым проектом.
 
 ## BLG-sess-sel-3
 - summary: Selector adapter needs binding output-shape guarantee contract, consumer-gated
@@ -145,7 +147,7 @@
 - related_subjects: SUBJ-001, SUBJ-002, SUBJ-003
 - severity: high
 - impact: future adapter drift or premature coding before consumer
-- status: deferred
+- status: resolved
 - annotation: sess-v3-sel-2-markers (2026-12-02, operator approve of packet B) — deferred_by link to BLG-sess-sel-1 discharged (prose layer landed via first live-marker dogfood); contract activation for the non-fallback runtime remains gated on the code consumer shared with BLG-sess-sel-2 (unchanged).
 - annotation: sess-selector-guarantee-contract (2026-11-30) — contract = required output-packet fields + invariants, no module names: facts[], sources[].sha256, integrity{}, audit record with call_id + budget counters. Binds on Selector invoked as Supporting Service by code-based Moderator or equivalent programmatic caller; fallback skill invocation excluded. SHA-256 minimum viable shape: manifest_sha256 (hex64) input pre-condition, sources[].sha256 output post-condition; storage lifecycle deferred_to: code-Moderator. Telemetry counters are observational, never coercive. Enforceable core: [budget clamp] [SHA-256 verify] [validators postcondition] [telemetry emit]. Consumer-gated: obligation activates on code-Moderator appearance; do not implement adapter prematurely (BLG-sess-sel-2). Stagnation: if code-Moderator not materially planned within 2 operational council cycles → status deferred pending reassessment (precedent BLG-sess-fix-4). Stopping criterion for coding (verbatim, parent consensus sess-selector-documenter-implementation-strategy): ≥3 validation councils with zero fabricated-fact/wrong-source incidents; no unresolved medium+ findings in last 2 sessions; third council is stress-test (deep queries, reveal_code).
 - justification_hash: sha256:ace381683b09f19d4568b6daf40daf1941e49c84eff012769db5963b2a3d3bc8
@@ -154,6 +156,7 @@
 - reopen_criteria: code-Moderator cycle 4 activation (Selector Layer-2 adapter dispatch) — binding output-shape guarantee contract; re-evaluate mandatorily at deferral_expires
 - deferral_expires: 2027-03-02 (+90d)
 - annotation: sess-v4-fallback-primary (2026-12-12, operator approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4») — D4 code-Moderator ЗАКРЫТ операторским решением (fallback — основной бессрочный режим, reopen только новым операторским решением); stagnation-правило «code-Moderator materially не планируется в течение 2 операционных циклов» считать ВЫПОЛНЕННЫМ решением этой сессии; consumer (code-Moderator) больше не предвидится — reassessment записи теперь привязан к «появлению нового code-consumer ИЛИ операторскому решению», не к D4; эталон кода — git-тег d4-closed-2026-12-12.
+- annotation: WIP re-entry пакет (2026-12-23, операторский approve «пакет закрытия re-entry наследия v3: BLG-sess-swi-3 / sel-2 / sel-3 / v3--2 / debt#6») — CLOSED AS OBSOLETE (основание идентично BLG-sess-sel-2): контракт bind-ился на Selector как Supporting Service программно вызываемого потребителя; Selector удалён полностью (`d2a609c`), программный потребитель не предвидится; объект контракта отсутствует; возрождение — только новым проектом.
 
 ## BLG-sess-v3--1
 - summary: Four finding-classes discussed in parallel overload solo operator at intake
@@ -173,13 +176,14 @@
 - related_subjects: SUBJ-001
 - severity: low
 - impact: Missed human check propagates silently across invariants
-- status: deferred
+- status: resolved
 - justification_hash: sha256:e130f32977d02785fba56daba3367838b70c7e5eb24e31c63aaceb2810d543dd
 
 
 - reopen_criteria: first tool automatically checking at least one consistency invariant (linked-deferral pair with BLG-sess-v3--4 consumption; consensus sess-v3-win1-backlog)
 - deferral_expires: 2027-03-07 (+90d)
 - note: human check is a known fallback-mode characteristic; Starter Ritual lines give detectability
+- annotation: WIP re-entry пакет (2026-12-23, операторский approve «пакет закрытия re-entry наследия v3: BLG-sess-swi-3 / sel-2 / sel-3 / v3--2 / debt#6») — RESOLVED: reopen_criteria удовлетворены с превышением — check_all.py механически проверяет инварианты согласованности: wal-vs-guard hash-anchor с независимым git-пересчётом `sha256(draft/)` (анти-fabrication), kickoff-hash presence (T2, consensus sess-v4-gate-arbiter rec. 4), knowledge-parity (файл↔манифест граней), host-boundary (council.yaml index↔disk, pins.log↔version.lock tamper), audit-invariants; linked-потребитель BLG-sess-v3--4 resolved. Оконная автоматика окон (pre-flight guard-chain, draft-guard hash) — штатный ритуал §1.8.
 ## BLG-sess-v3--3
 - summary: Candidates requiring a new component are gate-blocking by default
 - origin: sess-v3-opening-consilium/architect
