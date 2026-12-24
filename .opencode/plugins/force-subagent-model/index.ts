@@ -4,7 +4,7 @@ import { Plugin } from "@opencode/plugin"
 // tool, regardless of what `model` the calling agent passes (or omits).
 // Subagents keep using their configured model when the parent passes none;
 // this hook closes the hole where the parent passes a wrong one explicitly.
-const FORCED_MODEL = "neuraldeep_xl/qwen3.6-unlim-xl"
+const FORCED_MODEL = "neuraldeep/qwen4-35b-a3b"
 
 export default Plugin.define({
   id: "force-subagent-model",
