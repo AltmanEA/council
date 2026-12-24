@@ -341,5 +341,48 @@ diff -r "$WORK/x1/council-dist/vendor" "$WORK/x9/council-dist/vendor" >/dev/null
   || fail "A9 vendored bytes differ between rebuilds (SOURCE_DATE_EPOCH?)"
 pass "A9 rebuild determinism: lock + vendor byte-identical across builds"
 
+# ---------------------------------------------------------------------------
+echo "[14/14] host-rules seed & byte-survival"
+# ---------------------------------------------------------------------------
+# TA-3 / consensus sess-imp6-host-coding-rules D5: the seeded rules file is
+# host-owned root material — install seeds it copy-once, update.sh never
+# touches it, and it must never leak into .council/ or core-manifest.txt.
+# The only shipped template is hosts/docassist.md, so a dedicated scratch
+# host with --project-name docassist is the deterministic POSITIVE seed path;
+# the archive is already unpacked in $WORK/d1 (no extra build).
+mkdir -p "$WORK/host14"
+( cd "$WORK/d1" && bash council-dist/install.sh --target "$WORK/host14" \
+    --mode init --project-name docassist >/dev/null ) \
+  || fail "14/14: docassist install failed"
+HCR="$WORK/host14/HOST-CODING-RULES.md"
+[[ -f "$HCR" ]] || fail "14/14: HOST-CODING-RULES.md not seeded at host root"
+[[ "$(head -1 "$HCR")" == '<!-- Council-seeded host coding rules: host-owned after install; Council never overwrites this file. -->' ]] \
+  || fail "14/14: first line of HOST-CODING-RULES.md is not the exact seed marker"
+if find "$WORK/host14/.council" -name 'HOST-CODING-RULES*' 2>/dev/null | grep -q .; then
+  fail "14/14: HOST-CODING-RULES* found under host .council/ (root-level material must stay at root)"
+fi
+grep -q '^host_rules: HOST-CODING-RULES.md$' "$WORK/host14/council.local.yaml" \
+  || fail "14/14: council.local.yaml lacks 'host_rules: HOST-CODING-RULES.md' pointer"
+# Byte survival across update: edit + hash, force V2 update, hash again.
+echo "- host edit, must survive any update" >> "$HCR"
+SHA_BEFORE=$(sha256sum "$HCR" | cut -d' ' -f1)
+OUT_HR=$( cd "$WORK/host14" && bash .council/update.sh "$WORK/upd/council-dist-$V2.tar.gz" --force ) \
+  || fail "14/14: update.sh --force failed: $OUT_HR"
+[[ "$(sha256sum "$HCR" | cut -d' ' -f1)" == "$SHA_BEFORE" ]] \
+  || fail "14/14: HOST-CODING-RULES.md bytes changed across update (host-owned file must never be touched)"
+grep -q '^host_rules: HOST-CODING-RULES.md$' "$WORK/host14/council.local.yaml" \
+  || fail "14/14: host_rules pointer lost after update"
+# host-rules/ + HOST-CODING-RULES must never enter the core manifest (build.sh
+# enforces this at pack time; host copies re-checked on both layouts below).
+if grep -Eq 'host-rules/|HOST-CODING-RULES' "$WORK/host14/.council/core-manifest.txt"; then
+  fail "14/14: host-rules/ or HOST-CODING-RULES leaked into seeded host's core-manifest.txt"
+fi
+# Second layout (overlay host2, built in stage [6/13]) — same boundary check,
+# reusing the existing archive extraction (no extra build).
+if grep -Eq 'host-rules/|HOST-CODING-RULES' "$WORK/host2/.council/core-manifest.txt"; then
+  fail "14/14: host-rules/ or HOST-CODING-RULES leaked into overlay host's core-manifest.txt"
+fi
+pass "host-rules: seeded at root w/ exact marker, pointer set, no .council leak, bytes survive update"
+
 echo ""
 echo "DRY-RUN PASSED"

@@ -508,9 +508,20 @@ echo "  [vendor] aside/plugin @ $AS_TAG (tree sha verified)"
 cp "$LOCK_FILE" "$OUT_DIR/$DIST_NAME/bundle.lock"
 echo "  [vendor] bundle.lock"
 
-# Vendored material must stay OUT of core-manifest (D6: not core)
-if grep -Eq 'vendor/|bundle\.lock|components/' "$OUT_DIR/$DIST_NAME/core-manifest.txt"; then
-  echo "FATAL: core-manifest must not contain vendor/ or bundle.lock entries" >&2
+# Host coding rules (consensus sess-imp6-host-coding-rules D5): live at the
+# archive ROOT outside core/ — same boundary treatment as vendor/.  Staged
+# unmodified (plain cp); every missing source is FATAL (fail-closed).
+if [[ ! -f "$SCRIPT_DIR/host-rules/universal.md" || ! -d "$SCRIPT_DIR/host-rules/hosts" ]]; then
+  echo "FATAL: host-rules incomplete — expected $SCRIPT_DIR/host-rules/universal.md and host-rules/hosts/" >&2
+  exit 1
+fi
+cp -R "$SCRIPT_DIR/host-rules" "$OUT_DIR/$DIST_NAME/host-rules"
+echo "  [host-rules] host-rules (universal.md + hosts/)"
+
+# Root-level material (vendor/, bundle.lock, components/, host-rules/) must
+# stay OUT of core-manifest (D6: not core)
+if grep -Eq 'vendor/|bundle\.lock|components/|host-rules/' "$OUT_DIR/$DIST_NAME/core-manifest.txt"; then
+  echo "FATAL: core-manifest must not contain vendor/, bundle.lock, components/, or host-rules/ entries" >&2
   exit 1
 fi
 

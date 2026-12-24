@@ -118,6 +118,40 @@ while IFS= read -r -d '' f; do
 done < <(find . -maxdepth 4 -type f -name '*.template' -print0 2>/dev/null || true)
 
 # ---------------------------------------------------------------------------
+# Seed host coding rules (TA-3): copy-once from host-rules/hosts/<project>.md
+# to the host root, plus a `host_rules:` pointer in council.local.yaml.
+# The seeded file is host-owned: never overwritten once present.  Nothing
+# here writes under .council for this feature.
+# ---------------------------------------------------------------------------
+HOST_RULE_SRC="$SCRIPT_DIR/host-rules/hosts/${PROJECT_NAME}.md"
+HOST_RULE_DST="$TARGET_ABS/HOST-CODING-RULES.md"
+
+if [[ -f "$HOST_RULE_DST" ]]; then
+  echo "  [host-rules] SKIP (exists): $HOST_RULE_DST — host-owned, never overwritten"
+elif [[ -f "$HOST_RULE_SRC" ]]; then
+  cp "$HOST_RULE_SRC" "$HOST_RULE_DST"
+  echo "  [host-rules] seeded $HOST_RULE_DST from host-rules/hosts/${PROJECT_NAME}.md"
+else
+  echo "  [host-rules] SKIP: no host rules template for project '$PROJECT_NAME'"
+fi
+
+LOCAL_CFG="$TARGET_ABS/council.local.yaml"
+if [[ ! -f "$LOCAL_CFG" ]]; then
+  printf 'host_rules: HOST-CODING-RULES.md\n' > "$LOCAL_CFG"
+  echo "  [host-rules] created council.local.yaml with host_rules pointer"
+elif grep -q '^host_rules:' "$LOCAL_CFG"; then
+  echo "  [host-rules] SKIP (exists): host_rules key already in council.local.yaml"
+else
+  # Preserve existing bytes exactly; if the file does not end with a newline,
+  # add one first so the appended key starts on its own line.
+  if [[ -n "$(tail -c1 "$LOCAL_CFG")" ]]; then
+    printf '\n' >> "$LOCAL_CFG"
+  fi
+  printf 'host_rules: HOST-CODING-RULES.md\n' >> "$LOCAL_CFG"
+  echo "  [host-rules] appended host_rules pointer to council.local.yaml"
+fi
+
+# ---------------------------------------------------------------------------
 # AC-4: Documentation manifests
 #   CORE manifest at .council/docs-manifest.yaml (always generated if PyYAML)
 #   HOST manifest at root only when host has docs (existing behavior kept)
@@ -381,6 +415,19 @@ verify_section_council() {
   for f in .council/tools/check_all.py .council/update.sh AGENTS.md .council/docs/spec/documentation-rules/index.md; do
     [[ -f "$TARGET_ABS/$f" ]] || MISSING+=("$f")
   done
+  # TA-3 pointer contract: whenever the seed feature exists (host-rules
+  # template in archive OR a seeded file at host root), council.local.yaml
+  # must carry the host_rules key.  A missing file or missing key fails
+  # verify, so the orchestrator's marker-skip path reinstalls the section
+  # instead of silently skipping a host whose pointer was removed or never
+  # written.
+  if [[ -f "$SCRIPT_DIR/host-rules/hosts/${PROJECT_NAME}.md" ]] \
+     || [[ -f "$TARGET_ABS/HOST-CODING-RULES.md" ]]; then
+    if [[ ! -f "$TARGET_ABS/council.local.yaml" ]] \
+       || ! grep -q '^host_rules:' "$TARGET_ABS/council.local.yaml"; then
+      MISSING+=("council.local.yaml (host_rules pointer)")
+    fi
+  fi
   if [[ ${#MISSING[@]} -gt 0 ]]; then
     echo "  [section council] verify FAILED — missing:" >&2
     for m in "${MISSING[@]}"; do echo "    - $m" >&2; done

@@ -168,6 +168,11 @@ Behaviour:
   host `docs-manifest.yaml`, …) are never touched.  After every update the
   installer-side skills mapping is refreshed (`.council/.agents/skills` →
   `.council/skills`) so the OpenCode-registered skills copy never goes stale.
+- **Host coding rules:** the seeded `HOST-CODING-RULES.md` at the host root is
+  host-owned — `update.sh` never overwrites or removes it.  To reseed, delete
+  the file AND the section marker (`.council/.install/council.complete`) and
+  re-run `install.sh` — or copy fresh content from the archive's
+  `host-rules/hosts/<project>.md`.
 - **Spec+Guide transition notices (0.1.x → 0.2.0):** when the update removes
   any path under `.council/vendor/techdoc-translator/` (the retired translation
   engine), a one-line **credential advisory** prints, pointing to the `.env`

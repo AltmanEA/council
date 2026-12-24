@@ -89,6 +89,7 @@ council-dist/
 ├── update.sh           # core updater + section reinstall (copied into .council/ of host)
 ├── components/         # installer sections install.d/NN-*.sh + shared lib/ (bundle_verify, managed_jsonc)
 ├── bundle.lock         # upstream pins + sha256 of every vendored artifact (build --relock)
+├── host-rules/         # host-owned coding rules (universal.md + hosts/<project>.md) — staged unmodified, outside core-manifest.txt; copied ONCE at install to the host root file named by the host_rules: pointer in council.local.yaml; never touched by update.sh
 ├── vendor/
 │   ├── wheels/         # docassist wheel, rebuilt offline from the tagged checkout
 │   └── aside/          # opencode-aside source tree at tag (no node_modules)
