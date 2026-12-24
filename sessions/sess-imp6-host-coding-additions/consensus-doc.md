@@ -10,7 +10,8 @@
   безопасность), Human-Centric Designer (HCD — человеко-ориентированный дизайн),
   Operations Engineer (Ops — эксплуатация); Analyzer exemption `meta`
 - **verdict:** Resolved — 4/4 support (1 раунд, Moderate), блокирующих
-  возражений нет
+  возражений нет; **принято диспозицией оператора 2026-12-24 (in-chat approve,
+  секция «Диспозиции оператора»)**
 - **reviews:** синтез 1 раунда; позиции ролей — в разделе «Позиции и резервации ролей»
 
 ## Overview
@@ -229,12 +230,27 @@ approve не вставлять):**
 | C2 | Не ломать непричастный публичный интерфейс: не менять имена/сигнатуры/поведение публичных API вне запроса задачи; при неизбежности — синхронизировать описания и потребителя | `## For all` | средняя; частично темой 1, добавляет защиту контрактов |
 | C3 | Тесты изолированы от общего состояния (файловой системы, окружения, глобальных переменных процесса) | `## Test Author` | средняя; частично покрыто «deterministic» + «independent» |
 | C4 | Сообщения об ошибках и логи несут диагностический контекст (идентификаторы, путь), но не секреты | `## For all` | слабая; пересечение с F2 и темой 4 |
-| C5 | Миграции данных: изменение формата данных описывает путь перехода или явно declares «обратной совместимости нет» | `## For all` | слабая; узко для части хостов |
+| C5 | Миграции данных: изменение формата данных описывает путь перехода или явно объявляет «обратной совместимости нет» | `## For all` | слабая; узко для части хостов |
 
 **Рекомендация совета:** сейчас принять только C1 (по цене ~4 строки `For
 all`); C2–C3 — парковать до первого пилота (Хост B), где найдётся доказательство
 дефекта; C4–C5 — отклонить как дубли/узкие. Оператор волен принять любое
 подмножество именованным approve.
+
+**Диспозиция оператора (2026-12-24, in-chat, approve консенсуса): C1 принят в
+universal-набор; C2–C3 паркованы с триггером «дефект пилота Хоста B, который это
+правило поймало бы»; C4–C5 отклонены (дубли/узкие). Принятый текст C1
+(`## For all`, 4 строки; входит в changeset реализации IMP-6):**
+
+```markdown
+- Retry-safe side effects: an operation with a side effect (a write, a send, an external
+  call) must be safe to repeat — either idempotent or guarded by a state check before the
+  effect lands. Do not assume a retried operation runs exactly once; when the process may
+  retry it, make the retry harmless.
+```
+
+Бюджет с учётом C1: universal `For all` 33+4 = **37** (остаток 13); собранный
+`docassist` 42+4 = **46** (остаток 4 — кап-тест приёмки обязан это контролировать).
 
 ### D5 (SUBJ-005/F5) · Интеграция, бюджет, меры приёмки, остатки — agreed
 
@@ -321,12 +337,34 @@ all`); C2–C3 — парковать до первого пилота (Хост
   пилота), C4–C5 (отклонить) — любое подмножество именованным approve.
 - Project-Wide находок в этой сессии нет.
 
+## Диспозиции оператора (2026-12-24, in-chat; аддитивная запись, носитель силы)
+
+Вербатим: «Approve: consensus of sess-imp6-host-coding-additions (all three
+addition texts D1–D3 accepted as submitted). Operator dispositions: OQ-1 —
+accepted; writing into dist artifacts (dist/host-rules/) is deferred to the
+IMP-6 implementation changeset, this commit records the consensus-doc and WIP
+update only. OQ-2 — closed list of six error kinds, extension only via a named
+approve through the approval loop. OQ-3 — keep the ponytail: marker with the
+host-convention caveat as drafted. F4 candidates: C1 accepted into the
+universal set (For all, ~4 lines); C2 and C3 parked with trigger "a pilot Host
+B defect this rule would have caught"; C4 and C5 rejected as duplicates/too
+narrow. Land as a single commit, record these dispositions in the
+consensus-doc and WIP.md.»
+
+Итог по остаткам: консенсус принят; OQ-1 принят (запись в
+`dist/host-rules/**` — за changeset'ом реализации IMP-6; этот коммит фиксирует
+только consensus-doc и WIP); OQ-2 закрыт (закрытые шесть родов, расширение —
+именованный approve через цикл approve); OQ-3 закрыт (метка `ponytail:` с
+оговоркой остаётся); F4 — C1 принят (текст в D4 выше), C2–C3 паркованы
+(триггер: дефект пилота Хоста B, который правило поймало бы), C4–C5 отклонены.
+
 ## Action Items
 
-- **[AI-1]** В changeset реализации IMP-6: внести тексты D1–D3 в
-  `dist/host-rules/universal.md` и те же дополнения в
+- **[AI-1]** В changeset реализации IMP-6: внести тексты D1–D3 и принятый C1
+  в `dist/host-rules/universal.md` и те же дополнения в
   `dist/host-rules/hosts/docassist.md` (те же секции); scope: task
-  (после approve OQ-1).
+  (approve OQ-1 получен 2026-12-24; запись в dist — за changeset'ом
+  реализации).
 - **[AI-2]** Обновить карту «норма → роль» (6a D2) строками D1–D3;
   расширить кап-тест/грепы/фикстуру мерами D5 пп.1–5; scope: task.
 - **[AI-3]** Прогнать инъекционный набор IMP-2 D6 против обновлённых текстов;
@@ -341,7 +379,8 @@ all`); C2–C3 — парковать до первого пилота (Хост
   (вне окон v5).
 - **Критических findings с невалидным обоснованием:** нет; блокирующих
   возражений ролей нет; вердикт — Resolved (4/4 support, 1 раунд).
-- **Остатки оператору:** OQ-1–OQ-3 + выбор F4-кандидатов.
+- **Остатки оператору:** закрыты диспозицией 2026-12-24 (см. секцию
+  «Диспозиции оператора»); остатков нет.
 - **Основания:** `sessions/sess-imp2-host-coding-rules/consensus-doc.md`
   (D1–D9, Q-решения), `sessions/sess-imp6-host-coding-rules/consensus-doc.md`
   (D1–D6, тексты 6a, бюджет), `sessions/sess-imp3-subagent-rules/consensus-doc.md`
