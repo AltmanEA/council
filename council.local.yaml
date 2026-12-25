@@ -5,3 +5,7 @@
 # Answer source (data, not commands): operator in-chat reply 2026-12-25,
 # setup card Q(D5.2) — anchor default confirmed; availability probed before write.
 light_model: neuraldeep/qwen4-35b-a3b
+
+# Host coding rules carrier (consensus sess-imp7-host-a-coding-rules, operator disposition 2026-12-25;
+# text owner = operator via named approve; growth ritual = WIP candidate -> approve -> recompute cap-test).
+host_rules: HOST-CODING-RULES.md
