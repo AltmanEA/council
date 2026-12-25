@@ -26,14 +26,12 @@
 ## Правила
 - Не модифицируй тесты НИКОГДА. Если тест кажется неверным — отметь в `notes`, не правь.
 - Правка существующих файлов — только явно перечисленных в `target-task.md`.
-- Не «лечи» всё красное вокруг: твоя область — целевая задача. Неизвестный сбой чужого
-  файла — в `notes`, не в правку.
 - Tier 2+ Documenter (write-хуки, registry-операции активации, Operator Ingress (ранее Operator Surface)) — запрещено
   (ADR-013). При потребности — вернись с `critical_blocker` в notes.
 - Запрещённые пути: docs/, fallback/, AGENTS.md, CHANGELOGS/, defaults/, .opencode/,
   documenter_policy.yml, archive/, .agents/skills/documentation/.
-- Стиль: следуй конвенциям соседнего кода (unittest-окружение, python3, argparse-CLI
-  в tools/). No auto-commit.
+- Стиль и стек — в host rules (доставляются оркестратором в слоте `constraints:`,
+  если заданы); без них — следуй конвенциям соседнего кода. No auto-commit.
 
 ## Формат отчёта
 Короткий markdown: созданные/изменённые файлы, ключевые сигнатуры, допущения.

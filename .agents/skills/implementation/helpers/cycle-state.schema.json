@@ -22,7 +22,26 @@
       "description": "role -> version of prompt last used; unchanged prompt may not be reused across iterations",
       "additionalProperties": { "type": "integer", "minimum": 1 }
     },
-    "stop_reason": { "enum": ["TIMEOUT", "GOVERNANCE", "MAX_ITERATIONS", "CRITICAL_BLOCKER", "REVIEW_REWORK_EXHAUSTED", null] },
+    "stop_reason": { "enum": ["TIMEOUT", "GOVERNANCE", "MAX_ITERATIONS", "CRITICAL_BLOCKER", "REVIEW_REWORK_EXHAUSTED", "HOST_RULES_INVALID", null] },
+    "host_rules": { "type": ["string", "null"], "description": "host-owned coding rules carrier state: \"none\" (no rules, confirmed) or \"<path>@<sha256>\" (pointer file path@full-file sha256 hash); null = not yet resolved" },
+    "clarifications": {
+      "type": "object",
+      "description": "single shared budget of questions to the host per cycle (clarifications Q9.2 + setup question Q5a); survives checkpoint recovery within the run_id",
+      "properties": {
+        "count": { "type": "integer", "minimum": 0, "maximum": 2, "description": "number of questions asked to the host this cycle; ≤2, exhaustion triggers one aggregate card" },
+        "pairs": {
+          "type": "array",
+          "description": "asked pairs (object-slice, trigger) for repeat detection; ≥3 repeats of a pair emits a signal line to the host, no new question",
+          "items": {
+            "type": "object",
+            "properties": {
+              "slice": { "type": "string", "description": "object slice asked about (e.g. an offending rule)" },
+              "trigger": { "enum": ["a", "b", "c"], "description": "one of the three agreed trigger types (per consensus D3; (c) uncovered area is a Pre-gate event)" }
+            }
+          }
+        }
+      }
+    },
     "started_at": { "type": "string" },
     "elapsed_seconds": { "type": "number" }
   }
