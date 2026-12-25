@@ -43,6 +43,9 @@
       }
     },
     "started_at": { "type": "string" },
-    "elapsed_seconds": { "type": "number" }
+    "elapsed_seconds": { "type": "number" },
+    "analyst_red_streak": { "type": "integer", "minimum": 0, "description": "consecutive red runs (Level 0 fail) of Analyst Level 1; a green run resets it; carrier of the hybrid switch per consensus sess-imp3 D1" },
+    "analyst_l1_model": { "type": ["string", "null"], "description": "model of the latest Analyst Level 1 launch (state carrier; survives checkpoint recovery); the per-run model stamp lives ONLY in verdict.json" },
+    "bound_exception": { "type": ["string", "null"], "description": "mechanical mirror of the single pre-start bound-exception line in target-task.md (consensus sess-imp3 D2.7); null when no exception" }
   }
 }

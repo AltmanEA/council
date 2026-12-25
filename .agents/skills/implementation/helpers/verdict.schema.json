@@ -21,6 +21,7 @@
       }
     },
     "critical_blocker": { "type": "boolean" },
-    "hypotheses": { "type": "array", "items": { "type": "string" } }
+    "hypotheses": { "type": "array", "items": { "type": "string" } },
+    "model": { "type": "string", "description": "model stamp of THIS run (Level-1 provenance per consensus sess-imp3 D1.2); the red-streak series lives ONLY in cycle-state.json" }
   }
 }

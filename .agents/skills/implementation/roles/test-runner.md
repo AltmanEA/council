@@ -11,14 +11,16 @@
 - `artifacts/test-output-<iteration>.txt` — дословный stdout+stderr прогона.
 - `artifacts/test-results.json`:
   ```json
-  { "iteration": 1, "commands": ["python3 -m unittest tests.test_x -v"],
+  { "iteration": 1, "commands": ["<команда из test-files.json, дословно>"],
     "exit_code": 1, "passed": 12, "failed": 2, "errors": 0, "collection_error": false,
     "failed_tests": ["tests.test_x.TestY.test_z"] }
   ```
 
 ## Правила
-- Команды: `python3 -m unittest tests.<module> -v` по модулям из
-  `ls tests/test_*.py` (только релевантные задаче). НЕ используй `discover`.
+- Команды тестов — из `artifacts/test-files.json` / секции `constraints:` промпта (параметр
+  брифа или host-rules-срез); обнаружение модулей — по каталогу тестов репозитория, только
+  релевантные задаче модули; НЕ используй режим автоматического discovery, если команда
+  не задана явно.
 - Если тестовый модуль не найден — `collection_error: true`, не выдумывай результаты.
 - Каждый запуск — отдельный процесс; полный вывод сохраняй дословно, без цензуры.
 - После прогонов удали созданные `__pycache__`/временные файлы.

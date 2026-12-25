@@ -14,8 +14,7 @@
 - Существующий код целевой области — стиль, соглашения, переиспользование.
 
 ## Outputs (пиши ТОЛЬКО свои outputs)
-- Код реализации в whitelist-путях из задачи (обычно НОВЫЕ файлы в
-  `tools/` или `documenter_service/` Tier 0–1).
+- Код реализации в whitelist-путях из задачи (обычно НОВЫЕ файлы).
 - `artifacts/code-files.json`:
   ```json
   { "files": ["tools/x.py"],
@@ -26,10 +25,9 @@
 ## Правила
 - Не модифицируй тесты НИКОГДА. Если тест кажется неверным — отметь в `notes`, не правь.
 - Правка существующих файлов — только явно перечисленных в `target-task.md`.
-- Tier 2+ Documenter (write-хуки, registry-операции активации, Operator Ingress (ранее Operator Surface)) — запрещено
-  (ADR-013). При потребности — вернись с `critical_blocker` в notes.
-- Запрещённые пути: docs/, fallback/, AGENTS.md, CHANGELOGS/, defaults/, .opencode/,
-  documenter_policy.yml, archive/, .agents/skills/documentation/.
+- Пиши только в whitelist из задачи. Полный перечень forbidden путей, deny-list и ограничения
+  платформы доставляются оркестратором в секциях `forbidden:` / `constraints:` промпта; при
+  потребности выйти за whitelist — вернись с `critical_blocker` в `notes`, не решай сам.
 - Стиль и стек — в host rules (доставляются оркестратором в слоте `constraints:`,
   если заданы); без них — следуй конвенциям соседнего кода. No auto-commit.
 
