@@ -50,7 +50,7 @@ def cmd_verify(root, report):
             continue
         pointers += 1
         rel, want = m.group(1), m.group(2)
-        target = os.path.normpath(os.path.join(root, rel))
+        target = os.path.normpath(os.path.join(root_abs, rel))
         if not target.startswith(root_abs + os.sep):
             missing.append(f"{rel}: path outside root")
         elif not os.path.isfile(target):

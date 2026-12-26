@@ -96,5 +96,15 @@ class FinalReportCase(unittest.TestCase):
     def test_no_subcmd_exit_2(self):  # (15)
         self.assertEqual(subprocess.run([sys.executable, str(SCRIPT)], capture_output=True).returncode, 2)
 
+    def test_verify_relative_root_ok(self):  # repro: pointer inside a RELATIVE --root ⇒ "path outside root"
+        (self.root / "sub").mkdir()
+        (self.root / "sub" / "t.txt").write_text("data\n", encoding="utf-8")
+        rep = self.report("Отчёт финальный. История чата и контекст не изменялись. Единственный авторитетный носитель состояния цикла — x. Оригиналы: y",
+                          f"- t.txt@{sha('data\n')}")
+        r = subprocess.run([sys.executable, str(SCRIPT), "verify", "--root", "sub", "--report", str(rep)],
+                           capture_output=True, text=True, cwd=str(self.root))
+        d = json.loads(r.stdout.strip())
+        self.assertEqual((r.returncode, d["ok"]), (0, True), d)
+
 if __name__ == "__main__":
     unittest.main()
