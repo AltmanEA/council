@@ -10,7 +10,7 @@
     "worktree": { "type": "string", "description": "worktree name, e.g. impl-run-<run-id>" },
     "tier": { "enum": ["T1", "T2", "T3"], "description": "selected per the activation matrix at pre-gate; may escalate T1→T2 mid-run if the diff exceeds the T1 bound" },
     "iteration": { "type": "integer", "minimum": 1 },
-    "phase": { "enum": ["pre-gate", "plan-options", "write-test", "baseline-run", "write-code", "run-test", "analyze", "review", "merge", "done", "escalated"] },
+    "phase": { "enum": ["pre-gate", "plan-options", "write-test", "baseline-run", "write-code", "run-test", "analyze", "review", "merge", "done"] },
     "status": { "enum": ["running", "completed", "escalated", "operator-approved"] },
     "fail_count": { "type": "integer", "minimum": 0, "description": "incremented only for stalled/regressing iterations; improving does not increment" },
     "progress": { "enum": ["improving", "stalled", "regressing", "none"], "description": "computed deterministically: pass-count delta + worktree diff comparison" },
@@ -46,6 +46,28 @@
     "elapsed_seconds": { "type": "number" },
     "analyst_red_streak": { "type": "integer", "minimum": 0, "description": "consecutive red runs (Level 0 fail) of Analyst Level 1; a green run resets it; carrier of the hybrid switch per consensus sess-imp3 D1" },
     "analyst_l1_model": { "type": ["string", "null"], "description": "model of the latest Analyst Level 1 launch (state carrier; survives checkpoint recovery); the per-run model stamp lives ONLY in verdict.json" },
-    "bound_exception": { "type": ["string", "null"], "description": "mechanical mirror of the single pre-start bound-exception line in target-task.md (consensus sess-imp3 D2.7); null when no exception" }
+    "bound_exception": { "type": ["string", "null"], "description": "mechanical mirror of the single pre-start bound-exception line in target-task.md (consensus sess-imp3 D2.7); null when no exception" },
+    "timeout_seconds": { "type": "number", "description": "cycle timeout budget in seconds, written at cycle start: max(tier floor, 2 x cost-estimate line from target-task.md) (consensus sess-imp4 D3); value owner: this file" },
+    "review_rework_streak": { "type": "integer", "minimum": 0, "description": "consecutive Reviewer rework verdicts on the same issues set; reset on approve or issues-set change (consensus sess-imp4 D4/D7)" },
+    "escalation": {
+      "type": ["object", "null"],
+      "description": "escalation state object (additive, nullable); writers: orchestrator only (consensus sess-imp4 D1/D2); write order: payload file -> payload_sha256 -> delivered_at -> display",
+      "required": ["state", "raised_at", "attempts", "recipient", "outcome_defaulted", "skill_version"],
+      "properties": {
+        "state": { "enum": ["pending", "delivered", "answered"], "description": "explicit escalation state (never derived); pending -> rebuild+deliver on recovery, delivered -> repeat-stop only, answered -> read outcome" },
+        "raised_at": { "type": "string" },
+        "delivered_at": { "type": ["string", "null"] },
+        "channel": { "enum": ["aside", "in-chat", null], "description": "null = never delivered yet" },
+        "payload_sha256": { "type": ["string", "null"] },
+        "message_id": { "type": ["string", "null"] },
+        "attempts": { "type": "integer", "minimum": 0, "description": "never a gate (never-gating)" },
+        "recipient": { "const": "current-environment-operator", "description": "recorded fact, not routing (consensus sess-imp4 D7)" },
+        "outcome": { "enum": ["fix_by_steps", "confirm_zero", "defer", "close_as_is", "rescope", null] },
+        "outcome_at": { "type": ["string", "null"] },
+        "outcome_defaulted": { "type": "boolean", "description": "true only for the legal «не знаю» default: outcome=defer + orchestrator said it aloud (consensus sess-imp4 D6.1)" },
+        "outcome_verbatim_path": { "type": ["string", "null"] },
+        "skill_version": { "type": "string", "description": "SKILL.md metadata.version at escalation time; recovery compares it (consensus sess-imp4 D6.5)" }
+      }
+    }
   }
 }

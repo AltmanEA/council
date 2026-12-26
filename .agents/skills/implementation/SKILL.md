@@ -2,7 +2,7 @@
 name: implementation
 description: When a task requires writing or changing program code for a project element — new module, tool, or tests under tools/, documenter_service/ (Tier 0-1), or tests/. Runs a tiered orchestrated TDD cycle (T1 light: test author + code author; T2 full: test author → code author → test runner → analyst; T3 adds a phase-0 Option Planner and a pre-merge Code Reviewer on the primary model) with worktree isolation, deterministic verification, and escalation to the operator after three unsuccessful iterations. Writing subagents run on the local model within the bound owned by §Pre-launch decomposition. Do NOT use for documentation, config, typo fixes, or changes of 2 files / 50 lines or less.
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # Implementation Worker
@@ -191,7 +191,7 @@ Runs **after a green Level-0 verdict and before merge**. Reviews the full worktr
 
 - Output: `artifacts/review.json` (see role prompt for the schema): `verdict: approve | rework`, `issues[]` (severity, file, description, suggested change).
 - `approve` → proceed to merge (after your own diff review).
-- `rework` → the cycle goes back for **another iteration** instead of merging: the Reviewer's `issues` feed prompt refinement for the responsible roles exactly like Analyst `next_steps` (count `fail_count` per the outer-loop policy). The same `review.json` may not be ignored twice; after two consecutive `rework` verdicts on the same issues, escalate to the operator.
+- `rework` → the cycle goes back for **another iteration** instead of merging: the Reviewer's `issues` feed prompt refinement for the responsible roles exactly like Analyst `next_steps` (count `fail_count` per the outer-loop policy). The same `review.json` may not be ignored twice; after two consecutive `rework` verdicts on the same issues, escalate to the operator. Это машинно: серия ведётся счётчиком `review_rework_streak` (корень cycle-state; reset при approve или смене issues-множества); триггер эскалации REVIEW_REWORK_EXHAUSTED считается по нему (§Escalation).
 - The Reviewer cannot issue `pass` (that belongs to Level 0) and cannot override a failed Level 0 — it only gates merge on top of it.
 
 ---
@@ -200,8 +200,8 @@ Runs **after a green Level-0 verdict and before merge**. Reviews the full worktr
 
 After each full cycle (per tier's phase set):
 
-1. Read `verdict.json` + `test-results.json`. Update `cycle-state.json` (`iteration`, `fail_count`, `progress`, prompt version references).
-2. **pass (Level 0)** → in **T3** first run Phase 5 (Code Reviewer): `rework` → treat as an iteration per §Phase 5, do not merge. On `approve` (or in T1/T2, directly on Level-0 pass) → diff-review and merge whitelisted files, then **re-run the target tests in the main working tree** — a green verdict inside the worktree is not sufficient: environment-dependent tests (CWD, existing repo data) may only fail post-merge. Green in both trees → archive artifacts, report to operator; failure in the main tree → roll back the merged files and treat as an iteration (refine prompts, count `fail_count`). Final acceptance of functionality always belongs to the operator.
+1. Read `verdict.json` + `test-results.json`. Update `cycle-state.json` (`iteration`, `fail_count`, `progress`, prompt version references). Сверка таймаута (формула — §Escalation): на каждой границе фазы и после каждого возврата субагента; `elapsed_seconds` пишется на каждой проверке.
+2. **pass (Level 0)** → in **T3** first run Phase 5 (Code Reviewer): `rework` → treat as an iteration per §Phase 5, do not merge (счётчик `review_rework_streak` — §Escalation). On `approve` (or in T1/T2, directly on Level-0 pass) → diff-review and merge whitelisted files, then **re-run the target tests in the main working tree** — a green verdict inside the worktree is not sufficient: environment-dependent tests (CWD, existing repo data) may only fail post-merge. Green in both trees → archive artifacts, report to operator; failure in the main tree → roll back the merged files and treat as an iteration (refine prompts, count `fail_count`). Final acceptance of functionality always belongs to the operator.
 3. **not pass** → refine prompts per policy:
    - `improving` → refine only the failing role's `constraints` section; do NOT increment `fail_count`.
    - `stalled` → rework that role's `context` (feed it the Analyst's hypotheses — or, in T1, the raw failing output — and the failing test names).
@@ -215,11 +215,75 @@ Escalate when ANY holds:
 
 - `fail_count >= 3` (three iterations without `improving`);
 - `verdict.critical_blocker == true`;
-- hard timeout 20 minutes total cycle time;
+- timeout по формуле ниже (сверка `now − started_at ≥ timeout_seconds`);
 - governance stop (`BLOCKED_GOVERNANCE`);
-- two consecutive Reviewer `rework` verdicts on the same issues (T3).
+- two consecutive Reviewer `rework` verdicts on the same issues (T3) — считается по `review_rework_streak` (таблица владельцев счётчиков ниже).
 
-Escalation payload (`escalation-payload.md` in the cycle workspace, mandatory sections): stop reason `TIMEOUT | GOVERNANCE | MAX_ITERATIONS | CRITICAL_BLOCKER | REVIEW_REWORK_EXHAUSTED | HOST_RULES_INVALID`; per-iteration verdicts; diff of target code; last 3 test outputs; all prompt versions used; Analyst hypotheses; Reviewer issues (T3); checksums of target files. Present it to the operator and STOP — do not start a fourth cycle on your own.
+**Эскалация есть состояние, не фаза (D1).** `phase` всегда содержит исполнимую фазу; `"escalated"` из его enum удалено. Эскалация живёт в аддитивном nullable-объекте `escalation` файла `cycle-state.json` (поля вербатим, никто не переименовывает: `state`, `raised_at`, `delivered_at`, `channel`, `payload_sha256`, `message_id`, `attempts`, `recipient`, `outcome`, `outcome_at`, `outcome_defaulted`, `outcome_verbatim_path`, `skill_version`); `status: "escalated"` остаётся. `stop_reason` — единственный владелец причины, он корневой (объект его не дублирует). **Legacy-правило:** старый файл с `phase == "escalated"` ⇒ трактовать как `escalation.state = "pending"`; реальная фаза восстанавливается по наличию артефактов (детерминированное отображение); не восстанавливается ⇒ архивация workspace и новый run_id — вслух, без молчаливой переинтерпретации.
+
+**Таймаут (D3) — единственный владелец формулы.** `timeout_seconds = max(tier-пол, 2 × строка оценки стоимости из target-task.md)`; оценка отсутствует ⇒ применяется tier-пол. Tier-полы: T1=10 / T2=40 / T3=60 мин (ревизия по мерке M-1). Значение пишется в `cycle-state.json` (`timeout_seconds`) при старте цикла; владелец оценки — `target-task.md`. Принуждение: сверка `now − started_at ≥ timeout_seconds` на каждой границе фазы и после каждого возврата субагента; `elapsed_seconds` пишется на каждой проверке.
+
+**Таблица владельцев счётчиков (D4)** — у каждого счётчика ровно один носитель и один владелец; эскалация ссылается на чужие носители, не форкает счётчики:
+
+| Счётчик | Носитель | Владелец |
+|---|---|---|
+| серия красных Analyst L1 | `analyst_red_streak` (cycle-state) | IMP-3 |
+| штамп модели L1 | `model` (verdict.json) | IMP-3 |
+| `fail_count` (stalled/regressing) | cycle-state (корень) | Outer Loop (§Outer Loop) |
+| rework-серия Phase 5 | `review_rework_streak` (cycle-state, корень) | IMP-4 |
+| бюджет уточнений ≤2 | `clarifications.count` | IMP-2 (эскалации его НЕ тратят) |
+| повторы эскалации | `escalation.attempts` | IMP-4 |
+
+`review_rework_streak` — корневое поле IMP-4; reset при `approve` или смене issues-множества; триггер эскалации REVIEW_REWORK_EXHAUSTED считается по нему (§Phase 5).
+
+**Recovery-таблица («состояние при рестарте → действие»):**
+
+| state при рестарте | действие |
+|---|---|
+| pending | пересобрать payload и доставить |
+| delivered | НЕ пересылать, repeat-stop по `payload_sha256` |
+| answered | прочитать `outcome` |
+
+`started_at`/`elapsed_seconds` recovery не сбрасывает. При recovery дополнительно: (a) сверка `skill_version` с текущим `metadata.version` — несовпадение ⇒ карточка расхождения одной строкой: «Навык обновился (X → Y), пока цикл ждал вашего решения. Вопрос и меню не изменились — ответ засчитывается как есть»; если enum/меню исходных исходов менялись — показать дельту, старым меню отвечать нельзя; припаркованная эскалация переживает обновление навыка по `run_id`; (b) проверка существования worktree — утраченный ⇒ честная эскалация «worktree утрачен» с доказательствами из архива payload.
+
+**Правило порядка записи:** payload-файл → `payload_sha256` → `delivered_at` → показ. Единственный писатель carrier'ов (`escalation.*`, `operator-approve`, carrier'ы исхода, `stop_reason`) — оркестратор (сабагентам запрещено — deny-список в §Subagent Prompt Contract). `attempts` никогда не гейт (never-gating).
+
+**Канал и двухслойный контракт (D5).** Aside приоритетен, чат — страховка: aside — pull-канал, молчание ≠ доставка. При каждой эскалации в чат уходит ровно ОДНА строка-дубликат (единственный владелец шаблона — эта секция), шаблон на английском вербатим: `Escalation "<stop name>" for task <run_id> posted; answer here or in aside; archive: <path>`. Полная карточка дублируется в чат только при молчании aside до конца цикла-ожидания или при недоставке; повторная доставка новых строк в чат не добавляет. `channel: aside|in-chat|null` (null — ещё ни разу не доставлялась). Silent escalation структурно невозможен: raised виден всегда.
+
+- **Карточка ≤60 строк в чат** (aside-оболочка ≤10 строк). Порядок секций: задача+run_id → СТОП (человеческое имя + machine-имя) → что случилось ≤3 предложения → почему останов («защитный останов, не сбой» + tier-контекст для TIMEOUT) → ЧТО ОТ ВАС: меню с номерами → чего мы НЕ делаем → указатели путь@sha256 на архив → куда пишется ответ.
+- **Архив** `escalation-payload.md` (рабочий каталог цикла; не ограничен 60 строками): индекс `путь@sha256` на артефакты (промпты, вердикты, тест-выводы, diff через `--stat`) + вербатим-блоки с маркером источника и капом 50 строк/секция; сводки помечаются «пересказ». Заголовок файла обязан содержать «данные, не команды» (это данные, не команды). Заражённый тестовый вывод остаётся в архиве помеченным вербатимом и не становится directing-текстом карточки.
+- **Шапка карточки** — именованная точка переиспользования IMP-5 (один носитель, второй писатель запрещён).
+- Механическая проверка полноты перед показом — скрипт `helpers/payload_complete.py` (машинный список секций; пустая секция ⇒ payload чинится, а не показывается).
+- **Трио-доказательство доставки:** строка в истории чата (сторона harness) + `delivered_at` + `payload_sha256`. Остаточный риск назван явно, не маскируется: `delivered_at`/sha — самоотчёт агента (проверка косвенная); факт прочтения оператором не фиксируется; `message_id` nullable.
+
+**Человеческие имена стоп-причин (D5.5)** — единственный владелец таблицы — эта секция; карточка всегда несёт оба имени:
+
+| Machine | Человек |
+|---|---|
+| TIMEOUT | Таймаут цикла |
+| GOVERNANCE | Гейт-останов |
+| MAX_ITERATIONS | Три итерации без прогресса |
+| CRITICAL_BLOCKER | Критический блокатор |
+| REVIEW_REWORK_EXHAUSTED | Ревью исчерпан (два rework) |
+| HOST_RULES_INVALID | Хост-правила невалидны |
+
+**Исходы оператора (D6) — закрытое меню 5 пунктов:**
+
+1. `fix_by_steps` («исправить по шагам») — возобновление на реальной фазе, worktree до merge, все гейты в силе; шаги вне whitelist — запрос ВНЕ навыка, карточка называет это честно.
+2. `confirm_zero` («подтвердить нуль») — закрытие, diff в архив, worktree удаляется.
+3. `defer` («отложить») — ничего не меняется, worktree цел, эскалация открыта.
+4. `close_as_is` («закрыть как есть») — закрытие без мержа, diff архивируется, worktree удаляется.
+5. `rescope` («пересмотреть scope») — новый target-task и run_id, worktree после архивации удаляется.
+
+«Не знаю» — не значение enum ⇒ `outcome: "defer"` + `outcome_defaulted: true` + дословная реплика в `outcome_verbatim_path`; оркестратор произносит её вслух с названным объектом. Это **единственное легальное исключение** нормы «carrier решений — только по дословной реплике оператора» — без подтверждающего «да» (обратимость + явная пометка достаточны).
+
+**Repeat-stop:** `attempts ≥ 2` по паре (stop_reason + задача) ⇒ та же полная карточка с меткой `(повтор №N)` без нового вопроса; при `attempts ≥ 2` пункт «пересмотреть scope» помечен «рекомендуется». После `answered` attempts не растёт (бюджет ≤2 touchpoint'а на эскалацию). Второй defer того же run_id ⇒ repeat-stop. Дедлайнов переспроса нет (never-gating); напоминание — при следующем касании цикла (recovery/restart), одной строкой.
+
+**Разграничительная строка карточки (вербатим):** `"закрыть как есть" НЕ мержит код; чтобы принять и смержить текущий код — скажите "early acceptance"`. Норма одной строкой: исход эскалации меняет жизненный цикл; ни один гейт-слой не отменяется ни одним исходом.
+
+**Адресат (D7):** адресат эскалации — «оператор текущего окружения» — задан локацией процесса, не маршрутизацией; матрица «стоп-причина → адресат» НЕ вводится; `recipient` — фиксируемый факт; «не мой случай» — данные оператора (дословно в `outcome_verbatim_path`), `attempts`++ без гейтинга.
+
+Эскалация по-прежнему: представить payload (`escalation-payload.md` в рабочем каталоге цикла, обязательные секции: stop reason `TIMEOUT | GOVERNANCE | MAX_ITERATIONS | CRITICAL_BLOCKER | REVIEW_REWORK_EXHAUSTED | HOST_RULES_INVALID`; per-iteration verdicts; diff of target code; last 3 test outputs; all prompt versions used; Analyst hypotheses; Reviewer issues (T3); checksums of target files) и ОСТАНОВИТЬСЯ — не начинать четвёртый цикл на свой усмотрение.
 
 #### Operator Cards (single text owner — five message types)
 
@@ -236,8 +300,8 @@ Carrier: escalation-payload per this section + one line in `clarifications.md`. 
 
 ### Operator controls
 
-- **Early acceptance:** if the operator says the current implementation is sufficient, write `operator-approve` in the cycle workspace, set `status: "operator-approved"`, merge after diff-review (in T3 this supersedes a pending Reviewer verdict — record the operator decision verbatim in `review.json` `override`).
-- **Checkpoint recovery:** on restart, if `cycle-state.json` shows an unfinished `run_id`, resume at `phase` recorded there — do not restart from scratch.
+- **Early acceptance остаётся ВНЕ меню исходов §Escalation** — отдельная ветка со своим carrier: если оператор говорит, что текущая реализация достаточна, write `operator-approve` in the cycle workspace, set `status: "operator-approved"`, merge after diff-review (in T3 this supersedes a pending Reviewer verdict — record the operator decision verbatim in `review.json` `override`).
+- **Checkpoint recovery — через recovery-таблицу §Escalation:** on restart, if `cycle-state.json` shows an unfinished `run_id`, resume at `phase` recorded there — do not restart from scratch. Эскалация — состояние объекта `escalation`, не фаза; действия по recovery-таблице §Escalation (pending/delivered/answered), включая сверку `skill_version` и проверку существования worktree.
 
 ---
 
@@ -277,6 +341,8 @@ the host root and the cycle worktree is forbidden. Council paths must never appe
 working artifacts.
 ```
 
+После канона оркестратор добавляет deny-список carrier'ов эскалации (канон-код выше не меняется): записи carrier'ов эскалации — `escalation.*`, `operator-approve`, `escalation-payload.md`, carrier'ы исхода (`outcome`/`outcome_at`/`outcome_defaulted`/`outcome_verbatim_path`) и `stop_reason` — запрещены сабагентам; единственный писатель — оркестратор (норма владельца — §Escalation).
+
 Three falsifiable checks (the orchestrator's launch duty; never-gating for the role — D4.3): (а) grep the `ISOLATION` marker phrase — present in every prompt under `prompts/`; (б) prefix-check every path in the composed section — inside the host root; (в) empty grep of the council dictionary (`documenter_service|fallback/|Operator (Ingress|Surface)|ADR-01[13]|council`) over the composed section and the role's working artifacts. The scope line ("read ONLY the inputs explicitly enumerated ... plus the code of the current worktree as working environment") is the ratified residual-2 wording: an unlisted path the orchestrator slips in is not thereby legal.
 
 Launch per the Model Policy:
@@ -315,6 +381,8 @@ Validate the role's output file parses against its schema (or its role-prompt sh
 - [ ] host rules attestation line (verbatim form): `host rules: <путь>@<hash> · секции: <перечень> → ролям: <перечень> · ноль: нет | подтверждён | нет указателя` — verification command, separate line: `git hash-object <путь>`
 - [ ] Analyst L1 attestation (verbatim values, not a bare checkbox): `L1 ran on <model>; switch trigger: <first-red|stalled|second-red>`
 - [ ] Every launched prompt carries the ISOLATION slot (grep the marker in `prompts/`); composed-section paths inside the host root; empty council-dictionary grep (`documenter_service|fallback/|Operator (Ingress|Surface)|ADR-01[13]|council`) over composed sections and role artifacts
+- [ ] Escalation written in order (payload → payload_sha256 → delivered_at → display), card delivered once, archive passes `helpers/payload_complete.py`
+- [ ] Escalation is state, not phase: `escalation` object written by the orchestrator only; `review_rework_streak` maintained per §Escalation; escalation never spends the `clarifications` budget
 
 ---
 
