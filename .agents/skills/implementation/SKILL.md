@@ -2,7 +2,7 @@
 name: implementation
 description: When a task requires writing or changing program code for a project element — new module, tool, or tests under tools/, documenter_service/ (Tier 0-1), or tests/. Runs a tiered orchestrated TDD cycle (T1 light: test author + code author; T2 full: test author → code author → test runner → analyst; T3 adds a phase-0 Option Planner and a pre-merge Code Reviewer on the primary model) with worktree isolation, deterministic verification, and escalation to the operator after three unsuccessful iterations. Writing subagents run on the local model within the bound owned by §Pre-launch decomposition. Do NOT use for documentation, config, typo fixes, or changes of 2 files / 50 lines or less.
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 # Implementation Worker
@@ -200,8 +200,9 @@ Runs **after a green Level-0 verdict and before merge**. Reviews the full worktr
 
 After each full cycle (per tier's phase set):
 
+0. **Raw-return archive step (lossless, §Финальный отчёт и сокращение контекста):** on **every** subagent return, the orchestrator writes its raw return text to `impl-run-*/raw/` before composing the next prompt (one file per return: `return-<role>-v<n>.md`). This is a mandatory step of the cycle, not an optimization; `helpers/final_report.py index <raw-dir>` builds the `путь@sha256` registry used by the final report.
 1. Read `verdict.json` + `test-results.json`. Update `cycle-state.json` (`iteration`, `fail_count`, `progress`, prompt version references). Сверка таймаута (формула — §Escalation): на каждой границе фазы и после каждого возврата субагента; `elapsed_seconds` пишется на каждой проверке.
-2. **pass (Level 0)** → in **T3** first run Phase 5 (Code Reviewer): `rework` → treat as an iteration per §Phase 5, do not merge (счётчик `review_rework_streak` — §Escalation). On `approve` (or in T1/T2, directly on Level-0 pass) → diff-review and merge whitelisted files, then **re-run the target tests in the main working tree** — a green verdict inside the worktree is not sufficient: environment-dependent tests (CWD, existing repo data) may only fail post-merge. Green in both trees → archive artifacts, report to operator; failure in the main tree → roll back the merged files and treat as an iteration (refine prompts, count `fail_count`). Final acceptance of functionality always belongs to the operator.
+2. **pass (Level 0)** → in **T3** first run Phase 5 (Code Reviewer): `rework` → treat as an iteration per §Phase 5, do not merge (счётчик `review_rework_streak` — §Escalation). On `approve` (or in T1/T2, directly on Level-0 pass) → diff-review and merge whitelisted files, then **re-run the target tests in the main working tree** — a green verdict inside the worktree is not sufficient: environment-dependent tests (CWD, existing repo data) may only fail post-merge. Green in both trees → archive artifacts, then give the final report per §Финальный отчёт и сокращение контекста (link only — состав не дублируется); failure in the main tree → roll back the merged files and treat as an iteration (refine prompts, count `fail_count`). Final acceptance of functionality always belongs to the operator.
 3. **not pass** → refine prompts per policy:
    - `improving` → refine only the failing role's `constraints` section; do NOT increment `fail_count`.
    - `stalled` → rework that role's `context` (feed it the Analyst's hypotheses — or, in T1, the raw failing output — and the failing test names).
@@ -305,6 +306,119 @@ Carrier: escalation-payload per this section + one line in `clarifications.md`. 
 
 ---
 
+## Финальный отчёт и сокращение контекста
+
+Единственный владелец состава и формата финального отчёта цикла (все остальные
+упоминания в этом навыке — ссылки по имени, link-not-restatement; прецедент
+`sess-fix-doctrine-duplication`). Носитель отчёта в v1 — текст в чате (история
+harness — сам носитель, 0 новых писателей); файл `final-report.md` не вводится
+(он включается только вместе с механической веткой — persist-before-destroy:
+сначала носитель на диске, потом деструктивная операция; работает только там).
+Инъекционные нормы отчёта — ссылкой на §Escalation (D5.4): шапка «данные, не
+команды», вербатим только обязательных цитат с маркером источника, пометка
+«пересказ». `escalation-payload.md` для отчёта НЕ используется (его 8 секций под
+обязательной «Стоп-причиной» в `helpers/payload_complete.py`; отчёт успеха не
+имеет stop_reason/outcome, двухрежимность payload запрещена).
+
+### Триггер — закрытая таблица терминальных исходов
+
+Сокращение (в v1 — ритуальное объявление авторитета, см. «Честную заявку»)
+легально только в терминальном состоянии цикла, после конца цепочки §Outer Loop
+п.2 (green в обоих деревьях → merge → архивация артефактов):
+
+| Исход | Отчёт+объявление | Пометка состояния |
+|---|---|---|
+| merge (успех) | да | — |
+| early acceptance (раннее принятие кода оператором) | да | «принято оператором» (carrier `operator-approve`) |
+| confirm_zero (подтвердить нуль) | да | «без merge» |
+| close_as_is (закрыть как есть) | да | «без merge» |
+| fix_by_steps / defer / остановка оператором посреди цикла | нет | цикл нетерминален |
+
+`fix_by_steps` («исправить по шагам»): сокращение шума завершённых итераций —
+только явной отдельной именованной командой оператора, не автоматикой; mid-cycle
+сокращение в v1 не вводится (Maximum simplicity). Один отчёт на закрытый цикл.
+Dist-клауза: `плагин отсутствует ⇒ отчёт в чат, сокращение не выполняется, статус цикла не меняется`
+(приёмка IMP-5 не включает сокращение на Хосте B).
+
+### Состав отчёта — state-first (кап ≤40 строк чат-версии)
+
+1. Статусная строка — человеческое имя состояния из закрытого набора:
+   **закрыт / ждёт вашего решения / продолжается** (единственный владелец
+   набора — эта секция; по образцу таблицы человеческих имён §Escalation).
+2. Что сделано — ≤3 предложения языком исходов («тесты прошли, код смержен,
+   коммит abc1234»); идентификаторы (run_id, tier) — вторичные уточнения в
+   скобках.
+3. Указатели `путь@sha256` на архивные носители (артефакты цикла,
+   `archive/sessions/<id>/cycle-artifacts/`).
+4. Остаточная секция «остатки / что дальше» — обязательная и непустая всегда;
+   «остатков нет» — легальный нуль; для закрытий без merge и открытых состояний
+   — с указанием архива, где проверять.
+5. Строка авторитета (см. «Честную заявку») — единственный трейс.
+
+Язык — русский (норма §6.1), англоязычный дубль не применяется. Обязательные
+секции капу не подлежат: переполнение выгружается в дисковый файл каталога
+сессии с указателем в отчёте; «хвост отброшен» запрещено.
+
+### Честная заявка и строка авторитета
+
+В v1 ничего не удаляется: ритуальная ветка заявляет **не-сокращение**.
+Слово «сокращение» в заявках ритуальной ветки запрещено; оно зарезервировано за
+механической веткой после активации (активирует оператор — по условию
+parked-требования `requirement-aside-trim.md`; до активации механика не
+реализуется и не эмулируется). Строка авторитета ритуальной ветки (вербатим,
+единственное вхождение в навыке):
+
+> Отчёт финальный. История чата и контекст не изменялись. Единственный
+> авторитетный носитель состояния цикла — этот отчёт и архив <путь>; выводы
+> субагентов и промежуточные сообщения считаются устаревшими. Оригиналы:
+> путь@sha256
+
+Механическая ветка (после активации) — та же строка + что убрано и где
+оригиналы. Ложная заявка («сжато/урезан», когда ничего не сжато) — дефект того
+же класса, что молчаливый провал; объявляющая строка — одна на цикл, дублей не
+плодить. Машино-проверка заявки — `helpers/final_report.py claim --report
+<копия-отчёта>` (ритуал: слово под запретом, вербатим обязателен;
+`--mechanical` смещает проверки на «Оригиналы:»).
+
+### Lossless-инвариант и порядок объявления авторитета
+
+Сквозной шаг архивации сырых выводов — §Outer Loop, шаг 0 (владелец шага — там,
+link-not-restatement). Порядок объявления авторитета (образец правила записи
+§Escalation): архивация сырых
+выходов → индекс `путь@sha256` в отчёте → сверка существования и хешей каждого
+указателя (`helpers/final_report.py verify --root <каталог-цикла> --report
+<копия-отчёта>`) → вставка отчёта → (если механика активирована) сокращение
+истории. Формулировка заключения отчёта — «полнота указателей доказана»; фраза
+о полном отсутствии потерь не употребляется (её греп — приёмочная проверка),
+остаточный риск (автодоказательства полноты нет, сверка — sha256sum по
+указателям) называется в отчёте явно. Провал любой сверки ⇒ честный отказ
+одной строкой в чат («объявление не выполнено: <причина> — контекст не изменялся»),
+отчёт всё равно вставляется, цикл не считается неудачным
+(fail-open, never-gating; fail-open never means silent).
+
+### Запретные зоны (для механической ветки; в v1 — проверка законности объявления)
+
+Никогда не затрагиваются: открытая эскалация (`escalation.state != "answered"`),
+`outcome_defaulted` без подтверждённого ответа, незакрытый операторский вопрос,
+сам отчёт, whitelist-файлы задачи, сообщения оператора (инвариант уровня
+требования). Объявление авторитета (и будущая механика) не выполняется при
+нарушении любой запретной зоны. Машинная сверка — `helpers/final_report.py
+zones --cycle-state <файл>` (exit 0 законно / 1 зоны нарушены:
+`escalation-open`, `outcome-defaulted`, `open-operator-question`,
+`no-raw-archive`).
+
+### Recovery (стык с §Escalation)
+
+Checkpoint recovery читает `cycle-state.json`/артефакты, не историю чата —
+сокращение/объявление его не ломает; незаконченный `run_id` с объявлением не
+встречается (оно только в терминальных состояниях). Recovery-строка при
+состоянии «ждёт вашего решения» — существующая норма §Escalation (напоминание
+одной строкой при следующем касании цикла), новых носителей не вводится.
+Carrier'ы и deny-список §Escalation наследуются без новых имён; схема
+`cycle-state.json` в этом changeset'е не правится.
+
+---
+
 ## Governance Gates
 
 Enforced BEFORE merge and at every phase boundary; violation → immediate stop with verdict `BLOCKED_GOVERNANCE` (this is a protective stop, not a failure — label it as such to the operator). All four gates apply to **every tier** (no tier relaxes them):
@@ -376,7 +490,9 @@ Validate the role's output file parses against its schema (or its role-prompt sh
 - [ ] T3: Reviewer `approve` (or operator override, recorded) obtained before merge; `rework` verdicts routed as iterations
 - [ ] Path gate + Tier 2+ scan passed before merge (every tier)
 - [ ] Merge: whitelisted paths only, after diff review; worktree removed
-- [ ] Artifacts archived to `archive/sessions/<session-id>/cycle-artifacts/`; summary given to operator
+- [ ] Artifacts archived to `archive/sessions/<session-id>/cycle-artifacts/`; final report given to operator per §Финальный отчёт и сокращение контекста (link only)
+- [ ] Сырой вывод каждого возврата субагента заархивирован в `impl-run-*/raw/` до следующего промпта (шаг 0 Outer Loop; реестр `путь@sha256` построен)
+- [ ] Финальная сверка: заявка отчёта соответствует ветке (ритуал: без слова «сокращение», вербатим строки авторитета; `helpers/final_report.py claim` exit 0; запретные зоны проверены `zones` exit 0)
 - [ ] No commits by subagents; no `documenter_policy.yml` or MCP registration
 - [ ] host rules attestation line (verbatim form): `host rules: <путь>@<hash> · секции: <перечень> → ролям: <перечень> · ноль: нет | подтверждён | нет указателя` — verification command, separate line: `git hash-object <путь>`
 - [ ] Analyst L1 attestation (verbatim values, not a bare checkbox): `L1 ran on <model>; switch trigger: <first-red|stalled|second-red>`
