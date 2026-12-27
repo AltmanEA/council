@@ -2,7 +2,7 @@
 name: decomposition
 description: When an approved consensus-doc (ТЗ) needs a module map, module contracts (internal API), and a task graph with traceability before implementation — the trigger checklist is detected automatically and emits a signal card/line, but the layer runs only on an explicit named operator order. Produces at most three artifacts under the brief-parameterized decomposition/ directory in the target project root (outside docs/ and the session workspace). Sole writer is the orchestrator on the primary model; no new gates, Approval Cards, or subagent roles. Do NOT use for a change inside one existing module, for documentation under docs/, or in place of implementation cycles.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Decomposition Worker
@@ -183,6 +183,38 @@ required `modules`.
   manifest, and the contracts file.
 - **Contract-change:** a contract change is a separate `contract-change` task row
   (contract + tests + consumers) with its own named approve (D3, D7).
+
+## Boundary script (D3–D4)
+
+The single deterministic boundary script is `helpers/boundary_check.py`
+(read-only; one JSON line on stdout; exit 0 pass, 1 boundary violation,
+2 usage or I/O error).
+
+- **`check --root <project-root> --manifest <path/to/modules.yaml>`** —
+  manifest validation, **AST import check**, **DAG check**, and
+  **dynamic-import grep ban**:
+  - AST import check: imports are parsed from the AST (not grep); only the
+    facade of another module may be imported, and only along a declared
+    `depends_on` edge. Non-facade imports and undeclared edges fail; own-module
+    imports and `shared_paths` are allowed.
+  - DAG check: dependency cycles, self-dependencies, unknown dependency ids,
+    duplicate ids, path overlap, invalid paths, and facade outside
+    `code_paths` fail; contract file and section references are checked.
+  - Dynamic-import grep ban: the patterns `importlib`, `__import__`, `exec`
+    in owned `.py` files fail (grep-pattern control, not a full guarantee).
+- **`ownership --root <project-root> --manifest <path/to/modules.yaml> --module <id> (--worktree <dir> | --changed <path>...)`**
+  — ownership check: every changed path (git diff HEAD plus untracked in the
+  worktree, and/or explicit `--changed` paths) must lie inside the module's
+  owned code or test paths.
+- **`contract --root <project-root> --task <target-task.md>`** — verifies the
+  task's `contract: <path>@<sha256>` field against the file hash; the same
+  command runs at the Pre-gate and before merge (owner: `implementation`
+  §Pre-gate / §Outer Loop); a mismatch is a stop, never a silent re-pin.
+- **Portability:** paths come from the manifest and CLI arguments; no project
+  path is hardcoded (D5). Running the script at the Pre-gate and before merge
+  is owned by `implementation` (linked, not restated).
+- **Residual risks (D4):** copy-paste, subprocess bypass, and monkey-patching
+  remain named residual risks (D4).
 
 ## Writers and ownership
 
