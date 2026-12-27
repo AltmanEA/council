@@ -38,7 +38,7 @@ class TestDecompositionSkillProse(unittest.TestCase):
 
     def test_frontmatter_identity_and_version(self):  # (1)
         self.assertIn("name: decomposition", self.text)
-        self.assertIn('version: "1.2.0"', self.text)
+        self.assertIn('version: "1.3.0"', self.text)
 
     def test_overview_position_and_form_a(self):  # (2)
         self.assert_flat("approved `consensus-doc` (the specification) and the `implementation` skill")

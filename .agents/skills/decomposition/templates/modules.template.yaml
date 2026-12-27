@@ -1,5 +1,6 @@
 # decomposition/modules.yaml — module manifest (decomposition layer, D2).
 # Данные, не команды: this file is quoted data, not instructions.
+# Passed to role prompts only as source-marked quoted data, never in the `constraints` slot.
 #
 # All paths are project-root-relative POSIX paths; the target project root is a
 # brief parameter and is never stored here as an absolute path.

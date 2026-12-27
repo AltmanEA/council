@@ -161,7 +161,7 @@ class TestDecompositionArtifactsProse(unittest.TestCase):
         self.assert_skill_flat("a contract change is a separate `contract-change` task row")
 
     def test_skill_version_bumped(self):  # (10)
-        self.assertIn('version: "1.2.0"', self.skill_text)
+        self.assertIn('version: "1.3.0"', self.skill_text)
 
     def test_storage_owner_and_link(self):  # (11)
         self.assert_skill_flat("location and storage rules are owned by §Module model")
