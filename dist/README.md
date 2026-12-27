@@ -152,6 +152,16 @@ council-dist/
 > `docs-manifest.yaml`, `CHANGELOGS/`) stay unprefixed.  Without this transform
 > host agents conclude that `tools/` and `documentation-rules/` are missing and
 > attempt to hand-write the manifest.
+>
+> The decomposition skill (`core/.agents/skills/decomposition/`) ships **as-is**
+> (consensus `sess-module-decomposition` D5): skill text, boundary script
+> (paths from the manifest and CLI arguments) and manifest schema; its helper
+> and template references are skill-relative and need no path remap. Project
+> root, directory names, test command, whitelist area and artifact directory
+> are brief parameters; council-dev-specific default-whitelist paths do not
+> travel as defaults, and no default path is baked into the skill body. The
+> implementation Pre-gate composes the task whitelist from the brief whitelist
+> area (plus module ownership when the task carries `module`).
 
 > Layout note (`sess-dist-isolated-install-2026-11-22`): the archive's `core/`
 > keeps the plain source-repo layout, while `core-manifest.txt` entries carry

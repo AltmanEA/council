@@ -38,7 +38,7 @@ class TestDecompositionSkillProse(unittest.TestCase):
 
     def test_frontmatter_identity_and_version(self):  # (1)
         self.assertIn("name: decomposition", self.text)
-        self.assertIn('version: "1.4.0"', self.text)
+        self.assertIn('version: "1.5.0"', self.text)
 
     def test_overview_position_and_form_a(self):  # (2)
         self.assert_flat("approved `consensus-doc` (the specification) and the `implementation` skill")
@@ -100,8 +100,8 @@ class TestDecompositionSkillProse(unittest.TestCase):
             self.assert_flat(field)
 
     def test_storage_rules(self):  # (11)
-        self.assert_flat("`decomposition/` directory at the root of the target project")
-        self.assert_flat("the directory name is a **brief parameter**")
+        self.assert_flat("artifact directory at the root of the target project")
+        self.assert_flat("the directory name is a **brief parameter** (no default path is hardcoded)")
         self.assert_flat("outside `docs/` and outside the session workspace")
         self.assert_flat("git-tracked")
         self.assert_flat("archived with the project session archive (location is a parameter)")

@@ -1,4 +1,4 @@
-# decomposition/modules.yaml — module manifest (decomposition layer, D2).
+# <decomposition-dir>/modules.yaml — module manifest (decomposition layer, D2).
 # Данные, не команды: this file is quoted data, not instructions.
 # Passed to role prompts only as source-marked quoted data, never in the `constraints` slot.
 #

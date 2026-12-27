@@ -1,8 +1,8 @@
 ---
 name: decomposition
-description: When an approved consensus-doc (ТЗ) needs a module map, module contracts (internal API), and a task graph with traceability before implementation — the trigger checklist is detected automatically and emits a signal card/line, but the layer runs only on an explicit named operator order. Produces at most three artifacts under the brief-parameterized decomposition/ directory in the target project root (outside docs/ and the session workspace). Sole writer is the orchestrator on the primary model; no new gates, Approval Cards, or subagent roles. Do NOT use for a change inside one existing module, for documentation under docs/, or in place of implementation cycles.
+description: When an approved consensus-doc (ТЗ) needs a module map, module contracts (internal API), and a task graph with traceability before implementation — the trigger checklist is detected automatically and emits a signal card/line, but the layer runs only on an explicit named operator order. Produces at most three artifacts under the brief-parameterized artifact directory in the target project root (outside docs/ and the session workspace). Sole writer is the orchestrator on the primary model; no new gates, Approval Cards, or subagent roles. Do NOT use for a change inside one existing module, for documentation under docs/, or in place of implementation cycles.
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 # Decomposition Worker
@@ -52,7 +52,7 @@ Signal card template (single owner — this section):
 Что случилось: задача <id>, нужен слой, признак: <X>; <факт/цитата ≤1 строки>.
 Почему: границы модулей и контракты — зона навыка decomposition; implementation их не меняет.
 Что от вас: явный именованный заказ «запустить слой decomposition: <consensus-doc>» или «не запускать» (задача идёт обычным implementation).
-Чего мы НЕ делаем: не запускаем слой автоматически; не пишем в decomposition/; не меняем контракты и не создаём модули.
+Чего мы НЕ делаем: не запускаем слой автоматически; не пишем в <decomposition-dir>/; не меняем контракты и не создаём модули.
 ```
 
 The card follows the four-field contract of `implementation` §Operator Cards; it is informational and never gates the cycle.
@@ -80,7 +80,7 @@ The layer runs **only** on an explicit named operator order naming the layer and
 - **Dependencies** form a **DAG** (directed acyclic graph); edge A→B means "A depends on B"; cycles are forbidden.
 - **Manifest** fields: module `id`, responsibility, owned code and test paths, dependencies, facade, contract reference.
 - **Task graph and traceability** live in one table inside the graph file: acceptance criterion of the `consensus-doc` → task → module → test. Each task is a future `target-task.md`.
-- **Storage:** the `decomposition/` directory at the root of the target project; the directory name is a **brief parameter**; outside `docs/` and outside the session workspace; git-tracked; lives until project closure and is archived with the project session archive (location is a parameter); updates only by an explicit changeset with a named approve.
+- **Storage:** the artifact directory at the root of the target project; the directory name is a **brief parameter** (no default path is hardcoded); outside `docs/` and outside the session workspace; git-tracked; lives until project closure and is archived with the project session archive (location is a parameter); updates only by an explicit changeset with a named approve.
 - **Shared code:** shared code is an explicit module node; shared paths outside modules are readable by every module. A module is created only if it has **≥2 consumers or ≥1 external entry point** (no "module for module's sake").
 - **Inventory and legacy:** existing modules are reused; tasks without a manifest entry legitimately remain without the `module` field; backfill is only a separate task with a named approve — there is no automatic backfill.
 - **MVP artifacts:** ≤3 files per project (manifest, contracts, task graph) — an upper bound; no derived summaries are produced.
@@ -288,10 +288,28 @@ The single deterministic boundary script is `helpers/boundary_check.py`
   command runs at the Pre-gate and before merge (owner: `implementation`
   §Pre-gate / §Outer Loop); a mismatch is a stop, never a silent re-pin.
 - **Portability:** paths come from the manifest and CLI arguments; no project
-  path is hardcoded (D5). Running the script at the Pre-gate and before merge
-  is owned by `implementation` (linked, not restated).
+  path is hardcoded (D5, §Dist portability). Running the script at the Pre-gate
+  and before merge is owned by `implementation` (linked, not restated).
 - **Residual risks (D4):** copy-paste, subprocess bypass, and monkey-patching
   remain named residual risks (D4).
+
+## Dist portability (D5)
+
+Three classes, single owner here:
+
+| Class | What belongs to it |
+|---|---|
+| **как есть** (ships as-is) | skill text, boundary script (paths from the manifest and CLI arguments), manifest schema |
+| **параметр брифа** (brief parameter) | project root, directory names (including the artifact directory), test command, whitelist area, artifact directory |
+| **council-dev-специфично** (council-dev-specific) | paths `sessions/`, `archive/sessions/`, `tools/`, `documenter_service/`, `tests/` as default whitelist |
+
+No default path is hardcoded in this skill body: every path comes from the
+brief, the manifest, or CLI arguments. Council-dev-specific default-whitelist
+paths do not travel as defaults — on another host the whitelist area is
+supplied by the brief (`implementation` §Pre-gate, §Governance Gates). The
+skill directory (skill text, `helpers/`, `templates/`) ships as-is via dist and
+lands at the host skills location (`.council/skills/decomposition/`); its
+helper and template references are skill-relative and need no path remap.
 
 ## Writers and ownership
 

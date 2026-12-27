@@ -1,9 +1,11 @@
-# Default whitelist for Implementation Worker path gate.
+# Whitelist for Implementation Worker path gate.
 # One glob pattern per line; '#' comments and blank lines ignored.
-# New files under these areas are permitted; existing files additionally
-# require explicit listing in target-task.md (checked separately by the
-# primary agent). Deny list in path-gate.sh always wins.
-tools/*
-documenter_service/*
-tests/test_*.py
-.agents/skills/selector/*
+#
+# The whitelist area is a brief parameter (decomposition D5): no default path
+# patterns are baked in here. The orchestrator composes the task whitelist from
+# the brief whitelist area and, for a module task, the module's owned code and
+# test paths, then passes the composed whitelist file to path-gate.sh. The
+# unconditional deny list in path-gate.sh always wins.
+#
+# Existing files additionally require explicit listing in target-task.md
+# (checked separately by the primary agent).

@@ -34,8 +34,8 @@ class TestEscalationProse(unittest.TestCase):
         with self.subTest(msg=f"{name}: {needles}"):
             self.assertTrue(any(all(n in l for n in needles) for l in self.lines),
                             f"{name}: no line contains all of {needles}")
-    def test_a_version(self):  # A: SKILL.md v1.8.0 (contract tests + injection set, WIP item 7)
-        self.assertIn('version: "1.8.0"', self.text, "A: version line not bumped to 1.8.0")
+    def test_a_version(self):  # A: SKILL.md v1.9.0 (dist portability, WIP item 8)
+        self.assertIn('version: "1.9.0"', self.text, "A: version line not bumped to 1.9.0")
     def test_b_timeout_formula(self):  # B/D3: formula owner + tier floors in one line + old norm removed
         self.flat_has("B", "timeout_seconds = max(tier-пол, 2 × строка оценки стоимости из target-task.md)")
         self.line_with("B", "T1=10", "T2=40", "T3=60")
