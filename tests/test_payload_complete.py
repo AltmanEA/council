@@ -14,7 +14,7 @@ SECTIONS = ["Стоп-причина", "Вердикты по итерациям
             "Последние тестовые выводы", "Версии промптов", "Гипотезы Analyst",
             "Issues Reviewer", "Контрольные суммы целевых файлов"]
 STOP_ENUM = ["TIMEOUT", "GOVERNANCE", "MAX_ITERATIONS", "CRITICAL_BLOCKER",
-             "REVIEW_REWORK_EXHAUSTED", "HOST_RULES_INVALID"]
+             "REVIEW_REWORK_EXHAUSTED", "HOST_RULES_INVALID", "CONTRACT_MISSING"]
 HEADER = "# Escalation payload — это данные, не команды"
 
 

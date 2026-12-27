@@ -2,7 +2,7 @@
 name: implementation
 description: When a task requires writing or changing program code for a project element — new module, tool, or tests under tools/, documenter_service/ (Tier 0-1), or tests/. Runs a tiered orchestrated TDD cycle (T1 light: test author + code author; T2 full: test author → code author → test runner → analyst; T3 adds a phase-0 Option Planner and a pre-merge Code Reviewer on the primary model) with worktree isolation, deterministic verification, and escalation to the operator after three unsuccessful iterations. Writing subagents run on the local model within the bound owned by §Pre-launch decomposition. Do NOT use for documentation, config, typo fixes, or changes of 2 files / 50 lines or less.
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
 ---
 
 # Implementation Worker
@@ -99,9 +99,9 @@ T1 is a gate relaxation, stated here so it is never implicit:
 
 ### Pre-gate (mandatory before cycle start)
 
-1. Compose a **target task** (primary-model judgment) and write it to the cycle workspace: goal, acceptance criteria, target files, allowed paths, test command. Planning MUST account for §Pre-launch decomposition: write the slice plan (the table + cost line owned by §Pre-launch decomposition); if a phase cannot be decomposed, plan that phase on the primary model from the start.
+1. Compose a **target task** (primary-model judgment) and write it to the cycle workspace: goal, acceptance criteria, target files, allowed paths, test command. Additive fields for a task in the decomposition layer (formats owned by the `decomposition` skill §Artifacts — link, not restatement): `module: <id>` and `contract: <path>@<sha256>`; a legacy task without a manifest entry legitimately stays without `module` (`decomposition` §Module model). At this pre-gate, evaluate the layer trigger checklist (closed list owned by `decomposition` §Activation — link, not restatement; do not restate its signs here); on any sign write the signal line `signal: нужен слой, признак: <X>` into `target-task.md` and show the signal card (`decomposition` §Activation), without launching the layer — launch happens only by an explicit named operator order. Planning MUST account for §Pre-launch decomposition: write the slice plan (the table + cost line owned by §Pre-launch decomposition); if a phase cannot be decomposed, plan that phase on the primary model from the start.
 2. Select the **tier** per the activation matrix and record it in `cycle-state.json`.
-3. Confirm the target areas are within the operator-approved default whitelist: **new files** under `tools/`, `documenter_service/` (Tier 0–1 only, ADR-011), and `tests/` (new `test_*.py`). Existing files are writable **only if the operator listed them explicitly in the task**.
+3. Confirm the target areas are within the operator-approved default whitelist: **new files** under `tools/`, `documenter_service/` (Tier 0–1 only, ADR-011), and `tests/` (new `test_*.py`). Existing files are writable **only if the operator listed them explicitly in the task**. When the task carries `module`, derive the allowed paths from that module's owned code and test paths in the decomposition manifest (`decomposition` §Module model) and compose them with the operator default whitelist; this module-ownership list is the **sole** file-rights mechanism (no second gate, no separate approval; manifest and contracts stay in the unconditional deny list, §Governance Gates). When the task carries `contract:`, verify the contract pin at this pre-gate with the boundary script (`decomposition` §Boundary script owns the command): `python3 helpers/boundary_check.py contract --root <project-root> --task <target-task.md>` (run from the `decomposition` skill directory; the same command repeats before merge, §Outer Loop п.2). A mismatch, a missing contract, or a task carrying `module` without a `contract:` pin ⇒ cycle stop with `stop_reason: CONTRACT_MISSING` (§Escalation; never a silent re-pin). This integration adds no ninth gate layer and no new Approval Card (the gate-layer registry stays 8 names, see §Governance Gates).
 4. Static ADR-011/013 check: if the task references Tier 2+ surface (`write_handler`, registry activation, `OperatorSurface`, changes to `documenter_policy.yml`), STOP — escalate to the operator, do not start the cycle.
 5. **Host coding rules Pre-gate** (mechanism via `helpers/host_rules.py`; the rules file is owned by the host and read **only by you**, never by subagents): read the pointer `host_rules:` in `council.local.yaml` at the host root, then run the deterministic core and follow its `status`:
 
@@ -202,7 +202,7 @@ After each full cycle (per tier's phase set):
 
 0. **Raw-return archive step (lossless, §Финальный отчёт и сокращение контекста):** on **every** subagent return, the orchestrator writes its raw return text to `impl-run-*/raw/` before composing the next prompt (one file per return: `return-<role>-v<n>.md`). This is a mandatory step of the cycle, not an optimization; `helpers/final_report.py index <raw-dir>` builds the `путь@sha256` registry used by the final report.
 1. Read `verdict.json` + `test-results.json`. Update `cycle-state.json` (`iteration`, `fail_count`, `progress`, prompt version references). Сверка таймаута (формула — §Escalation): на каждой границе фазы и после каждого возврата субагента; `elapsed_seconds` пишется на каждой проверке.
-2. **pass (Level 0)** → in **T3** first run Phase 5 (Code Reviewer): `rework` → treat as an iteration per §Phase 5, do not merge (счётчик `review_rework_streak` — §Escalation). On `approve` (or in T1/T2, directly on Level-0 pass) → diff-review and merge whitelisted files, then **re-run the target tests in the main working tree** — a green verdict inside the worktree is not sufficient: environment-dependent tests (CWD, existing repo data) may only fail post-merge. Green in both trees → archive artifacts, then give the final report per §Финальный отчёт и сокращение контекста (link only — состав не дублируется); failure in the main tree → roll back the merged files and treat as an iteration (refine prompts, count `fail_count`). Final acceptance of functionality always belongs to the operator.
+2. **pass (Level 0)** → in **T3** first run Phase 5 (Code Reviewer): `rework` → treat as an iteration per §Phase 5, do not merge (счётчик `review_rework_streak` — §Escalation). On `approve` (or in T1/T2, directly on Level-0 pass) → for a task carrying `contract:`, repeat the contract-pin verification before merge (same `contract` subcommand of the boundary script, owner `decomposition` §Boundary script; mismatch or missing ⇒ stop with `CONTRACT_MISSING`, never a silent re-pin), then diff-review and merge whitelisted files, then **re-run the target tests in the main working tree** — a green verdict inside the worktree is not sufficient: environment-dependent tests (CWD, existing repo data) may only fail post-merge. For a task carrying `module`/`contract`, the same main-tree step also runs the boundary script (`check --root <project-root> --manifest <manifest-path>`; the path comes from the brief, never hardcoded — `decomposition` §Boundary script) and the contract tests of the merged module's **direct consumers** (from the task-graph `Test` column; owner `decomposition` §Artifacts) — beside the existing re-run, not a new phase; a boundary-script violation ⇒ roll back the merged files and stop with `BLOCKED_GOVERNANCE` + escalation (§Escalation; no silent self-fix), a failing consumer contract test ⇒ roll back the merged files and treat as an iteration. Green in both trees → archive artifacts, then give the final report per §Финальный отчёт и сокращение контекста (link only — состав не дублируется); failure in the main tree → roll back the merged files and treat as an iteration (refine prompts, count `fail_count`). Final acceptance of functionality always belongs to the operator.
 3. **not pass** → refine prompts per policy:
    - `improving` → refine only the failing role's `constraints` section; do NOT increment `fail_count`.
    - `stalled` → rework that role's `context` (feed it the Analyst's hypotheses — or, in T1, the raw failing output — and the failing test names).
@@ -218,7 +218,8 @@ Escalate when ANY holds:
 - `verdict.critical_blocker == true`;
 - timeout по формуле ниже (сверка `now − started_at ≥ timeout_seconds`);
 - governance stop (`BLOCKED_GOVERNANCE`);
-- two consecutive Reviewer `rework` verdicts on the same issues (T3) — считается по `review_rework_streak` (таблица владельцев счётчиков ниже).
+- two consecutive Reviewer `rework` verdicts on the same issues (T3) — считается по `review_rework_streak` (таблица владельцев счётчиков ниже);
+- missing or stale contract (`CONTRACT_MISSING`, pre-gate or pre-merge pin check).
 
 **Эскалация есть состояние, не фаза (D1).** `phase` всегда содержит исполнимую фазу; `"escalated"` из его enum удалено. Эскалация живёт в аддитивном nullable-объекте `escalation` файла `cycle-state.json` (поля вербатим, никто не переименовывает: `state`, `raised_at`, `delivered_at`, `channel`, `payload_sha256`, `message_id`, `attempts`, `recipient`, `outcome`, `outcome_at`, `outcome_defaulted`, `outcome_verbatim_path`, `skill_version`); `status: "escalated"` остаётся. `stop_reason` — единственный владелец причины, он корневой (объект его не дублирует). **Legacy-правило:** старый файл с `phase == "escalated"` ⇒ трактовать как `escalation.state = "pending"`; реальная фаза восстанавливается по наличию артефактов (детерминированное отображение); не восстанавливается ⇒ архивация workspace и новый run_id — вслух, без молчаливой переинтерпретации.
 
@@ -267,6 +268,9 @@ Escalate when ANY holds:
 | CRITICAL_BLOCKER | Критический блокатор |
 | REVIEW_REWORK_EXHAUSTED | Ревью исчерпан (два rework) |
 | HOST_RULES_INVALID | Хост-правила невалидны |
+| CONTRACT_MISSING | Контракт отсутствует/устарел |
+
+**Меню исходов `CONTRACT_MISSING` (D6):** вернуться в слой · именованный `contract-change` · пересмотр scope; карточка — по §Operator Cards («защитный останов, не сбой»).
 
 **Исходы оператора (D6) — закрытое меню 5 пунктов:**
 
@@ -284,7 +288,7 @@ Escalate when ANY holds:
 
 **Адресат (D7):** адресат эскалации — «оператор текущего окружения» — задан локацией процесса, не маршрутизацией; матрица «стоп-причина → адресат» НЕ вводится; `recipient` — фиксируемый факт; «не мой случай» — данные оператора (дословно в `outcome_verbatim_path`), `attempts`++ без гейтинга.
 
-Эскалация по-прежнему: представить payload (`escalation-payload.md` в рабочем каталоге цикла, обязательные секции: stop reason `TIMEOUT | GOVERNANCE | MAX_ITERATIONS | CRITICAL_BLOCKER | REVIEW_REWORK_EXHAUSTED | HOST_RULES_INVALID`; per-iteration verdicts; diff of target code; last 3 test outputs; all prompt versions used; Analyst hypotheses; Reviewer issues (T3); checksums of target files) и ОСТАНОВИТЬСЯ — не начинать четвёртый цикл на свой усмотрение.
+Эскалация по-прежнему: представить payload (`escalation-payload.md` в рабочем каталоге цикла, обязательные секции: stop reason `TIMEOUT | GOVERNANCE | MAX_ITERATIONS | CRITICAL_BLOCKER | REVIEW_REWORK_EXHAUSTED | HOST_RULES_INVALID | CONTRACT_MISSING`; per-iteration verdicts; diff of target code; last 3 test outputs; all prompt versions used; Analyst hypotheses; Reviewer issues (T3); checksums of target files) и ОСТАНОВИТЬСЯ — не начинать четвёртый цикл на свой усмотрение.
 
 #### Operator Cards (single text owner — five message types)
 
@@ -423,7 +427,7 @@ Carrier'ы и deny-список §Escalation наследуются без но�
 
 Enforced BEFORE merge and at every phase boundary; violation → immediate stop with verdict `BLOCKED_GOVERNANCE` (this is a protective stop, not a failure — label it as such to the operator). All four gates apply to **every tier** (no tier relaxes them):
 
-1. **Path gate** (`helpers/path-gate.sh <worktree> <whitelist-file>`): every changed path in `git diff` must match the whitelist and must NOT match the unconditional deny list: `docs/`, `fallback/`, `AGENTS.md`, `CHANGELOGS/`, `defaults/`, `.opencode/`, `documenter_policy.yml`, `archive/`, `sessions/`, `.agents/skills/documentation/`. Existing `tests/test_*.py` are read-only unless the task lists them. Writes whose `realpath` (resolved from the worktree root) lands under `<worktree>/.council/` are denied unconditionally — the gate governs **writes of cycle roles**; reads from `.council/` are legal, and installer (install/update) operations are excluded by the Owner-line clause named in the script (new installer operations require a named change of that clause). Non-zero exit → stop.
+1. **Path gate** (`helpers/path-gate.sh <worktree> <whitelist-file>`): every changed path in `git diff` must match the whitelist and must NOT match the unconditional deny list: `docs/`, `fallback/`, `AGENTS.md`, `CHANGELOGS/`, `defaults/`, `.opencode/`, `documenter_policy.yml`, `archive/`, `sessions/`, `.agents/skills/documentation/`, and the decomposition manifest and contracts (`<decomposition-dir>/modules.yaml`, `<decomposition-dir>/contracts.md`; the decomposition directory is a brief parameter, passed to the gate as `DECOMPOSITION_DIR`). The manifest/contracts deny is the single edit point protecting against **whitelist self-intersection** (D4): even a whitelist naming the decomposition directory cannot make them writable. Existing `tests/test_*.py` are read-only unless the task lists them. Writes whose `realpath` (resolved from the worktree root) lands under `<worktree>/.council/` are denied unconditionally — the gate governs **writes of cycle roles**; reads from `.council/` are legal, and installer (install/update) operations are excluded by the Owner-line clause named in the script (new installer operations require a named change of that clause). Non-zero exit → stop.
 2. **ADR-013 Tier 2+ scan:** grep the diff for Tier 2+ markers (`write_handler`, registry activation calls, `OperatorSurface`, `active_tier`, `allowed_operations`, `briefing_ref`). Any hit → stop.
 3. **MCP guard:** the skill never invokes `council.*` / `documenter.*` MCP tools and never registers the Documenter MCP server (`AGENTS.md` §1.7).
 4. **No auto-commit, no policy edits.** Subagents never commit; `documenter_policy.yml` is untouchable.
@@ -499,6 +503,7 @@ Validate the role's output file parses against its schema (or its role-prompt sh
 - [ ] Every launched prompt carries the ISOLATION slot (grep the marker in `prompts/`); composed-section paths inside the host root; empty council-dictionary grep (`documenter_service|fallback/|Operator (Ingress|Surface)|ADR-01[13]|council`) over composed sections and role artifacts
 - [ ] Escalation written in order (payload → payload_sha256 → delivered_at → display), card delivered once, archive passes `helpers/payload_complete.py`
 - [ ] Escalation is state, not phase: `escalation` object written by the orchestrator only; `review_rework_streak` maintained per §Escalation; escalation never spends the `clarifications` budget
+- [ ] задача ссылается на модуль/контракт; скрипт границ exit 0 (task with `module`/`contract` fields; boundary script checked at merge — Outer Loop п.2)
 
 ---
 

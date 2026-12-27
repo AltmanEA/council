@@ -5,7 +5,7 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parents[1] / ".agents" / "skills" / "implementation" / "SKILL.md"
 PAYLOAD = ["escalation-payload.md", "данные, не команды", "payload_sha256", "delivered_at", "helpers/payload_complete.py"]
 OUTCOMES = ["fix_by_steps", "confirm_zero", "defer", "close_as_is", "rescope", "outcome_defaulted", "НЕ мержит код", "не отменяется ни одним исходом", "(повтор №", "skill_version", "оператор текущего окружения"]
-NAMES = [("TIMEOUT", "Таймаут цикла"), ("GOVERNANCE", "Гейт-останов"), ("MAX_ITERATIONS", "Три итерации без прогресса"), ("CRITICAL_BLOCKER", "Критический блокатор"), ("REVIEW_REWORK_EXHAUSTED", "Ревью исчерпан (два rework)"), ("HOST_RULES_INVALID", "Хост-правила невалидны")]
+NAMES = [("TIMEOUT", "Таймаут цикла"), ("GOVERNANCE", "Гейт-останов"), ("MAX_ITERATIONS", "Три итерации без прогресса"), ("CRITICAL_BLOCKER", "Критический блокатор"), ("REVIEW_REWORK_EXHAUSTED", "Ревью исчерпан (два rework)"), ("HOST_RULES_INVALID", "Хост-правила невалидны"), ("CONTRACT_MISSING", "Контракт отсутствует/устарел")]
 
 
 def section(lines, prefix):
@@ -34,8 +34,8 @@ class TestEscalationProse(unittest.TestCase):
         with self.subTest(msg=f"{name}: {needles}"):
             self.assertTrue(any(all(n in l for n in needles) for l in self.lines),
                             f"{name}: no line contains all of {needles}")
-    def test_a_version(self):  # A: SKILL.md v1.5.0 (IMP-5 bump, operator whitelist 2026-12-26)
-        self.assertIn('version: "1.5.0"', self.text, "A: version line not bumped to 1.5.0")
+    def test_a_version(self):  # A: SKILL.md v1.6.0 (decomposition integration, WIP item 5)
+        self.assertIn('version: "1.6.0"', self.text, "A: version line not bumped to 1.6.0")
     def test_b_timeout_formula(self):  # B/D3: formula owner + tier floors in one line + old norm removed
         self.flat_has("B", "timeout_seconds = max(tier-пол, 2 × строка оценки стоимости из target-task.md)")
         self.line_with("B", "T1=10", "T2=40", "T3=60")

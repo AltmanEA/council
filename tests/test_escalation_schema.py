@@ -90,12 +90,13 @@ class TestCycleStateSchema(unittest.TestCase):
     def test_required_list_unchanged_legacy_valid(self):  # (12)
         expected = ["run_id", "iteration", "phase", "status", "fail_count", "progress", "worktree", "session"]
         self.assertEqual(self.s["required"], expected, "required must stay exactly this list (escalation NOT required)")
-    def test_stop_reason_enum_untouched(self):  # (13)
+    def test_stop_reason_enum_additive_contract_missing(self):  # (13)
         e = self.field("stop_reason").get("enum")
         self.assertIsNotNone(e, "stop_reason.enum missing")
         self.assertEqual(set(e), {"TIMEOUT", "GOVERNANCE", "MAX_ITERATIONS", "CRITICAL_BLOCKER",
-                                  "REVIEW_REWORK_EXHAUSTED", "HOST_RULES_INVALID", None},
-                         "stop_reason enum must stay the original 6 values + null")
+                                  "REVIEW_REWORK_EXHAUSTED", "HOST_RULES_INVALID",
+                                  "CONTRACT_MISSING", None},
+                         "stop_reason enum = original 6 values + additive CONTRACT_MISSING + null")
 
 if __name__ == "__main__":
     unittest.main()

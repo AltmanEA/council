@@ -22,7 +22,7 @@
       "description": "role -> version of prompt last used; unchanged prompt may not be reused across iterations",
       "additionalProperties": { "type": "integer", "minimum": 1 }
     },
-    "stop_reason": { "enum": ["TIMEOUT", "GOVERNANCE", "MAX_ITERATIONS", "CRITICAL_BLOCKER", "REVIEW_REWORK_EXHAUSTED", "HOST_RULES_INVALID", null] },
+    "stop_reason": { "enum": ["TIMEOUT", "GOVERNANCE", "MAX_ITERATIONS", "CRITICAL_BLOCKER", "REVIEW_REWORK_EXHAUSTED", "HOST_RULES_INVALID", "CONTRACT_MISSING", null] },
     "host_rules": { "type": ["string", "null"], "description": "host-owned coding rules carrier state: \"none\" (no rules, confirmed) or \"<path>@<sha256>\" (pointer file path@full-file sha256 hash); null = not yet resolved" },
     "clarifications": {
       "type": "object",

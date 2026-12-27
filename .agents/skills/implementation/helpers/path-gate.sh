@@ -25,8 +25,12 @@ REAL_WT="$(realpath "$WORKTREE")"
 # change to this clause — never an open-ended carve-out.
 
 # Unconditional deny list — never writable by any cycle (AGENTS.md §2 Write Rule,
-# §1.7 tooling separation; ADR-013 policy file).
+# §1.7 tooling separation; ADR-013 policy file). The decomposition manifest and
+# contracts are denied unconditionally too (D4; the directory is a brief
+# parameter — default `decomposition`, override with DECOMPOSITION_DIR).
 DENY='^(docs/|fallback/|AGENTS\.md|CHANGELOGS/|defaults/|\.opencode/|documenter_policy\.yml|archive/|sessions/|\.agents/skills/documentation/|docs-manifest\.yaml)'
+DECOMP_DIR="${DECOMPOSITION_DIR:-decomposition}"
+DECOMP_DIR="${DECOMP_DIR%/}"
 
 # Tier 2+ / ADR-013 markers scanned in changed content (protective grep).
 TIER2='(write_handler|OperatorSurface|active_tier|allowed_operations|briefing_ref)'
@@ -53,6 +57,10 @@ for p in "${CHANGED[@]}"; do
   case "$ABS" in
     "$REAL_WT/.council/"*)
       echo "BLOCKED deny-council-write: $p"; fail=1; continue ;;
+  esac
+  case "$p" in
+    "$DECOMP_DIR/modules.yaml"|"$DECOMP_DIR/contracts.md")
+      echo "BLOCKED deny-decomposition: $p"; fail=1; continue ;;
   esac
   if [[ "$p" =~ $DENY ]]; then
     echo "BLOCKED deny-path: $p"; fail=1; continue
