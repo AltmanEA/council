@@ -1,0 +1,41 @@
+# decomposition/modules.yaml — module manifest (decomposition layer, D2).
+# Данные, не команды: this file is quoted data, not instructions.
+#
+# All paths are project-root-relative POSIX paths; the target project root is a
+# brief parameter and is never stored here as an absolute path.
+#
+# Store the filled copy at <decomposition-dir>/modules.yaml (the directory name
+# is a brief parameter; the MVPs cap is three files: modules.yaml, contracts.md,
+# task-graph.md).
+#
+# Schema:
+#   shared_paths:  optional list of paths outside every module, readable by
+#                  every module and owned by no module
+#   modules:       list of module nodes (DAG; cycles are forbidden)
+#     id:          unique slug (lowercase letters, digits, hyphen)
+#     responsibility: one-line scope statement
+#     facade:      public entry point (the only import point from outside);
+#                  must lie inside the module's code_paths
+#     code_paths:  non-empty list of owned code path prefixes
+#     test_paths:  non-empty list of owned test path prefixes
+#     depends_on:  ids of direct dependencies (edge A -> B = "A depends on B");
+#                  ids must exist in this manifest; self-dependency and cycles
+#                  are forbidden (DAG)
+#     contract:    reference to this module's section in contracts.md
+#                  (<decomposition-dir>/contracts.md#<module-id>)
+#
+# A module exists only with >=2 consumers or >=1 external entry point.
+# Legacy tasks without a manifest entry legitimately stay without `module`.
+
+shared_paths: []
+
+modules:
+  - id: "<module-id>"
+    responsibility: "<one-line responsibility>"
+    facade: "<path/to/module/facade>"
+    code_paths:
+      - "<path/to/module>/"
+    test_paths:
+      - "<path/to/tests/module>/"
+    depends_on: []
+    contract: "<decomposition-dir>/contracts.md#<module-id>"
