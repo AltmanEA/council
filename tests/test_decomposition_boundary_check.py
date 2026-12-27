@@ -386,7 +386,7 @@ class TestBoundaryScriptProse(unittest.TestCase):
         self.assertIn(needle, self.flat, f"verbatim phrase missing: {needle!r}")
 
     def test_skill_version_bumped(self):  # (1)
-        self.assertIn('version: "1.3.0"', self.text)
+        self.assertIn('version: "1.4.0"', self.text)
 
     def test_boundary_section_documents_script_and_subcommands(self):  # (2)
         self.assert_flat("## Boundary script (D3–D4)")
