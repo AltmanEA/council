@@ -1,0 +1,103 @@
+"""Corpus traversal and manifest entry building (manifest module, private).
+
+Walks ``docs/spec`` (type ``spec``), ``docs/guide`` (type ``guide``) and
+legacy ``docs/en`` (type ``spec``) under ``root`` in that fixed order;
+missing roots are skipped; only ``.md`` files, deterministic sorted paths.
+Parses each document through the ``docmeta`` facade (never ``docmeta_lib``);
+``(type, id)`` must be unique — first entry wins, the later one is skipped
+with an ``ERROR: duplicate ...`` line on stderr and its bare ``id`` appended
+to ``errors``. Entries are finally sorted ascending by ``id``.
+
+``docmeta`` is imported through its facade with ``tools/`` on ``sys.path``
+(the facade ``tools/gen_manifest.py`` performs that import-time side effect
+before importing this module).
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+import docmeta  # noqa: E402
+from docmeta import DocMetaError  # noqa: E402
+
+#: Fixed traversal order: (docs/ subdir, entry type). Legacy ``en`` tree
+#: keeps type ``spec`` (M1 dual-tree redesign).
+TREES = (("spec", "spec"), ("guide", "guide"), ("en", "spec"))
+
+
+def _walk(root: str, sub: str) -> list:
+    """All .md files under <root>/<sub>, deterministic (sorted) order."""
+    base = os.path.join(root, sub)
+    if not os.path.isdir(base):
+        return []
+    paths = []
+    for dirpath, dirnames, filenames in os.walk(base):
+        dirnames.sort()
+        for name in sorted(filenames):
+            if name.endswith(".md"):
+                paths.append(os.path.join(dirpath, name))
+    return sorted(paths)
+
+
+def _make_entry(rel: str, header, typ: str) -> dict:
+    """Entry dict with the fixed key order; optional keys only when truthy."""
+    f = header.fields
+    entry = {
+        "id": str(f["id"]),
+        "path": rel,
+        "title": str(f.get("title") or header.h1_title),
+        "version": str(f["Version"]),
+        "status": str(f["Status"]),
+        "abstraction": str(f["Abstraction"]),
+        "type": typ,
+    }
+    if f.get("spec_refs"):
+        entry["spec_refs"] = list(f["spec_refs"])
+    if f.get("changelog-path"):
+        entry["changelog-path"] = str(f["changelog-path"])
+    if f.get("references"):
+        entry["references"] = list(f["references"])
+    if f.get("allow_non_index_paths") is True:
+        entry["allow_non_index_paths"] = True
+    # No has_translation — retired from schema (M1).
+    return entry
+
+
+def _collect_one(root: str, abs_path: str, typ: str,
+                 entries: list, errors: list, seen: dict) -> None:
+    """Parse one file; append its entry (unless duplicate) or record error."""
+    rel = os.path.relpath(abs_path, root).replace("\\", "/")
+    try:
+        with open(abs_path, encoding="utf-8") as fh:
+            text = fh.read()
+        header = docmeta.parse_header(text, filename=rel)
+    except DocMetaError as exc:
+        errors.append(f"{exc.filename}: {exc.reason}")
+        return
+    entry = _make_entry(rel, header, typ)
+    dup_key = (entry["type"], entry["id"])
+    if dup_key in seen:
+        msg = (f"ERROR: duplicate (type={typ!r}, id={entry['id']!r}) "
+               f"at {rel} conflicts with {seen[dup_key]}")
+        print(msg, file=sys.stderr)
+        errors.append(dup_key[1])  # anything non-empty so caller sees error
+        return
+    seen[dup_key] = rel
+    entries.append(entry)
+
+
+def build_entries(root: str) -> tuple[list[dict], list[str]]:
+    """Build manifest entry dicts from the corpus under ``root``.
+
+    Returns (entries, errors); errors is a list of "filename: reason" strings
+    for files that failed to parse (plus bare duplicate ids). entries is
+    sorted by id.
+    """
+    entries = []
+    errors = []
+    seen: dict[tuple[str, str], str] = {}  # (type, id) -> path for dup detection
+    for subdir, typ in TREES:
+        for abs_path in _walk(root, os.path.join("docs", subdir)):
+            _collect_one(root, abs_path, typ, entries, errors, seen)
+    entries.sort(key=lambda e: e["id"])
+    return entries, errors
