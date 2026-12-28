@@ -10,7 +10,9 @@
 
 ## Verdict
 
-**Conditionally resolved** — Phase 4: 4/4 stance `support`; финальные статусы Phase 3: Architect — `concerns`, Reliability & Security Specialist — `agree`, Human-Centric Designer — `agree`, Operations Engineer — `concerns`; блокировок нет (1 раунд обсуждения, Moderate; резервации записаны). Analyzer: exemption `meta` (`ca3_skipped: meta`). Сессия research-only: код, `draft/`, `docs/`, шаблоны и плагины НЕ правились; реализация выводов — отдельные позиции после named approve оператора.
+**Resolved (named approve оператора получен 2026-12-28)** — Phase 4: 4/4 stance `support`; финальные статусы Phase 3: Architect — `concerns`, Reliability & Security Specialist — `agree`, Human-Centric Designer — `agree`, Operations Engineer — `concerns`; блокировок нет (1 раунд обсуждения, Moderate; резервации записаны). Analyzer: exemption `meta` (`ca3_skipped: meta`). Сессия research-only: код, `draft/`, `docs/`, шаблоны и плагины НЕ правились; реализация выводов — отдельные позиции после named approve оператора.
+
+**Диспозиция оператора 2026-12-28 (in-chat, verbatim: «Принимаю все рекомендации совета»):** все рекомендации совета приняты — 8 пунктов раздела «Решения, ожидающие одобрения оператора» приняты по рекомендациям совета; Post-Council Clarifications Q1–Q3 — как предложено (A). Consensus-doc принят; реализация — по позициям `WIP.md` (план «Меры общения консилиума с оператором — план реализации») на основании D1–D6; код и внешний плагин в этот changeset не входят.
 
 ## Decision
 
