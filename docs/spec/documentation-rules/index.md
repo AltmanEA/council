@@ -1,7 +1,7 @@
 # Documentation Rules
 <!-- @id: D-0WCMVW0K05 | @annotation: Normative documentation rules (sections 2-8) relocated from AGENTS.md; read before any docs write | @version: 3 | @status: active | @changelog: applied m3-card1-xref-001 -->
 id: documentation-rules
-Version: 0.17.0
+Version: 0.18.0
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/documentation-rules.changes.md
@@ -179,7 +179,11 @@ All communication addressed to the human operator — questions, clarifications,
 
 **Terms block.** Outputs to the operator close with a block of terms first introduced in that output (up to 8 lines, one-line plain-Russian explanations); consensus documents aggregate role blocks into Session Terms.
 
-**Guarantee class.** On the current prose-only path the operator-language and stop-list check is a `[PROSE POLICY]` / `[LLM SELF-MONITORED]` discipline under §7.10; no `[MACHINE ENFORCED]` claim is made, and the term "automatic check" is not used until a code executor exists on the call path.
+**Language check modes and acceptance barrier.** The operator-language and stop-list check runs, on the current prose-only path, as an orchestrator pre-send reflex in **observation mode**: a remark is visible only to the orchestrator before sending, the text is rewritten before the operator sees it, nothing about the check is printed to the operator, and the check is never-gating. The **hard mode** is allowed only after the acceptance barrier — at least 15 real operator messages or replies with zero false positives (precedent `sess-v3-qgate-lang` D2/D3) — and even then it only rewrites the text before sending, never blocks; the counter-reset fuse on PASS is mandatory (precedent O-D4). Deterministic predicates — Latin token patterns outside the white list, calques, "paragraph N" / `§` references, internal session codes, paths — belong only to the call path of the external `human-helper` project; whether a human understands the text without project knowledge is always a model judgment. Each predicate carries the guarantee class of its call path (class is form-dependent, §7.10). The regulation's Starter Ritual states this reflex by reference to this section.
+
+**Guarantee class.** On the current prose-only path the operator-language and stop-list check is a `[PROSE POLICY]` / `[LLM SELF-MONITORED]` discipline under §7.10; no `[MACHINE ENFORCED]` claim is made, and the term "automatic check" (Russian «автоматическая проверка») is not used in operator-facing text until a code executor exists on the call path.
+
+**Propagation class.** On adoption, every new operator-facing text declares one of three propagation classes: carried as-is (spec → engine → host), brief parameter, or this workspace only. This section is carried as-is along the spec → engine → host chain and introduces no new host setting. A checklist in the task-brief template does not unfold on a host silently: templates travel only as the shipped regulation text, and host-specific adaptation is a brief parameter. The orchestrator's Layer 1 working stop-list and dictionary are this-workspace-only (never shipped, never a project document); deterministic predicates belong to the external `human-helper` project.
 
 ---
 

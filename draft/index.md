@@ -584,20 +584,15 @@ artifact is written.
 - **Honesty framing.** `ok` means "no anomaly detected by <guard>", not "verified". There is no
   code enforcement here (fallback, AGENTS.md §1.5); an advisory `check_all.py` wal-vs-guard rule
   (predicate REC-4) is a separate changeset.
- - **Operator-facing language check (pre-output reflex; observation mode).** Before ANY
+- **Operator-facing language check (pre-output reflex; observation mode).** Before ANY
    operator-facing output — the `PRE-FLIGHT` line, questionnaires, option lists, status reports,
    gate/clarification blocks, CA-3 messages — the orchestrator checks it against the Operator
-   Communication standard (`docs/spec/documentation-rules/index.md` §6.1): plain Russian,
-   human-first format, block «Коротко для оператора» where required, stop-list, ready phrase
-   «непонятно». In observation mode (MVP) any remark is visible only to the orchestrator before
-   sending; the text is rewritten before the operator sees it; nothing about the check is printed
-   to the operator; never-gating. Class: `[PROSE POLICY]` / `[LLM SELF-MONITORED]`; no
-   `[MACHINE ENFORCED]` claim, and the term "automatic check" (or Russian «автоматическая
-   проверка») is not used in operator-facing text until a code executor exists on the path.
-   Hard mode only after the acceptance barrier of ≥15 real operator messages/replies with zero
-   false positives, and then only pre-send rewriting — never blocking; the counter-reset fuse on
-   PASS is mandatory (precedent O-D4). Deterministic predicates belong to the external
-   `human-helper` project (consensus `sess-v3-sel-1-closure`, `sess-v5-operator-communication` D5).
+   Communication standard (`docs/spec/documentation-rules/index.md` §6.1) and rewrites it before
+   the operator sees it. The check runs in observation mode: its remarks are visible only to the
+   orchestrator, nothing about the check is printed to the operator, and it is never-gating.
+   Class: `[PROSE POLICY]` / `[LLM SELF-MONITORED]`; hard mode, the acceptance barrier and
+   deterministic predicates are defined in §6.1 (consensus `sess-v3-sel-1-closure`,
+   `sess-v5-operator-communication` D5).
 
 ## Host Deployment: Document Separation
 

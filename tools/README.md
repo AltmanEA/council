@@ -189,6 +189,14 @@ The operational counterpart — the
 `ca3_skipped` / `ca3_skip_reason` fields and the orchestrator's presence check
 before Phase 1 — lives in `draft/session-task-brief-template.md` and
 `draft/index.md` §Clarification Pass (prose contract, AGENTS.md §1.7).
+**Scope note (consensus `sess-v5-operator-communication`, D1–D2/M2):** the
+operational template enables the clarification pass by default for
+Moderate/Complex tasks and documents a skip for Simple/meta/operator refusal;
+the advisory predicate is unchanged — it still fires only on an explicit
+`enable_clarification_pass: true` declaration — so default-enabled briefs that
+omit the field are covered by the orchestrator's prose presence check, not by
+the machine guard. The guard stays presence-only and never-gating; no code
+change is part of that MVP package.
 
 ## Archive exclusion
 
