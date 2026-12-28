@@ -3,6 +3,10 @@
 Current work state of this workspace (see AGENTS.md §1.9). Operational state
 only — requirements and specifications live in `docs/`.
 
+## Операторская коммуникация консилиума — постановка (2026-12-28)
+
+- [x] Консилиум (Mode A, research-only): меры по двум проблемам — (1) повторные консилиумы из-за неполной постановки задачи, (2) внутренние коды, термины и ссылки на параграфы в диалоге с оператором. Задача: `sessions/sess-v5-operator-communication/task-brief.md`. Выход: `consensus-doc.md`; код, `draft/`, `docs/` не правятся. **Закрыто 2026-12-28: `sessions/sess-v5-operator-communication/consensus-doc.md` — Conditionally resolved (4/4 support, 1 раунд; Architect/Ops — concerns, R&S/HCD — agree); меры D1–D6 по F1–F6, MVP — только организационные меры, проверка языка — режим наблюдения PP/LS, барьер ≥15; 8 решений ожидают одобрения оператора (D1–D6, Post-Council Clarifications Q1–Q3); код, `draft/`, `docs/`, шаблоны и плагины не правились; реализация — отдельные позиции после named approve оператора.**
+
 ## Слой декомпозиции (decomposition) — план реализации (2026-12-27)
 
 Основание: `sessions/sess-module-decomposition/consensus-doc.md` (v2, Resolved;
