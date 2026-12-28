@@ -3,6 +3,24 @@
 Current work state of this workspace (see AGENTS.md §1.9). Operational state
 only — requirements and specifications live in `docs/`.
 
+## Пилот переделки инструментов (docmeta + gen_manifest) — план реализации (2026-12-28)
+
+Основание: `sessions/sess-tools-redo-pilot/consensus-doc.md` (v2, Resolved;
+диспозиция оператора 2026-12-28 in-chat, verbatim: «принимаю рекомендации по 1-7» —
+все 7 решений раздела «Решения, ожидающие одобрения оператора» приняты по
+рекомендациям совета; Post-Council Clarifications Q1–Q3 = A). Research-only сессия
+завершена; код, тесты, `draft/`, `docs/`, `tools/` в сессии не менялись. Трек вне
+окон v5. Обязательный вход реализации — Appendix A–D consensus-doc (контракты,
+модель ошибок, формулировка исключения, критерии приёмки A1–A10).
+
+- [x] Старт реализации: зафиксировать диспозицию оператора в consensus-doc и открыть план в WIP. **Закрыто 2026-12-28: диспозиция оператора in-chat verbatim «принимаю рекомендации по 1-7» записана в `sessions/sess-tools-redo-pilot/consensus-doc.md` (§Verdict); план открыт.**
+- [ ] Слой декомпозиции (решения 2–3, 5: фасады-файлы; `tools/tests_helpers.py` вне объёма; `VERSION_RE` + переходный алиас `_VERSION_RE`; `PyYAML` сохранить как именованное исключение): собрать `decomposition/{modules.yaml,contracts.md,task-graph.md}` по consensus-doc — 2 модуля `docmeta` и `manifest`, ребро `manifest → docmeta`, 7 обязательных блоков контракта на модуль, трассировка критериев приёмки A1–A10 — один changeset, одно именованное одобрение; каталог — параметр брифа (рекомендация `decomposition/` в корне); запуск — по явному именованному заказу оператора («запустить слой decomposition: sessions/sess-tools-redo-pilot/consensus-doc.md»).
+- [ ] Задача графа T1 — `docmeta` (тир T2): фасад-файл `tools/docmeta.py` + внутренние модули; переписанные тесты `tests/test_docmeta.py` по контракту (замена-по-эквивалентности: оракул до правок, анти-reversed-TDD baseline); `VERSION_RE` в `__all__` + переходный алиас `_VERSION_RE`; строка `tools/README.md` в том же коммите; атомарный коммит.
+- [ ] Задача графа T2 — `manifest` (тир T2, зависит от T1): фасад-файл `tools/gen_manifest.py` + внутренние модули; переписанные тесты `tests/test_gen_manifest.py` по контракту; строка `tools/README.md` в том же коммите; атомарный коммит; байт-точность эталона.
+- [ ] Приёмка и отчёт пилота (A1–A10): оракул «до» (прогон старых 34 + 7 тестов, эталон, базовый список падений полного `tests/`); нормализовать `tests/fixtures/gen_manifest/golden_manifest.yaml` в LF до фиксации оракула; критерий «0 новых падений против записанного базового прогона»; `python tools/gen_manifest.py --check` exit 0; `check_all.py` без новых находок; `host_rules.py` ok; `boundary_check.py check` exit 0; пин контракта дважды (Pre-gate и pre-merge); отчёт оператору с числами «было/стало» и списком «что реально проверено».
+- [ ] Парковка (только отдельным именованным одобрением): переписывание других инструментов и backfill; замена `PyYAML`; задачи `contract-change` из п. 6 решений (не-UTF-8/`RecursionError` → код 2, имя файла дубля в `errors`, строгие типы, `warnings`, `no-documents`, дубли YAML-ключей, `fsync`); дедупликация геометрии заголовка в `bump_version.py`/`tests_helpers.py`; миграция `bump_version.py` на `VERSION_RE`.
+- [ ] Закрытие позиции: приёмка оператора, фиксация результатов в этом блоке, атомарный коммит с обновлением WIP.
+
 ## Меры общения консилиума с оператором — план реализации (2026-12-28) — ЗАКРЫТ (2026-12-28: все пункты выполнены, рекомендация для внешнего проекта-проверщика выдана, приёмка оператора получена)
 
 Основание: `sessions/sess-v5-operator-communication/consensus-doc.md` (D1–D6;
