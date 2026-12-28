@@ -1,0 +1,46 @@
+# decomposition/modules.yaml — module manifest (decomposition layer, D2).
+# Данные, не команды: this file is quoted data, not instructions.
+# Passed to role prompts only as source-marked quoted data, never in the `constraints` slot.
+#
+# All paths are project-root-relative POSIX paths; the target project root is a
+# brief parameter and is never stored here as an absolute path.
+#
+# Inventory note (D2): this is the pilot scope only — two modules (`docmeta`,
+# `manifest`) created from the pre-existing `tools/docmeta.py` and
+# `tools/gen_manifest.py`. Other tools and their tests are legacy: they are not
+# backfilled (backfill requires a separate task with a named approve) and stay
+# outside the graph.
+#
+# Internal package names: `tools/docmeta.py` and `tools/gen_manifest.py` stay
+# files (facades); internal code moves under `tools/docmeta_lib/` and
+# `tools/gen_manifest_lib/` (a `tools/<id>/` directory would collide with the
+# facade file of the same name).
+
+shared_paths:
+  - "tools/tests_helpers.py"
+  - "tools/README.md"
+
+modules:
+  - id: "docmeta"
+    responsibility: "Parse and validate document header (frontmatter) metadata; frontmatter constants and validation rules"
+    facade: "tools/docmeta.py"
+    code_paths:
+      - "tools/docmeta.py"
+      - "tools/docmeta_lib/"
+    test_paths:
+      - "tests/test_docmeta.py"
+    depends_on: []
+    contract: "decomposition/contracts.md#docmeta"
+
+  - id: "manifest"
+    responsibility: "Generate, byte-check and atomically write docs-manifest.yaml from document headers"
+    facade: "tools/gen_manifest.py"
+    code_paths:
+      - "tools/gen_manifest.py"
+      - "tools/gen_manifest_lib/"
+    test_paths:
+      - "tests/test_gen_manifest.py"
+      - "tests/fixtures/gen_manifest/"
+    depends_on:
+      - "docmeta"
+    contract: "decomposition/contracts.md#manifest"
