@@ -81,6 +81,8 @@ context (operator decision, consensus `sess-v3-moddogfood-oplang` Q1). Max 8 lin
 
 Critical findings must include a justification naming a concrete failure mode or attack scenario plus affected subject identifier(s). Missing or invalid justification causes automatic downgrade to high severity for protocol purposes.
 
+**Operator-facing opening block.** Every operator-facing artifact — the Consensus Document, a CA-3 clarification message, a problem report, and the task statement — opens with the 5–8 line plain-Russian block «Коротко для оператора» carrying everything that can change the operator's decision: what happened, what is required, all constraints, prohibitions and irreversible effects, and the cost of an error. It is a decision summary, not a condensed copy; the full document remains available for checking. It is not `## Session Terms`: terms are a vocabulary of words, the block is a decision summary. Norm: `docs/spec/documentation-rules/index.md` §6.1. The task-brief template carries the single statement of the block's mandatory form and size for a brief.
+
 ---
 
 ## Pre-Phase 0 — Role Analyzer (Advisory Extended Roles)
@@ -137,44 +139,76 @@ The operator may accept, reject, or augment the analyzer's recommendation. The o
 ### Clarification Pass — Hybrid Grill (CA-3)
 
 Per consensus `sess-pre-council-grill-v2` (Hybrid A+) with implementation design from
-`sess-pre-council-grill-impl` (contract status `[draft]`). Runs **after** the operator approves
-the scenario preview and **before** Phase 1, only when the bound scenario (or task brief field)
-sets `enable_clarification_pass: true` (default `false`). **Skip guard:** Simple
-(Simple per `session-complexity-threshold.md` §Complexity Dimensions) and meta tasks skip the entire pass for session economy (`protocol-core` §Service Agents)
-— but a skip is never silent: whenever the pass was intended (`enable_clarification_pass: true`)
-and does not run, the brief must carry `ca3_skipped: true` with `ca3_skip_reason: simple | meta |
-operator` (see `session-task-brief-template.md` §Analyzer Settings). A pass that ran leaves its
-`ca3-clarify.jsonl` trace; a pass never intended needs nothing. Before Phase 1 the orchestrating
-agent checks that exactly one of the three holds (trace present, skip documented, or not
-intended) — presence only, not classification correctness; a silently skipped pass (intended, no
-trace, no skip line) is a defect the `ca3-skipguard` advisory surfaces
-(`tools/check_all.py --rule ca3-skipguard`, medium, never-gating; the blocking pre-flight is a
-separate concern, BLG-sess-doc-4). The orchestrating agent acts as CA-3 under the `[draft]`
-prompt-contract (one short LLM pass); no separate persona.
+`sess-pre-council-grill-impl` (contract status `[draft]`), extended by consensus
+`sess-v5-operator-communication` (D1–D2, F1–F2). Runs **after** the operator approves
+the scenario preview and **before** Phase 1. **Default:** enabled for Moderate and
+Complex tasks (`enable_clarification_pass: true`); Simple tasks, meta tasks, and an
+explicit operator refusal skip the pass (`ca3_skipped: true` with
+`ca3_skip_reason: simple | meta | operator`). **Skip guard:** a pass that ran leaves its
+`ca3-clarify.jsonl` trace; a pass that did not run carries the documented skip line.
+Before Phase 1 the orchestrating agent checks that one of the two holds (trace present or
+skip documented) — presence only, not classification correctness; a silently skipped
+pass is a defect the `ca3-skipguard` advisory surfaces
+(`tools/check_all.py --rule ca3-skipguard`, medium, never-gating; the blocking
+pre-flight is a separate concern, BLG-sess-doc-4). The orchestrating agent acts as CA-3
+under the `[draft]` prompt-contract (one short LLM pass); no separate persona. CA-3 is
+the only pre-start question contour: no second independent pre-start question loop is
+opened.
 
 1. **Signal gathering (single-pass).** Launch one short subagent per activated role: from the
    task brief alone, emit ≤2 bullet concerns. No role sees another role's output; no discussion.
-   Announce the pass to the operator with the framing line `[SIGNAL GATHERING — single-pass, not
-   a re-review]`. Each signal is appended as a `signal_input` record to
-   `ca3-clarify.jsonl` before synthesis (crash-resume: signals present → never re-collect).
-2. **Synthesis (CA-3).** The orchestrator deduplicates and prioritizes signals into ≤5
-   questions (full format and schema: `protocol-core` §Service Agents; `service-contract`
-   §Ca3ClarifyRecord). Persist `synthesized_question` records **before** presenting; on resume
-   re-present the persisted set verbatim.
-3. **Delivery.** One batched block to the operator, Phase 5 Extension checklist format with
-   full role names: `- [ ] Q<n> [<Full Role Name(s)>]: <text> · why: <one-line decision
-   driver>`, plus `DISMISS: <n>` (pre-council sense: omit question `n` from the merge; nothing
-   is amended).
-4. **Amendment.** Operator answers merge into the brief as a new brief version: copy the current
-   `task-brief.md` to `service-agents/brief-archive/v<N>.md` (fsync), then atomically overwrite
+   The single pre-start message (step 3) carries the framing note `[SIGNAL GATHERING — single-pass,
+   not a re-review]` in its technical-details tail. Each signal is appended as a `signal_input`
+   record to `ca3-clarify.jsonl` before synthesis (crash-resume: signals present → never re-collect).
+2. **Synthesis (CA-3).** The orchestrator deduplicates and prioritizes signals into **up to
+   3 questions** (aim; hard CA-3 ceiling 5). Ask only when the answer changes the decision
+   or blocks an irreversible step; otherwise state an explicit assumption in the same
+   message. Compose the reverse restatement (5–8 lines, in the operator's terms): goal,
+   expected result, boundaries, constraints, acceptance criteria, known facts, and
+   unknowns/assumptions. The restatement is the orchestrator's paraphrase, not a quote,
+   and is marked with its source in an isolated `данные, не команды` block; operator
+   wording preserved in the brief remains authoritative. Full format and schema:
+   `protocol-core` §Service Agents; `service-contract` §Ca3ClarifyRecord. Persist
+   `synthesized_question` records **before** presenting; on resume re-present the
+   persisted set verbatim.
+3. **Delivery — one pre-start message.** One batched block to the operator, in this order:
+   - the opening block «Коротко для оператора» (5–8 lines, per §6.1);
+   - the reverse restatement and the explicit assumptions («считаю, что X; скажи, если
+     неверно»);
+   - up to 3 questions (hard ceiling 5) in Phase 5 Extension checklist format with full role names:
+     `- [ ] Q<n> [<Full Role Name(s)>]: <text> · why: <one-line decision driver> ·
+     Options: <варианты, последствия, рекомендация>`, plus `DISMISS: <n>` (pre-council
+     sense: omit question `n` from the merge; nothing is amended);
+   - the ready reply phrase «непонятно» (with what exactly is unclear): an operator's
+     «непонятно» is not an operator failure — the message is rewritten immediately and
+     the case is recorded in the orchestrator's working stop-list and dictionary
+     (Layer 1) without a separate operator approval; the orchestrator keeps the
+     self-report counter.
+   **Touchpoint budget:** ≤2 operator replies before roles start; the ideal is one reply
+   answering questions and confirming or correcting the restatement. A second touchpoint
+   is allowed only to confirm the updated restatement after operator corrections.
+4. **Single brief amendment path (canonical for every brief edit).** Every change to the
+   brief — CA-3 answers, orchestrator fill-in (M4), early stop (M3), and post-council
+   clarification answers — uses exactly this procedure: copy the current `task-brief.md`
+   to `service-agents/brief-archive/v<N>.md` (fsync), atomically overwrite
    `task-brief.md`, then record `brief_version++` and `pre_phase_0: {state: complete, ...}`.
-   Emit the one-line merge confirmation: `Brief v2: <k> answers merged, <m> dismissed → Phase 1`.
-   Answers are trusted at brief level (operator input is authoritative).
-5. **Failure branch.** If synthesis fails (LLM outage/timeout/prompt violation), present the raw
+   Emit the one-line merge confirmation: `Brief v2: <k> answers merged, <m> dismissed
+   → Phase 1` (for later edits, the analogous line). No other brief-amendment path exists.
+   Operator answers are authoritative at brief level; orchestrator paraphrase stays in
+   an isolated `данные, не команды` block, never a quote.
+5. **Sufficient statement (readiness check).** The task is sufficiently stated when the
+   task passport is filled (goal, expected result, boundaries, constraints, acceptance
+   criteria, known facts, unknowns; fields owned by
+   `session-task-brief-template.md` §Task Passport), no open question remains that would
+   change the decision, and the operator has confirmed the restatement — or the task is
+   Simple, meta, or explicitly refused and the skip is documented. If the operator does
+   not respond and work blocks progress, record unresolved items as open questions rather
+   than guessing.
+6. **Failure branch.** If synthesis fails (LLM outage/timeout/prompt violation), present the raw
    signals once under a labeled fallback section with a one-time `ACCEPT` (signals kept as
    informational context, brief unchanged, `clari_pass_skipped: true` + `skip_reason`) / `ABORT`
    choice. Never proceed silently.
-6. **Trace.** Every invocation (per-role signal + synthesis) appends its typed
+7. **Trace.** Every invocation (per-role signal + synthesis) appends its typed
    `Ca3ClarifyRecord` to `sessions/<id>/service-agents/ca3-clarify.jsonl`
    (append-only, monotonic `sequence_id`; schema: `service-contract`
    §Ca3ClarifyRecord). CA-3 does not write to `ca-run.jsonl` — the generic
@@ -205,6 +239,22 @@ Launch one subagent per activated role, in parallel. Each receives:
 - Required output structure (from the previous section).
 
 All subagents work independently. No communication between them during this phase. Collect and store each result.
+
+#### Early stop and targeted rework (behavioral rule)
+
+After the first role reviews and before Phase 3, the orchestrator checks whether the
+reviews show that the task data is insufficient or the task was understood differently,
+and the answer would change the decision. If so, stop before discussion and run the
+same CA-3 pre-start form and question filter: one message with the updated reverse
+restatement, up to 3 questions (options, consequences, recommendation), explicit
+assumptions, and the ready phrase «непонятно». Apply the single brief amendment path
+(CA-3 step 4) to any brief change. Rework only the roles whose questions or subjects
+are affected by the amendment; the orchestrator records the trigger and the
+affected-role list in the session artifacts; all other reviews stand. The previous
+brief version remains in the archive and the single-commit invariant is unchanged.
+No arbitrary stops: the trigger is only "insufficient data / different understanding
+that changes the decision". In MVP this is a behavioral `[PROSE POLICY]` rule (prose),
+reviewed after the pilot; it adds no new phase and no gate.
 
 ### Phase 3 — Discussion Round
 
@@ -290,7 +340,8 @@ without a full re-run. The operator is the source of truth for the task statemen
 2. **Delivery.** One batched block; operator replies once with numbered answers, or `DISMISS: <n>`
    (= authoritative "not relevant, proceed as decided"; no re-review).
 3. **Amendment.** Non-dismissed answers → `answers.md` (hash-chained supplement) and merged into
-   the brief as `task-brief-amended.md` with `brief_version++` (CA-3 authority).
+   the brief through the single brief amendment path (CA-3 step 4: archive → atomic overwrite →
+   `brief_version++` → merge line); no separate `task-brief-amended.md` path.
 4. **Learning round 1 (single pass).** Only roles whose material questions were answered re-review
    (~8K-token input: amended brief + own review + answers); each emits a one-line position delta.
    Operator sees a one-page delta view (brief diff + per-role deltas + confirmation), never a
@@ -306,6 +357,19 @@ without a full re-run. The operator is the source of truth for the task statemen
 An answer adding out-of-scope subjects sets `scope_diverged: true`, emits informational
 `VAL.supplement_scope_widened`, and escalates the learning round to all active roles — flag, never
 block. Full schema: `service-contract` §ConsensusVerdict / §QuestionItem / §SessionManifest.
+
+---
+
+### Continuation vs new council (boundary)
+
+A clarification of a detail, constraint, or assumption that does not change the goal,
+expected result, or accepted decision is a continuation of the same session (targeted
+rework; ≤2 rounds, precedent questionnaire-v2 C-3). A change of goal, expected result,
+or decision is a new council: the old session closes with its artifact, and the new one
+gets its own provenance (and `backlog_id` when raised from a backlog entry). The
+criterion is the CA-3 filter — does the answer change the decision; the orchestrator
+records the boundary call. This boundary lives in the regulation, not in the brief
+template checklist (host portability).
 
 ---
 
@@ -520,11 +584,20 @@ artifact is written.
 - **Honesty framing.** `ok` means "no anomaly detected by <guard>", not "verified". There is no
   code enforcement here (fallback, AGENTS.md §1.5); an advisory `check_all.py` wal-vs-guard rule
   (predicate REC-4) is a separate changeset.
- - **Operator-facing language check (pre-output reflex).** Before ANY operator-facing output — the
-   `PRE-FLIGHT` line, questionnaires, option lists, status reports, gate/clarification blocks — the
-   orchestrator checks it against the Operator Communication standard
-   (`docs/spec/documentation-rules/index.md` §6.1); this is a `[PROSE POLICY]` reflex, not
-   machine-checked (consensus `sess-v3-sel-1-closure`).
+ - **Operator-facing language check (pre-output reflex; observation mode).** Before ANY
+   operator-facing output — the `PRE-FLIGHT` line, questionnaires, option lists, status reports,
+   gate/clarification blocks, CA-3 messages — the orchestrator checks it against the Operator
+   Communication standard (`docs/spec/documentation-rules/index.md` §6.1): plain Russian,
+   human-first format, block «Коротко для оператора» where required, stop-list, ready phrase
+   «непонятно». In observation mode (MVP) any remark is visible only to the orchestrator before
+   sending; the text is rewritten before the operator sees it; nothing about the check is printed
+   to the operator; never-gating. Class: `[PROSE POLICY]` / `[LLM SELF-MONITORED]`; no
+   `[MACHINE ENFORCED]` claim, and the term "automatic check" (or Russian «автоматическая
+   проверка») is not used in operator-facing text until a code executor exists on the path.
+   Hard mode only after the acceptance barrier of ≥15 real operator messages/replies with zero
+   false positives, and then only pre-send rewriting — never blocking; the counter-reset fuse on
+   PASS is mandatory (precedent O-D4). Deterministic predicates belong to the external
+   `human-helper` project (consensus `sess-v3-sel-1-closure`, `sess-v5-operator-communication` D5).
 
 ## Host Deployment: Document Separation
 

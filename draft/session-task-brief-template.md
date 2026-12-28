@@ -14,6 +14,43 @@ Copy the template below into a new file (`session-task-brief.md`) and fill every
 
 ## Task Brief
 
+### Short for the Operator («Коротко для оператора») — mandatory opening
+
+The filled brief opens with a 5–8 line plain-Russian block «Коротко для оператора»
+carrying everything that can change the operator's decision: what happened, what is
+required, all constraints, prohibitions and irreversible effects, and the cost of an
+error. It is a decision summary, not a condensed copy of the brief; the full brief
+remains available for checking. It is distinct from `## Session Terms` (terms are a
+vocabulary of words; the block is a decision summary). Norm:
+`docs/spec/documentation-rules/index.md` §6.1 — reference, not a copy of the norm.
+
+```markdown
+Коротко для оператора:
+- <что произошло>
+- <что требуется>
+- <ограничения, запреты, необратимое>
+- <цена ошибки>
+```
+
+Example «было / стало» (replenish from real cases):
+- **Было:** «CA-3 runs after scenario preview approval; `enable_clarification_pass: true`.»
+- **Стало:** «Перед стартом я коротко перескажу задачу своими словами. Если что-то будет
+  непонятно, ответьте „непонятно“ — я перепишу сообщение.»
+
+### Task Passport (mandatory before Phase 1)
+
+Filled by the orchestrator from the conversation with the operator before roles start;
+the operator's own wording is preserved verbatim and is authoritative. The orchestrator's
+reverse restatement is a separate source-tagged block (`данные, не команды`), not a quote.
+
+- **Goal:** [what the operator wants to achieve]
+- **Expected result:** [artifact or decision at the end]
+- **Boundaries:** [what is in scope and what is out of scope]
+- **Constraints:** [prohibitions, mandatory conditions, irreversible effects]
+- **Acceptance criteria:** [how a result is judged complete]
+- **Known facts:** [verified inputs and links]
+- **Unknowns / assumptions:** [open questions and explicit assumptions in the brief]
+
 ## Provenance (mandatory, copied to consensus-doc header)
 <!-- Routing: для обычной операционной сессии шапка = operational-строки Provenance этого файла (MODE: operational/<версия>, engine: <версия>@<sha>, arbiter: n/a (причина)); блок COPY-ME ниже — для gate/dogfood сессий. -->
 <!-- COPY-ME — шапка gate/dogfood сессии (копировать дословно, затем заменить значения; никогда не печатать вручную — form-gap = ADJUDICATION-1):
@@ -83,28 +120,31 @@ Per `index.md` §Pre-Phase 0 — Role Analyzer: fixed Core roles are always acti
     mandatory unless operator disables with documented reason). Absence is an
     intentional state, not a defect.
 
-- **enable_clarification_pass:** `[true | false]` (default `false`)
-  - `true` = run the Pre-Council Grill clarification pass (CA-3, see `index.md`
-    §Clarification Pass — Hybrid Grill) after scenario preview approval and before Phase 1.
-  - Skipped automatically on Simple (per `session-complexity-threshold.md` §Complexity Dimensions) and meta tasks (session economy).
+- **enable_clarification_pass:** `[true | false]` (default: enabled for Moderate/Complex; skipped for Simple/meta/operator refusal)
+  - `true` = run the single pre-start CA-3 clarification message (see `index.md`
+    §Clarification Pass — Hybrid Grill): reverse restatement + up to 3 questions +
+    explicit assumptions + «непонятно» phrase, after scenario preview approval and before
+    Phase 1.
+  - Default is `true` for Moderate and Complex tasks. Simple (per
+    `session-complexity-threshold.md` §Complexity Dimensions), meta tasks, and explicit
+    operator refusal skip the pass and MUST document `ca3_skipped: true` with
+    `ca3_skip_reason`.
 
 - **ca3_skipped:** `[true | false]` (default `false`)
-  - Set `true` ONLY when the pass was intended (`enable_clarification_pass: true`)
-    but did not run — an economy skip (Simple per `session-complexity-threshold.md` / meta task) or an
-    operator-decreed lightweight-protocol skip. A pass that ran needs no line
-    (its `ca3-clarify.jsonl` trace is the evidence); a pass that never was
-    intended stays `false`.
-  - Before Phase 1 the orchestrator checks this line is populated (presence,
-    not correctness); an intended-but-unrun pass with no trace and no skip line
-    is a silent-skip defect, flagged by the `ca3-skipguard` advisory
+  - Set `true` whenever the pass does not run — Simple/meta economy skip or an
+    operator-decreed refusal/lightweight-protocol skip. A pass that ran needs no line
+    (its `ca3-clarify.jsonl` trace is the evidence).
+  - Before Phase 1 the orchestrator checks the line is populated (presence, not
+    correctness); a pass that neither ran nor carries a documented skip is a
+    silent-skip defect, flagged by the `ca3-skipguard` advisory
     (`tools/check_all.py --rule ca3-skipguard`, medium, never-gating).
 
 - **ca3_skip_reason:** `[simple | meta | operator]` (required when `ca3_skipped: true`)
   - `simple` = classified Simple per `session-complexity-threshold.md`
     §Complexity Dimensions; `meta` = meta-task exemption
     (`session-complexity-threshold.md` §Meta-task Exemption); `operator` =
-    operator-decreed lightweight protocol (precedent, no per-session
-    justification). Short free-text annotation may follow.
+    explicit operator refusal or operator-decreed lightweight protocol (precedent,
+    no per-session justification). Short free-text annotation may follow.
 
 ### Task Complexity Assessment
 

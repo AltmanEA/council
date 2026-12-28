@@ -162,6 +162,19 @@ Structure:
 ```markdown
 # Consensus Document
 
+## Коротко для оператора
+[5–8 lines, plain Russian: what happened, what is required, all constraints,
+prohibitions and irreversible effects, and the cost of an error — everything that can
+change the operator's decision. A decision summary, not a condensed copy of the
+document; the full document remains available for checking. Distinct from
+`## Session Terms`: terms are a vocabulary of words, the block is a decision summary.
+Norm: `docs/spec/documentation-rules/index.md` §6.1. Mandatory opening block.]
+
+Example «было / стало» (replenish from real cases):
+- **Было:** «CA-3 skipped: enable_clarification_pass=false; `§6.1` not applied.»
+- **Стало:** «Перед стартом уточнение не требуется: задача служебная. Коротко: совет
+  проверит один вопрос, ваших данных и прав это не затрагивает.»
+
 ## Session Provenance
 <!-- Routing: для обычной операционной сессии шапка = operational-строки Provenance (MODE: operational/<версия>, engine: <версия>@<sha>, arbiter: n/a (причина)); блок COPY-ME ниже — для gate/dogfood сессий. -->
 <!-- COPY-ME — шапка (копировать дословно, заменить значения; обязана содержать два пина по rule 2):
@@ -240,6 +253,10 @@ previous session, or `— No cross-session findings.` Dismissed-excess gate log:
 [Cost-baseline line, immediately below the backlog mention — sole carrier, see
 §Cost baseline contract:]
 `— Cost baseline: duration=<v> · touchpoints=<v> · replays=<v> [no anomaly detected by operator during observation; provenance: <source>]`
+[Two orchestrator self-report lines immediately below the Cost-baseline line — separate
+from the Cost baseline, no thresholds/alarms/gates, see §Self-report counters:]
+`— Перезапуски из-за постановки: <N> [самоотчёт оркестратора в этой сессии: число повторных консилиумов или переделок, вызванных неполной либо неверно понятой постановкой на входе; наблюдение, без порогов и гейтов]`
+`— Счётчик «непонятно»: <N> [самоотчёт оркестратора в этой сессии: число сообщений оператору, на которые оператор ответил «непонятно»; сообщения переписаны, случаи записаны в рабочие стоп-лист и словарь; не анкета оператору]`
 
 ### Cost baseline contract (sole owner of text; consensus sess-v3-dogfood-v2)
 
@@ -269,6 +286,22 @@ previous session, or `— No cross-session findings.` Dismissed-excess gate log:
 - **Synchronization rule.** Edits to this subsection and the reference line in
   `index.md` §Session workspace convention land in ONE commit (precedent: Durable
   write contract).
+
+### Self-report counters (not part of Cost baseline; consensus sess-v5-operator-communication)
+
+- **Carrier.** Two plain-text lines in the consensus-doc Footer, immediately below
+  the Cost-baseline line. This subsection is the sole owner of their definitions.
+- **Fields.** `Перезапуски из-за постановки` = orchestrator's observed count in this
+  session of repeat councils or reworks caused by an incomplete or misunderstood task
+  statement at the input; `Счётчик «непонятно»` = orchestrator's observed count in this
+  session of operator messages answered «непонятно» and rewritten. Each is a non-negative integer, `0`
+  only when no cases occurred, `N/A` when not observable — never blank.
+- **Self-report, never a questionnaire.** Values are observed by the orchestrator; no
+  tool auto-computes them and the operator is never asked to fill them in. «Непонятно»
+  cases are recorded in the orchestrator's working stop-list and dictionary (Layer 1).
+- **Non-gating.** No thresholds, alarms, escalation triggers, or decision gates may be
+  derived from these counters; they are observational self-report only. This subsection
+  does not alter the Cost baseline contract (separate line, separate contract).
 
 ## Downgraded Critical Findings
 [Transparency log: which critical findings were downgraded due to invalid justification, raised by which role.]
@@ -305,6 +338,8 @@ Before writing the final version, verify:
 - [ ] A `--- CONSOLIDATION CHECKPOINT ---` line was recorded after every completed step and sub-step
 - [ ] Subject references use stable identifiers (no free-text descriptions in place of IDs)
 - [ ] Task Findings / Project-Wide Findings zones present (or explicit `— None —`), and the footer backlog-mention line is present
+- [ ] Consensus Document opens with the 5–8 line «Коротко для оператора» block (all decision-changing constraints, prohibitions, irreversible effects, cost of an error)
+- [ ] Footer carries both self-report lines below the Cost-baseline line: «Перезапуски из-за постановки» and «Счётчик „непонятно“» (0 when none)
 
 ---
 
