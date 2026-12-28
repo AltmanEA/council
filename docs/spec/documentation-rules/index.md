@@ -1,7 +1,7 @@
 # Documentation Rules
 <!-- @id: D-0WCMVW0K05 | @annotation: Normative documentation rules (sections 2-8) relocated from AGENTS.md; read before any docs write | @version: 3 | @status: active | @changelog: applied m3-card1-xref-001 -->
 id: documentation-rules
-Version: 0.16.1
+Version: 0.17.0
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/documentation-rules.changes.md
@@ -157,9 +157,29 @@ Before launching a subagent, the primary agent MUST estimate the task's expected
 An ambiguity exists whenever more than one reasonable approach exists with no prior guidance — including conflicting term usage across documents, unstructured decisions, domain questions requiring factual input beyond pattern-matching, or changes affecting other documents. Describe clearly, propose 2–3 options with consequences and a recommendation, wait for human selection. If the human does not respond and work blocks progress, record unresolved items as open questions rather than guessing.
 
 ### 6.1 Operator Communication
-<!-- @id: E-FJZXKKD2E4 | @annotation: Operator-facing output rules: Russian plain language, inline term expansion -->
+<!-- @id: E-FJZXKKD2E4 | @annotation: Operator-facing output standard: plain Russian, human-first format, Short-for-the-Operator block, stop-list and exceptions, two-layer translation dictionary -->
 
-All communication addressed to the human operator — questions, clarifications, option lists, and status reports — is written in **Russian** in plain, non-technical language, regardless of the language of the source artifacts (specs are English; operator-facing text is Russian). Each option presented to the operator is described in Russian with explicit **pros and cons**. Any time-bearing or identifying token shown to the operator — dates (`2026-11-27`), version and pin tags (`v2.0.0@0229e50`, `draft-freeze-3`), session IDs (`sess-…`), backlog IDs (`BLG-…`), and durations or deadlines used during a Consilium or recorded in `WIP.md` / the backlog — is explained in plain Russian at first mention (what it denotes and, where relevant, why it matters).
+All communication addressed to the human operator — questions, clarifications, option lists, status reports, and session artifacts — is written in **Russian** in plain, non-technical language, regardless of the language of the source artifacts (specs are English; operator-facing text is Russian). Each option presented to the operator is described in Russian with explicit **pros and cons**. This section is the single normative home of the standard; message templates, the session task-brief template, and the Starter Ritual carry only a one-line reference here (link-not-restatement).
+
+**Human first, details later.** The main text is plain Russian, sufficient for the operator to understand the matter and make a decision. Optional technical details go into a separate block at the end; the full protocol stays in the session document and is reachable by reference. The main text is never replaced by a link.
+
+**Short for the Operator block («Коротко для оператора»).** Every operator-facing message or artifact — a Consensus Document, a clarification request, a problem report, a task statement — opens with a 5–8 line block in plain Russian carrying everything that can change the operator's decision: what happened, what is required, all constraints, prohibitions and irreversible effects, and the cost of an error. It is a decision summary, not a condensed copy: the full document stays available for checking. It is distinct from **Session Terms** — terms are a vocabulary of words, the block is a decision summary. The task-brief template carries the single statement of the block's mandatory form and size for a brief.
+
+**Stop-list (never shown in the main text).** Internal session and task codes (`sess-…`, `BLG-…`), paragraph references (`§x.y`, "paragraph N"), file paths, names of phases and checks, internal statuses, and English words and calques are hidden from the main text. A paragraph reference is replaced by its meaning ("this rule requires…"), never by its number.
+
+**Exceptions (may be shown).** Dates, deadlines, and numbers needed for an action — in Russian with a note on why they matter; versions and pins when the action depends on them; identifiers that the operator introduced or that are themselves the object of a decision — explained in Russian at first mention; and file names the operator names in an `approve`. Any time-bearing or identifying token that is shown is explained in plain Russian at first mention (what it denotes and, where relevant, why it matters).
+
+**White list.** The canonical white list of allowed tokens belongs to the external `human-helper` project and is referenced, not copied. The stop-list and exceptions are the single operator-communication appendix; any machine-checkable table belongs to the external check path, not to a second norm here.
+
+**Two-layer translation dictionary.** The dictionary maps an internal concept to how to say it to the operator. Layer 1 is the orchestrator's working file kept outside `docs/` (not manifest-tracked, not a project document); it grows only from real "operator did not understand" incidents and is never mixed into the project glossary. Layer 2 is the project glossary, `docs/spec/glossary/index.md`, the sole owner of permanent terminology, edited only through the Documentation Worker. Synchronization rule: a Layer 1 entry reused in a second operator message becomes a promotion candidate and is carried into the glossary in the next Documentation Worker changeset; where the layers disagree, the glossary wins and the working file is corrected to match it.
+
+**Feedback «непонятно».** Every operator-facing message offers a ready reply phrase — "непонятно" (what exactly is unclear). An operator's "непонятно" is not an operator failure: the message is rewritten immediately, and the case is recorded in the orchestrator's working stop-list and dictionary (Layer 1) without a separate operator approval. The orchestrator self-reports the "непонятно" counter; it never turns into a questionnaire for the operator.
+
+**Examples «было / стало».** One or two compact before/after contrasts live next to the message templates and role instructions, not in a separate static document, and are replenished from real cases.
+
+**Terms block.** Outputs to the operator close with a block of terms first introduced in that output (up to 8 lines, one-line plain-Russian explanations); consensus documents aggregate role blocks into Session Terms.
+
+**Guarantee class.** On the current prose-only path the operator-language and stop-list check is a `[PROSE POLICY]` / `[LLM SELF-MONITORED]` discipline under §7.10; no `[MACHINE ENFORCED]` claim is made, and the term "automatic check" is not used until a code executor exists on the call path.
 
 ---
 

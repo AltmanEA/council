@@ -522,12 +522,9 @@ artifact is written.
   (predicate REC-4) is a separate changeset.
  - **Operator-facing language check (pre-output reflex).** Before ANY operator-facing output — the
    `PRE-FLIGHT` line, questionnaires, option lists, status reports, gate/clarification blocks — the
-   orchestrator checks it against `docs/spec/documentation-rules/index.md` §6.1 (Operator
-   Communication): plain Russian regardless of artifact language; each option carries explicit
-   pros/cons; every time-bearing or identifying token (dates, version/pin tags, session and backlog
-   IDs, durations) explained at first mention. This is a `[PROSE POLICY]` reflex, not machine-checked;
-   it is the entry-time reminder of a norm owned elsewhere (consensus `sess-v3-sel-1-closure`
-   dogfood finding: §6.1 not threaded into ritual carriers regressed exactly this class).
+   orchestrator checks it against the Operator Communication standard
+   (`docs/spec/documentation-rules/index.md` §6.1); this is a `[PROSE POLICY]` reflex, not
+   machine-checked (consensus `sess-v3-sel-1-closure`).
 
 ## Host Deployment: Document Separation
 
