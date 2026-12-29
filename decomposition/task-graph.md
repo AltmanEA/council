@@ -1,7 +1,8 @@
-# Task graph and traceability — Council tools redo pilot (`docmeta`, `manifest`)
+# Task graph and traceability — Council tools codebase (map v2: pilot + 2026-12-29 backfill)
 
-- **Spec:** `sessions/sess-tools-redo-pilot/consensus-doc.md` (v2, operator disposition 2026-12-28)
-- **Manifest:** `decomposition/modules.yaml`
+- **Spec (object):** `sessions/sess-tools-redo-pilot/consensus-doc.md` (v2, operator disposition 2026-12-28)
+- **Backfill basis:** operator named order 2026-12-29 «запуск слоя декомпозиции (backfill) по отдельному именованному заказу оператора» (confirmed: object `sessions/sess-tools-redo-pilot/consensus-doc.md`, project root `C:\workspace\council`, artifact dir `decomposition/`); scope — `WIP.md` position «Переписывание кодовой базы проекта по новым навыкам — план» (2026-12-29), item «Слой декомпозиции (backfill)».
+- **Manifest:** `decomposition/modules.yaml` (map v2: 12 modules)
 - **Contracts:** `decomposition/contracts.md`
 
 One table is the task graph and the traceability
@@ -24,40 +25,80 @@ One table is the task graph and the traceability
 
 | Task | Depends on | Acceptance criterion (spec) | Module | Contract | Test |
 |---|---|---|---|---|---|
-| T1 — `docmeta` | — | A1, A2, A5, A8, A9 | docmeta | decomposition/contracts.md@40656db4bbdfe7b3c8cd49cfde8590c23f3ebf733689e008d6c41d117fcf8eb9 | tests/test_docmeta.py; tests/ (full discover) |
-| T2 — `manifest` | T1 | A3, A4, A5, A6, A7, A8, A9, A10 | manifest | decomposition/contracts.md@40656db4bbdfe7b3c8cd49cfde8590c23f3ebf733689e008d6c41d117fcf8eb9 | tests/test_gen_manifest.py; tests/test_docmeta.py; tests/ (full discover) |
+| T1 — `docmeta` (completed 2026-12-28) | — | A1, A2, A5, A8, A9 | docmeta | decomposition/contracts.md@40656db4bbdfe7b3c8cd49cfde8590c23f3ebf733689e008d6c41d117fcf8eb9 | tests/test_docmeta.py; tests/ (full discover) |
+| T2 — `manifest` (completed 2026-12-28) | T1 | A3, A4, A5, A6, A7, A8, A9, A10 | manifest | decomposition/contracts.md@40656db4bbdfe7b3c8cd49cfde8590c23f3ebf733689e008d6c41d117fcf8eb9 | tests/test_gen_manifest.py; tests/test_docmeta.py; tests/ (full discover) |
+| T3 — `tests-helpers` | — | A5, A8, A9, A10 | tests-helpers | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_tests_helpers.py (new contract test); tests/test_check_all.py; tests/test_classify_bump.py |
+| T4 — `bump-version` | — | A5, A8, A9, A10 | bump-version | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_bump_version.py; tests/ (full discover) |
+| T5 — `check-all` | T3 | A5, A8, A9, A10 | check-all | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_check_all*.py (module-owned set); tests/test_archive_skip.py; tests/test_glossary_parser.py; tests/test_link_integrity.py; tests/ (full discover) |
+| T6 — `classify-bump` | T3, T5 | A5, A8, A9, A10 | classify-bump | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_classify_bump.py; tests/test_dual_tree.py; tests/ (full discover) |
+| T7 — `check-documenter-audit-contract-inventory` | — | A5, A8, A9, A10 | check-documenter-audit-contract-inventory | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_documenter_audit_contract_inventory.py; tests/ (full discover) |
+| T8 — `check-engine-sync` | — | A5, A8, A9, A10 | check-engine-sync | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_check_engine_sync.py; tests/ (full discover) |
+| T9 — `check-forward-port` | — | A5, A8, A9, A10 | check-forward-port | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_check_forward_port.py; tests/ (full discover) |
+| T10 — `check-gate-preflight` | — | A5, A8, A9, A10 | check-gate-preflight | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_gate_preflight.py; tests/ (full discover) |
+| T11 — `extract-project-findings` | — | A5, A8, A9, A10 | extract-project-findings | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_extract_project_findings.py; tests/ (full discover) |
+| T12 — `prune-engines` | — | A5, A8, A9, A10 | prune-engines | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_prune_engines.py; tests/ (full discover) |
 
 Notes:
 
-- **Criteria A1–A10** are defined in `consensus-doc.md` Appendix D3. This table
-  refines the Appendix B2 draft: A2 stays with its module (`docmeta`/T1), A3 and
-  A6 are assigned to `manifest`/T2 (they prove `gen_manifest` tests and CLI),
-  A4 (both pilot test modules green) is checked on T2, A5 and A8 and A9 are
-  repeated on both tasks (checked again after each task's commit), A1 is the
-  layer precondition checked at T1 Pre-gate, A10 is the final report on T2.
-- **Test replacement exception** (`consensus-doc.md` Appendix D2): only
-  `tests/test_docmeta.py` (34 old tests) and `tests/test_gen_manifest.py` (7
-  old tests) may be replaced. Replacement-by-equivalence: the oracle is
-  recorded before any edits (run of the old 34 + 7 tests, hash of
-  `tests/fixtures/gen_manifest/golden_manifest.yaml`, baseline failure list of
-  the full `tests/` run); `golden_manifest.yaml` is normalized to LF before the
-  oracle is fixed (operator decision Q3); new tests are written from these
-  contracts and must fail on the old code first (anti-reversed-TDD baseline);
-  consumer tests are not edited; acceptance is 0 new failures of
-  `python -m unittest discover tests` against the recorded baseline.
-- **Order and atomicity:** T1 → T2 strictly, one task at a time. Each task is
-  one atomic commit: facade + internal modules + replaced tests for that module
-  + its `tools/README.md` row (+ the LF golden normalization with T2).
-- **Tier:** both tasks are T2 by the `implementation` activation matrix; T1 may
-  be raised to T3 before start (two interacting new modules), never mid-cycle.
-- **Parked items are not graph rows:** `contract-change` candidates from
-  operator decision point 6 (uncaught non-UTF-8/`RecursionError` → exit 2,
-  duplicate file name in `errors`, strict types, `warnings`, typed
-  `no-documents`, duplicate YAML keys, `fsync`), `PyYAML` replacement,
-  rewriting other tools / backfill, header-geometry dedup and
-  `bump_version.py` migration to `VERSION_RE` are outside this pilot; each
-  becomes a separate `contract-change` row with its own named approve.
-- **Contract pin:** the `decomposition/contracts.md@<sha256>` value above is
-  verified by `helpers/boundary_check.py contract --root <root> --task
-  <target-task.md>` at the Pre-gate and again before merge; a mismatch or
-  missing pin stops with `CONTRACT_MISSING`, never a silent re-pin.
+- **Criteria A1–A10** are defined in `consensus-doc.md` Appendix D3. T1/T2 are
+  the completed pilot rows (2026-12-28) under map v1; they keep the historical
+  contract pin `decomposition/contracts.md@40656db4…` approved at that time.
+  Map v2 (backfill) re-pins only the new tasks T3–T12 to the current contracts
+  pin `decomposition/contracts.md@8c050e89…`; every criterion of the spec still
+  appears in at least one row (A1 T1; A2 T1; A3 T2; A4 T2; A6 T2; A7 T2;
+  A5/A8/A9/A10 T1–T12). Behavioral acceptance for T3–T12 is the module's seven
+  required contract blocks in `contracts.md`; process criteria A5 (consumer
+  tests unmodified, 0 new failures vs recorded baseline), A8 (host_rules ok +
+  `tools/README.md` row same commit), A9 (`boundary_check.py check` exit 0,
+  contract pin verified twice, atomic commits), A10 (report with numbers) apply
+  to every backfill task.
+- **T1/T2 completed:** pilot closed 2026-12-29; their rows remain for M1/M4
+  traceability, not as pending work.
+- **Tests and anti-reversed-TDD baseline:** for modules with existing owned
+  tests (`test_bump_version.py`, `test_check_all*.py`, `test_classify_bump.py`,
+  `test_documenter_audit_contract_inventory.py`, `test_check_engine_sync.py`,
+  `test_check_forward_port.py`, `test_gate_preflight.py`,
+  `test_extract_project_findings.py`, `test_prune_engines.py`), the recorded
+  oracle is their run before edits; new/updated tests are written from the
+  module contract and must fail on old code first, then pass; consumer tests
+  (unowned paths, including cross-module `tests/test_dual_tree.py`, dist tests,
+  hook/telemetry tests) are not modified and must show 0 new failures against
+  the recorded baseline. For `tests-helpers`, no dedicated test file existed:
+  `tests/test_tests_helpers.py` is created as its contract test first (red
+  baseline before code) and the rewrite task preserves that file; the existing
+  indirect coverage (`tests/test_check_all.py`, `tests/test_classify_bump.py`)
+  stays unchanged.
+- **Order and atomicity:** one task at a time in ready order. T3 → T5 → T6
+  follows the dependency chain `classify-bump → check-all → tests-helpers`;
+  T4, T7–T12 are independent ready tasks (docmeta/manifest already complete).
+  Each task is one atomic commit: facade + internal modules under
+  `tools/<stem>_lib/` + its tests from the contract + its `tools/README.md` row
+  + WIP update as required; `tools/README.md` is a shared path explicitly listed
+  in the task's allowed paths. Leftover boundary check and contract pin
+  verification: `python .agents/skills/decomposition/helpers/boundary_check.py check --root . --manifest decomposition/modules.yaml`
+  and `... contract --root . --task <target-task.md>` at Pre-gate and before
+  merge; mismatch stops with `CONTRACT_MISSING`, never a silent re-pin.
+- **Tier:** T3–T12 are T2 by the `implementation` activation matrix (each
+  creates a new internal package and changes/creates its module tests; large
+  diffs); a task may be raised to T3 before start by the orchestrator (e.g.
+  `check-all`, 3901 lines), never mid-cycle. Slice plans ≤10 lines per
+  `target-task.md` per the implementation light boundary.
+- **Shell/hook classification (not graph rows):** `tools/gen_engine.sh`,
+  `tools/collect_telemetry.sh`, `tools/install-hooks.sh`,
+  `tools/hooks/pre-commit` are explicit exceptions to the module model (bash
+  CLI scripts, no Python import surface/facade/internal module decomposition).
+  They are not rewritten by graph tasks; their dedicated tests
+  (`tests/test_gen_engine.py`, `tests/test_collect_telemetry.py`,
+  `tests/test_install_hooks.py`, `tests/test_check_all_hook_contract.py`) stay
+  unowned consumer tests and are covered by the A5 «0 new failures» criterion.
+- **Parked items are not graph rows:** `contract-change` candidates C1–C8
+  (non-UTF-8/`RecursionError` → exit 2, duplicate file name in `errors`, strict
+  types, `warnings`, typed `no-documents`, duplicate YAML keys, `fsync`),
+  `PyYAML` replacement, header-geometry dedup in `bump_version.py` /
+  `tests_helpers.py`, and `bump_version.py` migration to public `VERSION_RE`
+  remain WIP plan items outside this graph; each becomes a separate
+  `contract-change` row (contract + tests + consumers) with its own named
+  approve.
+- **Backfill changeset atomicity:** map v2 + contracts + this task graph are one
+  changeset, approved by one named approve on the digest card; the commit is a
+  single atomic commit by the orchestrator after approval.

@@ -5,20 +5,42 @@
 # All paths are project-root-relative POSIX paths; the target project root is a
 # brief parameter and is never stored here as an absolute path.
 #
-# Inventory note (D2): this is the pilot scope only — two modules (`docmeta`,
-# `manifest`) created from the pre-existing `tools/docmeta.py` and
-# `tools/gen_manifest.py`. Other tools and their tests are legacy: they are not
-# backfilled (backfill requires a separate task with a named approve) and stay
-# outside the graph.
+# Map version: v2 — backfill changeset 2026-12-29, operator named order
+# (`слой декомпозиции (backfill)`; object `sessions/sess-tools-redo-pilot/
+# consensus-doc.md`; project root `C:\workspace\council`; artifact dir
+# `decomposition/`). Extends the pilot map v1 (docmeta, manifest) to the rest of
+# the `tools/` Python codebase. One changeset — one named approve.
 #
-# Internal package names: `tools/docmeta.py` and `tools/gen_manifest.py` stay
-# files (facades); internal code moves under `tools/docmeta_lib/` and
-# `tools/gen_manifest_lib/` (a `tools/<id>/` directory would collide with the
-# facade file of the same name).
+# Inventory note (D2): modules reuse the existing tool files as facades (a
+# facade stays a file at its old path; internal code of a rewritten module moves
+# under `tools/<file-stem>_lib/`, to be created by that module's rewrite task in
+# the task graph). `tools/tests_helpers.py` becomes module `tests-helpers`
+# (pilot-era shared_paths entry retired). Internal package directory name must
+# not collide with its facade file (a `tools/<stem>/` directory would collide
+# with `tools/<stem>.py`), hence the `_lib` suffix (pilot precedent:
+# `docmeta_lib/`, `gen_manifest_lib/`).
+#
+# Shell/hook classification (2026-12-29 backfill, explicit exceptions, NOT
+# modules): `tools/gen_engine.sh`, `tools/collect_telemetry.sh`,
+# `tools/install-hooks.sh`, `tools/hooks/pre-commit`. Rationale: executable bash
+# scripts with a CLI contract and no Python import surface/facade (the module
+# model's facade-only import rule and private internals do not apply); their
+# behavioral contracts are pinned by dedicated tests (tests/test_gen_engine.py,
+# tests/test_collect_telemetry.py, tests/test_install_hooks.py,
+# tests/test_check_all_hook_contract.py) and tools/README.md rows. They stay
+# outside this manifest and outside the task graph; A5 consumer-test acceptance
+# still applies to them. Out of scope too: `tools/archive/` (retired tools,
+# history), `tools/tests/` (fixture area), `tools/state/` (runtime state),
+# `tools/__pycache__/`.
+#
+# Shared paths are readable by every module and owned by no module:
+# `tools/README.md` (canonical tool inventory; updated by each rewrite commit),
+# `tools/documenter_audit_contract_inventory.json` (read-only Documenter audit
+# inventory data validated by `check-documenter-audit-contract-inventory`).
 
 shared_paths:
-  - "tools/tests_helpers.py"
   - "tools/README.md"
+  - "tools/documenter_audit_contract_inventory.json"
 
 modules:
   - id: "docmeta"
@@ -44,3 +66,142 @@ modules:
     depends_on:
       - "docmeta"
     contract: "decomposition/contracts.md#manifest"
+
+  - id: "tests-helpers"
+    responsibility: "Shared deterministic text helpers for the compliance tools (severity ranking, ATX headings, slugify, metadata block span, content line count)"
+    facade: "tools/tests_helpers.py"
+    code_paths:
+      - "tools/tests_helpers.py"
+      - "tools/tests_helpers_lib/"
+    test_paths:
+      - "tests/test_tests_helpers.py"
+    depends_on: []
+    contract: "decomposition/contracts.md#tests-helpers"
+
+  - id: "bump-version"
+    responsibility: "Deterministic version writer: document Version line, changelog entry, regenerated manifest with atomic writes and rollback"
+    facade: "tools/bump_version.py"
+    code_paths:
+      - "tools/bump_version.py"
+      - "tools/bump_version_lib/"
+    test_paths:
+      - "tests/test_bump_version.py"
+      - "tests/fixtures/bump_version/"
+    depends_on:
+      - "docmeta"
+      - "manifest"
+    contract: "decomposition/contracts.md#bump-version"
+
+  - id: "check-all"
+    responsibility: "Deterministic documentation compliance audit engine: rule groups, findings, JSON/human output and CLI"
+    facade: "tools/check_all.py"
+    code_paths:
+      - "tools/check_all.py"
+      - "tools/check_all_lib/"
+    test_paths:
+      - "tests/test_check_all.py"
+      - "tests/test_check_all_backlog_evidence.py"
+      - "tests/test_check_all_backlog_schema.py"
+      - "tests/test_check_all_brief_header.py"
+      - "tests/test_check_all_ca3_skipguard.py"
+      - "tests/test_check_all_core_root.py"
+      - "tests/test_check_all_documenter_contract.py"
+      - "tests/test_check_all_engine_links.py"
+      - "tests/test_check_all_guarantee_marker.py"
+      - "tests/test_check_all_host_boundary.py"
+      - "tests/test_check_all_knowledge_parity.py"
+      - "tests/test_check_all_manifest_source_drift.py"
+      - "tests/test_check_all_review_language.py"
+      - "tests/test_check_all_tools_inventory.py"
+      - "tests/test_check_all_wal_vs_guard.py"
+      - "tests/test_archive_skip.py"
+      - "tests/test_glossary_parser.py"
+      - "tests/test_link_integrity.py"
+      - "tests/fixtures/check_all/"
+    depends_on:
+      - "docmeta"
+      - "manifest"
+      - "tests-helpers"
+    contract: "decomposition/contracts.md#check-all"
+
+  - id: "classify-bump"
+    responsibility: "Read-only diff-to-bump classifier and escalation-rate report gate (writes only its JSONL decision log)"
+    facade: "tools/classify_bump.py"
+    code_paths:
+      - "tools/classify_bump.py"
+      - "tools/classify_bump_lib/"
+    test_paths:
+      - "tests/test_classify_bump.py"
+      - "tests/fixtures/classify_bump/"
+    depends_on:
+      - "check-all"
+      - "docmeta"
+      - "manifest"
+      - "tests-helpers"
+    contract: "decomposition/contracts.md#classify-bump"
+
+  - id: "check-documenter-audit-contract-inventory"
+    responsibility: "Validate the Documenter Audit Contract Inventory JSON against its record schema (CLI exit 0/1/2)"
+    facade: "tools/check_documenter_audit_contract_inventory.py"
+    code_paths:
+      - "tools/check_documenter_audit_contract_inventory.py"
+      - "tools/check_documenter_audit_contract_inventory_lib/"
+    test_paths:
+      - "tests/test_documenter_audit_contract_inventory.py"
+    depends_on: []
+    contract: "decomposition/contracts.md#check-documenter-audit-contract-inventory"
+
+  - id: "check-engine-sync"
+    responsibility: "Advisory engine-pin consistency check and two-pass engine-link advisory (never-gating, exit 0)"
+    facade: "tools/check_engine_sync.py"
+    code_paths:
+      - "tools/check_engine_sync.py"
+      - "tools/check_engine_sync_lib/"
+    test_paths:
+      - "tests/test_check_engine_sync.py"
+    depends_on: []
+    contract: "decomposition/contracts.md#check-engine-sync"
+
+  - id: "check-forward-port"
+    responsibility: "Read-only forward-port / premise-shift audit: backport trailer, premise-shift and content-parity findings (always exit 0)"
+    facade: "tools/check_forward_port.py"
+    code_paths:
+      - "tools/check_forward_port.py"
+      - "tools/check_forward_port_lib/"
+    test_paths:
+      - "tests/test_check_forward_port.py"
+    depends_on: []
+    contract: "decomposition/contracts.md#check-forward-port"
+
+  - id: "check-gate-preflight"
+    responsibility: "Blocking gate-workflow pre-flight link check of the materialized pin engine (exit 0/1 verdict line)"
+    facade: "tools/check_gate_preflight.py"
+    code_paths:
+      - "tools/check_gate_preflight.py"
+      - "tools/check_gate_preflight_lib/"
+    test_paths:
+      - "tests/test_gate_preflight.py"
+    depends_on: []
+    contract: "decomposition/contracts.md#check-gate-preflight"
+
+  - id: "extract-project-findings"
+    responsibility: "Extract, validate, deduplicate and atomically append project-scope Action Items from a consensus-doc into the project backlog"
+    facade: "tools/extract_project_findings.py"
+    code_paths:
+      - "tools/extract_project_findings.py"
+      - "tools/extract_project_findings_lib/"
+    test_paths:
+      - "tests/test_extract_project_findings.py"
+    depends_on: []
+    contract: "decomposition/contracts.md#extract-project-findings"
+
+  - id: "prune-engines"
+    responsibility: "Deterministic dev-prune of stale materialized engines under .engine/ (dry-run by default, journaled apply)"
+    facade: "tools/prune_engines.py"
+    code_paths:
+      - "tools/prune_engines.py"
+      - "tools/prune_engines_lib/"
+    test_paths:
+      - "tests/test_prune_engines.py"
+    depends_on: []
+    contract: "decomposition/contracts.md#prune-engines"
