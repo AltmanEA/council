@@ -4,6 +4,7 @@
 - **Backfill basis:** operator named order 2026-12-29 «запуск слоя декомпозиции (backfill) по отдельному именованному заказу оператора» (confirmed: object `sessions/sess-tools-redo-pilot/consensus-doc.md`, project root `C:\workspace\council`, artifact dir `decomposition/`); scope — `WIP.md` position «Переписывание кодовой базы проекта по новым навыкам — план» (2026-12-29), item «Слой декомпозиции (backfill)».
 - **Manifest:** `decomposition/modules.yaml` (map v2: 12 modules)
 - **Contracts:** `decomposition/contracts.md`
+- **Contract-change package (2026-12-29):** PyYAML replacement in `docmeta` and `manifest` — rows TC1/TC2 below; approved by a separate named approve on its package (contract + tests + consumers).
 
 One table is the task graph and the traceability
 «acceptance criterion of the spec → task → module → test»:
@@ -37,6 +38,8 @@ One table is the task graph and the traceability
 | T10 — `check-gate-preflight` | — | A5, A8, A9, A10 | check-gate-preflight | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_gate_preflight.py; tests/ (full discover) |
 | T11 — `extract-project-findings` | — | A5, A8, A9, A10 | extract-project-findings | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_extract_project_findings.py; tests/ (full discover) |
 | T12 — `prune-engines` | — | A5, A8, A9, A10 | prune-engines | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_prune_engines.py; tests/ (full discover) |
+| TC1 — `contract-change`: `docmeta` stdlib YAML-subset parser | — | contract-change (PyYAML replacement, WIP 2026-12-29) | docmeta | decomposition/contracts.md@3ff8505a57473839bee109e18e8e6d3cec0f0701e7968b1e5d253384e70e1a74 | tests/test_docmeta.py (rewritten contract tests); tests/test_gen_manifest.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
+| TC2 — `contract-change`: `manifest` stdlib YAML-subset dumper + golden recreation | TC1 | contract-change (PyYAML replacement, WIP 2026-12-29) | manifest | decomposition/contracts.md@3ff8505a57473839bee109e18e8e6d3cec0f0701e7968b1e5d253384e70e1a74 | tests/test_gen_manifest.py (rewritten contract tests; recreated tests/fixtures/gen_manifest/golden_manifest.yaml); tests/test_docmeta.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 
 Notes:
 
@@ -97,11 +100,24 @@ Notes:
 - **Parked items are not graph rows:** `contract-change` candidates C1–C8
   (non-UTF-8/`RecursionError` → exit 2, duplicate file name in `errors`, strict
   types, `warnings`, typed `no-documents`, duplicate YAML keys, `fsync`),
-  `PyYAML` replacement, header-geometry dedup in `bump_version.py` /
-  `tests_helpers.py`, and `bump_version.py` migration to public `VERSION_RE`
-  remain WIP plan items outside this graph; each becomes a separate
-  `contract-change` row (contract + tests + consumers) with its own named
-  approve.
+  header-geometry dedup in `bump_version.py` / `tests_helpers.py`, and
+  `bump_version.py` migration to public `VERSION_RE` remain WIP plan items
+  outside this graph; each becomes a separate `contract-change` row (contract +
+  tests + consumers) with its own named approve.
+- **PyYAML replacement contract-change (TC1/TC2):** promoted from the parked
+  list to two module rows (one module per row): TC1 rewrites the `docmeta`
+  contract to a built-in stdlib YAML-subset parser, TC2 rewrites the `manifest`
+  contract to a built-in stdlib YAML-subset dumper and recreates
+  `tests/fixtures/gen_manifest/golden_manifest.yaml`. The package (contracts
+  edits + both rows + rewritten owned contract tests + consumer verification)
+  is approved by one separate named approve; both rows pin the contracts hash
+  above; implementation runs TC1 then TC2 (TC2 depends on TC1). `tools/README.md`
+  rows for both modules are updated in the same commits; `docs-manifest.yaml`
+  at the repository root stays byte-equal (`gen_manifest.py --check` exit 0).
 - **Backfill changeset atomicity:** map v2 + contracts + this task graph are one
   changeset, approved by one named approve on the digest card; the commit is a
   single atomic commit by the orchestrator after approval.
+- **Contract-change changeset atomicity (TC1/TC2):** the 2026-12-29 contracts
+  edits + these two task-graph rows are one changeset, approved by the separate
+  named approve on the contract-change package; the commit is a single atomic
+  commit by the orchestrator after approval.

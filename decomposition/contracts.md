@@ -33,7 +33,8 @@
   task with its own named approve.
 - **Operator decisions 2026-12-28** (in-chat, verbatim «принимаю рекомендации
   по 1-7»; Post-Council Q1–Q3 = A): `PyYAML` stays as a named exception to the
-  host stdlib-only rule; facades stay files at the old paths (`tools/docmeta.py`,
+  host stdlib-only rule (historical for `docmeta`/`manifest`; superseded by the
+  2026-12-29 contract-change below); facades stay files at the old paths (`tools/docmeta.py`,
   `tools/gen_manifest.py`); `tools/tests_helpers.py` is out of scope
   (`shared_paths`); test replacement is replacement-by-equivalence limited to
   `tests/test_docmeta.py` and `tests/test_gen_manifest.py`; `VERSION_RE` becomes
@@ -42,6 +43,15 @@
   acceptance is “0 new failures against the recorded baseline” on this host
   with `tests/fixtures/gen_manifest/golden_manifest.yaml` normalized to LF
   before the oracle is fixed.
+- **Contract-change 2026-12-29 (PyYAML replacement package, operator named
+  approve):** `docmeta` and `manifest` drop the `PyYAML` dependency and are
+  stdlib-only: `docmeta` parses frontmatter with a built-in stdlib YAML-subset
+  parser, `manifest` renders with a built-in stdlib YAML-subset dumper; the
+  fixture `tests/fixtures/gen_manifest/golden_manifest.yaml` is recreated from
+  the new dumper as the authoritative snapshot; owned contract tests are
+  rewritten from this contract. Task rows TC1 (`docmeta`) and TC2 (`manifest`)
+  in `task-graph.md`; out-of-scope modules and tests that still import PyYAML
+  are unchanged.
 - **Non-contract:** everything not described below in a module section is
   private implementation and may change without a `contract-change` (internal
   module names and layout under `tools/*_lib/` — pilot dirs `docmeta_lib/`,
@@ -52,7 +62,8 @@
   `extract_project_findings_lib/`, `prune_engines_lib/`; helper names, internal
   call order, exact `reason` / `description` / `ERROR: duplicate ...` wording
   beyond the structure fixed here, temp-file permissions, absence of `fsync`,
-  the way PyYAML is invoked as long as the bytes match). Names starting with
+  internal layout of the built-in YAML-subset parser/dumper as long as the
+  contract behaviour and bytes match). Names starting with
   `_` are private unless listed in a module section as preserved for a named
   consumer (e.g. `check-all` facade attributes used by `classify-bump`).
 
@@ -122,10 +133,24 @@ implementation and may change without a `contract-change`.
     opens a comment without closing on the same line stays in the block and
     fails as unparsable YAML (fail-closed). An empty block after comment removal
     → `DocMetaError` (missing required keys, empty metadata block).
-  - The block is parsed with `yaml.safe_load` as a single mapping. YAML error →
-    `DocMetaError` (unparsable YAML). `None`, list or scalar → `DocMetaError`
-    (not a YAML mapping). Non-string key → `DocMetaError` (non-string metadata
-    key).
+  - The block is parsed by a built-in stdlib YAML-subset parser (no `yaml`/
+    PyYAML import, no third-party dependency) as a single mapping. Supported
+    subset: block mappings (`key: value` lines; nested mappings and block
+    sequences by indentation), block sequence items that are scalars or flow
+    mappings/mappings (`- item`, `- key: value`), flow sequences `[...]`, flow
+    mappings `{...}`, plain scalars, single- and double-quoted scalars with
+    standard YAML escapes, and `#` line/end-of-line comments. Scalar resolution
+    for preserved frontmatter behaviour: empty/`null`/`~` → `None`; YAML 1.1
+    booleans (`true`/`false`/`yes`/`no`/`on`/`off`, case-insensitive) → bool;
+    decimal integers → int; floats → float; `YYYY-MM-DD` → date;
+    `YYYY-MM-DD HH:MM:SS` or `YYYY-MM-DDTHH:MM:SS` → datetime; otherwise a
+    string. Unsupported YAML syntax (anchors/aliases, tags, block scalars
+    `|`/`>`, multi-document markers, directives, explicit `?` keys, tab
+    indentation, malformed quotes/brackets) or any parse error →
+    `DocMetaError` (unparsable YAML). Root `None`, list or scalar →
+    `DocMetaError` (not a YAML mapping). Non-string top-level key (e.g. a key
+    resolved to int/bool/null) → `DocMetaError` (non-string metadata key).
+    Duplicate keys are last-wins (preserved).
   - Value normalization in `HeaderData.fields`: `datetime` → ISO date string
     `YYYY-MM-DD`; `date` → ISO date string; `list` → recursively normalized;
     `bool` / `int` / `str` / `dict` / `None` unchanged.
@@ -192,8 +217,8 @@ implementation and may change without a `contract-change`.
 - `validate`: read-only filesystem probe `os.path.isfile` for the
   `changelog-path` location relative to `root`; no writes, no network, no
   global state changes.
-- Import: imports `yaml` (PyYAML, named exception to the host stdlib-only
-  rule) plus stdlib; no `sys.path` mutation, no file writes.
+- Import: stdlib only (no third-party imports, no `yaml`/PyYAML); no
+  `sys.path` mutation, no file writes.
 
 ### Invariants
 
@@ -213,7 +238,8 @@ implementation and may change without a `contract-change`.
   entry point and re-exports the public symbols; internal modules live under
   `tools/docmeta_lib/`.
 - Dependency direction: `docmeta` imports neither `manifest`/`gen_manifest` nor
-  any consumer tool; it depends only on stdlib and PyYAML.
+  any consumer tool; it depends only on the Python standard library (built-in
+  YAML-subset parser; no PyYAML).
 - Parked observations preserved as-is (any change is a separate
   `contract-change`): `HeaderData.warnings` is always empty; `validate`
   silently skips `changelog-path` checks for a non-string value, skips
@@ -254,7 +280,7 @@ implementation and may change without a `contract-change`.
 - `main` — function (CLI entry).
 - The module has no `__all__`; these eight names are the public surface by fact
   of imports and tests. All other module-level names (`_Dumper`, `_repo_root`,
-  `_walk`, `_read_on_disk`, imported modules/names such as `yaml`, `argparse`,
+  `_walk`, `_read_on_disk`, imported modules/names such as `argparse`,
   `docmeta`, `DocMetaError`) are private implementation and may change without
   a `contract-change`.
 
@@ -293,14 +319,23 @@ implementation and may change without a `contract-change`.
   current `id` (a non-empty string) to `errors`, skip the later entry (first
   entry wins). Final `entries` sorted ascending by `id`. No roots / no
   documents → `([], [])`.
-- `render(entries)`: returns `GEN_PREAMBLE + GEN_MARKER + yaml.dump({"documents":
-  entries}, Dumper=<yaml.SafeDumper subclass with indented block sequences>,
-  sort_keys=False, allow_unicode=True, default_flow_style=False, width=10**6,
-  indent=2)` with a blank line inserted between entries (every
-  `\n  - id: ` after the first becomes `\n\n  - id: `). Output uses LF only and
-  ends with a newline; byte-exact against
+- `render(entries)`: returns `GEN_PREAMBLE + GEN_MARKER + <built-in stdlib
+  YAML-subset dump of {"documents": entries}>` with a blank line inserted
+  between entries (every `\n  - id: ` after the first becomes
+  `\n\n  - id: `). The dumper is part of this module (stdlib only, no PyYAML
+  import): block style, 2-space indentation, block sequences indented under
+  their key, insertion key order preserved, no line wrapping, Unicode emitted
+  verbatim, scalars plain when unambiguous and safely round-trippable else
+  single-quoted (doubled `'`) or double-quoted when control characters require
+  escapes; booleans `true`/`false`; `None` `null`; ints/floats canonical;
+  mappings/lists in block form. Output is valid YAML (parseable by PyYAML and
+  by the `docmeta` subset parser), uses LF only and ends with a newline;
+  byte-exact against the recreated
   `tests/fixtures/gen_manifest/golden_manifest.yaml` for the fixture corpus.
-  `render` has no empty-list guard (that guard lives in `generate`).
+  For the committed documentation corpus the rendered text stays byte-equal to
+  the committed root `docs-manifest.yaml` (`--check` exit 0 without editing the
+  root manifest). `render` has no empty-list guard (that guard lives in
+  `generate`).
 - `generate(root)`: `build_entries(root)` then: `errors` non-empty →
   `(None, errors)`; `entries` empty → `(None, ["no-documents"])`; otherwise
   `(render(entries), [])`.
@@ -374,9 +409,11 @@ implementation and may change without a `contract-change`.
   `tools/gen_manifest_lib/`; the default `--root` stays the repository root
   (parent of `tools/`), independent of internal module depth.
 - Byte-exactness: rendered output is LF-only, ends with a newline, is
-  deterministic, and equals `tests/fixtures/gen_manifest/golden_manifest.yaml`
-  (the fixture is normalized to LF before the pilot oracle is fixed, operator
-  decision Q3). Repeated `write(root)` produces identical bytes.
+  deterministic, and equals the recreated
+  `tests/fixtures/gen_manifest/golden_manifest.yaml` (produced by the built-in
+  dumper and committed as the authoritative snapshot; prior LF normalization
+  preserved). Repeated `write(root)` produces identical bytes; for the current
+  corpus the output also equals the committed root `docs-manifest.yaml`.
 - Atomicity: no partial write; on corpus errors the target file is untouched and
   no temp file remains; on success no `.docs-manifest.*.tmp` files remain; on an
   exception the temp file is removed and the exception propagates.
@@ -389,11 +426,12 @@ implementation and may change without a `contract-change`.
   (`spec`, `guide`, `en`); key order inside an entry is fixed; only
   `allow_non_index_paths is True`, truthy `spec_refs`, truthy `changelog-path`
   and truthy `references` are emitted.
-- `PyYAML` is a named exception to the host stdlib-only rule (operator decision
-  2026-12-28, point 1 / Q1); `yaml.safe_load` for parsing and the classic dump
-  semantics (`safe_dump`-compatible dumper, `sort_keys=False`,
-  `allow_unicode=True`, `default_flow_style=False`, `width=10**6`, `indent=2`,
-  indented block lists) are preserved to keep byte-exact output.
+- Stdlib-only YAML: no `yaml`/PyYAML import and no third-party dependency in
+  `manifest` or its internal modules. The built-in dumper produces valid YAML
+  (parseable by PyYAML and by the `docmeta` subset parser) with the classic
+  block layout (`indent=2`, indented block lists, insertion key order, no
+  wrapping, Unicode verbatim), keeping byte-exact output for the fixture and
+  live corpora.
 - Parked observations preserved as-is (any change is a separate
   `contract-change`): `str()` coercion of `id`/`Version`/`Status`/`Abstraction`;
   empty/falsy frontmatter `title` falls back to `h1_title`; duplicate `(type,
@@ -405,7 +443,8 @@ implementation and may change without a `contract-change`.
 
 - Owns `tools/gen_manifest.py` (facade), private code under
   `tools/gen_manifest_lib/`, tests `tests/test_gen_manifest.py` and fixtures
-  `tests/fixtures/gen_manifest/`.
+  `tests/fixtures/gen_manifest/` (including the recreated
+  `golden_manifest.yaml`).
 - Consumes `docmeta` only through its facade `tools/docmeta.py` (owned by the
   `docmeta` module); does not own or edit `docmeta` code or tests.
 - Generated `docs-manifest.yaml` at the repository root is a repository
