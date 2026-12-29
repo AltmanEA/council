@@ -3,7 +3,55 @@
 Current work state of this workspace (see AGENTS.md §1.9). Operational state
 only — requirements and specifications live in `docs/`.
 
-## Пилот переделки инструментов (docmeta + gen_manifest) — план реализации (2026-12-28)
+## Переписывание кодовой базы проекта по новым навыкам — план (2026-12-29)
+
+Основание: перенос парковки позиции «Пилот переделки инструментов (docmeta +
+gen_manifest)» по диспозиции оператора 2026-12-29 in-chat, verbatim: «То, что у
+нас отложено нужно добавить в задачи. Т.е. в WIP.md должен быть план по
+завершению задачи по переписыванию кодовой базы проекта по новым навыкам.
+После этого пилот можно закрыть»; источник парковки —
+`sessions/sess-tools-redo-pilot/consensus-doc.md` (решение 6 «Парковка», п. 6
+«Решения, ожидающие одобрения оператора», решения 1–7, Appendix B3/C). Трек вне
+окон v5. Периметр — кодовая база `tools/` вне пилотных модулей `docmeta` и
+`manifest`: `bump_version.py`, `check_all.py`,
+`check_documenter_audit_contract_inventory.py`, `check_engine_sync.py`,
+`check_forward_port.py`, `check_gate_preflight.py`, `classify_bump.py`,
+`extract_project_findings.py`, `prune_engines.py`, `tests_helpers.py`;
+shell/hook-файлы `gen_engine.sh`, `collect_telemetry.sh`, `install-hooks.sh`,
+`hooks/pre-commit` — классифицирует слой декомпозиции (модуль или явное
+исключение). Порядок: слой декомпозиции (backfill) первым — он задаёт модули,
+контракты и граф задач; далее — задачи графа в ready-порядке; каждая задача —
+по навыкам `decomposition` + `implementation` (контрактный тест до кода,
+анти-reversed-TDD baseline, атомарный коммит, строка `tools/README.md`,
+`boundary_check.py check` exit 0, критерий «0 новых падений против записанного
+базового прогона»); каждый `contract-change` — отдельным именованным одобрением.
+
+- [ ] Слой декомпозиции (backfill): расширить `decomposition/{modules.yaml, contracts.md, task-graph.md}` на остальные инструменты `tools/` — модули, фасады, внутренние каталоги, владение code/test, DAG и `shared_paths`, 7 обязательных блоков контракта на модуль, граф задач с трассировкой, классификация shell/hook-файлов; один changeset, одно именованное одобрение; `boundary_check.py check` exit 0; запуск — по явному именованному заказу оператора.
+- [ ] Переписывание `bump_version.py` — по задаче графа: фасад-файл + внутренние модули, контрактные тесты, строка `tools/README.md`, атомарный коммит.
+- [ ] Переписывание `check_all.py` — по задаче графа (разбиение на модули — по слою декомпозиции): фасад-файл + внутренние модули, контрактные тесты, строка `tools/README.md`, атомарный коммит.
+- [ ] Переписывание `check_documenter_audit_contract_inventory.py` — по задаче графа: фасад-файл + внутренние модули, контрактные тесты, строка `tools/README.md`, атомарный коммит.
+- [ ] Переписывание `check_engine_sync.py` — по задаче графа: фасад-файл + внутренние модули, контрактные тесты, строка `tools/README.md`, атомарный коммит.
+- [ ] Переписывание `check_forward_port.py` — по задаче графа: фасад-файл + внутренние модули, контрактные тесты, строка `tools/README.md`, атомарный коммит.
+- [ ] Переписывание `check_gate_preflight.py` — по задаче графа: фасад-файл + внутренние модули, контрактные тесты, строка `tools/README.md`, атомарный коммит.
+- [ ] Переписывание `classify_bump.py` — по задаче графа: фасад-файл + внутренние модули, контрактные тесты, строка `tools/README.md`, атомарный коммит.
+- [ ] Переписывание `extract_project_findings.py` — по задаче графа: фасад-файл + внутренние модули, контрактные тесты, строка `tools/README.md`, атомарный коммит.
+- [ ] Переписывание `prune_engines.py` — по задаче графа: фасад-файл + внутренние модули, контрактные тесты, строка `tools/README.md`, атомарный коммит.
+- [ ] Переписывание `tests_helpers.py` — по задаче графа: фасад-файл + внутренние модули, контрактные тесты, строка `tools/README.md`, атомарный коммит.
+- [ ] Shell/hook-файлы (`gen_engine.sh`, `collect_telemetry.sh`, `install-hooks.sh`, `hooks/pre-commit`): классификация слоем декомпозиции (модуль или явное исключение); для модулей — переписывание по контракту и контрактные тесты, если применимо.
+- [ ] Замена `PyYAML` на stdlib-парсер/дампер (`docmeta`, `manifest`) — contract-change: новый парсер/дампер, пересоздание эталона `golden_manifest.yaml`, контрактные тесты; именованное одобрение (в пилоте `PyYAML` сохранён как именованное исключение — решение 1).
+- [ ] `contract-change` C1 — обработка не-UTF-8 и `RecursionError` → код 2 (вместо traceback) в `docmeta`/`manifest`.
+- [ ] `contract-change` C2 — имя файла дубля в `errors` (`manifest`).
+- [ ] `contract-change` C3 — строгие типы вместо `str()` (`docmeta`).
+- [ ] `contract-change` C4 — предупреждения `warnings` (`docmeta`/`manifest`).
+- [ ] `contract-change` C5 — типизированный `"no-documents"` (`manifest`).
+- [ ] `contract-change` C6 — дубли YAML-ключей (`docmeta`).
+- [ ] `contract-change` C7 — `fsync` при атомарной записи (`manifest`).
+- [ ] `contract-change` C8 — остаточные риски Appendix B3: права временного файла, печать в `stderr` из библиотечных функций, отсутствие лимитов глубины/длины строк в YAML (отдельными contract-change по выбору оператора).
+- [ ] Дедупликация геометрии заголовка в `bump_version.py`/`tests_helpers.py` — единый источник после переписывания соответствующих модулей (тесты, строка `tools/README.md`).
+- [ ] Миграция `bump_version.py` на публичный `VERSION_RE` (`docmeta`), затем снятие переходного алиаса `_VERSION_RE` — отдельным именованным одобрением.
+- [ ] Закрытие позиции: приёмка оператора, фиксация результатов в этом блоке, атомарный коммит с обновлением WIP.
+
+## Пилот переделки инструментов (docmeta + gen_manifest) — план реализации (2026-12-28) — ЗАКРЫТ (2026-12-29: все пункты выполнены, приёмка оператора получена; парковка перенесена в позицию «Переписывание кодовой базы проекта по новым навыкам — план»)
 
 Основание: `sessions/sess-tools-redo-pilot/consensus-doc.md` (v2, Resolved;
 диспозиция оператора 2026-12-28 in-chat, verbatim: «принимаю рекомендации по 1-7» —
@@ -18,8 +66,8 @@ only — requirements and specifications live in `docs/`.
 - [x] Задача графа T1 — `docmeta` (тир T2): фасад-файл `tools/docmeta.py` + внутренние модули; переписанные тесты `tests/test_docmeta.py` по контракту (замена-по-эквивалентности: оракул до правок, анти-reversed-TDD baseline); `VERSION_RE` в `__all__` + переходный алиас `_VERSION_RE`; строка `tools/README.md` в том же коммите; атомарный коммит. **Закрыто 2026-12-28: цикл `impl-run-2026-12-28T14-47-00-1` (T2, `module: docmeta`, пин контракта `decomposition/contracts.md@40656db4bbdfe7b3c8cd49cfde8590c23f3ebf733689e008d6c41d117fcf8eb9` сверен Pre-gate и pre-merge); оракул «до» записан (эталон нормализован в LF: 1463 (CRLF) → 1426 (LF) байт, sha256 `6467a513…`; старые 34+7 тестов — 41 OK; полный `tests/` — `Ran 1145, failures=152, errors=41, skipped=22`); `tests/test_docmeta.py` переписан по контракту (61 тест; красный baseline `Ran 61, failures=1, errors=2` — ровно 3 теста публичного `VERSION_RE`, затем 61/61 green); фасад `tools/docmeta.py` (тонкие реэкспорты, `__all__` 10 имён: 9 прежних + `VERSION_RE`, алиас `_VERSION_RE` = тот же объект, не в `__all__`), внутренние модули `tools/docmeta_lib/{__init__,model,parser,validator}.py` (функции ≤30 строк, файлы ≤300 строк), строка `tools/README.md` синхронизирована; `path-gate` PASS (7 путей), `boundary_check.py check` exit 0, Tier 2+ скан чист; полный `tests/` после merge — `Ran 1172, failures=152, errors=41, skipped=22`, множество падений идентично базовому (0 новых, 0 исчезнувших); `check_all.py` — те же 30 low + 35 medium (0 новых), `gen_manifest.py --check` exit 0; один атомарный коммит (golden-нормализация остаётся для коммита T2).**
 - [x] Задача графа T2 — `manifest` (тир T2, зависит от T1): фасад-файл `tools/gen_manifest.py` + внутренние модули; переписанные тесты `tests/test_gen_manifest.py` по контракту; строка `tools/README.md` в том же коммите; атомарный коммит; байт-точность эталона. **Закрыто 2026-12-28: цикл `impl-run-2026-12-28T15-18-00-2` (T2, `module: manifest`, пин контракта `decomposition/contracts.md@40656db4bbdfe7b3c8cd49cfde8590c23f3ebf733689e008d6c41d117fcf8eb9` сверен Pre-gate и pre-merge); `tests/test_gen_manifest.py` переписан по контракту (41 тест; красный baseline `Ran 41, failures=1` — контрактный инвариант расположения `tools/gen_manifest_lib/`, затем 41/41 green); фасад `tools/gen_manifest.py` (тонкие реэкспорты 8 публичных имён без `__all__`, `sys.path.insert` + импорт фасада `docmeta`, `if __name__ == "__main__"`), внутренние модули `tools/gen_manifest_lib/{__init__,constants,entries,render,generate,check,write,cli}.py` (функции ≤30 строк, файлы ≤300 строк); строка `tools/README.md` синхронизирована; эталон `golden_manifest.yaml` в рабочем дереве в LF (в индексе git уже LF, содержательного диффа нет), эталонная сверка байт-точна; `gen_manifest.py --check` на живом репозитории exit 0, `--write` на копии — байт-точный `docs-manifest.yaml` (14020 байт, sha256 `04cbba2a…`), временных файлов нет; `path-gate` PASS (11 путей), `boundary_check.py check` exit 0; полный `tests/` после merge — `Ran 1206, failures=152, errors=41, skipped=22`, множество падений идентично базовому (0 новых, 0 исчезнувших); `tests.test_docmeta` + `tests.test_gen_manifest` — 102/102 OK; `check_all.py` — те же 30 low + 35 medium (0 новых); один атомарный коммит.**
 - [x] Приёмка и отчёт пилота (A1–A10): оракул «до» (прогон старых 34 + 7 тестов, эталон, базовый список падений полного `tests/`); нормализовать `tests/fixtures/gen_manifest/golden_manifest.yaml` в LF до фиксации оракула; критерий «0 новых падений против записанного базового прогона»; `python tools/gen_manifest.py --check` exit 0; `check_all.py` без новых находок; `host_rules.py` ok; `boundary_check.py check` exit 0; пин контракта дважды (Pre-gate и pre-merge); отчёт оператору с числами «было/стало» и списком «что реально проверено». **Закрыто 2026-12-28: A1 — карта модулей v1 одобрена/закоммичена (`e44297e`), трассировка A1–A10 в `decomposition/task-graph.md`; A2 — 61 тест `docmeta`, красный baseline 1 failure + 2 errors, затем 61/61; A3 — 41 тест `gen_manifest`, красный baseline 1 failure, затем 41/41; A4 — `tests.test_docmeta` + `tests.test_gen_manifest` — 102/102 OK; A5 — тесты потребителей не менялись, полный `tests/` после T2 `Ran 1206, failures=152, errors=41, skipped=22` — множество падений идентично базовому (0 новых, 0 исчезнувших); A6 — `gen_manifest.py --check` exit 0, `--write` на копии байт-точен; A7 — `check_all.py` 30 low + 35 medium, 0 новых находок; A8 — `host_rules.py` status ok (`HOST-CODING-RULES.md@f8ad42a9…`), строки `tools/README.md` обновлены в коммитах T1/T2; A9 — `boundary_check.py check` exit 0, пин контракта сверен дважды в каждом цикле, порядок коммитов T1 → T2, по одному атомарному коммиту; A10 — отчёт пилота с числами «было/стало», списком «что реально проверено» и остаточными рисками выдан оператору в чате.**
-- [ ] Парковка (только отдельным именованным одобрением): переписывание других инструментов и backfill; замена `PyYAML`; задачи `contract-change` из п. 6 решений (не-UTF-8/`RecursionError` → код 2, имя файла дубля в `errors`, строгие типы, `warnings`, `no-documents`, дубли YAML-ключей, `fsync`); дедупликация геометрии заголовка в `bump_version.py`/`tests_helpers.py`; миграция `bump_version.py` на `VERSION_RE`.
-- [ ] Закрытие позиции: приёмка оператора, фиксация результатов в этом блоке, атомарный коммит с обновлением WIP.
+- [x] Парковка (только отдельным именованным одобрением): переписывание других инструментов и backfill; замена `PyYAML`; задачи `contract-change` из п. 6 решений (не-UTF-8/`RecursionError` → код 2, имя файла дубля в `errors`, строгие типы, `warnings`, `no-documents`, дубли YAML-ключей, `fsync`); дедупликация геометрии заголовка в `bump_version.py`/`tests_helpers.py`; миграция `bump_version.py` на `VERSION_RE`. **Перенесено 2026-12-29 в позицию «Переписывание кодовой базы проекта по новым навыкам — план» (пункты плана: слой декомпозиции/backfill, переписывание инструментов, замена `PyYAML`, `contract-change` C1–C8, дедупликация геометрии заголовка, миграция на `VERSION_RE`).**
+- [x] Закрытие позиции: приёмка оператора, фиксация результатов в этом блоке, атомарный коммит с обновлением WIP. **Закрыто 2026-12-29: приёмка оператора in-chat verbatim «То, что у нас отложено нужно добавить в задачи. Т.е. в WIP.md должен быть план по завершению задачи по переписыванию кодовой базы проекта по новым навыкам. После этого пилот можно закрыть»; парковка перенесена в позицию «Переписывание кодовой базы проекта по новым навыкам — план»; изменения — `WIP.md` и `chat-findings.md`; один атомарный коммит.**
 
 ## Меры общения консилиума с оператором — план реализации (2026-12-28) — ЗАКРЫТ (2026-12-28: все пункты выполнены, рекомендация для внешнего проекта-проверщика выдана, приёмка оператора получена)
 
