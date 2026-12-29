@@ -1,695 +1,571 @@
 #!/usr/bin/env python3
-"""test_check_forward_port.py — unit tests for tools/check_forward_port.py
+"""test_check_forward_port.py — contract tests for the check-forward-port module.
 
-Tests pin the forward-port / premise-shift audit behavior (Acceptance Criteria 1-8):
-  AC-1: Clean state → empty stdout, exit 0 (fix on source + paired backport
-        on branch with backport-of: + premise-shift: none + content in draft/).
-  AC-2: Missing backport commit → MISSING-TRAILER line, exit 0.
-  AC-3: Backport without premise-shift trailer or with malformed value
-        → BAD-PREMISE-SHIFT line, exit 0.
-  AC-4: Backport present but fix content absent from --against tree
-        → MISSING-CONTENT <sha8> N missing lines, exit 0.
-  AC-5: --against draft/ maps content search to branch-side dir while
-        --path fallback/ filters source commits (the fallback<->draft duality).
-  AC-6: Content check: --min-len exemption, markdown-syntax-only lines skipped,
-        multiple fix commits → per-commit violation lines (newest-first),
-        sha-prefix (>=7 hex) trailer accepted.
-  AC-7: Unresolvable refs / empty repo → ERROR: line on stdout, exit 0.
-  AC-8: Usage errors (missing required flag, bad flag, bad --min-len value)
-        → stderr check_forward_port:, exit 2.
-
-Every test creates a throwaway git repo in a TemporaryDirectory.
-No network, no council-repo tags, no writes outside the tmpdir.
+Written from the module contract (## check-forward-port) and target task T9.
+Unittest only; deterministic; temp dirs only; no network; no real-clock
+dependence. Layout import: ``tools/`` on ``sys.path`` with top-level ``import
+check_forward_port`` — works on the PRE-CHANGE monolith (collection never
+errors). Module-layout invariants (private lib package beside the facade,
+thin facade, size limits) are REQUIRED RED on the monolith and pass after
+the rewrite; behaviour tests pin the preserved contract on both. Banned
+dynamic-loading token names are built by concatenation so this file never
+carries a literal occurrence.
 """
-
+import argparse
+import ast
+import contextlib
+import inspect
+import io
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
-WORKTREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CHECK_FP = os.path.join(WORKTREE, "tools", "check_forward_port.py")
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+
+import check_forward_port
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WORKTREE = os.path.dirname(HERE)
+FACADE = os.path.join(os.path.dirname(HERE), "tools", "check_forward_port.py")
+LIB_DIR = os.path.join(os.path.dirname(FACADE), "check_forward_port_lib")
+
+#: Banned dynamic-loading tokens, built by concatenation (never literal).
+_BANNED = ["import" + "lib", "__" + "import" + "__", "ex" + "ec"]
+
+#: Public surface per the contract (no __all__; the rest is private).
+PUBLIC = ["CheckErrorParser", "parse_args", "get_fix_commits",
+          "find_backport_commits", "check_premise_shift", "get_branch_files",
+          "get_file_lines", "check_content", "build_added_lines", "main"]
+
+#: (name, parameter names) per the contract Signatures block.
+SIGS = [("parse_args", []),
+        ("get_fix_commits", ["base", "source", "path", "root"]),
+        ("find_backport_commits", ["branch", "sha", "sha_prefix", "root"]),
+        ("check_premise_shift", ["body_lines"]),
+        ("get_branch_files", ["branch", "against", "root"]),
+        ("get_file_lines", ["branch", "path", "root"]),
+        ("check_content", ["add_lines", "branch", "against", "root",
+                           "min_len"]),
+        ("build_added_lines", ["sha", "path", "root", "min_len"]),
+        ("main", [])]
+
+FIX_LINE = "NEW LINE: this is the fix body content"
 
 
-def _run(cmd, cwd=None, env=None):
-    """Run a command; return CompletedProcess."""
-    return subprocess.run(
-        cmd, capture_output=True, text=True, cwd=cwd, env=env,
-    )
+def _read(path):
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _run(cmd, cwd=None):
+    return subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
 
 
 def _git(repo, *args):
-    """Run git command in repo; return CompletedProcess."""
     return _run(["git"] + list(args), cwd=repo)
 
 
-def _setup_fixture(tmpdir, with_backport=True, backport_premise="none",
-                   extra_draft_lines=None, extra_draft_files=None):
-    """Build a two-branch fixture in a TemporaryDirectory.
+def _must(repo, *args):
+    """git fixture step: raise on failure instead of silently corrupting it."""
+    proc = _git(repo, *args)
+    if proc.returncode != 0:
+        raise RuntimeError("git %s failed in %s: %s"
+                           % (" ".join(args), repo, proc.stderr.strip()))
+    return proc.stdout.strip()
 
-    Structure:
-      master - base commit -> fix commit (fallback/index.md)
-      v2-dev - detached at base, backport commit (draft/index.md)
 
-    Extra content in draft/ can be specified via extra_draft_lines (lines to add
-    after base content) and extra_draft_files (dict of rel_path -> content).
+def _cli(*argv):
+    return _run([sys.executable, FACADE, *argv], cwd=WORKTREE)
 
-    Returns (repo, master_sha) or (repo, master_sha, backport_sha).
+
+def _audit(repo, *extra):
+    return _cli("--base", "v1-stable", "--branch", "v2-dev",
+                "--path", "fallback/", "--root", repo, *extra)
+
+
+def _head(repo):
+    return _git(repo, "rev-parse", "HEAD").stdout.strip()
+
+
+def _params(fn):
+    return [p.name for p in inspect.signature(fn).parameters.values()]
+
+
+def _write(repo, rel, text):
+    with open(os.path.join(repo, rel), "w") as fh:
+        fh.write(text)
+
+
+def _append(repo, rel, line):
+    with open(os.path.join(repo, rel), "a") as fh:
+        fh.write(line + "\n")
+
+
+def _code_lines(src, node):
+    """Physical lines in node range minus blank, comment-only, docstring.
+
+    ``ast.Module`` has no lineno: normalize it to the whole-file range so
+    module-level counting works; the module docstring is excluded by the
+    docstring pass below, exactly like a function docstring.
     """
-    repo = os.path.join(tmpdir, "repo")
-    os.makedirs(repo)
-
-    # Init
-    _git(repo, "init")
-    _git(repo, "config", "user.email", "test@test.com")
-    _git(repo, "config", "user.name", "test")
-
-    # Create base content directory and file
-    fb_dir = os.path.join(repo, "fallback")
-    dr_dir = os.path.join(repo, "draft")
-    os.makedirs(fb_dir)
-    os.makedirs(dr_dir)
-    base_file = os.path.join(fb_dir, "index.md")
-    with open(base_file, "w") as f:
-        f.write("# Base\n\noriginal content\n")
-    with open(os.path.join(dr_dir, "index.md"), "w") as f:
-        f.write("# Base\n\noriginal content\n")
-
-    # Base commit
-    _git(repo, "add", ".")
-    _git(repo, "commit", "-m", "base")
-    _git(repo, "tag", "-a", "v1-stable", "-m", "base tag")
-
-    # Fix commit on master (source)
-    with open(base_file, "a") as f:
-        f.write("NEW LINE: this is the fix body content\n")
-    _git(repo, "add", "fallback/")
-    _git(repo, "commit", "-m", "fix index")
-    master_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
-
-    # Detach HEAD, create v2-dev at base, add backport
-    _git(repo, "checkout", "-B", "v2-dev", "v1-stable")
-
-    # Write base content to draft (always)
-    with open(os.path.join(dr_dir, "index.md"), "w") as f:
-        f.write("# Base\n\noriginal content\n")
-    # Write base content to fallback on branch too (for content check with
-    # default --against which equals --path)
-    with open(os.path.join(fb_dir, "index.md"), "w") as f:
-        f.write("# Base\n\noriginal content\n")
-
-    # Auto-generate fix content on v2-dev depending on whether extra_draft_lines
-    # was explicitly provided.  None (default) → both draft/ and fallback/ so
-    # the content check passes with default --against.  Explicit [] or custom
-    # list → draft/ only so the content check fails when --against defaults
-    # to --path (fallback/).
-    if with_backport and extra_draft_lines is None:
-        fix_line = "NEW LINE: this is the fix body content\n"
-        with open(os.path.join(dr_dir, "index.md"), "a") as f:
-            f.write(fix_line)
-        with open(os.path.join(fb_dir, "index.md"), "a") as f:
-            f.write(fix_line)
-    elif with_backport and extra_draft_lines is not None:
-        with open(os.path.join(dr_dir, "index.md"), "a") as f:
-            f.write("NEW LINE: this is the fix body content\n")
-
-    if extra_draft_files:
-        for rel_path, content in extra_draft_files.items():
-            p = os.path.join(repo, rel_path)
-            os.makedirs(os.path.dirname(p), exist_ok=True)
-            with open(p, "w") as f:
-                f.write(content)
-
-    if extra_draft_lines is not None:
-        with open(os.path.join(dr_dir, "index.md"), "a") as f:
-            for line in extra_draft_lines:
-                f.write(line + "\n")
-
-    if with_backport:
-        _git(repo, "commit", "-m", "fix index",
-             "-m", "backport-of: %s" % master_sha,
-             "-m", "premise-shift: %s" % backport_premise,
-             "--", "draft/", "fallback/")
-        bp_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
-        _git(repo, "checkout", "-q", "master")
-        return repo, master_sha, bp_sha
-    _git(repo, "checkout", "-q", "master")
-    return repo, master_sha
+    lines = src.splitlines()
+    start = 1 if isinstance(node, ast.Module) else node.lineno
+    end = len(lines) if isinstance(node, ast.Module) else node.end_lineno
+    body = lines[start - 1:end]
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.Expr) and isinstance(
+                child.value, ast.Constant) and isinstance(child.value.value, str):
+            base = child.value.lineno - start
+            for k in range(base, base + child.value.end_lineno
+                           - child.value.lineno + 1):
+                body[k] = ""
+            break
+    return sum(1 for ln in body if ln.strip() and not ln.strip().startswith("#"))
 
 
-class TestForwardPortCleanState(unittest.TestCase):
-    """AC-1: Clean state → empty stdout, exit 0.
+def _init(repo):
+    """Repo with base commit (fallback/ + draft/) tagged v1-stable, on master."""
+    os.makedirs(os.path.join(repo, "fallback"))
+    os.makedirs(os.path.join(repo, "draft"))
+    for d in ("fallback", "draft"):
+        _write(repo, d + "/index.md", "# Base\n\noriginal content\n")
+    for a in (["init", "-b", "master"], ["config", "user.email", "t@t.com"],
+              ["config", "user.name", "t"], ["add", "."],
+              ["commit", "-m", "base"], ["tag", "-a", "v1-stable", "-m", "t"]):
+        _must(repo, *a)
+    return repo
 
-    Fix on source + paired backport on branch with backport-of: +
-    premise-shift: none + content present in draft/.
+
+def _setup(tmpdir, line=FIX_LINE, backport=True, premise="none",
+           place="both", prefix=False):
+    """master: base -> fix; v2-dev from v1-stable: base -> backport commit.
+
+    Returns (repo, fix_sha, backport_sha|None); HEAD left on master so the
+    default --source HEAD sees the fix. place: "both" writes the fix line to
+    draft/ and fallback/ on the branch; "draft" writes draft/ only.
     """
+    repo = _init(os.path.join(tmpdir, "repo"))
+    _append(repo, "fallback/index.md", line)
+    _must(repo, "add", ".")
+    _must(repo, "commit", "-m", "fix index")
+    fix = _head(repo)
+    if not backport:
+        return repo, fix, None
+    _must(repo, "checkout", "-q", "-B", "v2-dev", "v1-stable")
+    dirs = ("draft", "fallback") if place == "both" else ("draft",)
+    for d in dirs:
+        _append(repo, d + "/index.md", line)
+    _must(repo, "add", ".")
+    msg = ["commit", "-m", "fix index", "-m",
+           "backport-of: %s" % (fix if not prefix else fix[:7])]
+    if premise is not None:
+        msg += ["-m", "premise-shift: %s" % premise]
+    _must(repo, *msg)
+    bp = _head(repo)
+    _must(repo, "checkout", "-q", "master")
+    return repo, fix, bp
+
+
+# ---------------------------------------------------------------------------
+# 1. Module layout (REQUIRED RED on the pre-change monolith)
+# ---------------------------------------------------------------------------
+
+
+class ModuleLayout(unittest.TestCase):
+    def test_private_package_exists_beside_facade(self):
+        self.assertTrue(os.path.isdir(LIB_DIR), "private package missing")
+        self.assertTrue(os.path.isfile(os.path.join(LIB_DIR, "__init__.py")))
+
+    def test_facade_has_no_top_level_definitions(self):
+        for node in ast.parse(_read(FACADE)).body:
+            self.assertNotIsInstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef),
+                "facade must be a thin re-export module: line %s"
+                % getattr(node, "lineno", "?"))
+
+    def test_facade_has_no_all_attribute(self):
+        self.assertFalse(hasattr(check_forward_port, "__all__"))
+
+    def test_facade_module_file_is_facade_path(self):
+        self.assertEqual(os.path.abspath(check_forward_port.__file__),
+                         os.path.abspath(FACADE))
+
+    def test_lib_modules_import_only_stdlib_and_own_package(self):
+        if not os.path.isdir(LIB_DIR):
+            self.skipTest("pre-change monolith: lib package not yet created")
+        for name in sorted(os.listdir(LIB_DIR)):
+            if not name.endswith(".py"):
+                continue
+            tree = ast.parse(_read(os.path.join(LIB_DIR, name)))
+            for node in ast.walk(tree):
+                mods = ([a.name for a in node.names]
+                        if isinstance(node, ast.Import)
+                        else [node.module or ""]
+                        if isinstance(node, ast.ImportFrom) else [])
+                for mod in mods:
+                    root_name = mod.split(".")[0] if mod else ""
+                    if root_name == "":
+                        continue  # relative import stays inside the package
+                    self.assertTrue(
+                        root_name == "check_forward_port_lib"
+                        or root_name in sys.stdlib_module_names,
+                        "%s: import %r is neither package-local nor stdlib"
+                        % (name, mod))
+
+    def test_no_banned_tokens_in_owned_py(self):
+        pattern = re.compile(r"\b(?:" + "|".join(_BANNED) + r")\b")
+        self.assertIsNone(pattern.search(_read(os.path.abspath(__file__))),
+                          "test file carries a banned token")
+        sources = {"facade": _read(FACADE)}
+        if os.path.isdir(LIB_DIR):
+            sources.update({"lib:" + n: _read(os.path.join(LIB_DIR, n))
+                            for n in sorted(os.listdir(LIB_DIR))
+                            if n.endswith(".py")})
+        for label, src in sources.items():
+            self.assertIsNone(pattern.search(src), "%s: banned token" % label)
+
+    def test_function_and_file_size_limits(self):
+        paths = [FACADE]
+        if os.path.isdir(LIB_DIR):
+            paths += [os.path.join(LIB_DIR, n)
+                      for n in sorted(os.listdir(LIB_DIR))
+                      if n.endswith(".py")]
+        for path in paths:
+            src = _read(path)
+            tree = ast.parse(src)
+            self.assertLessEqual(_code_lines(src, tree), 300, path)
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    self.assertLessEqual(
+                        _code_lines(src, node), 30,
+                        "%s: %s exceeds 30 code lines" % (path, node.name))
+
+
+# ---------------------------------------------------------------------------
+# 2. Public surface and signatures
+# ---------------------------------------------------------------------------
+
 
-    def test_clean_forward_port_passes(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo, master_sha, bp_sha = _setup_fixture(tmpdir, with_backport=True,
-                                                       backport_premise="none")
-
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0,
-                             f"exit 0 required, got {result.returncode}: {result.stderr}")
-            self.assertEqual(result.stdout.strip(), "",
-                             f"Clean audit must produce empty stdout, got: {result.stdout!r}")
-
-
-class TestForwardPortMissingTrailer(unittest.TestCase):
-    """AC-2: Missing backport commit → MISSING-TRAILER line, exit 0."""
-
-    def test_missing_trailer_reported(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo, master_sha = _setup_fixture(tmpdir, with_backport=False)
-
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0,
-                             f"exit 0 required, got {result.returncode}: {result.stderr}")
-            self.assertIn("MISSING-TRAILER", result.stdout,
-                          "Must report MISSING-TRAILER for unbackported fix")
-            sha8 = master_sha[:8]
-            self.assertIn(sha8, result.stdout, "Must include fix sha8")
-            self.assertIn("fix index", result.stdout, "Must include fix subject")
-
-
-class TestForwardPortBadPremiseShift(unittest.TestCase):
-    """AC-3: Backport without premise-shift trailer or with malformed value
-    → BAD-PREMISE-SHIFT line, exit 0."""
-
-    def test_bad_premise_shift_value(self):
-        """Malformed premise-shift value (not 'none' or 'affects=<non-empty>')."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo, master_sha, bp_sha = _setup_fixture(tmpdir, with_backport=True,
-                                                       backport_premise="changed")
-            sha8 = master_sha[:8]
-            bp_sha8 = bp_sha[:8]
-
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0,
-                             f"exit 0 required, got {result.returncode}: {result.stderr}")
-            self.assertIn("BAD-PREMISE-SHIFT", result.stdout,
-                          "Must report BAD-PREMISE-SHIFT for invalid value")
-            self.assertIn(bp_sha8, result.stdout, "Must include backport sha8")
-
-    def test_missing_premise_shift_trailer(self):
-        """Backport commit lacks premise-shift trailer entirely."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo, master_sha = _setup_fixture(tmpdir, with_backport=False)
-
-            # Create backport commit manually without premise-shift trailer,
-            # on the BRANCH side (fixture returns HEAD on master; the backport
-            # must live on v2-dev, and the invocation must run with HEAD==master
-            # so the default --source HEAD sees the fix commit).
-            _git(repo, "checkout", "-q", "v2-dev")
-            dr_dir = os.path.join(repo, "draft")
-            with open(os.path.join(dr_dir, "index.md"), "w") as f:
-                f.write("# Base\n\noriginal content\n")
-                f.write("NEW LINE: this is the fix body content\n")
-            _git(repo, "add", "draft/")
-            _git(repo, "commit", "-m", "fix index", "-m",
-                 "backport-of: %s" % master_sha, "--", "draft/")
-
-            bp_sha8 = _git(repo, "rev-parse", "HEAD").stdout.strip()[:8]
-            _git(repo, "checkout", "-q", "master")
-
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0)
-            self.assertIn("BAD-PREMISE-SHIFT", result.stdout,
-                          "Missing premise-shift trailer is a violation")
-            self.assertIn(bp_sha8, result.stdout)
-
-
-class TestForwardPortMissingContent(unittest.TestCase):
-    """AC-4: Backport present but fix content absent from --against tree
-    → MISSING-CONTENT <sha8> N missing lines, exit 0."""
-
-    def test_missing_content_reported(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo, master_sha, bp_sha = _setup_fixture(tmpdir, with_backport=True,
-                                                       backport_premise="none",
-                                                       extra_draft_lines=[])
-            sha8 = master_sha[:8]
-
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0,
-                             f"exit 0 required, got {result.returncode}: {result.stderr}")
-            self.assertIn("MISSING-CONTENT", result.stdout,
-                          "Must report MISSING-CONTENT for absent fix text")
-            self.assertIn(sha8, result.stdout, "Must include fix sha8")
-
-    def test_missing_content_with_count(self):
-        """Verify the missing line count in MISSING-CONTENT output."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo, master_sha, bp_sha = _setup_fixture(
-                tmpdir, with_backport=True, backport_premise="none",
-                extra_draft_lines=[])
-            sha8 = master_sha[:8]
-
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--root", repo,
-            ])
-            self.assertIn("MISSING-CONTENT %s" % sha8, result.stdout,
-                          "MISSING-CONTENT line must contain fix sha8")
-            self.assertRegex(
-                result.stdout,
-                r"MISSING-CONTENT %s \d+ missing lines" % re.escape(sha8),
-                "Must have format MISSING-CONTENT <sha8> N missing lines",
-            )
-
-
-class TestForwardPortAgainstDuality(unittest.TestCase):
-    """AC-5: --against draft/ maps content search to branch-side dir while
-    --path fallback/ filters source commits (the fallback<->draft duality).
-
-    Also verifies default --against equals --path value.
-    """
-
-    def test_default_against_equals_path(self):
-        """Without explicit --against, content is searched under fallback/ (path).
-        Backport is in draft/ only (extra_draft_lines=[]) so content check fails
-        when --against defaults to --path (fallback/)."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo, master_sha, bp_sha = _setup_fixture(tmpdir, with_backport=True,
-                                                       backport_premise="none",
-                                                       extra_draft_lines=[])
-
-            # --against not specified; defaults to --path = fallback/
-            # Draft content is in draft/, NOT fallback/ → content check fails
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0)
-            self.assertIn("MISSING-CONTENT", result.stdout,
-                          "Default --against should fall back to path (fallback/)")
-
-    def test_explicit_against_duality(self):
-        """Explicit --against draft/ correctly maps content search to branch dir."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo, master_sha, bp_sha = _setup_fixture(tmpdir, with_backport=True,
-                                                       backport_premise="none")
-
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--against", "draft/",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0,
-                             f"exit 0 required, got {result.returncode}: {result.stderr}")
-            self.assertEqual(result.stdout.strip(), "",
-                             f"With correct --against, must be clean, got: {result.stdout!r}")
-
-
-class TestForwardPortMinLenExemption(unittest.TestCase):
-    """AC-6a: --min-len exemption: added lines shorter than --min-len are skipped."""
-
-    def test_short_lines_exempted(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo = os.path.join(tmpdir, "repo")
-            os.makedirs(repo)
-            _git(repo, "init")
-            _git(repo, "config", "user.email", "test@test.com")
-            _git(repo, "config", "user.name", "test")
-
-            fb_dir = os.path.join(repo, "fallback")
-            dr_dir = os.path.join(repo, "draft")
-            os.makedirs(fb_dir)
-            os.makedirs(dr_dir)
-            with open(os.path.join(fb_dir, "index.md"), "w") as f:
-                f.write("# Base\n")
-            with open(os.path.join(dr_dir, "index.md"), "w") as f:
-                f.write("# Base\n")
-            _git(repo, "add", ".")
-            _git(repo, "commit", "-m", "base")
-            _git(repo, "tag", "-a", "v1-stable", "-m", "base tag")
-
-            # Fix: line stripped = 21 chars (default min-len=10, so normally checked)
-            with open(os.path.join(fb_dir, "index.md"), "a") as f:
-                f.write("NEW LINE: short fix line\n")
-            _git(repo, "add", "fallback/")
-            _git(repo, "commit", "-m", "fix short")
-            master_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
-
-            # Detach HEAD, create v2-dev at base, add backport with same content
-            _git(repo, "checkout", "-B", "v2-dev", "v1-stable")
-            with open(os.path.join(dr_dir, "index.md"), "a") as f:
-                f.write("NEW LINE: short fix line\n")
-            _git(repo, "commit", "-m", "fix short",
-                 "-m", "backport-of: %s" % master_sha,
-                 "-m", "premise-shift: none",
-                 "--", "draft/")
-
-            # With --min-len 100: the added line (21 chars) is exempt (21 < 100)
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--against", "draft/",
-                "--min-len", "100",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0)
-            self.assertEqual(result.stdout.strip(), "",
-                             f"With high --min-len, short lines exempt, empty stdout")
-
-
-class TestForwardPortMarkdownLinesSkipped(unittest.TestCase):
-    """AC-6b: Markdown-syntax-only lines are skipped from content check."""
-
-    def test_markdown_only_lines_skipped(self):
-        """Fix commit adds only markdown syntax lines → no MISSING-CONTENT."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo = os.path.join(tmpdir, "repo")
-            os.makedirs(repo)
-            _git(repo, "init")
-            _git(repo, "config", "user.email", "test@test.com")
-            _git(repo, "config", "user.name", "test")
-
-            fb_dir = os.path.join(repo, "fallback")
-            dr_dir = os.path.join(repo, "draft")
-            os.makedirs(fb_dir)
-            os.makedirs(dr_dir)
-            with open(os.path.join(fb_dir, "index.md"), "w") as f:
-                f.write("# Base\n\n")
-            with open(os.path.join(dr_dir, "index.md"), "w") as f:
-                f.write("# Base\n\n")
-            _git(repo, "add", ".")
-            _git(repo, "commit", "-m", "base")
-            _git(repo, "tag", "-a", "v1-stable", "-m", "base tag")
-
-            # Add only markdown syntax lines (asterisks and hashes)
-            with open(os.path.join(fb_dir, "index.md"), "a") as f:
-                f.write("***\n")  # 3 chars, short
-                f.write("#######\n")  # 7 chars
-            _git(repo, "add", "fallback/")
-            _git(repo, "commit", "-m", "add markdown lines")
-            master_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
-
-            # Detach HEAD, create v2-dev at base, add backport with same content
-            _git(repo, "checkout", "-B", "v2-dev", "v1-stable")
-            with open(os.path.join(dr_dir, "index.md"), "a") as f:
-                f.write("***\n#######\n")
-            _git(repo, "commit", "-m", "fix",
-                 "-m", "backport-of: %s" % master_sha,
-                 "-m", "premise-shift: none",
-                 "--", "draft/")
-
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--against", "draft/",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0)
-            self.assertEqual(result.stdout.strip(), "",
-                             f"Markdown-only content must be skipped, got: {result.stdout!r}")
-
-
-class TestForwardPortMultipleFixCommits(unittest.TestCase):
-    """AC-6c: Multiple fix commits → one violation line per violating commit,
-    newest-first order."""
-
-    def test_per_commit_violation_lines_newest_first(self):
-        """Two fix commits on master: first clean, second MISSING-CONTENT.
-        Output: second fix first (newest), then first fix (missing trailer)."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo = os.path.join(tmpdir, "repo")
-            os.makedirs(repo)
-            _git(repo, "init")
-            _git(repo, "config", "user.email", "test@test.com")
-            _git(repo, "config", "user.name", "test")
-
-            fb_dir = os.path.join(repo, "fallback")
-            dr_dir = os.path.join(repo, "draft")
-            os.makedirs(fb_dir)
-            os.makedirs(dr_dir)
-            with open(os.path.join(fb_dir, "index.md"), "w") as f:
-                f.write("# Base\n\n")
-            with open(os.path.join(dr_dir, "index.md"), "w") as f:
-                f.write("# Base\n\n")
-            _git(repo, "add", ".")
-            _git(repo, "commit", "-m", "base")
-            _git(repo, "tag", "-a", "v1-stable", "-m", "base tag")
-
-            # Fix 1 (older): no backport on v2-dev → MISSING-TRAILER
-            with open(os.path.join(fb_dir, "index.md"), "a") as f:
-                f.write("FIX1: first fix adds valid content here\n")
-            _git(repo, "add", "fallback/")
-            _git(repo, "commit", "-m", "fix first")
-            sha1 = _git(repo, "rev-parse", "HEAD").stdout.strip()
-
-            # Fix 2 (newer): backport present but content differs → MISSING-CONTENT
-            with open(os.path.join(fb_dir, "index.md"), "a") as f:
-                f.write("FIX2: second fix adds content absent from draft\n")
-            _git(repo, "add", "fallback/")
-            _git(repo, "commit", "-m", "fix second")
-            sha2 = _git(repo, "rev-parse", "HEAD").stdout.strip()
-
-            # Create v2-dev at v1-stable, backport fix2 with stale content only
-            _git(repo, "checkout", "-B", "v2-dev", "v1-stable")
-            with open(os.path.join(dr_dir, "index.md"), "w") as f:
-                f.write("# Base\n\nFIX1: first fix adds valid content here\n")
-            _git(repo, "add", "draft/")
-            _git(repo, "commit", "-m", "backport second",
-                 "-m", "backport-of: %s" % sha2,
-                 "-m", "premise-shift: none",
-                 "--", "draft/")
-            _git(repo, "checkout", "-q", "master")  # invocation HEAD == source
-
-            sha1_8 = sha1[:8]
-            sha2_8 = sha2[:8]
-
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--against", "draft/",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0)
-            lines = [l for l in result.stdout.strip().split("\n") if l]
-            self.assertEqual(len(lines), 2, "Must have exactly 2 violation lines")
-            # Newest (fix2) first
-            self.assertIn("MISSING-CONTENT %s" % sha2_8, lines[0],
-                          "Newest violation must appear first")
-            # Older (fix1) second
-            self.assertIn("MISSING-TRAILER %s" % sha1_8, lines[1],
-                          "Older violation must appear second")
-
-
-class TestForwardPortShaPrefixTrailer(unittest.TestCase):
-    """AC-6d: SHA prefix (>=7 hex) in backport-of trailer is accepted."""
-
-    def test_sha_prefix_accepted(self):
-        """Backport commit uses 7-char hex prefix in backport-of instead of full SHA."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo = os.path.join(tmpdir, "repo")
-            os.makedirs(repo)
-            _git(repo, "init")
-            _git(repo, "config", "user.email", "test@test.com")
-            _git(repo, "config", "user.name", "test")
-
-            fb_dir = os.path.join(repo, "fallback")
-            dr_dir = os.path.join(repo, "draft")
-            os.makedirs(fb_dir)
-            os.makedirs(dr_dir)
-            with open(os.path.join(fb_dir, "index.md"), "w") as f:
-                f.write("# Base\n\n")
-            with open(os.path.join(dr_dir, "index.md"), "w") as f:
-                f.write("# Base\n\n")
-            _git(repo, "add", ".")
-            _git(repo, "commit", "-m", "base")
-            _git(repo, "tag", "-a", "v1-stable", "-m", "base tag")
-
-            # Fix commit
-            with open(os.path.join(fb_dir, "index.md"), "a") as f:
-                f.write("PREFIX FIX: content added by prefix backport\n")
-            _git(repo, "add", "fallback/")
-            _git(repo, "commit", "-m", "fix prefix")
-            master_sha = _git(repo, "rev-parse", "HEAD").stdout.strip()
-            sha_prefix = master_sha[:7]  # 7 hex chars
-
-            # Detach HEAD, create v2-dev at base, backport with sha-prefix
-            _git(repo, "checkout", "-B", "v2-dev", "v1-stable")
-            with open(os.path.join(dr_dir, "index.md"), "w") as f:
-                f.write("# Base\n\nPREFIX FIX: content added by prefix backport\n")
-            _git(repo, "commit", "-m", "fix prefix",
-                 "-m", "backport-of: %s" % sha_prefix,
-                 "-m", "premise-shift: none",
-                 "--", "draft/")
-
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--against", "draft/",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0,
-                             f"exit 0 required, got {result.returncode}: {result.stderr}")
-            self.assertEqual(result.stdout.strip(), "",
-                             f"SHA-prefix trailer accepted, empty stdout")
-
-
-class TestForwardPortErrors(unittest.TestCase):
-    """AC-7: Unresolvable refs / empty repo → ERROR: line on stdout, exit 0."""
-
-    def test_unresolvable_ref(self):
-        """Bad --base ref that cannot be resolved → ERROR line, exit 0."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo, _ = _setup_fixture(tmpdir, with_backport=False)
-
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "nonexistent-ref",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0,
-                             f"exit 0 required for error, got {result.returncode}")
-            self.assertIn("ERROR:", result.stdout,
-                          "Unresolvable ref must produce ERROR line")
-
-    def test_empty_repo(self):
-        """Empty git repo (no commits) → ERROR line, exit 0."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo = os.path.join(tmpdir, "repo")
-            os.makedirs(repo)
-            _git(repo, "init")
-            _git(repo, "config", "user.email", "test@test.com")
-            _git(repo, "config", "user.name", "test")
-
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0,
-                             f"exit 0 required for error, got {result.returncode}")
-            self.assertIn("ERROR:", result.stdout,
-                          "Empty repo must produce ERROR line")
-
-
-class TestForwardPortUsageErrors(unittest.TestCase):
-    """AC-8: Usage errors → exit 2, check_forward_port: on stderr."""
-
-    def test_missing_required_flag(self):
-        """Missing --base (required flag) → exit 2, check_forward_port: on stderr."""
-        result = _run([
-            "python3", CHECK_FP,
-            "--branch", "v2-dev",
-            "--path", "fallback/",
-        ])
-        self.assertEqual(result.returncode, 2,
-                         f"exit 2 for missing required flag, got {result.returncode}")
-        self.assertIn("check_forward_port:", result.stderr,
-                      "Usage error must prefix with check_forward_port: on stderr")
-
-    def test_unknown_flag(self):
-        """Unknown flag → exit 2, check_forward_port: on stderr."""
-        result = _run([
-            "python3", CHECK_FP,
-            "--base", "v1-stable",
-            "--branch", "v2-dev",
-            "--path", "fallback/",
-            "--unknown-flag",
-        ])
-        self.assertEqual(result.returncode, 2,
-                         f"exit 2 for unknown flag, got {result.returncode}")
-        self.assertIn("check_forward_port:", result.stderr,
-                      "Usage error must prefix with check_forward_port: on stderr")
-
-    def test_bad_min_len(self):
-        """--min-len with non-integer value → exit 2."""
-        result = _run([
-            "python3", CHECK_FP,
-            "--base", "v1-stable",
-            "--branch", "v2-dev",
-            "--path", "fallback/",
-            "--min-len", "abc",
-        ])
-        self.assertEqual(result.returncode, 2,
-                         f"exit 2 for bad --min-len, got {result.returncode}")
-        self.assertIn("check_forward_port:", result.stderr,
-                      "Usage error must prefix with check_forward_port: on stderr")
-
-
-    def test_default_source_is_head(self):
-        """--source omitted → fix commits enumerated from HEAD (AC: CLI contract).
-
-        Fixture ends on v2-dev; checking out master (where the fix commit is
-        ahead of v1-stable) and omitting --source must still find the fix
-        (MISSING-TRAILER with with_backport=False). If the default were a
-        literal branch name like 'master' or 'main', behavior on a detached
-        or differently-named HEAD would differ; here HEAD==master is checked
-        out explicitly and the finding must appear.
-        """
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo, master_sha = _setup_fixture(tmpdir, with_backport=False)
-            _git(repo, "checkout", "master")
-            result = _run([
-                "python3", CHECK_FP,
-                "--base", "v1-stable",
-                "--branch", "v2-dev",
-                "--path", "fallback/",
-                "--root", repo,
-            ])
-            self.assertEqual(result.returncode, 0)
-            self.assertIn(
-                "MISSING-TRAILER " + master_sha[:8],
-                result.stdout,
-                f"--source default must be HEAD (on master): {result.stdout!r}",
-            )
+class PublicSurface(unittest.TestCase):
+    def test_public_names_present_and_callable(self):
+        for name in PUBLIC:
+            self.assertTrue(callable(getattr(check_forward_port, name)), name)
+
+    def test_signatures(self):
+        for name, params in SIGS:
+            self.assertEqual(_params(getattr(check_forward_port, name)),
+                             params, name)
+
+    def test_check_error_parser_is_argparse_subclass(self):
+        self.assertTrue(issubclass(check_forward_port.CheckErrorParser,
+                                   argparse.ArgumentParser))
+
+    def test_check_error_parser_prefix_and_exit_two(self):
+        parser = check_forward_port.CheckErrorParser(prog="check_forward_port")
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf):
+            with self.assertRaises(SystemExit) as cm:
+                parser.error("boom")
+        self.assertEqual(cm.exception.code, 2)
+        self.assertIn("check_forward_port: error: boom", buf.getvalue())
+
+    def test_parse_args_defaults(self):
+        argv = sys.argv
+        sys.argv = ["check_forward_port", "--base", "b", "--branch", "br",
+                    "--path", "fallback/"]
+        try:
+            args = check_forward_port.parse_args()
+        finally:
+            sys.argv = argv
+        self.assertEqual(args.source, "HEAD")
+        self.assertIsNone(args.against)
+        self.assertIsNone(args.root)
+        self.assertEqual(args.min_len, 10)
+
+
+# ---------------------------------------------------------------------------
+# 3. check_premise_shift (pure)
+# ---------------------------------------------------------------------------
+
+
+class PremiseShift(unittest.TestCase):
+    def test_valid_values(self):
+        self.assertTrue(check_forward_port.check_premise_shift(
+            ["premise-shift: none"]))
+        self.assertTrue(check_forward_port.check_premise_shift(
+            ["premise-shift: affects=sess-x"]))
+        self.assertTrue(check_forward_port.check_premise_shift(
+            ["noise", "premise-shift: none"]))
+
+    def test_invalid_values(self):
+        for body in ([], ["no trailer"], ["premise-shift:nope"],
+                     ["premise-shift: "], ["premise-shift: maybe"]):
+            self.assertFalse(check_forward_port.check_premise_shift(body), body)
+
+
+# ---------------------------------------------------------------------------
+# 4. Direct public git helpers (temp repos; git failures degrade to empties)
+# ---------------------------------------------------------------------------
+
+
+class GitHelpers(unittest.TestCase):
+    def test_get_fix_commits_newest_first_and_empty_range(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init(os.path.join(tmp, "repo"))
+            _append(repo, "fallback/index.md", FIX_LINE)
+            _must(repo, "add", ".")
+            _must(repo, "commit", "-m", "fix one")
+            sha1 = _head(repo)
+            _append(repo, "fallback/index.md", "SECOND FIX: another line")
+            _must(repo, "add", ".")
+            _must(repo, "commit", "-m", "fix two")
+            sha2 = _head(repo)
+            self.assertEqual(check_forward_port.get_fix_commits(
+                "v1-stable", "master", "fallback/", repo), [sha2, sha1])
+            self.assertEqual(check_forward_port.get_fix_commits(
+                "master", "master", "fallback/", repo), [])
+
+    def test_get_fix_commits_git_failure_returns_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            plain = tempfile.mkdtemp(dir=tmp)
+            self.assertIsNone(check_forward_port.get_fix_commits(
+                "a", "b", "fallback/", plain))
+
+    def test_find_backport_commits_full_and_prefix_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, fix, bp = _setup(tmp)
+            self.assertEqual(check_forward_port.find_backport_commits(
+                "v2-dev", fix, fix[:7], repo), [(bp, "fix index")])
+            self.assertEqual(check_forward_port.find_backport_commits(
+                "v2-dev", "0" * 40, "0000000", repo), [])
+        with tempfile.TemporaryDirectory() as tmp:
+            plain = tempfile.mkdtemp(dir=tmp)
+            self.assertEqual(check_forward_port.find_backport_commits(
+                "m", "0" * 40, "0000000", plain), [])
+
+    def test_branch_files_and_file_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, fix, bp = _setup(tmp, place="draft")
+            self.assertEqual(check_forward_port.get_branch_files(
+                "v2-dev", "draft/", repo), {"draft/index.md"})
+            self.assertNotIn(FIX_LINE, check_forward_port.get_file_lines(
+                "v2-dev", "fallback/index.md", repo))
+            _must(repo, "checkout", "-q", "v2-dev")
+            _append(repo, "draft/index.md", "PADDED: trailing spaces here   ")
+            _must(repo, "add", ".")
+            _must(repo, "commit", "-m", "pad")
+            lines = check_forward_port.get_file_lines(
+                "v2-dev", "draft/index.md", repo)
+            self.assertIn("PADDED: trailing spaces here", lines)
+            self.assertNotIn("PADDED: trailing spaces here   ", lines)
+            self.assertEqual(check_forward_port.get_file_lines(
+                "v2-dev", "nope.md", repo), set())
+        with tempfile.TemporaryDirectory() as tmp:
+            plain = tempfile.mkdtemp(dir=tmp)
+            self.assertEqual(check_forward_port.get_branch_files(
+                "m", "d/", plain), set())
+            self.assertEqual(check_forward_port.get_file_lines(
+                "m", "p", plain), set())
+
+    def test_build_added_lines_filtering(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init(os.path.join(tmp, "repo"))
+            _append(repo, "fallback/index.md",
+                    "valid content line for the audit")
+            _append(repo, "fallback/index.md", "short")
+            _append(repo, "fallback/index.md", "************")
+            _append(repo, "fallback/index.md", "x")
+            _must(repo, "add", ".")
+            _must(repo, "commit", "-m", "mixed")
+            sha = _head(repo)
+            self.assertEqual(check_forward_port.build_added_lines(
+                sha, "fallback/", repo, 10), ["valid content line for the audit"])
+            self.assertEqual(check_forward_port.build_added_lines(
+                "0" * 40, "fallback/", repo, 10), [])
+
+    def test_check_content(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, fix, bp = _setup(tmp, place="draft")
+            self.assertEqual(check_forward_port.check_content(
+                [], "v2-dev", "draft/", repo, 10), (True, 0))
+            self.assertEqual(check_forward_port.check_content(
+                [FIX_LINE], "v2-dev", "draft/", repo, 10), (True, 0))
+            self.assertEqual(check_forward_port.check_content(
+                [FIX_LINE, "ABSENT: not in any tree file"],
+                "v2-dev", "draft/", repo, 10), (False, 1))
+            # min_len is accepted and unused (contract): same verdicts
+            self.assertEqual(check_forward_port.check_content(
+                [FIX_LINE], "v2-dev", "draft/", repo, 999), (True, 0))
+            self.assertEqual(check_forward_port.check_content(
+                ["short"], "v2-dev", "draft/", repo, 999), (False, 1))
+
+
+# ---------------------------------------------------------------------------
+# 5. CLI as a real subprocess (AC-1..AC-7; read-only; sys.executable)
+# ---------------------------------------------------------------------------
+
+
+class CliAudit(unittest.TestCase):
+    def test_ac1_clean_and_repo_untouched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, fix, bp = _setup(tmp)
+            proc = _audit(repo)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.strip(), "", repr(proc.stdout))
+            self.assertEqual(
+                _git(repo, "status", "--porcelain").stdout.strip(), "",
+                "audit must not write into the repo")
+
+    def test_ac2_missing_trailer_and_source_default_head(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, fix, _ = _setup(tmp)
+            # audit shape with no backport commit anywhere on the branch
+            _must(repo, "checkout", "-q", "-B", "v2-dev", "v1-stable")
+            _must(repo, "checkout", "-q", "master")
+            proc = _audit(repo)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.strip(),
+                             "MISSING-TRAILER %s fix index" % fix[:8])
+
+    def test_ac3_bad_premise_shift_value_and_missing_trailer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, fix, bp = _setup(tmp, premise="changed")
+            proc = _audit(repo)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.strip(),
+                             "BAD-PREMISE-SHIFT %s" % bp[:8])
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, fix, bp = _setup(tmp, premise=None)
+            proc = _audit(repo)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.strip(),
+                             "BAD-PREMISE-SHIFT %s" % bp[:8])
+
+    def test_ac4_missing_content_with_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, fix, bp = _setup(tmp, place="draft")
+            proc = _audit(repo)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertRegex(proc.stdout,
+                             r"^MISSING-CONTENT %s 1 missing lines"
+                             % re.escape(fix[:8]))
+
+    def test_ac5_against_duality_explicit_draft(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, fix, bp = _setup(tmp, place="draft")
+            proc = _audit(repo, "--against", "draft/")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.strip(), "", repr(proc.stdout))
+
+    def test_ac6_min_len_exempts_short_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, fix, bp = _setup(
+                tmp, line="short fix line here", place="draft")
+            proc = _audit(repo, "--against", "draft/", "--min-len", "100")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.strip(), "", repr(proc.stdout))
+
+    def test_ac6_markdown_only_lines_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init(os.path.join(tmp, "repo"))
+            _append(repo, "fallback/index.md", "************")
+            _must(repo, "add", ".")
+            _must(repo, "commit", "-m", "fix md")
+            fix = _head(repo)
+            _must(repo, "checkout", "-q", "-B", "v2-dev", "v1-stable")
+            _append(repo, "draft/index.md", "***")
+            _must(repo, "add", ".")
+            _must(repo, "commit", "-m", "fix md",
+                  "-m", "backport-of: %s" % fix, "-m", "premise-shift: none")
+            _must(repo, "checkout", "-q", "master")
+            proc = _audit(repo, "--against", "draft/")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.strip(), "",
+                             "markdown-syntax-only line must be skipped: "
+                             + repr(proc.stdout))
+
+    def test_ac6_two_fix_commits_newest_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _init(os.path.join(tmp, "repo"))
+            _append(repo, "fallback/index.md",
+                    "FIX1: first fix adds valid content here")
+            _must(repo, "add", ".")
+            _must(repo, "commit", "-m", "fix first")
+            sha1 = _head(repo)
+            _append(repo, "fallback/index.md",
+                    "FIX2: second fix adds content absent from draft")
+            _must(repo, "add", ".")
+            _must(repo, "commit", "-m", "fix second")
+            sha2 = _head(repo)
+            _must(repo, "checkout", "-q", "-B", "v2-dev", "v1-stable")
+            _append(repo, "draft/index.md",
+                    "FIX1: first fix adds valid content here")
+            _must(repo, "add", ".")
+            _must(repo, "commit", "-m", "backport second",
+                  "-m", "backport-of: %s" % sha2, "-m", "premise-shift: none")
+            _must(repo, "checkout", "-q", "master")
+            proc = _audit(repo, "--against", "draft/")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            lines = [ln for ln in proc.stdout.strip().splitlines() if ln]
+            self.assertEqual(len(lines), 2, repr(proc.stdout))
+            self.assertTrue(lines[0].startswith("MISSING-CONTENT %s" % sha2[:8]),
+                            lines[0])
+            self.assertEqual(lines[1], "MISSING-TRAILER %s fix first" % sha1[:8])
+
+    def test_ac6_sha_prefix_trailer_accepted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, fix, bp = _setup(tmp, prefix=True, place="draft")
+            proc = _audit(repo, "--against", "draft/")
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stdout.strip(), "", repr(proc.stdout))
+
+    def test_ac7_unresolvable_base_and_empty_repo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, fix, bp = _setup(tmp)
+            proc = _cli("--base", "no-such-ref", "--branch", "v2-dev",
+                        "--path", "fallback/", "--root", repo)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertTrue(proc.stdout.startswith("ERROR:"), proc.stdout)
+        repo_dir = os.path.join(tmp, "empty")
+        os.makedirs(repo_dir)
+        _git(repo_dir, "init", "-b", "master")
+        proc = _cli("--base", "v1-stable", "--branch", "v2-dev",
+                    "--path", "fallback/", "--root", repo_dir)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(proc.stdout.startswith("ERROR:"), proc.stdout)
+
+
+# ---------------------------------------------------------------------------
+# 6. Usage errors (AC-8): exit 2, check_forward_port: on stderr
+# ---------------------------------------------------------------------------
+
+
+class CliUsage(unittest.TestCase):
+    def test_help_exits_zero(self):
+        proc = _cli("--help")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("usage:", proc.stdout)
+
+    def test_unknown_flag_exits_two(self):
+        proc = _cli("--base", "v1-stable", "--branch", "v2-dev",
+                    "--path", "fallback/", "--no-such-flag")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("check_forward_port: error:", proc.stderr)
+
+    def test_missing_required_flag_exits_two(self):
+        proc = _cli("--branch", "v2-dev", "--path", "fallback/")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("check_forward_port: error:", proc.stderr)
+
+    def test_bad_min_len_exits_two(self):
+        proc = _cli("--base", "v1-stable", "--branch", "v2-dev",
+                    "--path", "fallback/", "--min-len", "abc")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("check_forward_port: error:", proc.stderr)
 
 
 if __name__ == "__main__":
