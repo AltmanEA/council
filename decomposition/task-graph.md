@@ -27,8 +27,8 @@ One table is the task graph and the traceability
 |---|---|---|---|---|---|
 | T1 — `docmeta` (completed 2026-12-28) | — | A1, A2, A5, A8, A9 | docmeta | decomposition/contracts.md@40656db4bbdfe7b3c8cd49cfde8590c23f3ebf733689e008d6c41d117fcf8eb9 | tests/test_docmeta.py; tests/ (full discover) |
 | T2 — `manifest` (completed 2026-12-28) | T1 | A3, A4, A5, A6, A7, A8, A9, A10 | manifest | decomposition/contracts.md@40656db4bbdfe7b3c8cd49cfde8590c23f3ebf733689e008d6c41d117fcf8eb9 | tests/test_gen_manifest.py; tests/test_docmeta.py; tests/ (full discover) |
-| T3 — `tests-helpers` | — | A5, A8, A9, A10 | tests-helpers | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_tests_helpers.py (new contract test); tests/test_check_all.py; tests/test_classify_bump.py |
-| T4 — `bump-version` | — | A5, A8, A9, A10 | bump-version | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_bump_version.py; tests/ (full discover) |
+| T3 — `tests-helpers` (completed 2026-12-29) | — | A5, A8, A9, A10 | tests-helpers | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_tests_helpers.py (new contract test); tests/test_check_all.py; tests/test_classify_bump.py |
+| T4 — `bump-version` (completed 2026-12-29) | — | A5, A8, A9, A10 | bump-version | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_bump_version.py; tests/ (full discover) |
 | T5 — `check-all` | T3 | A5, A8, A9, A10 | check-all | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_check_all*.py (module-owned set); tests/test_archive_skip.py; tests/test_glossary_parser.py; tests/test_link_integrity.py; tests/ (full discover) |
 | T6 — `classify-bump` | T3, T5 | A5, A8, A9, A10 | classify-bump | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_classify_bump.py; tests/test_dual_tree.py; tests/ (full discover) |
 | T7 — `check-documenter-audit-contract-inventory` | — | A5, A8, A9, A10 | check-documenter-audit-contract-inventory | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_documenter_audit_contract_inventory.py; tests/ (full discover) |
@@ -53,7 +53,9 @@ Notes:
   contract pin verified twice, atomic commits), A10 (report with numbers) apply
   to every backfill task.
 - **T1/T2 completed:** pilot closed 2026-12-29; their rows remain for M1/M4
-  traceability, not as pending work.
+  traceability, not as pending work. **T3/T4 completed 2026-12-29** (backfill
+  map v2: `9996a28` tests-helpers, `fc21d9c` bump-version); their rows remain
+  for M1/M4 traceability, not as pending work.
 - **Tests and anti-reversed-TDD baseline:** for modules with existing owned
   tests (`test_bump_version.py`, `test_check_all*.py`, `test_classify_bump.py`,
   `test_documenter_audit_contract_inventory.py`, `test_check_engine_sync.py`,
@@ -68,9 +70,10 @@ Notes:
   baseline before code) and the rewrite task preserves that file; the existing
   indirect coverage (`tests/test_check_all.py`, `tests/test_classify_bump.py`)
   stays unchanged.
-- **Order and atomicity:** one task at a time in ready order. T3 → T5 → T6
-  follows the dependency chain `classify-bump → check-all → tests-helpers`;
-  T4, T7–T12 are independent ready tasks (docmeta/manifest already complete).
+- **Order and atomicity:** one task at a time in ready order. T3 and T4 are
+  complete; T5 follows T3 (now unblocked), then T6 follows T5 (`check-all →
+  classify-bump`); T7–T12 are independent ready tasks (T1–T4 already
+  complete).
   Each task is one atomic commit: facade + internal modules under
   `tools/<stem>_lib/` + its tests from the contract + its `tools/README.md` row
   + WIP update as required; `tools/README.md` is a shared path explicitly listed
