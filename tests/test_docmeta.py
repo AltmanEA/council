@@ -1,19 +1,28 @@
 """Contract tests for the ``docmeta`` module (facade ``tools/docmeta.py``).
 
-Written from the module contract (``## docmeta`` in decomposition
-contracts, delivered as quoted data in the cycle prompt) plus the
-behavioural spec and error model of the pilot consensus (Appendix A1/C).
-unittest only; deterministic; no network; import layout: ``tools/`` on
+Written from the module contract (``## docmeta`` in the decomposition
+contracts, delivered as quoted data in the cycle prompt). unittest only;
+deterministic; temp dirs only; no network; no real clock; stdlib only in
+this file (the tests never import ``yaml``). Import layout: ``tools/`` on
 ``sys.path``, top-level ``import docmeta``.
+
+The file must collect and RUN on PRE-CHANGE code: the red baseline is the
+source-level assertion that the facade and ``tools/docmeta_lib/`` contain
+no ``yaml``/PyYAML import (true only after the stdlib-parser rewrite),
+plus the contract tests for unsupported syntax that PyYAML does not fail
+closed on (e.g. explicit ``?`` keys).
 
 Coverage: exported symbols and ``__all__`` (9 legacy names + ``VERSION_RE``),
 exact constant values, ``DocMetaError`` attributes/``str()``, ``HeaderData``
-defaults and fresh containers, ``is_archived``, ``parse_header`` rules and
-every declared error path, all nine ``validate`` rules with exact
+defaults and fresh containers, ``is_archived``, ``parse_header`` H1/comment/
+block rules, every declared error path, the stdlib YAML-subset parser
+contract (accepted constructs, scalar resolution, unsupported syntax,
+non-mapping root, non-string key), all nine ``validate`` rules with exact
 rule/severity, finding-dict shape, non-mutation, determinism, parked
 (preserved-as-is) observations, and repository rules (no CLI ``main``,
-dependency direction).
+dependency direction, no ``yaml`` import in owned sources).
 """
+import ast
 import copy
 import os
 import shutil
@@ -22,8 +31,9 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_TOOLS = os.path.join(_REPO, "tools")
+sys.path.insert(0, _TOOLS)
 
 import docmeta
 from docmeta import DocMetaError, HeaderData, parse_header, validate
@@ -69,6 +79,11 @@ def _base_block():
 def _doc(block):
     """Render ``# T`` + a ``Key: value`` block from a dict."""
     return "# T\n" + "".join(f"{k}: {v}\n" for k, v in block.items())
+
+
+def _doc_extra(*extra_lines):
+    """``# T`` + the base required block + raw extra block lines."""
+    return _doc(_base_block()) + "".join(l + "\n" for l in extra_lines)
 
 
 class _ParseHelper(unittest.TestCase):
@@ -119,17 +134,40 @@ class PublicSurface(unittest.TestCase):
         self.assertFalse(hasattr(docmeta, "main"))
 
     def test_dependency_direction_no_consumer_or_manifest_imports(self):
-        tools_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        tools_dir = os.path.join(tools_dir, "tools")
         code = ("import sys; sys.path.insert(0, %r); import docmeta; "
                 "bad = {'manifest', 'gen_manifest', 'check_all', "
                 "'bump_version', 'classify_bump'}; "
                 "print('LEAK' if bad.intersection(sys.modules) else 'OK')"
-                % tools_dir)
+                % _TOOLS)
         proc = subprocess.run([sys.executable, "-c", code],
                               capture_output=True, text=True, timeout=60)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(proc.stdout.strip(), "OK")
+
+    def test_no_yaml_import_in_owned_sources(self):
+        # Contract: built-in stdlib YAML-subset parser; no yaml/PyYAML import
+        # anywhere in the facade or under tools/docmeta_lib/. This is the
+        # red-baseline assertion against pre-change code.
+        paths = [os.path.join(_TOOLS, "docmeta.py")]
+        lib = os.path.join(_TOOLS, "docmeta_lib")
+        for name in sorted(os.listdir(lib)):
+            if name.endswith(".py"):
+                paths.append(os.path.join(lib, name))
+        self.assertGreaterEqual(len(paths), 2)
+        for path in paths:
+            with open(path, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read(), filename=path)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    modules = [a.name for a in node.names]
+                elif isinstance(node, ast.ImportFrom):
+                    modules = [node.module or ""]
+                else:
+                    continue
+                for mod in modules:
+                    self.assertNotEqual(
+                        mod.split(".")[0], "yaml",
+                        f"{path} must not import yaml (stdlib parser only)")
 
 
 class ErrorTypeAndDataTypes(unittest.TestCase):
@@ -201,7 +239,7 @@ class ParseHeaderSuccess(_ParseHelper):
     def test_complete_comment_inside_block_excluded_from_yaml(self):
         text = _doc(_base_block()) + "<!-- @id: D-ABC123 -->\n"
         h = parse_header(text)
-        # YAML unquoted 1 parses as int; the comment line is excluded so
+        # Unquoted 1 resolves to int; the comment line is excluded so
         # the block stays a valid mapping.
         self.assertEqual(h.fields["Version"], 1)
 
@@ -228,6 +266,149 @@ class ParseHeaderSuccess(_ParseHelper):
         b = parse_header(GOOD)
         self.assertEqual(a, b)
         self.assertEqual(a.warnings, [])
+
+
+class ParserAcceptedConstructs(_ParseHelper):
+    """The supported stdlib YAML-subset constructs (contract, parsing rules)."""
+
+    def test_top_level_block_mapping_and_nested_block_mapping(self):
+        h = parse_header(_doc_extra("nested:", "  a: 1", "  b: two"))
+        self.assertEqual(h.fields["nested"], {"a": 1, "b": "two"})
+        self.assertEqual(h.fields["id"], "t")
+
+    def test_block_sequence_of_scalars(self):
+        h = parse_header(_doc_extra("items:", "  - alpha", "  - beta"))
+        self.assertEqual(h.fields["items"], ["alpha", "beta"])
+
+    def test_block_sequence_of_flow_mappings(self):
+        h = parse_header(_doc_extra('spec_refs:',
+                                    '  - {id: "x", version: "1.0.0"}'))
+        self.assertEqual(h.fields["spec_refs"],
+                         [{"id": "x", "version": "1.0.0"}])
+
+    def test_block_sequence_mapping_items_with_continuation_keys(self):
+        h = parse_header(_doc_extra("spec_refs:", '  - id: x',
+                                    '    version: "1.0.0"'))
+        self.assertEqual(h.fields["spec_refs"],
+                         [{"id": "x", "version": "1.0.0"}])
+
+    def test_flow_sequence_and_flow_mapping(self):
+        h = parse_header(_doc_extra("lst: [a, b, c]",
+                                    "map: {a: 1, b: two}"))
+        self.assertEqual(h.fields["lst"], ["a", "b", "c"])
+        self.assertEqual(h.fields["map"], {"a": 1, "b": "two"})
+
+    def test_single_and_double_quoted_scalars_with_escapes(self):
+        h = parse_header(_doc_extra('dq: "hello world"',
+                                    "sq: 'plain single'",
+                                    'dq2: "tab\\there"',
+                                    "sq2: 'it''s doubled'",
+                                    'dq3: "say \\"hi\\" now"'))
+        self.assertEqual(h.fields["dq"], "hello world")
+        self.assertEqual(h.fields["sq"], "plain single")
+        self.assertEqual(h.fields["dq2"], "tab\there")
+        self.assertEqual(h.fields["sq2"], "it's doubled")
+        self.assertEqual(h.fields["dq3"], 'say "hi" now')
+
+    def test_hash_comments_outside_quotes(self):
+        h = parse_header(_doc_extra("# whole-line comment inside block",
+                                    "note: value # trailing comment"))
+        self.assertEqual(h.fields["note"], "value")
+
+    def test_hash_inside_quotes_preserved(self):
+        h = parse_header(_doc_extra('dq: "a # b"', "sq: 'x # y'",
+                                    "plain: v"))
+        self.assertEqual(h.fields["dq"], "a # b")
+        self.assertEqual(h.fields["sq"], "x # y")
+        self.assertEqual(h.fields["plain"], "v")
+
+
+class ScalarResolution(_ParseHelper):
+    """Scalar resolution for preserved frontmatter behaviour (contract)."""
+
+    def test_null_forms_resolve_to_none(self):
+        h = parse_header(_doc_extra("a:", "b: null", "c: ~", "d: NULL"))
+        for key in ("a", "b", "c", "d"):
+            self.assertIsNone(h.fields[key], key)
+
+    def test_yaml11_booleans_case_insensitive(self):
+        pairs = [("true", True), ("True", True), ("TRUE", True),
+                 ("yes", True), ("Yes", True), ("YES", True),
+                 ("on", True), ("On", True), ("ON", True),
+                 ("false", False), ("False", False), ("FALSE", False),
+                 ("no", False), ("No", False), ("NO", False),
+                 ("off", False), ("Off", False), ("OFF", False)]
+        lines, expect = [], {}
+        for idx, (word, val) in enumerate(pairs):
+            key = f"b{idx}"
+            lines.append(f"{key}: {word}")
+            expect[key] = val
+        h = parse_header(_doc_extra(*lines))
+        for key, val in expect.items():
+            self.assertIs(h.fields[key], val, key)
+
+    def test_decimal_ints_and_floats(self):
+        h = parse_header(_doc_extra("n: 42", "neg: -7", "f: 3.14",
+                                    "negf: -0.5"))
+        self.assertEqual(h.fields["n"], 42)
+        self.assertIsInstance(h.fields["n"], int)
+        self.assertEqual(h.fields["neg"], -7)
+        self.assertEqual(h.fields["f"], 3.14)
+        self.assertIsInstance(h.fields["f"], float)
+        self.assertEqual(h.fields["negf"], -0.5)
+
+    def test_iso_date_and_timestamp_normalized_to_iso_date_string(self):
+        h = parse_header(_doc_extra("d: 2026-01-02",
+                                    "t: 2026-01-02 10:30:00",
+                                    "ts: 2026-01-02T10:30:00"))
+        for key in ("d", "t", "ts"):
+            self.assertEqual(h.fields[key], "2026-01-02", key)
+
+    def test_other_scalars_stay_strings(self):
+        h = parse_header(_doc_extra("s: hello world", "dot: 1.2.3",
+                                    "v: 1.0-rc"))
+        self.assertEqual(h.fields["s"], "hello world")
+        self.assertEqual(h.fields["dot"], "1.2.3")
+        self.assertEqual(h.fields["v"], "1.0-rc")
+
+
+class ParserUnsupportedSyntax(_ParseHelper):
+    """Unsupported YAML syntax fails closed: DocMetaError, 'unparsable'."""
+
+    def _assert_unparsable(self, extra_lines):
+        exc = self.assert_parse_error(_doc_extra(*extra_lines))
+        self.assertIn("unparsable", exc.reason.lower())
+
+    def test_anchors_and_aliases(self):
+        self._assert_unparsable(["a: &anchor value", "b: *anchor"])
+
+    def test_tags(self):
+        self._assert_unparsable(["a: !!str text"])
+
+    def test_block_scalars(self):
+        self._assert_unparsable(["b: |", "  first line", "  second line"])
+        self._assert_unparsable(["c: >", "  folded text"])
+
+    def test_multi_document_markers(self):
+        self._assert_unparsable(["---"])
+        self._assert_unparsable(["..."])
+
+    def test_directives(self):
+        self._assert_unparsable(["%YAML 1.2"])
+
+    def test_explicit_key(self):
+        # `? key` is unsupported syntax now (not a non-string-key case).
+        self._assert_unparsable(["? explicit", ": value"])
+
+    def test_tab_indentation(self):
+        self._assert_unparsable(["\tindented: 1"])
+
+    def test_malformed_brackets(self):
+        self._assert_unparsable(["bad: [unclosed"])
+
+    def test_unclosed_quotes(self):
+        self._assert_unparsable(['q1: "unclosed'])
+        self._assert_unparsable(["q2: 'unclosed"])
 
 
 class ParseHeaderErrors(_ParseHelper):
@@ -285,8 +466,12 @@ class ParseHeaderErrors(_ParseHelper):
             self.assertIn("mapping", exc.reason.lower())
 
     def test_non_string_metadata_key(self):
-        exc = self.assert_parse_error("# T\n? [1]\n: v\n")
-        self.assertIn("key", exc.reason.lower())
+        # Contract: a top-level key resolved to int/bool/null raises the
+        # non-string-key error (`? [1]` is unsupported syntax now and is
+        # covered by ParserUnsupportedSyntax instead).
+        for text in ("# T\n1: v\n", "# T\ntrue: v\n", "# T\nnull: v\n"):
+            exc = self.assert_parse_error(text)
+            self.assertIn("key", exc.reason.lower())
 
     def test_parked_bom_yields_no_h1_error(self):
         # Parked observation preserved as-is: a BOM before the H1 defeats
@@ -300,8 +485,15 @@ class ParseHeaderErrors(_ParseHelper):
 class ParseHeaderParkedBehaviour(unittest.TestCase):
     def test_parked_duplicate_yaml_keys_last_wins(self):
         text = _doc(_base_block()) + "id: second\n"
-        # Duplicate key: YAML last-wins is the preserved (parked) behaviour.
+        # Duplicate key: last-wins is the preserved (parked) behaviour.
         self.assertEqual(parse_header(text).fields["id"], "second")
+
+    def test_parked_deep_flow_input_raises_recursion_error(self):
+        # Parked observation preserved as-is: deeply nested flow input
+        # (~2000 '[') raises an uncaught RecursionError (do NOT fix).
+        text = "# T\n" + "deep: " + "[" * 2000 + "\n"
+        with self.assertRaises(RecursionError):
+            parse_header(text)
 
 
 class _ValidateHelper(unittest.TestCase):

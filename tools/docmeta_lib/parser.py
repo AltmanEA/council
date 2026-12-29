@@ -4,16 +4,16 @@ Private module behind the facade ``tools/docmeta.py``. Parsing rules are the
 preserved behaviour per the module contract (Appendix A1 of the pilot
 consensus): first `# ` H1 anywhere in the text; a contiguous metadata block
 after it; complete single-line HTML comments transparent (D7-a docassist
-coexistence, 2026-12-18); block parsed with ``yaml.safe_load`` as a single
-mapping; required keys must be present and non-empty.
+coexistence, 2026-12-18); block parsed with the built-in stdlib YAML-subset
+parser (``docmeta_lib.yaml_block.loads``) as a single mapping; required keys
+must be present and non-empty. Stdlib only — no ``yaml``/PyYAML.
 """
 from __future__ import annotations
 
 from datetime import date, datetime
 
-import yaml
-
 from .model import REQUIRED_KEYS, DocMetaError, HeaderData
+from .yaml_block import YamlParseError, loads
 
 
 def _normalize_value(value):
@@ -69,10 +69,12 @@ def _extract_block(lines: list[str], h1_index: int, filename: str) -> list[str]:
 
 
 def _load_fields(block_lines: list[str], filename: str) -> dict:
-    """yaml.safe_load the block; validate mapping/string keys; normalize."""
+    """Parse the block with the built-in stdlib YAML-subset parser; validate
+    mapping/string keys; normalize. RecursionError is NOT caught (parked
+    contract observation for deeply nested flow input)."""
     try:
-        data = yaml.safe_load("\n".join(block_lines))
-    except yaml.YAMLError as exc:
+        data = loads("\n".join(block_lines))
+    except YamlParseError as exc:
         raise DocMetaError(filename, f"unparsable YAML metadata block: {exc}") from exc
     if data is None or not isinstance(data, dict):
         raise DocMetaError(filename, "metadata block is not a YAML mapping")

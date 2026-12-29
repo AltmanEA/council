@@ -4,13 +4,15 @@
 Thin facade: the implementation lives under ``tools/docmeta_lib/`` (private
 layout; nothing there is a public contract — this file's ``__all__`` is).
 Import layout: the ``tools/`` directory on ``sys.path`` and a top-level
-``import docmeta``; dependencies are stdlib + PyYAML only. Pure functions, no
-CLI ``main``, no side effects, no filesystem writes.
+``import docmeta``; dependencies are Python stdlib only (built-in
+YAML-subset parser; no ``yaml``/PyYAML, no third-party imports). Pure
+functions, no CLI ``main``, no side effects, no filesystem writes.
 
 Canonical header format (documentation-rules §2.2, configuration-guide §Manifest Field
 Provenance): first `# ` H1 line, then a contiguous block of `Key: value`
-lines (no blank lines inside the block) parseable via yaml.safe_load as a
-single mapping. Blank lines between H1 and the block are tolerated.
+lines (no blank lines inside the block) parsed by the built-in stdlib
+YAML-subset parser as a single mapping. Blank lines between H1 and the block
+are tolerated.
 Complete single-line HTML comments (``<!-- … -->``, the docassist metadata
 line form) adjacent to the H1 or inside the block are transparent — skipped
 when locating the block and excluded from the YAML (D7-a, 2026-12-18,

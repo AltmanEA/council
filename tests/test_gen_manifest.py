@@ -1,20 +1,28 @@
 """Contract tests for the ``manifest`` module (facade ``tools/gen_manifest.py``).
 
-Written from the module contract (decomposition/contracts.md#manifest) and the
-pilot spec (Appendix A2, C, D3 A3). Replaces the pre-pilot behavioural tests
-(replacement-by-equivalence; the oracle — golden manifest, old test
+Written from the module contract (``## manifest``) and target task TC2:
+PyYAML -> stdlib YAML-subset dumper. Replaces the previous owned test file
+(replacement by equivalence; the oracle — golden manifest, old test
 expectations, consumer tests — is recorded in the cycle artifacts).
 
 Covers: public surface and constants; ``build_entries`` traversal / entry
-shape / errors / duplicates; ``render`` byte-exactness; ``generate``;
+shape / errors / duplicates; ``render`` byte-exactness (golden snapshot) and
+the built-in stdlib dumper contract (quoting, booleans/null, nesting,
+no wrapping, Unicode verbatim, key order, LF-only); ``generate``;
 ``check`` (0/1/2, no writes); ``write`` (atomicity, idempotence, fail-loud);
 ``main`` argparse behaviour; the real CLI as a subprocess. Never touches the
-live repository or the live ``docs-manifest.yaml`` (only temp roots).
+live repository or the live ``docs-manifest.yaml`` (only temp roots, plus
+one read-only default-root check).
+
+PyYAML is used ONLY as an independent consumer oracle (optional import;
+dependent tests skip explicitly when absent — coverage is never hidden).
+The tool source must stay stdlib-only; that is asserted via AST below.
 
 Run: ``python -m unittest tests.test_gen_manifest -v`` from the repository
-root. Deterministic; no network; PyYAML use is the operator-approved named
-exception (already used by ``gen_manifest``).
+root. Deterministic; no network; no real clock.
 """
+import ast
+import inspect
 import io
 import os
 import shutil
@@ -28,12 +36,28 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import gen_manifest
 
-FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "gen_manifest")
+try:
+    import yaml  # independent consumer oracle only; optional by design
+except ImportError:  # pragma: no cover - host-dependent
+    yaml = None
+
+TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+FIXTURES = os.path.join(TESTS_DIR, "fixtures", "gen_manifest")
 CORPUS = os.path.join(FIXTURES, "corpus")
 DUAL_CORPUS = os.path.join(FIXTURES, "dual-corpus")
 GOLDEN = os.path.join(FIXTURES, "golden_manifest.yaml")
-FACADE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                      "tools", "gen_manifest.py")
+TOOLS_DIR = os.path.join(os.path.dirname(TESTS_DIR), "tools")
+FACADE = os.path.join(TOOLS_DIR, "gen_manifest.py")
+LIB_DIR = os.path.join(TOOLS_DIR, "gen_manifest_lib")
+
+
+def _owned_sources():
+    """All owned .py sources: the facade plus every gen_manifest_lib module."""
+    files = [FACADE]
+    for name in sorted(os.listdir(LIB_DIR)):
+        if name.endswith(".py"):
+            files.append(os.path.join(LIB_DIR, name))
+    return files
 
 
 def _write_doc(path, body):
@@ -47,6 +71,19 @@ def _mk_root(tmp):
     """Empty temp root with an empty ``docs/`` directory."""
     os.makedirs(os.path.join(tmp, "docs"))
     return tmp
+
+
+def _read(path):
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _dump_body(entries):
+    """Render one entry and return the YAML body after preamble + marker."""
+    text = gen_manifest.render(entries)
+    prefix = gen_manifest.GEN_PREAMBLE + gen_manifest.GEN_MARKER
+    assert text.startswith(prefix), "render must start with preamble + marker"
+    return text[len(prefix):]
 
 
 class TempRootMixin:
@@ -67,73 +104,24 @@ class TempRootMixin:
         return [n for n in os.listdir(root) if n.startswith(".docs-manifest.")]
 
 
-# ---------------------------------------------------------------- constants
-
-class Constants(unittest.TestCase):
-    def test_gen_marker_exact(self):
-        self.assertEqual(
-            gen_manifest.GEN_MARKER,
-            "# GENERATED \u2014 DO NOT EDIT (sole writer: tools/gen_manifest.py; "
-            "see documentation-rules \u00a72.2)\n",
-        )
-
-    def test_gen_preamble_exact_shape(self):
-        p = gen_manifest.GEN_PREAMBLE
-        self.assertIsInstance(p, str)
-        lines = p.splitlines()
-        self.assertEqual(len(lines), 14)  # incl. the trailing blank separator
-        self.assertEqual(lines[0], "# Documentation Manifest")
-        self.assertEqual(lines[1],
-                         "# Single source of truth for project documentation layout.")
-        self.assertEqual(lines[-1], "")  # trailing blank separator line
-        self.assertTrue(p.endswith("\n"))
-
-
-# ----------------------------------------------------------- public surface
-
-class PublicSurface(unittest.TestCase):
-    def test_public_names_callable(self):
-        for name in ("GEN_PREAMBLE", "GEN_MARKER", "build_entries", "render",
-                     "generate", "check", "write", "main"):
-            self.assertTrue(hasattr(gen_manifest, name), name)
-        for name in ("build_entries", "render", "generate", "check", "write", "main"):
-            self.assertTrue(callable(getattr(gen_manifest, name)), name)
-
-    def test_main_signature_default_argv_none(self):
-        import inspect
-        sig = inspect.signature(gen_manifest.main)
-        self.assertEqual(list(sig.parameters), ["argv"])
-        self.assertIs(sig.parameters["argv"].default, None)
-
-    def test_docmeta_consumed_only_via_facade(self):
-        # Dependency edge manifest -> docmeta: only the facade is imported;
-        # docmeta_lib internals never (source-level check).
-        with open(FACADE, encoding="utf-8") as fh:
-            src = fh.read()
-        self.assertNotIn("docmeta_lib", src)
-        self.assertIn("import docmeta", src)
-
-    def test_import_time_sys_path_side_effect(self):
-        # Contract side effect: importing gen_manifest puts tools/ at the
-        # front of sys.path and the docmeta facade is importable with it.
-        tools_dir = os.path.dirname(FACADE)
-        self.assertEqual(os.path.dirname(os.path.abspath(gen_manifest.__file__)), tools_dir)
-        self.assertEqual(sys.path[0], tools_dir)
-        import docmeta  # noqa: F401 (importable only thanks to that insert)
-
-
-# ------------------------------------------------------------------ layout
-
-class ModuleLayout(unittest.TestCase):
-    def test_internal_package_exists_beside_facade(self):
-        # Contract invariant: the facade stays tools/gen_manifest.py, internal
-        # code moves under tools/gen_manifest_lib/ (private package).
-        lib = os.path.join(os.path.dirname(FACADE), "gen_manifest_lib")
-        self.assertTrue(os.path.isdir(lib), f"missing internal package {lib}")
-        self.assertTrue(os.path.isfile(os.path.join(lib, "__init__.py")))
-
-
-# ----------------------------------------------------------- build_entries
+EXPECTED_PREAMBLE = (
+    "# Documentation Manifest\n"
+    "# Single source of truth for project documentation layout.\n"
+    "#\n"
+    "# Layout: specs under docs/spec/ (English), guides under docs/guide/ "
+    "(Russian).\n"
+    "# Legacy translations may still exist under docs/en/ during migration;\n"
+    "# these are treated as spec-level documents.\n"
+    "# Each entry carries a `type` field (spec / guide) derived from its tree.\n"
+    "# Schema change v0.2: has_translation changed from bare filename to relative path\n"
+    "# to support separated language directories (ru-restructure consensus, 2026-11-10).\n"
+    "# Schema change v0.3: entries carry changelog-path when the frontmatter\n"
+    "# declares it (fix plan sess-documenter-fixes, 2026-11-14, decision A).\n"
+    "# Schema change v0.4: dual-tree layout (docs/spec / docs/guide) with\n"
+    "# per-entry `type` field and `spec_refs` on guide entries (M1 spec-guide "
+    "redesign).\n"
+    "\n"
+)
 
 DOC_ALPHA = """# Alpha Document
 id: alpha
@@ -161,6 +149,123 @@ changelog-path: CHANGELOGS/beta.changes.md
 
 Beta fixture; title defaults to the H1.
 """
+
+
+# ------------------------------------------------- stdlib-only (AST, red pre-change)
+
+class StdlibOnlySource(unittest.TestCase):
+    def test_no_yaml_import_in_owned_source(self):
+        # Contract invariant: stdlib-only YAML; no ``import yaml`` /
+        # ``from yaml ...`` in the facade or any gen_manifest_lib module.
+        self.assertTrue(os.path.isdir(LIB_DIR), f"missing internal package {LIB_DIR}")
+        for path in _owned_sources():
+            tree = ast.parse(_read(path), filename=path)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    modules = [a.name for a in node.names]
+                elif isinstance(node, ast.ImportFrom):
+                    modules = [node.module or ""]
+                else:
+                    continue
+                for mod in modules:
+                    self.assertNotEqual(
+                        mod.split(".")[0], "yaml",
+                        f"yaml import found in {path}")
+
+    def test_no_dynamic_import_tokens_in_owned_code(self):
+        # Boundary check tokens in executable code (comments/docstrings
+        # excluded; the check is AST-based). Tokens are constructed by
+        # concatenation so this file itself carries no banned literals.
+        for path in _owned_sources():
+            code = ast.unparse(ast.parse(_read(path)))
+            for token in ("import" + "lib", "__" + "import" + "__", "ex" + "ec("):
+                self.assertNotIn(token, code, f"{token} found in {path}")
+
+
+# ---------------------------------------------------------------- constants
+
+class Constants(unittest.TestCase):
+    def test_gen_marker_exact(self):
+        self.assertEqual(
+            gen_manifest.GEN_MARKER,
+            "# GENERATED \u2014 DO NOT EDIT (sole writer: tools/gen_manifest.py; "
+            "see documentation-rules \u00a72.2)\n",
+        )
+
+    def test_gen_preamble_exact(self):
+        p = gen_manifest.GEN_PREAMBLE
+        self.assertIsInstance(p, str)
+        self.assertEqual(p, EXPECTED_PREAMBLE)
+        self.assertEqual(len(p.splitlines()), 14)  # incl. trailing blank separator
+        self.assertTrue(p.endswith("\n"))
+
+
+# ----------------------------------------------------------- public surface
+
+class PublicSurface(unittest.TestCase):
+    def test_public_names_callable(self):
+        for name in ("GEN_PREAMBLE", "GEN_MARKER", "build_entries", "render",
+                     "generate", "check", "write", "main"):
+            self.assertTrue(hasattr(gen_manifest, name), name)
+        for name in ("build_entries", "render", "generate", "check", "write", "main"):
+            self.assertTrue(callable(getattr(gen_manifest, name)), name)
+
+    def test_no_dunder_all(self):
+        # Contract: the module has no __all__; the eight names above are the
+        # public surface by fact of imports and tests.
+        self.assertFalse(hasattr(gen_manifest, "__all__"))
+
+    def test_signatures(self):
+        expected = {"build_entries": ["root"], "render": ["entries"],
+                    "generate": ["root"], "check": ["root"], "write": ["root"]}
+        for name, params in expected.items():
+            sig = inspect.signature(getattr(gen_manifest, name))
+            self.assertEqual(list(sig.parameters), params, name)
+            for p in sig.parameters.values():
+                self.assertIs(p.default, inspect.Parameter.empty, name)
+        sig = inspect.signature(gen_manifest.main)
+        self.assertEqual(list(sig.parameters), ["argv"])
+        self.assertIs(sig.parameters["argv"].default, None)
+
+    def test_docmeta_consumed_only_via_facade(self):
+        # Dependency edge manifest -> docmeta: no owned module imports
+        # docmeta_lib (source-level AST check; prose mentions in docstrings
+        # are not imports). The facade imports the docmeta facade name.
+        for path in _owned_sources():
+            tree = ast.parse(_read(path), filename=path)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    modules = [a.name for a in node.names]
+                elif isinstance(node, ast.ImportFrom):
+                    modules = [node.module or ""]
+                else:
+                    continue
+                for mod in modules:
+                    self.assertFalse(
+                        mod.split(".")[:2] == ["docmeta", "lib"]
+                        or mod.startswith("docmeta_lib."),
+                        f"docmeta_lib import found in {path}")
+        self.assertIn("import docmeta", _read(FACADE))
+
+    def test_import_time_sys_path_side_effect(self):
+        # Contract side effect: importing gen_manifest puts tools/ at the
+        # front of sys.path and the docmeta facade is importable with it.
+        self.assertEqual(os.path.dirname(os.path.abspath(gen_manifest.__file__)), TOOLS_DIR)
+        self.assertEqual(sys.path[0], TOOLS_DIR)
+        import docmeta  # noqa: F401 (importable only thanks to that insert)
+
+
+# ------------------------------------------------------------------ layout
+
+class ModuleLayout(unittest.TestCase):
+    def test_internal_package_exists_beside_facade(self):
+        # Contract invariant: the facade stays tools/gen_manifest.py, internal
+        # code moves under tools/gen_manifest_lib/ (private package).
+        self.assertTrue(os.path.isdir(LIB_DIR), f"missing internal package {LIB_DIR}")
+        self.assertTrue(os.path.isfile(os.path.join(LIB_DIR, "__init__.py")))
+
+
+# ----------------------------------------------------------- build_entries
 
 DOC_GUIDE = """# Guide A
 id: guide-a
@@ -246,8 +351,7 @@ class BuildEntriesBehaviour(TempRootMixin, unittest.TestCase):
     def test_duplicate_type_id_first_wins_stderr_and_bare_id_in_errors(self):
         root = self.root()
         _write_doc(os.path.join(root, "docs", "en", "one", "index.md"), DOC_ALPHA)
-        _write_doc(os.path.join(root, "docs", "en", "two", "index.md"),
-                   DOC_ALPHA.replace("id: alpha", "id: alpha"))
+        _write_doc(os.path.join(root, "docs", "en", "two", "index.md"), DOC_ALPHA)
         _write_doc(os.path.join(root, "docs", "guide", "g", "doc.md"), DOC_BETA)
         err = io.StringIO()
         with redirect_stderr(err):
@@ -310,11 +414,191 @@ class RenderBehaviour(TempRootMixin, unittest.TestCase):
         self.assertNotIn("\r", text)
         self.assertTrue(text.endswith("\n"))
 
+    def test_render_deterministic(self):
+        entries = [{"id": "a", "title": "\u2014тест", "spec_refs": [{"id": "x"}]}]
+        self.assertEqual(gen_manifest.render(entries), gen_manifest.render(entries))
+
     def test_render_has_no_empty_list_guard(self):
         text = gen_manifest.render([])
         self.assertTrue(text.startswith(gen_manifest.GEN_PREAMBLE))
         self.assertIn(gen_manifest.GEN_MARKER, text)
         self.assertIsInstance(text, str)
+
+
+# ------------------------------------------- built-in stdlib YAML-subset dumper
+
+class DumperScalars(unittest.TestCase):
+    """Scalar formatting contract of the built-in dumper (no PyYAML needed)."""
+
+    def test_numeric_looking_string_quoted(self):
+        body = _dump_body([{"id": "t", "version": "1.0"}])
+        self.assertIn("version: '1.0'", body)
+
+    def test_booleans_render_true_false(self):
+        # Contract: booleans true/false. PyYAML's plain-scalar resolver
+        # force-quotes the key ``off`` (YAML 1.1 bool lookalike) but not
+        # ``false``; both spellings are accepted here.
+        body = _dump_body([{"id": "t", "flag": True, "off": False}])
+        self.assertIn("flag: true", body)
+        self.assertRegex(body, r"('off'|off): false")
+
+    def test_none_renders_null(self):
+        body = _dump_body([{"id": "t", "note": None}])
+        self.assertIn("note: null", body)
+
+    def test_ints_and_floats_canonical(self):
+        body = _dump_body([{"id": "t", "n": 42, "f": 2.5}])
+        self.assertIn("n: 42", body)
+        self.assertIn("f: 2.5", body)
+
+    def test_colon_space_string_quoted(self):
+        body = _dump_body([{"id": "t", "note": "a: b"}])
+        self.assertIn("note: 'a: b'", body)
+
+    def test_empty_string_quoted(self):
+        body = _dump_body([{"id": "t", "note": ""}])
+        self.assertRegex(body, r"note: (''|\"\")")
+
+    def test_leading_special_char_quoted(self):
+        body = _dump_body([{"id": "t", "hash": "#x", "at": "@x"}])
+        for key in ("hash", "at"):
+            line = next(l for l in body.splitlines()
+                        if l.strip().startswith(f"{key}:"))
+            value = line.split(":", 1)[1].strip()
+            self.assertTrue(value.startswith(("'", '"')), f"{key}: {value}")
+
+    def test_quote_char_safely_round_trips(self):
+        # Quoting style may be plain/single/double; the contract requirement
+        # is a SAFE round trip (the value must come back unchanged).
+        values = ["it's \"quoted\"", "'single' start", "say \"hi\"", "mix 'a\"b"]
+        entry = {"id": "t"}
+        entry.update({f"v{i}": v for i, v in enumerate(values)})
+        body = _dump_body([entry])
+        self.assertNotIn("\r", body)
+        if yaml is not None:
+            self.assertEqual(yaml.safe_load(body)["documents"][0], entry)
+
+    @unittest.skipIf(yaml is None, "PyYAML oracle unavailable on this host")
+    def test_ambiguous_strings_round_trip_as_strings(self):
+        # Values that a plain dump would re-resolve (bool/null/float lookalikes)
+        # must be quoted so the round trip returns the original string.
+        values = ["yes", "no", "on", "off", "null", "~", "1.0", "0x10",
+                  "12:30", "2026-12-29", "-x", "*a", "&x", "!x", "%x"]
+        entry = {"id": "amb"}
+        entry.update({f"v{i}": v for i, v in enumerate(values)})
+        body = _dump_body([entry])
+        self.assertEqual(yaml.safe_load(body)["documents"][0], entry)
+
+
+class DumperLayout(unittest.TestCase):
+    """Layout contract: block style, indent, order, no wrap, LF, Unicode."""
+
+    def test_lf_only_trailing_newline_no_cr(self):
+        text = gen_manifest.render([{"id": "t", "title": "x"}])
+        self.assertNotIn("\r", text)
+        self.assertTrue(text.endswith("\n"))
+
+    def test_documents_key_first_then_entry_key_order(self):
+        entry = {"id": "t", "path": "p", "title": "T", "version": "1.0",
+                 "status": "s", "abstraction": "a", "type": "spec"}
+        lines = _dump_body([entry]).splitlines()
+        self.assertEqual(lines[0], "documents:")
+        self.assertEqual(lines[1], "  - id: t")
+        keys = []
+        for line in lines[2:]:
+            self.assertTrue(line.startswith("    "), line)
+            self.assertFalse(line.startswith("     "), line)  # exactly 4 spaces
+            keys.append(line.split(":", 1)[0].strip())
+        self.assertEqual(keys, ["path", "title", "version", "status",
+                                "abstraction", "type"])
+
+    def test_blank_line_between_entries_only(self):
+        text = gen_manifest.render([{"id": "a", "title": "A"},
+                                    {"id": "b", "title": "B"}])
+        self.assertIn("documents:\n  - id: a\n", text)
+        self.assertIn("\n\n  - id: b\n", text)
+
+    def test_no_wrapping_of_long_scalars(self):
+        long200 = "x" * 250
+        long1000 = "y" * 1200
+        body = _dump_body([{"id": "t", "title": long200, "note": long1000}])
+        for chunk in (long200, long1000):
+            hits = [l for l in body.splitlines() if chunk in l]
+            self.assertEqual(len(hits), 1, "scalar must stay on a single line")
+
+    def test_unicode_verbatim_cyrillic_and_em_dash(self):
+        body = _dump_body([{"id": "t",
+                           "title": "Alpha \u2014 \u041f\u0440\u0438\u0432\u0435\u0442, \u043c\u0438\u0440"}])
+        self.assertIn("title: Alpha \u2014 \u041f\u0440\u0438\u0432\u0435\u0442, \u043c\u0438\u0440", body)
+        self.assertNotIn("\\u", body)
+
+    def test_spec_refs_list_of_mappings_block_layout(self):
+        entry = {"id": "g", "title": "G",
+                 "spec_refs": [{"id": "x", "version": "1.0"}, {"id": "y"}]}
+        lines = _dump_body([entry]).splitlines()
+        # indent 2 for entry items; entry keys at 4; nested list items at 6;
+        # nested continuation keys at 8.
+        self.assertIn("  - id: g", lines)
+        self.assertIn("    spec_refs:", lines)
+        self.assertIn("      - id: x", lines)
+        self.assertIn("        version: '1.0'", lines)
+        self.assertIn("      - id: y", lines)
+
+    def test_nested_mapping_block_style(self):
+        body = _dump_body([{"id": "t", "meta": {"a": "1", "b": "two"}}])
+        lines = body.splitlines()
+        self.assertIn("    meta:", lines)
+        self.assertIn("      a: '1'", lines)
+        self.assertIn("      b: two", lines)
+
+    def test_scalar_list_block_style_indented(self):
+        body = _dump_body([{"id": "t", "references": ["beta", "service-contract"]}])
+        lines = body.splitlines()
+        self.assertIn("    references:", lines)
+        self.assertIn("      - beta", lines)
+        self.assertIn("      - service-contract", lines)
+
+
+class DumperValidity(unittest.TestCase):
+    """Independent consumer oracle: rendered text is valid, faithful YAML.
+
+    Uses PyYAML only as the oracle (optional; skips explicitly when absent).
+    """
+
+    def _entries(self):
+        return [
+            {"id": "alpha", "path": "docs/en/alpha/index.md",
+             "title": "Alpha \u2014 Test Document", "version": "1.0",
+             "status": "draft", "abstraction": "protocol", "type": "spec",
+             "changelog-path": "CHANGELOGS/alpha.changes.md",
+             "references": ["beta", "service-contract"],
+             "allow_non_index_paths": True},
+            {"id": "guide-a", "path": "docs/guide/a/doc.md",
+             "title": "\u0420\u0443\u043a\u043e\u0432\u043e\u0434\u0441\u0442\u0432\u043e",
+             "version": "0.8.0", "status": "active",
+             "abstraction": "reference", "type": "guide",
+             "spec_refs": [{"id": "x-spec", "version": "1.0.0"}],
+             "changelog-path": "CHANGELOGS/a.changes.md"},
+        ]
+
+    @unittest.skipIf(yaml is None, "PyYAML oracle unavailable on this host")
+    def test_render_output_parseable_by_pyyaml(self):
+        text = gen_manifest.render(self._entries())
+        data = yaml.safe_load(text)  # whole text: comments are YAML comments
+        self.assertEqual(list(data), ["documents"])
+        self.assertEqual(data["documents"], self._entries())
+
+    @unittest.skipIf(yaml is None, "PyYAML oracle unavailable on this host")
+    def test_round_trip_structure_equality(self):
+        entries = self._entries()
+        body = _dump_body(entries)
+        self.assertEqual(yaml.safe_load(body)["documents"], entries)
+
+    @unittest.skipIf(yaml is None, "PyYAML oracle unavailable on this host")
+    def test_control_character_string_double_quoted_round_trip(self):
+        entry = {"id": "t", "note": "tab\there"}
+        body = _dump_body([entry])
+        self.assertEqual(yaml.safe_load(body)["documents"][0], entry)
 
 
 # ---------------------------------------------------------------- generate
@@ -480,7 +764,6 @@ class WriteBehaviour(TempRootMixin, unittest.TestCase):
         sentinel = "PRE-EXISTING SENTINEL\n"
         with open(target, "w", newline="\n") as fh:
             fh.write(sentinel)
-        import tempfile as _tf
         real_replace = os.replace
 
         def boom(src, dst):
@@ -499,14 +782,6 @@ class WriteBehaviour(TempRootMixin, unittest.TestCase):
 # -------------------------------------------------------------------- main
 
 class MainBehaviour(TempRootMixin, unittest.TestCase):
-    def test_missing_mode_is_usage_error(self):
-        err = io.StringIO()
-        with redirect_stderr(err):
-            with self.assertRaises(SystemExit) as cm:
-                gen_manifest.main([])
-        self.assertEqual(cm.exception.code, 2)
-        self.assertIn("usage", err.getvalue().lower())
-
     def test_missing_mode_is_usage_error(self):
         err = io.StringIO()
         with redirect_stderr(err):
