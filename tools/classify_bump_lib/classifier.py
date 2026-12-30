@@ -24,7 +24,7 @@ def _resolve_entry(root: str, doc_id: str) -> dict:
     build errors or an unknown id."""
     entries, errors = gen_manifest.build_entries(root)
     if errors:
-        raise ClassifyError("manifest build errors: " + "; ".join(errors))
+        raise ClassifyError("manifest build errors: " + "; ".join(str(e) for e in errors))
     entry = next((e for e in entries if e["id"] == doc_id), None)
     if entry is None:
         raise ClassifyError(f"unknown document id: {doc_id!r} (not in manifest entries)")
