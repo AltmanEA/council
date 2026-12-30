@@ -38,9 +38,15 @@ def _required_field_findings(fields: dict, file: str) -> list:
 
 
 def _version_findings(fields: dict, file: str) -> list:
-    """Version must match (X|X.Y|X.Y.Z)(-draft)?; coerced via str()."""
+    """Version must match (X|X.Y|X.Y.Z)(-draft)?; strict types (C3).
+
+    Contract-change C3: no ``str()`` coercion — a ``Version`` that is not a
+    string (and not ``None``, which the defensive required-field check owns)
+    yields the ``version-format`` finding directly.
+    """
     version = fields.get("Version")
-    if version is not None and not _VERSION_RE.match(str(version)):
+    if version is not None and not (
+            isinstance(version, str) and _VERSION_RE.match(version)):
         return [_finding(
             "version-format", "high", file,
             f"Version {version!r} does not match (X|X.Y|X.Y.Z)(-draft)?")]
@@ -107,9 +113,15 @@ def _key_findings(fields: dict, file: str, archived: bool) -> list:
 
 
 def _type_findings(fields: dict, file: str) -> list:
-    """type, when present and a string, must be 'spec' or 'guide'."""
+    """type, when not None, must be a string 'spec' or 'guide' (C3).
+
+    Contract-change C3: a non-string ``type`` (e.g. int, list, bool) yields
+    the ``type-invalid`` finding instead of being silently skipped; absent
+    or ``None`` ``type`` still yields no finding.
+    """
     doc_type = fields.get("type")
-    if isinstance(doc_type, str) and doc_type not in ("spec", "guide"):
+    if doc_type is not None and not (
+            isinstance(doc_type, str) and doc_type in ("spec", "guide")):
         return [_finding(
             "type-invalid", "high", file,
             f"`type` field has invalid value {doc_type!r}; "

@@ -239,9 +239,10 @@ class ParseHeaderSuccess(_ParseHelper):
     def test_complete_comment_inside_block_excluded_from_yaml(self):
         text = _doc(_base_block()) + "<!-- @id: D-ABC123 -->\n"
         h = parse_header(text)
-        # Unquoted 1 resolves to int; the comment line is excluded so
-        # the block stays a valid mapping.
-        self.assertEqual(h.fields["Version"], 1)
+        # Contract-change C3: unquoted 1 is a numeric YAML scalar and is
+        # normalized to the string "1" in fields["Version"]. The comment
+        # line is excluded so the block stays a valid mapping.
+        self.assertEqual(h.fields["Version"], "1")
 
     def test_value_normalization(self):
         text = _doc(_base_block()) + (
@@ -508,6 +509,63 @@ class ParseHeaderParkedBehaviour(unittest.TestCase):
         self.assertTrue(ctx.exception.reason)
 
 
+class ParseHeaderStrictTypes(_ParseHelper):
+    """Contract-change C3: strict schema types; no ``str()`` coercion.
+
+    Required string fields must be strings; numeric Version scalars are
+    normalized to their decimal string form; other types raise DocMetaError.
+    """
+
+    def test_required_string_fields_must_be_strings(self):
+        for key in ("id", "Status", "Abstraction", "changelog-path"):
+            for value in ("[a, b]", "{a: 1}", "true", "5"):
+                block = dict(_base_block())
+                block[key] = value
+                exc = self.assert_parse_error(_doc(block), filename=f"{key}.md")
+                self.assertIn(key, exc.reason)
+
+    def test_version_numeric_scalars_normalized_to_strings(self):
+        for raw, expected in (("1", "1"), ("0.1", "0.1"), ("1.0", "1.0")):
+            block = dict(_base_block())
+            block["Version"] = raw
+            h = parse_header(_doc(block), "v.md")
+            self.assertEqual(h.fields["Version"], expected, raw)
+            self.assertIsInstance(h.fields["Version"], str)
+
+    def test_version_container_or_bool_raises(self):
+        for raw in ("[1, 2]", "{a: 1}", "true", "false"):
+            block = dict(_base_block())
+            block["Version"] = raw
+            exc = self.assert_parse_error(_doc(block), filename="version.md")
+            self.assertIn("Version", exc.reason)
+
+    def test_title_non_string_raises(self):
+        for raw in ("123", "[a]", "{a: 1}", "true"):
+            exc = self.assert_parse_error(
+                _doc_extra(f"title: {raw}"), filename="title.md")
+            self.assertIn("title", exc.reason)
+
+    def test_title_empty_absent_or_none_still_parses(self):
+        h = parse_header(_doc(_base_block()))
+        self.assertNotIn("title", h.fields)
+        block = dict(_base_block())
+        block["title"] = '""'
+        h = parse_header(_doc(block))
+        self.assertEqual(h.fields["title"], "")
+        block["title"] = "null"
+        h = parse_header(_doc(block))
+        self.assertIsNone(h.fields["title"])
+
+    def test_unknown_keys_keep_arbitrary_types_and_required_stay_str(self):
+        h = parse_header(_doc(dict(_base_block(), Other=123, Custom=["a"])))
+        self.assertEqual(h.fields["Other"], 123)
+        self.assertEqual(h.fields["Custom"], ["a"])
+        for key in docmeta.REQUIRED_KEYS:
+            self.assertIsInstance(h.fields[key], str, key)
+        if "title" in h.fields:
+            self.assertIsInstance(h.fields["title"], str)
+
+
 class _ValidateHelper(unittest.TestCase):
     def _root(self, files=()):
         d = tempfile.mkdtemp()
@@ -582,18 +640,22 @@ class ValidateRules(_ValidateHelper):
         self.assertEqual([f["rule"] for f in findings], ["version-format"])
         self.assertEqual(findings[0]["severity"], "high")
 
-    def test_version_none_defensive_and_int_coerced_via_str(self):
-        # Parked: Version is checked via str(); None triggers the defensive
-        # required-field check (parse_header would reject it, but validate
-        # is a defensive layer).
+    def test_version_none_defensive_and_strict_non_string_version(self):
+        # Contract-change C3: Version is checked strictly without str().
+        # None still triggers the defensive required-field check (parse_header
+        # would reject it, but validate is a defensive layer); a non-string
+        # Version is a version-format finding (no str() coercion).
         root = self._root(["CHANGELOGS/t.changes.md"])
         findings = validate(self._header(Version=None),
                             "docs/en/t/index.md", root)
         self.assertEqual([f["rule"] for f in findings], ["required-field"])
         self.assertEqual(findings[0]["severity"], "high")
-        # int Version coerced via str() and checked
-        self.assertEqual(
-            validate(self._header(Version=2), "docs/en/t/index.md", root), [])
+        for value in (2, [1], {"a": 1}):
+            findings = validate(self._header(Version=value),
+                                "docs/en/t/index.md", root)
+            self.assertEqual([f["rule"] for f in findings],
+                             ["version-format"], f"Version={value!r}")
+            self.assertEqual(findings[0]["severity"], "high")
 
     def test_changelog_path_missing_high(self):
         root = self._root()  # changelog intentionally absent
@@ -717,9 +779,18 @@ class ValidateRules(_ValidateHelper):
         self.assertEqual([f["rule"] for f in findings], ["type-invalid"])
         self.assertEqual(findings[0]["severity"], "high")
 
-    def test_parked_non_string_type_skipped(self):
+    def test_non_string_type_yields_type_invalid(self):
+        # Contract-change C3: a non-string type is reported as type-invalid
+        # (no silent skip); None stays skipped (no finding).
         root = self._root(["CHANGELOGS/t.changes.md"])
-        findings = validate(self._header(type=42), "docs/en/t/index.md", root)
+        for value in (42, [1], True):
+            findings = validate(self._header(type=value),
+                                "docs/en/t/index.md", root)
+            self.assertEqual([f["rule"] for f in findings],
+                             ["type-invalid"], f"type={value!r}")
+            self.assertEqual(findings[0]["severity"], "high")
+        findings = validate(self._header(type=None),
+                            "docs/en/t/index.md", root)
         self.assertNotIn("type-invalid", {f["rule"] for f in findings})
 
     def test_spec_refs_none_and_empty_skipped(self):

@@ -6,7 +6,13 @@ consensus): first `# ` H1 anywhere in the text; a contiguous metadata block
 after it; complete single-line HTML comments transparent (D7-a docassist
 coexistence, 2026-12-18); block parsed with the built-in stdlib YAML-subset
 parser (``docmeta_lib.yaml_block.loads``) as a single mapping; required keys
-must be present and non-empty. Stdlib only — no ``yaml``/PyYAML.
+must be present and non-empty. Contract-change C3 (2026-12-30): after the
+presence/empty check, strict schema types are enforced on the normalized
+fields — required `id`/`Status`/`Abstraction`/`changelog-path` must be
+strings; `Version` must be a string or a numeric YAML scalar (int/float,
+bool excluded), numeric values normalized to their decimal string form;
+optional `title`, when present and not None, must be a string; unknown keys
+keep arbitrary YAML types. Stdlib only — no ``yaml``/PyYAML.
 """
 from __future__ import annotations
 
@@ -95,16 +101,56 @@ def _check_required(fields: dict, filename: str) -> None:
         raise DocMetaError(filename, "missing required key(s): " + ", ".join(missing))
 
 
+#: Required string fields under contract-change C3 (REQUIRED_KEYS minus
+#: ``Version``, which has its own string-or-numeric-scalar rule).
+_STRICT_STR_KEYS = ("id", "Status", "Abstraction", "changelog-path")
+
+
+def _check_strict_types(fields: dict, filename: str) -> None:
+    """Contract-change C3: strict schema types; no ``str()`` coercion.
+
+    Runs after the presence/empty check. Required id/Status/Abstraction/
+    changelog-path values must be ``str``; ``Version`` must be a ``str`` or
+    a numeric YAML scalar (int/float, bool excluded) — a numeric value is
+    normalized in place to its decimal string form (``1`` -> ``"1"``);
+    optional ``title``, when present and not ``None``, must be a ``str``.
+    Unknown keys keep arbitrary YAML types.
+    """
+    for key in _STRICT_STR_KEYS:
+        if not isinstance(fields[key], str):
+            raise DocMetaError(
+                filename,
+                f"required key `{key}` must be a string, got "
+                f"{type(fields[key]).__name__}")
+    version = fields["Version"]
+    if isinstance(version, bool) or not isinstance(version, (str, int, float)):
+        raise DocMetaError(
+            filename, "required key `Version` must be a string or a number, "
+            f"got {type(version).__name__}")
+    if not isinstance(version, str):
+        fields["Version"] = str(version)
+    title = fields.get("title")
+    if title is not None and not isinstance(title, str):
+        raise DocMetaError(
+            filename, f"optional key `title` must be a string, got "
+            f"{type(title).__name__}")
+
+
 def parse_header(text: str, filename: str = "<string>") -> HeaderData:
     """Parse a canonical document header from ``text``.
 
     Returns HeaderData on success. Raises DocMetaError when: no H1 line is
-    found, the metadata block is missing/unparsable/not a mapping, or any
-    required key (id, Version, Status, Abstraction, changelog-path) is absent.
+    found, the metadata block is missing/unparsable/not a mapping, any
+    required key (id, Version, Status, Abstraction, changelog-path) is
+    absent or empty, or a C3 strict-type rule fails: a required string
+    field is not a string, Version is neither string nor numeric scalar
+    (numeric ones are normalized to their decimal string form), or a
+    present non-None optional title is not a string.
     """
     lines = text.splitlines()
     h1_index, h1_title = _find_h1(lines, filename)
     block_lines = _extract_block(lines, h1_index, filename)
     fields = _load_fields(block_lines, filename)
     _check_required(fields, filename)
+    _check_strict_types(fields, filename)
     return HeaderData(h1_title=h1_title, fields=fields, warnings=[])
