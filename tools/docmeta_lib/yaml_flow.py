@@ -4,7 +4,9 @@ Recursive descent over flow sequences ``[...]`` and flow mappings ``{...}``
 (nested collections, quoted and plain scalars). Malformed/unclosed
 brackets/quotes raise ValueError; deeply nested input propagates Python's
 RecursionError untouched (parked contract observation — no iterative
-fallback, no depth cap). Stdlib only.
+fallback, no depth cap). Duplicate keys (contract-change C6): a repeated
+resolved key within a flow mapping fails closed with YamlParseError (no
+last-wins). Stdlib only.
 """
 from __future__ import annotations
 
@@ -118,5 +120,7 @@ def _finish(opener: str, items: list) -> object:
         return items
     pairs = {}
     for key, value in items:
+        if key in pairs:
+            raise YamlParseError(f"duplicate flow key {key!r}")
         pairs[key] = value
     return pairs

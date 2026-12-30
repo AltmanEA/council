@@ -511,10 +511,15 @@ class ParseHeaderErrors(_ParseHelper):
 
 
 class ParseHeaderParkedBehaviour(unittest.TestCase):
-    def test_parked_duplicate_yaml_keys_last_wins(self):
+    def test_duplicate_top_level_key_rejected_c6(self):
+        # Contract-change C6: a duplicate top-level key raises DocMetaError
+        # (unparsable YAML metadata block); last-wins is no longer behaviour.
         text = _doc(_base_block()) + "id: second\n"
-        # Duplicate key: last-wins is the preserved (parked) behaviour.
-        self.assertEqual(parse_header(text).fields["id"], "second")
+        with self.assertRaises(DocMetaError) as ctx:
+            parse_header(text)
+        self.assertEqual(ctx.exception.filename, "<string>")
+        self.assertIsInstance(ctx.exception.reason, str)
+        self.assertTrue(ctx.exception.reason)
 
     def test_deep_flow_input_raises_docmeta_error(self):
         # Contract-change C1: deeply nested flow input (~2000 '[') is caught
@@ -534,6 +539,57 @@ class ParseHeaderParkedBehaviour(unittest.TestCase):
             parse_header(text, filename="docs/x.md")
         self.assertEqual(ctx.exception.filename, "docs/x.md")
         self.assertTrue(ctx.exception.reason)
+
+
+class DuplicateYamlKeysC6(_ParseHelper):
+    """Contract-change C6: a repeated resolved key in ANY mapping (top-level
+    frontmatter, nested block mapping, flow mapping, list-item mapping) fails
+    closed with DocMetaError. Keys in different mappings are not duplicates."""
+
+    def test_duplicate_top_level_required_key(self):
+        text = _doc(_base_block()) + "id: second\n"
+        self.assert_parse_error(text)
+        self.assert_parse_error(text, filename="docs/x.md")
+
+    def test_duplicate_top_level_unknown_key(self):
+        text = _doc_extra("foo: 1", "foo: 2")
+        self.assert_parse_error(text)
+        self.assert_parse_error(text, filename="docs/x.md")
+
+    def test_duplicate_key_in_nested_block_mapping(self):
+        self.assert_parse_error(_doc_extra("nested:", "  a: 1", "  a: 2"))
+        h = parse_header(_doc_extra("nested:", "  a: 1", "  b: 2"))
+        self.assertEqual(h.fields["nested"], {"a": 1, "b": 2})
+
+    def test_duplicate_key_in_flow_mapping(self):
+        self.assert_parse_error(_doc_extra("nested: {a: 1, a: 2}"))
+        h = parse_header(_doc_extra("nested: {a: 1, b: 2}"))
+        self.assertEqual(h.fields["nested"], {"a": 1, "b": 2})
+
+    def test_duplicate_key_in_list_item_mapping(self):
+        self.assert_parse_error(
+            _doc_extra("items:", "  - k: 1", "    k: 2"))
+        h = parse_header(_doc_extra("items:", "  - k: 1", "  - k: 2"))
+        self.assertEqual(h.fields["items"], [{"k": 1}, {"k": 2}])
+
+    def test_duplicate_key_in_flow_mapping_nested_in_list(self):
+        self.assert_parse_error(_doc_extra("items: [{a: 1, a: 2}]"))
+        h = parse_header(_doc_extra("items: [{a: 1}, {a: 2}]"))
+        self.assertEqual(h.fields["items"], [{"a": 1}, {"a": 2}])
+
+    def test_same_key_in_sibling_nested_mappings_is_not_duplicate(self):
+        h = parse_header(_doc_extra("a:", "  x: 1", "b:", "  x: 2"))
+        self.assertEqual(h.fields["a"], {"x": 1})
+        self.assertEqual(h.fields["b"], {"x": 2})
+
+    def test_duplicate_in_nested_block_under_list_item(self):
+        self.assert_parse_error(
+            _doc_extra("items:", "  - k: 1", "    nested:", "      x: 1",
+                       "      x: 2"))
+
+    def test_duplicate_error_preserves_explicit_filename(self):
+        self.assert_parse_error(_doc_extra("foo: 1", "foo: 2"),
+                                filename="docs/x.md")
 
 
 class ParseHeaderStrictTypes(_ParseHelper):

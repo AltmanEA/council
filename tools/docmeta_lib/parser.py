@@ -12,7 +12,9 @@ fields — required `id`/`Status`/`Abstraction`/`changelog-path` must be
 strings; `Version` must be a string or a numeric YAML scalar (int/float,
 bool excluded), numeric values normalized to their decimal string form;
 optional `title`, when present and not None, must be a string; unknown keys
-keep arbitrary YAML types. Stdlib only — no ``yaml``/PyYAML.
+keep arbitrary YAML types. Contract-change C6 (2026-12-30): duplicate YAML
+keys (any mapping — top-level, nested block, flow, list-item) fail closed as
+`DocMetaError`. Stdlib only — no ``yaml``/PyYAML.
 """
 from __future__ import annotations
 
@@ -77,7 +79,9 @@ def _extract_block(lines: list[str], h1_index: int, filename: str) -> list[str]:
 def _load_fields(block_lines: list[str], filename: str) -> dict:
     """Parse the block with the built-in stdlib YAML-subset parser; validate
     mapping/string keys; normalize. RecursionError from deeply nested flow
-    input is converted to DocMetaError (contract-change C1), not propagated."""
+    input is converted to DocMetaError (contract-change C1), not propagated.
+    Duplicate YAML keys (contract-change C6) surface here as DocMetaError
+    ("unparsable YAML metadata block: ...")."""
     try:
         data = loads("\n".join(block_lines))
     except RecursionError as exc:
@@ -145,7 +149,9 @@ def parse_header(text: str, filename: str = "<string>") -> HeaderData:
     absent or empty, or a C3 strict-type rule fails: a required string
     field is not a string, Version is neither string nor numeric scalar
     (numeric ones are normalized to their decimal string form), or a
-    present non-None optional title is not a string.
+    present non-None optional title is not a string. A repeated resolved
+    YAML key in any mapping (contract-change C6) raises the unparsable-block
+    error.
     """
     lines = text.splitlines()
     h1_index, h1_title = _find_h1(lines, filename)

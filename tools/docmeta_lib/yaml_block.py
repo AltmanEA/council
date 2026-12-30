@@ -4,8 +4,10 @@ Owns ``loads(text)`` (the entry point ``docmeta_lib.parser`` calls) and the
 private ``YamlParseError``. Supported subset: block mappings (nested by
 indentation), block sequences of scalars / flow collections / inline mappings
 with continuation keys, flow collections, plain and quoted scalars, `#`
-comments. Unsupported syntax fails closed with ``YamlParseError``. Stdlib
-only. Every parse helper returns ``(value, next_line_index)``.
+comments. Unsupported syntax fails closed with ``YamlParseError``. Duplicate
+keys (contract-change C6): a repeated resolved key within any block mapping
+fails closed with ``YamlParseError`` (no last-wins). Stdlib only. Every parse
+helper returns ``(value, next_line_index)``.
 """
 from __future__ import annotations
 
@@ -104,7 +106,10 @@ def _parse_map(lines: list[str], i: int, indent: int) -> tuple[dict, int]:
             raise YamlParseError(f"expected 'key: value', got {body!r}")
         _, _, rest = body.partition(":")
         value, i = _value_or_child(lines, i, indent, rest.strip())
-        result[resolve_scalar(key)] = value
+        resolved = resolve_scalar(key)
+        if resolved in result:
+            raise YamlParseError(f"duplicate key {key!r}")
+        result[resolved] = value
     return result, i
 
 
@@ -205,5 +210,8 @@ def _continuation(lines: list[str], j: int, inner: int,
             break
         _, _, rest = body.partition(":")
         value, j = _value_or_child(lines, j, inner, rest.strip())
-        result[resolve_scalar(key)] = value
+        resolved = resolve_scalar(key)
+        if resolved in result:
+            raise YamlParseError(f"duplicate key {key!r}")
+        result[resolved] = value
     return j
