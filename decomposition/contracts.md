@@ -52,6 +52,16 @@
   rewritten from this contract. Task rows TC1 (`docmeta`) and TC2 (`manifest`)
   in `task-graph.md`; out-of-scope modules and tests that still import PyYAML
   are unchanged.
+- **Contract-change 2026-12-30 (C1 package, operator named approve):** `docmeta`
+  converts `RecursionError` raised while parsing deeply nested YAML into
+  `DocMetaError` (unparsable metadata block) instead of letting it escape;
+  `manifest` handles non-UTF-8 corpus files and read failures
+  (`UnicodeDecodeError` / `OSError`) by recording a non-empty `"<filename>:
+  <reason>"` entry in `errors` and skipping the file, and handles a non-UTF-8
+  or unreadable on-disk manifest in `check` by printing an `ERROR` line to
+  `stderr` and returning 2; thereby `generate`/`check`/`write`/CLI report code
+  2 instead of a traceback. Task rows CC1-A (`docmeta`) and CC1-B (`manifest`)
+  in `task-graph.md`; consumers are verified unchanged.
 - **Non-contract:** everything not described below in a module section is
   private implementation and may change without a `contract-change` (internal
   module names and layout under `tools/*_lib/` — pilot dirs `docmeta_lib/`,
@@ -150,7 +160,10 @@ implementation and may change without a `contract-change`.
     `DocMetaError` (unparsable YAML). Root `None`, list or scalar →
     `DocMetaError` (not a YAML mapping). Non-string top-level key (e.g. a key
     resolved to int/bool/null) → `DocMetaError` (non-string metadata key).
-    Duplicate keys are last-wins (preserved).
+    Duplicate keys are last-wins (preserved). A deeply nested YAML input that
+    makes the parser hit Python's recursion limit (`RecursionError`) is caught
+    and reported as `DocMetaError` (unparsable YAML) — not propagated as
+    `RecursionError`.
   - Value normalization in `HeaderData.fields`: `datetime` → ISO date string
     `YYYY-MM-DD`; `date` → ISO date string; `list` → recursively normalized;
     `bool` / `int` / `str` / `dict` / `None` unchanged.
@@ -197,17 +210,19 @@ implementation and may change without a `contract-change`.
 - `DocMetaError` is the module's declared error type (host class: incorrect
   input). Raised only by `parse_header`; triggers: no H1 heading, empty
   metadata block, unparsable YAML, metadata block not a mapping, non-string
-  metadata key, missing/empty required key. Caller recovery: catch
-  `DocMetaError` and treat the document as unparseable (as
+  metadata key, missing/empty required key, deeply nested YAML input hitting
+  the parser recursion limit (reported as unparsable YAML). Caller recovery:
+  catch `DocMetaError` and treat the document as unparseable (as
   `manifest.build_entries` does).
 - `validate` never raises for content problems and never signals failure via
   exceptions; it reports findings (including not-found: `changelog-path-missing`
   / high).
 - `is_archived` has no failures (returns bool).
-- Not in the error model (parked observations, preserved by the pilot): a
-  deeply nested YAML input (e.g. ~2000 `[`) raises an uncaught `RecursionError`;
-  BOM at the start of `text` prevents H1 detection and yields the no-H1 error;
-  duplicate YAML keys silently let the last one win.
+- Not in the error model (parked observations, preserved by the pilot): BOM at
+  the start of `text` prevents H1 detection and yields the no-H1 error;
+  duplicate YAML keys silently let the last one win. Deeply nested YAML is no
+  longer a parked escape: since contract-change C1 it raises `DocMetaError`
+  (unparsable YAML).
 - Exact wording of `reason` and `description` strings is not contract (the
   pilot oracle preserves the current wording during tests).
 
@@ -245,8 +260,8 @@ implementation and may change without a `contract-change`.
   silently skips `changelog-path` checks for a non-string value, skips
   `type-invalid` for a non-string `type`, and skips `spec_refs-shape` for
   `None`/empty `spec_refs`; `validate` coerces `Version` via `str()`;
-  duplicate YAML keys last-wins; BOM → no-H1; uncaught `RecursionError` on deep
-  YAML.
+  duplicate YAML keys last-wins; BOM → no-H1. Deeply nested YAML raises
+  `DocMetaError` (unparsable YAML) since contract-change C1.
 
 ### Data and state ownership
 
@@ -307,7 +322,10 @@ implementation and may change without a `contract-change`.
   directory names and file names are sorted (paths sorted), giving a
   deterministic order. Each file is read as UTF-8 and parsed with
   `docmeta.parse_header(text, filename=rel)` through the `docmeta` facade,
-  where `rel` is the file path relative to `root` with `/` separators.
+  where `rel` is the file path relative to `root` with `/` separators. A read
+  failure (`UnicodeDecodeError` for non-UTF-8 content or `OSError`) is caught:
+  a non-empty `"<filename>: <reason>"` string (the file's `rel` as filename)
+  is appended to `errors` and the file is skipped (no traceback).
   Entry dict key order: `id`, `path`, `title`, `version`, `status`,
   `abstraction`, `type` (all strings via `str()`, except `title` =
   `str(f.get("title") or header.h1_title)`), then optional keys only when
@@ -342,7 +360,9 @@ implementation and may change without a `contract-change`.
 - `check(root)`: calls `generate`; `errors` non-empty → print `ERROR ...` to
   `stderr` (a dedicated message for `"no-documents"`), return 2. On-disk file is
   `<root>/docs-manifest.yaml`; a missing file is treated as the empty string
-  `""`. On-disk text equals generated text → 0; otherwise write a unified diff
+  `""`. If reading the on-disk manifest fails (`UnicodeDecodeError` or
+  `OSError`), print an `ERROR ...` line to `stderr` and return 2 (no traceback,
+  no writes). On-disk text equals generated text → 0; otherwise write a unified diff
   to `stderr` with `fromfile="docs-manifest.yaml (on disk)"` and
   `tofile="docs-manifest.yaml (generated)"`, return 1.
 - `write(root)`: calls `generate`; `errors` non-empty → print `ERROR ...` to
@@ -375,17 +395,22 @@ implementation and may change without a `contract-change`.
 - `check` content mismatch is not an error: return 1 with unified diff on
   stderr. Missing on-disk manifest is the empty string → return 1 when
   documents exist.
+- Non-UTF-8 or unreadable corpus file (`UnicodeDecodeError` / `OSError`) in
+  `build_entries`: recorded as a non-empty `"<filename>: <reason>"` entry in
+  `errors`, file skipped; `generate` returns `(None, errors)`, `check`/`write`
+  print `ERROR ...` to `stderr` and return 2 (no traceback).
+- Non-UTF-8 or unreadable on-disk manifest in `check`: `ERROR ...` line to
+  `stderr`, return 2 (no traceback, no writes).
 - External / I/O failure in `write` while writing or replacing: the temp file is
   removed if present and the exception propagates (fail-loud; no partial
   target); the function does not convert it into an exit code.
 - `render` failures propagate (fail-loud). `main` usage errors exit through
   argparse `SystemExit(2)`.
 - Parked observations preserved by the pilot (each fix is a separate
-  `contract-change`): `UnicodeDecodeError` / `OSError` on a corpus file or on the
-  on-disk manifest are not caught (traceback); no `fsync` before `os.replace`;
-  temp-file permissions are not normalized; `errors` mixes `"filename: reason"`,
-  `"no-documents"` and bare `id`; `build_entries` prints to `stderr` from a
-  library function. Exact wording of `ERROR: duplicate ...` is not contract.
+  `contract-change`): no `fsync` before `os.replace`; temp-file permissions are
+  not normalized; `errors` mixes `"filename: reason"`, `"no-documents"` and bare
+  `id`; `build_entries` prints to `stderr` from a library function. Exact
+  wording of `ERROR: duplicate ...` is not contract.
 
 ### Side effects
 
@@ -435,9 +460,8 @@ implementation and may change without a `contract-change`.
 - Parked observations preserved as-is (any change is a separate
   `contract-change`): `str()` coercion of `id`/`Version`/`Status`/`Abstraction`;
   empty/falsy frontmatter `title` falls back to `h1_title`; duplicate `(type,
-  id)` first-wins with bare `id` appended to `errors`; uncaught
-  `UnicodeDecodeError`/`OSError`; no `fsync`; stderr printing from library
-  functions.
+  id)` first-wins with bare `id` appended to `errors`; no `fsync`; stderr
+  printing from library functions.
 
 ### Data and state ownership
 

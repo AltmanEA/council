@@ -5,6 +5,7 @@
 - **Manifest:** `decomposition/modules.yaml` (map v2: 12 modules)
 - **Contracts:** `decomposition/contracts.md`
 - **Contract-change package (2026-12-29):** PyYAML replacement in `docmeta` and `manifest` — rows TC1/TC2 below; approved by a separate named approve on its package (contract + tests + consumers).
+- **Contract-change package (2026-12-30, C1):** `docmeta` catches `RecursionError` (deeply nested YAML) as `DocMetaError`; `manifest` handles non-UTF-8/read errors on corpus files and the on-disk manifest with errors/`stderr` + exit code 2 instead of tracebacks — rows CC1-A/CC1-B below, separate named approve.
 
 One table is the task graph and the traceability
 «acceptance criterion of the spec → task → module → test»:
@@ -40,6 +41,8 @@ One table is the task graph and the traceability
 | T12 — `prune-engines` | — | A5, A8, A9, A10 | prune-engines | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_prune_engines.py; tests/ (full discover) |
 | TC1 — `contract-change`: `docmeta` stdlib YAML-subset parser | — | contract-change (PyYAML replacement, WIP 2026-12-29) | docmeta | decomposition/contracts.md@3ff8505a57473839bee109e18e8e6d3cec0f0701e7968b1e5d253384e70e1a74 | tests/test_docmeta.py (rewritten contract tests); tests/test_gen_manifest.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 | TC2 — `contract-change`: `manifest` stdlib YAML-subset dumper + golden recreation | TC1 | contract-change (PyYAML replacement, WIP 2026-12-29) | manifest | decomposition/contracts.md@3ff8505a57473839bee109e18e8e6d3cec0f0701e7968b1e5d253384e70e1a74 | tests/test_gen_manifest.py (rewritten contract tests; recreated tests/fixtures/gen_manifest/golden_manifest.yaml); tests/test_docmeta.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
+| CC1-A — `contract-change`: `docmeta` catches `RecursionError` as `DocMetaError` | — | contract-change C1 (WIP 2026-12-29) | docmeta | decomposition/contracts.md@b55258c7af5210da578ba9fd6693b1c82dd5928581acc494b04350b7c4c4be2c | tests/test_docmeta.py (updated contract tests); tests/test_bump_version.py; tests/ (full discover) |
+| CC1-B — `contract-change`: `manifest` non-UTF-8/read errors → errors + exit 2 | CC1-A | contract-change C1 (WIP 2026-12-29) | manifest | decomposition/contracts.md@b55258c7af5210da578ba9fd6693b1c82dd5928581acc494b04350b7c4c4be2c | tests/test_gen_manifest.py (updated contract tests); tests/test_docmeta.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 
 Notes:
 
@@ -97,13 +100,14 @@ Notes:
   (`tests/test_gen_engine.py`, `tests/test_collect_telemetry.py`,
   `tests/test_install_hooks.py`, `tests/test_check_all_hook_contract.py`) stay
   unowned consumer tests and are covered by the A5 «0 new failures» criterion.
-- **Parked items are not graph rows:** `contract-change` candidates C1–C8
-  (non-UTF-8/`RecursionError` → exit 2, duplicate file name in `errors`, strict
-  types, `warnings`, typed `no-documents`, duplicate YAML keys, `fsync`),
+- **Parked items are not graph rows:** `contract-change` candidates C2–C8
+  (duplicate file name in `errors`, strict types, `warnings`, typed
+  `no-documents`, duplicate YAML keys, `fsync`, residual Appendix B3 risks),
   header-geometry dedup in `bump_version.py` / `tests_helpers.py`, and
   `bump_version.py` migration to public `VERSION_RE` remain WIP plan items
   outside this graph; each becomes a separate `contract-change` row (contract +
-  tests + consumers) with its own named approve.
+  tests + consumers) with its own named approve. C1 is promoted above as rows
+  CC1-A/CC1-B.
 - **PyYAML replacement contract-change (TC1/TC2):** promoted from the parked
   list to two module rows (one module per row): TC1 rewrites the `docmeta`
   contract to a built-in stdlib YAML-subset parser, TC2 rewrites the `manifest`
@@ -121,3 +125,7 @@ Notes:
   edits + these two task-graph rows are one changeset, approved by the separate
   named approve on the contract-change package; the commit is a single atomic
   commit by the orchestrator after approval.
+- **Contract-change changeset atomicity (C1):** the 2026-12-30 contracts edits +
+  task-graph rows CC1-A/CC1-B are one changeset, approved by the separate named
+  approve on the C1 package; the commit is a single atomic commit by the
+  orchestrator after approval; implementation runs CC1-A then CC1-B.
