@@ -70,10 +70,12 @@ def _extract_block(lines: list[str], h1_index: int, filename: str) -> list[str]:
 
 def _load_fields(block_lines: list[str], filename: str) -> dict:
     """Parse the block with the built-in stdlib YAML-subset parser; validate
-    mapping/string keys; normalize. RecursionError is NOT caught (parked
-    contract observation for deeply nested flow input)."""
+    mapping/string keys; normalize. RecursionError from deeply nested flow
+    input is converted to DocMetaError (contract-change C1), not propagated."""
     try:
         data = loads("\n".join(block_lines))
+    except RecursionError as exc:
+        raise DocMetaError(filename, "unparsable YAML metadata block: nesting too deep") from exc
     except YamlParseError as exc:
         raise DocMetaError(filename, f"unparsable YAML metadata block: {exc}") from exc
     if data is None or not isinstance(data, dict):

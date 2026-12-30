@@ -488,12 +488,24 @@ class ParseHeaderParkedBehaviour(unittest.TestCase):
         # Duplicate key: last-wins is the preserved (parked) behaviour.
         self.assertEqual(parse_header(text).fields["id"], "second")
 
-    def test_parked_deep_flow_input_raises_recursion_error(self):
-        # Parked observation preserved as-is: deeply nested flow input
-        # (~2000 '[') raises an uncaught RecursionError (do NOT fix).
+    def test_deep_flow_input_raises_docmeta_error(self):
+        # Contract-change C1: deeply nested flow input (~2000 '[') is caught
+        # and reported as DocMetaError (unparsable YAML), not propagated as
+        # RecursionError. DocMetaError is not a RecursionError subclass, so
+        # this pins the no-escape contract too.
         text = "# T\n" + "deep: " + "[" * 2000 + "\n"
-        with self.assertRaises(RecursionError):
+        with self.assertRaises(DocMetaError) as ctx:
             parse_header(text)
+        self.assertEqual(ctx.exception.filename, "<string>")
+        self.assertIsInstance(ctx.exception.reason, str)
+        self.assertTrue(ctx.exception.reason)
+
+    def test_deep_flow_input_error_keeps_explicit_filename(self):
+        text = "# T\n" + "deep: " + "[" * 2000 + "\n"
+        with self.assertRaises(DocMetaError) as ctx:
+            parse_header(text, filename="docs/x.md")
+        self.assertEqual(ctx.exception.filename, "docs/x.md")
+        self.assertTrue(ctx.exception.reason)
 
 
 class _ValidateHelper(unittest.TestCase):
