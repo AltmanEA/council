@@ -9,8 +9,8 @@ on ``sys.path``, top-level ``import tests_helpers`` (as consumers do).
 Coverage: ``__all__`` and every public symbol, ``SEVERITY_LEVELS`` /
 ``severity_rank``, ``ATX_RE`` matching, ``heading_texts`` fence handling,
 ``slugify`` step-by-step expectations, ``meta_block_span`` geometry incl.
-the narrow docassist-comment tolerance (parked residual risk preserved),
-the ``content_line_count`` formula on every declared case, error model
+the unified complete-comment rule (contract-change C9), the
+``content_line_count`` formula on every declared case, error model
 (caller errors propagate, nothing is silently swallowed), stdlib-only and
 banned-token source audit (plain string search; dynamic loading is never
 used), module layout invariant (private package exists beside the facade,
@@ -217,22 +217,17 @@ class MetaBlockSpan(unittest.TestCase):
                  "<!-- @status: draft -->", "key: v"]
         self.assertEqual(tests_helpers.meta_block_span(lines), (5, 6))
 
-    def test_generic_complete_comment_not_skipped_parked_risk(self):
-        # Parked residual risk: the tolerance is narrower than
-        # docmeta.parse_header's; a generic complete comment is NOT
-        # skipped and becomes the first line of the contiguous run.
-        self.assertEqual(
-            tests_helpers.meta_block_span(["# T", "<!-- note -->", "a"]),
-            (1, 3))
+    def test_generic_complete_comments_skipped_after_h1(self):
+        # Unified docmeta comment rule (contract-change C9): any complete
+        # single-line HTML comment after H1 is skipped like blanks.
+        for comment in ("<!-- note -->", "<!-- @owner: x -->"):
+            lines = ["# T", comment, "a"]
+            self.assertEqual(tests_helpers.meta_block_span(lines), (2, 3),
+                             comment)
 
-    def test_other_at_key_comment_not_skipped_parked_risk(self):
-        self.assertEqual(
-            tests_helpers.meta_block_span(["# T", "<!-- @owner: x -->", "a"]),
-            (1, 3))
-
-    def test_docassist_comment_inside_block_is_content(self):
-        # The stamp is skipped only before the contiguous run; inside it
-        # the comment line counts as part of the block.
+    def test_complete_comment_inside_block_stays_in_span(self):
+        # Skipped only before the contiguous run; inside the run a complete
+        # single-line comment stays part of the physical span.
         lines = ["# T", "key: v", "<!-- @id: D-1 -->", ""]
         self.assertEqual(tests_helpers.meta_block_span(lines), (1, 3))
 
@@ -310,6 +305,13 @@ class ContentLineCount(unittest.TestCase):
         # 8 - 1 - 2 - 2 = 3.
         self.assertEqual(tests_helpers.content_line_count(text), 3)
 
+    def test_generic_comment_geometry_split_not_reclassified_as_stamp(self):
+        text = "# T\n<!-- note -->\nk: v\n\nbody\n"
+        # 5 lines. The generic comment is skipped before the run ->
+        # span (2, 3), meta 1; blank outside 1; NOT a narrow
+        # DOCASSIST_META_RE stamp -> 5 - 1 - 1 - 0 = 3.
+        self.assertEqual(tests_helpers.content_line_count(text), 3)
+
 
 class ErrorModel(unittest.TestCase):
     def test_non_iterable_and_none_arguments_propagate(self):
@@ -368,12 +370,13 @@ class SourceAndLayout(unittest.TestCase):
             self.assertTrue(hasattr(tests_helpers, name), name)
 
     def test_owned_sources_stdlib_imports_only(self):
+        # Facade: stdlib + its private package. Lib modules: stdlib plus the
+        # header-geometry facade (contract-change C9 delegation).
         allowed = {"re", "__future__"}
         import_nodes = 0
         for label, src in self._owned_sources().items():
-            # The facade may import its own private package; nothing else.
-            permitted = allowed | ({"tests_helpers_lib"}
-                                   if label == "facade" else set())
+            permitted = allowed | ({"tests_helpers_lib"} if label == "facade"
+                                   else {"header_geometry"})
             for node in re.finditer(
                     r"^\s*(?:from|import)\s+([A-Za-z_][\w.]*)", src,
                     re.MULTILINE):
@@ -383,6 +386,17 @@ class SourceAndLayout(unittest.TestCase):
                 self.assertIn(root, permitted,
                               f"{label}: {node.group(0)}")
         self.assertGreater(import_nodes, 0)
+
+    def test_linecount_delegates_geometry_via_header_geometry_facade(self):
+        # Delegation pinned (contract-change C9): the lib module imports the
+        # header_geometry facade — never header_geometry_lib — and calls
+        # locate_header. Fails pre-change.
+        path = os.path.join(LIB_DIR, "linecount.py")
+        self.assertTrue(os.path.isfile(path), "linecount.py missing")
+        src = _read(path)
+        self.assertNotIn("header_geometry_lib", src)
+        self.assertRegex(src, r"(?m)^\s*(?:from|import)\s+header_geometry\b")
+        self.assertIn("locate_header", src)
 
     def test_no_banned_dynamic_loading_tokens_in_owned_code(self):
         pattern = re.compile(

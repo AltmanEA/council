@@ -2,44 +2,39 @@
 
 Private module: only the facade ``tools/tests_helpers.py`` re-exports these
 names (``__all__`` there is the contract; everything here may change freely).
-Imports ``re`` and ``__future__`` only — no project module, no third party.
+Header geometry is delegated to the ``header_geometry`` facade (contract-change
+C9): single source shared with ``docmeta`` and ``bump_version``. Imports
+``__future__`` and ``re`` (for ``DOCASSIST_META_RE``) from stdlib plus the
+``header_geometry`` facade — no other project module, no third party.
 """
 from __future__ import annotations
 
 import re
 
+import header_geometry
+
 #: Docassist D7-a metadata comment lines — kept verbatim alongside
-#: ``tests_helpers_lib.headings.DOCASSIST_META_RE`` so this module stays
-#: self-contained (lib modules import ``re``/``__future__`` only).
+#: ``tests_helpers_lib.headings.DOCASSIST_META_RE``; used only for the narrow
+#: body stamps in ``content_line_count`` (not by the block geometry, which is
+#: delegated to ``header_geometry``).
 DOCASSIST_META_RE = re.compile(r"^\s*<!--\s*@(?:id|annotation|version|status|changelog):.*-->\s*$")
 
 
 def meta_block_span(lines) -> tuple:
     """Span (start, end) of the metadata block in the canonical header layout.
 
-    Same geometry tools/docmeta.py parses: first `# ` H1 line, then blank
-    lines, then a contiguous run of non-blank lines. Returns (start, end)
-    where end is EXCLUSIVE; (0, 0) when no H1 exists (file is a parse error
-    anyway; counted as 0 metadata lines).
+    Geometry delegated to the ``header_geometry`` facade (single source with
+    ``docmeta`` / ``bump_version``): first `# ` H1 line, then blank lines and
+    complete single-line HTML comments are skipped, then the contiguous run of
+    non-blank lines. Returns (start, end) where end is EXCLUSIVE; (0, 0) when
+    no H1 exists (file is a parse error anyway; counted as 0 metadata lines).
+    Generators are accepted (the facade materializes them); None/non-iterable
+    and non-string lines propagate the same caller errors as before.
     """
-    h1_index = None
-    for i, line in enumerate(lines):
-        if line.startswith("# "):
-            h1_index = i
-            break
-    if h1_index is None:
+    loc = header_geometry.locate_header(lines)
+    if loc is None:
         return (0, 0)
-    i = h1_index + 1
-    # D7-a coexistence: a docassist document metadata comment (the
-    # `<!-- @id: D-… -->` line stamped under H1) is metadata too — skip it
-    # (and any blanks) so the frontmatter block directly after is still
-    # recognised as the metadata block.
-    while i < len(lines) and (not lines[i].strip() or DOCASSIST_META_RE.match(lines[i])):
-        i += 1
-    start = i
-    while i < len(lines) and lines[i].strip():
-        i += 1
-    return (start, i)
+    return (loc[1], loc[2])
 
 
 def content_line_count(text: str) -> int:
