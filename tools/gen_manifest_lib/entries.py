@@ -15,6 +15,11 @@ ascending by ``id``.
 before importing this module). A file that cannot be read or decoded
 (``UnicodeDecodeError`` / ``OSError``, contract-change C1) is recorded as a
 ``"<rel>: <reason>"`` error string and skipped — never a traceback.
+Per contract-change C3 there is no ``str()`` coercion in ``build_entries``:
+the string schema fields come straight from ``docmeta.parse_header``, which
+owns strict types (numeric ``Version`` normalized to a string; non-string
+schema fields raise ``DocMetaError`` and follow the ``"<rel>: <reason>"``
+error path).
 """
 from __future__ import annotations
 
@@ -44,21 +49,26 @@ def _walk(root: str, sub: str) -> list:
 
 
 def _make_entry(rel: str, header, typ: str) -> dict:
-    """Entry dict with the fixed key order; optional keys only when truthy."""
+    """Entry dict with the fixed key order; optional keys only when truthy.
+
+    Contract-change C3: the string schema fields are taken from the parsed
+    docmeta header as-is (no ``str()`` coercion here — strict types are owned
+    by ``docmeta.parse_header``).
+    """
     f = header.fields
     entry = {
-        "id": str(f["id"]),
+        "id": f["id"],
         "path": rel,
-        "title": str(f.get("title") or header.h1_title),
-        "version": str(f["Version"]),
-        "status": str(f["Status"]),
-        "abstraction": str(f["Abstraction"]),
+        "title": f.get("title") or header.h1_title,
+        "version": f["Version"],
+        "status": f["Status"],
+        "abstraction": f["Abstraction"],
         "type": typ,
     }
     if f.get("spec_refs"):
         entry["spec_refs"] = list(f["spec_refs"])
     if f.get("changelog-path"):
-        entry["changelog-path"] = str(f["changelog-path"])
+        entry["changelog-path"] = f["changelog-path"]
     if f.get("references"):
         entry["references"] = list(f["references"])
     if f.get("allow_non_index_paths") is True:

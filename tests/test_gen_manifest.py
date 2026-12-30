@@ -392,14 +392,20 @@ class BuildEntriesBehaviour(TempRootMixin, unittest.TestCase):
         self.assertEqual([e["path"] for e in entries], ["docs/en/d/index.md"])
         self.assertNotIn("\\", entries[0]["path"])
 
-    def test_title_falsy_falls_back_to_h1_and_str_coercion(self):
+    def test_title_falsy_falls_back_to_h1_no_str_coercion(self):
+        # Contract-change C3: string schema fields are taken from the parsed
+        # docmeta header as-is (no str() coercion in build_entries); an empty
+        # frontmatter title still falls back to the H1 text.
         root = _mk_root(self.tmp)
         _write_doc(os.path.join(root, "docs", "en", "t", "index.md"),
                    DOC_BETA.replace("Version: 1.0", "title: \"\"\nVersion: 1.0"))
         entries, errors = gen_manifest.build_entries(root)
         self.assertEqual(errors, [])
         self.assertEqual(entries[0]["title"], "Beta Document")  # H1 fallback
-        for key in ("id", "version", "status", "abstraction"):
+        self.assertEqual(entries[0]["id"], "beta")
+        self.assertEqual(entries[0]["version"], "1.0")
+        for key in ("id", "title", "version", "status", "abstraction",
+                    "changelog-path"):
             self.assertIsInstance(entries[0][key], str)
 
     def test_allow_non_index_paths_emitted_only_for_true(self):
@@ -411,6 +417,77 @@ class BuildEntriesBehaviour(TempRootMixin, unittest.TestCase):
         entries, errors = gen_manifest.build_entries(root)
         self.assertEqual(errors, [])
         self.assertNotIn("allow_non_index_paths", entries[0])
+
+
+# ------------------------------- contract-change C3: strict schema types
+
+DOC_BAD_ID = """# Bad Id Doc
+id: [a, b]
+Version: 1.0
+Status: active
+Abstraction: conceptual
+changelog-path: CHANGELOGS/bad.changes.md
+
+## Purpose
+
+Bad-id fixture.
+"""
+
+DOC_BAD_STATUS = DOC_BETA.replace("Status: active", "Status: [x]")
+
+
+class BuildEntriesStrictTypes(TempRootMixin, unittest.TestCase):
+    """C3: strict schema types; non-string fields surface as parse errors."""
+
+    def test_list_id_field_skipped_and_recorded_as_parse_error(self):
+        root = _mk_root(self.tmp)
+        _write_doc(os.path.join(root, "docs", "en", "bad", "index.md"),
+                   DOC_BAD_ID)
+        entries, errors = gen_manifest.build_entries(root)
+        self.assertEqual(entries, [])  # file skipped, no stringified-id entry
+        self.assertEqual(len(errors), 1)
+        err = errors[0]
+        self.assertIsInstance(err, str)
+        self.assertTrue(err.startswith("docs/en/bad/index.md: "), err)
+        self.assertIn("id", err.split(": ", 1)[1])  # reason names the field
+
+    def test_list_status_field_skipped_and_recorded_as_parse_error(self):
+        root = _mk_root(self.tmp)
+        _write_doc(os.path.join(root, "docs", "en", "bad", "index.md"),
+                   DOC_BAD_STATUS)
+        entries, errors = gen_manifest.build_entries(root)
+        self.assertEqual(entries, [])
+        self.assertEqual(len(errors), 1)
+        err = errors[0]
+        self.assertIsInstance(err, str)
+        self.assertTrue(err.startswith("docs/en/bad/index.md: "), err)
+        self.assertIn("Status", err.split(": ", 1)[1])
+
+    def test_non_string_title_recorded_and_file_skipped(self):
+        root = _mk_root(self.tmp)
+        _write_doc(os.path.join(root, "docs", "en", "bad", "index.md"),
+                   DOC_BETA.replace("Version: 1.0", "title: 123\nVersion: 1.0"))
+        entries, errors = gen_manifest.build_entries(root)
+        self.assertEqual(entries, [])
+        self.assertEqual(len(errors), 1)
+        err = errors[0]
+        self.assertIsInstance(err, str)
+        self.assertTrue(err.startswith("docs/en/bad/index.md: "), err)
+        self.assertIn("title", err.split(": ", 1)[1])
+
+    def test_numeric_version_scalars_normalized_to_strings(self):
+        root = _mk_root(self.tmp)
+        for i, ver in enumerate(("1", "0.1", "1.0")):
+            _write_doc(
+                os.path.join(root, "docs", "en", f"d{i}", "index.md"),
+                DOC_BETA.replace("Version: 1.0", f"Version: {ver}")
+                .replace("id: beta", f"id: v{i}"))
+        entries, errors = gen_manifest.build_entries(root)
+        self.assertEqual(errors, [])
+        self.assertEqual([e["id"] for e in entries], ["v0", "v1", "v2"])
+        self.assertEqual([e["version"] for e in entries], ["1", "0.1", "1.0"])
+        for e in entries:
+            self.assertIsInstance(e["version"], str)
 
 
 # ---------------------------------------- contract-change C1: read failures
