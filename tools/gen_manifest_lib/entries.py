@@ -5,10 +5,12 @@ legacy ``docs/en`` (type ``spec``) under ``root`` in that fixed order;
 missing roots are skipped; only ``.md`` files, deterministic sorted paths.
 Parses each document through the ``docmeta`` facade (never ``docmeta_lib``);
 ``(type, id)`` must be unique — first entry wins, the later one is skipped
-with an ``ERROR: duplicate ...`` line on stderr and a typed
-``ManifestError(kind="duplicate", filename=rel, reason=...)`` (the skipped
-duplicate file's ``rel``; ``str(err)`` keeps the ``"<rel>: <reason>"`` text —
-contract-change C2) appended to ``errors``. Entries are finally sorted
+with only a typed ``ManifestError(kind="duplicate", filename=rel, reason=...)``
+(the skipped duplicate file's ``rel``; ``str(err)`` keeps the ``"<rel>:
+<reason>"`` text — contract-change C2) appended to ``errors``; per
+contract-change C8-B ``build_entries`` writes nothing to ``stderr`` (the
+``ERROR`` lines are printed by ``check``/``write`` via ``print_errors``).
+Entries are finally sorted
 ascending by ``id``.
 
 ``docmeta`` is imported through its facade with ``tools/`` on ``sys.path``
@@ -26,7 +28,6 @@ schema fields raise ``DocMetaError`` and follow the ``"parse"`` error path).
 from __future__ import annotations
 
 import os
-import sys
 
 import docmeta  # noqa: E402
 from docmeta import DocMetaError  # noqa: E402
@@ -101,7 +102,6 @@ def _collect_one(root: str, abs_path: str, typ: str,
     if dup_key in seen:
         reason = (f"duplicate (type={typ!r}, id={entry['id']!r}) "
                   f"conflicts with {seen[dup_key]}")
-        print(f"ERROR: {reason}", file=sys.stderr)
         errors.append(ManifestError(kind="duplicate", filename=rel,
                                     reason=reason))
         return

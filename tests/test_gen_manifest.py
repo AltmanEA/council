@@ -356,7 +356,7 @@ class BuildEntriesBehaviour(TempRootMixin, unittest.TestCase):
         self.assertTrue(str(err).startswith("docs/en/gamma/broken.md: "), str(err))
         self.assertIn("id", err.reason)  # reason names the missing required key
 
-    def test_duplicate_type_id_first_wins_stderr_and_filename_in_errors(self):
+    def test_duplicate_type_id_first_wins_no_stderr_filename_in_errors(self):
         root = self.root()
         _write_doc(os.path.join(root, "docs", "en", "one", "index.md"), DOC_ALPHA)
         _write_doc(os.path.join(root, "docs", "en", "two", "index.md"), DOC_ALPHA)
@@ -368,8 +368,8 @@ class BuildEntriesBehaviour(TempRootMixin, unittest.TestCase):
         alphas = [e for e in entries if e["id"] == "alpha"]
         self.assertEqual(len(alphas), 1)
         self.assertEqual(alphas[0]["path"], "docs/en/one/index.md")
-        # Conflict reported: ERROR: duplicate ... on stderr.
-        self.assertIn("ERROR: duplicate", err.getvalue())
+        # C8-B: build_entries prints nothing to stderr on a duplicate.
+        self.assertEqual(err.getvalue(), "")
         # C5 contract: errors holds exactly one typed ManifestError for the
         # skipped duplicate file; never the bare id.
         self.assertEqual(len(errors), 1)
@@ -385,6 +385,7 @@ class BuildEntriesBehaviour(TempRootMixin, unittest.TestCase):
         err = io.StringIO()
         with redirect_stderr(err):
             text, gen_errors = gen_manifest.generate(root)
+        self.assertEqual(err.getvalue(), "")  # C8-B: generate prints nothing
         self.assertIsNone(text)
         self.assertEqual(len(gen_errors), 1)
         gen_err = gen_errors[0]
@@ -1166,6 +1167,49 @@ class WriteBehaviour(TempRootMixin, unittest.TestCase):
             os.replace = real_replace
         self.assertEqual(self.temp_leftovers(root), [])
         self.assertEqual(self.snapshot(target), sentinel.encode("utf-8"))
+
+
+# ------------------------- contract-change C8-B: one ERROR line per duplicate
+
+class DuplicateCheckWriteOneLineC8B(TempRootMixin, unittest.TestCase):
+    """C8-B: check/write print exactly one ERROR line for a duplicate."""
+
+    def _dup_root(self):
+        root = self.root()
+        _write_doc(os.path.join(root, "docs", "en", "one", "index.md"), DOC_ALPHA)
+        _write_doc(os.path.join(root, "docs", "en", "two", "index.md"), DOC_ALPHA)
+        return root
+
+    def _dup_lines(self, out):
+        lines = [l for l in out.splitlines() if "duplicate" in l]
+        self.assertEqual(len(lines), 1)  # no extra line from build_entries
+        self.assertTrue(lines[0].startswith("ERROR docs/en/two/index.md: "),
+                        lines[0])
+        return lines
+
+    def test_check_duplicate_one_error_line_return_two(self):
+        root = self._dup_root()
+        before = sorted(os.listdir(root))
+        err = io.StringIO()
+        with redirect_stderr(err):
+            rc = gen_manifest.check(root)
+        self.assertEqual(rc, 2)
+        self._dup_lines(err.getvalue())
+        self.assertEqual(sorted(os.listdir(root)), before)  # check never writes
+        self.assertEqual(self.temp_leftovers(root), [])
+
+    def test_write_duplicate_one_error_line_target_untouched(self):
+        root = self._dup_root()
+        target = os.path.join(root, "docs-manifest.yaml")
+        with open(target, "w", newline="\n") as fh:
+            fh.write("PRE-EXISTING SENTINEL\n")
+        err = io.StringIO()
+        with redirect_stderr(err):
+            rc = gen_manifest.write(root)
+        self.assertEqual(rc, 2)
+        self._dup_lines(err.getvalue())
+        self.assertEqual(self.snapshot(target), b"PRE-EXISTING SENTINEL\n")
+        self.assertEqual(self.temp_leftovers(root), [])
 
 
 # ------------------------------- contract-change C7: fsync before os.replace
