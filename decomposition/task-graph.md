@@ -15,6 +15,7 @@
 - **Contract-change package (2026-12-30, C8-A):** `manifest` `write` normalizes the temp file permissions before `os.replace` (operator semantics: preserve the existing target's mode; otherwise the umask-derived default `0o666 & ~umask`; a `stat`/`chmod`/`umask` failure is fail-loud, removes the temp file, leaves `docs-manifest.yaml` untouched) — row CC8-A below, separate named approve; `docmeta` and consumers unchanged.
 - **Contract-change package (2026-12-30, C8-B):** `manifest` `build_entries` no longer prints duplicate `(type, id)` errors to `stderr` (operator semantics: remove only the `build_entries` duplicate print; `check`/`write`/`main` still print one `ERROR <str(err)>` line per error) — row CC8-B below, separate named approve; `docmeta` and consumers unchanged.
 - **Contract-change package (2026-12-30, C8-C):** `docmeta` enforces explicit metadata-block limits (operator semantics: container nesting depth <= 50 and line length <= 10000 in the metadata block; exceeding either raises `DocMetaError`, unparsable YAML metadata block) — row CC8-C below, separate named approve; `manifest` surfaces the standard parse error and consumers unchanged.
+- **Contract-change package (2026-12-30, C9):** new shared module `header-geometry` (`tools/header_geometry.py` facade + `tools/header_geometry_lib/`) is the single source of header geometry (first raw `# ` H1 line, complete single-line HTML comment predicate, metadata-block span); `docmeta`, `tests-helpers` and `bump-version` consume it through the facade; `tests-helpers.meta_block_span` adopts the `docmeta` comment rule (any complete single-line HTML comment transparent after H1; `DOCASSIST_META_RE` stays narrow for body stamps in `content_line_count`) — rows CC9-A..CC9-D below, separate named approve.
 
 One table is the task graph and the traceability
 «acceptance criterion of the spec → task → module → test»:
@@ -64,6 +65,10 @@ One table is the task graph and the traceability
 | CC8-A — `contract-change`: `manifest` `write` normalizes temp-file permissions before `os.replace` | — | contract-change C8-A (WIP 2026-12-29) | manifest | decomposition/contracts.md@21b9ae9d979dce7b612777ab7f19960a208ba9144b88da95b321206badbba162 | tests/test_gen_manifest.py (updated contract tests); tests/test_docmeta.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 | CC8-B — `contract-change`: `manifest` `build_entries` does not print duplicate errors to `stderr` | — | contract-change C8-B (WIP 2026-12-29) | manifest | decomposition/contracts.md@5e6942aaff1cc1c8682b3a809a5e53fbde183f61e9ef24fa414c5a8228c490d5 | tests/test_gen_manifest.py (updated contract tests); tests/test_docmeta.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 | CC8-C — `contract-change`: `docmeta` metadata block limits (depth <= 50, line length <= 10000) | — | contract-change C8-C (WIP 2026-12-29) | docmeta | decomposition/contracts.md@c6713b92b9976bf295a74e8cbe934e06c0a34314257f2834cb14b15dff3fbaed | tests/test_docmeta.py (updated contract tests); tests/test_gen_manifest.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
+| CC9-A — `contract-change`: new shared `header-geometry` module (facade + contract tests) | — | contract-change C9 (WIP 2026-12-30) | header-geometry | decomposition/contracts.md@225bc1bc664a72cc4ce2dd5ae3b8b596d3c02051e4f49f1a485f501caac8266a | tests/test_header_geometry.py (new contract tests); tests/ (full discover) |
+| CC9-B — `contract-change`: `docmeta` consumes `header-geometry` facade (geometry single source; behavior unchanged) | CC9-A | contract-change C9 (WIP 2026-12-30) | docmeta | decomposition/contracts.md@225bc1bc664a72cc4ce2dd5ae3b8b596d3c02051e4f49f1a485f501caac8266a | tests/test_docmeta.py; tests/test_gen_manifest.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
+| CC9-C — `contract-change`: `tests-helpers` delegates header geometry to `header-geometry`; generic-comment rule | CC9-A | contract-change C9 (WIP 2026-12-30) | tests-helpers | decomposition/contracts.md@225bc1bc664a72cc4ce2dd5ae3b8b596d3c02051e4f49f1a485f501caac8266a | tests/test_tests_helpers.py (updated contract tests); tests/test_check_all.py; tests/test_classify_bump.py; tests/ (full discover) |
+| CC9-D — `contract-change`: `bump-version` consumes `header-geometry` facade (geometry single source; behavior unchanged) | CC9-A | contract-change C9 (WIP 2026-12-30) | bump-version | decomposition/contracts.md@225bc1bc664a72cc4ce2dd5ae3b8b596d3c02051e4f49f1a485f501caac8266a | tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 
 Notes:
 
@@ -121,16 +126,15 @@ Notes:
   (`tests/test_gen_engine.py`, `tests/test_collect_telemetry.py`,
   `tests/test_install_hooks.py`, `tests/test_check_all_hook_contract.py`) stay
   unowned consumer tests and are covered by the A5 «0 new failures» criterion.
-- **Parked items are not graph rows:** header-geometry
-  dedup in `bump_version.py` / `tests_helpers.py`, and `bump_version.py`
-  migration to public `VERSION_RE` remain WIP plan items outside this graph;
-  each becomes a separate `contract-change` row (contract + tests + consumers)
-  with its own named approve. C1 is promoted above as rows CC1-A/CC1-B; C2 is
-  promoted above as row CC2; C3 is promoted above as rows CC3-A/CC3-B; C4 is
-  promoted above as row CC4; C5 is promoted above as rows CC5-A/CC5-B/CC5-C;
-  C6 is promoted above as row CC6; C7 is promoted above as row CC7; C8-A is
-  promoted above as row CC8-A; C8-B is promoted above as row CC8-B; C8-C is
-  promoted above as row CC8-C.
+- **Parked items are not graph rows:** `bump_version.py` migration to public
+  `VERSION_RE` remains a WIP plan item outside this graph; it becomes a separate
+  `contract-change` row (contract + tests + consumers) with its own named
+  approve. C1 is promoted above as rows CC1-A/CC1-B; C2 is promoted above as row
+  CC2; C3 is promoted above as rows CC3-A/CC3-B; C4 is promoted above as row CC4;
+  C5 is promoted above as rows CC5-A/CC5-B/CC5-C; C6 is promoted above as row
+  CC6; C7 is promoted above as row CC7; C8-A is promoted above as row CC8-A;
+  C8-B is promoted above as row CC8-B; C8-C is promoted above as row CC8-C; C9
+  (header-geometry dedup) is promoted above as rows CC9-A..CC9-D.
 - **PyYAML replacement contract-change (TC1/TC2):** promoted from the parked
   list to two module rows (one module per row): TC1 rewrites the `docmeta`
   contract to a built-in stdlib YAML-subset parser, TC2 rewrites the `manifest`
@@ -227,3 +231,18 @@ Notes:
   length <= 10000 stay accepted; `manifest` surfaces the standard
   `ManifestError(kind="parse")` and skips the document; `bump-version`,
   `classify-bump` and consumer tests stay unchanged.
+- **Contract-change changeset atomicity (C9):** the 2026-12-30 C9 contracts
+  edits + modules.yaml update (new `header-geometry` module, dependency edges
+  `docmeta -> header-geometry`, `tests-helpers -> header-geometry`,
+  `bump-version -> header-geometry`) + task-graph rows CC9-A..CC9-D are one
+  changeset, approved by the separate named approve on the C9 package; the
+  commit is a single atomic commit by the orchestrator after approval;
+  implementation runs CC9-A (new `header-geometry` module), then CC9-B
+  (`docmeta`), CC9-C (`tests-helpers`) and CC9-D (`bump-version`), tier per the
+  `implementation` activation matrix at the Pre-gate. Geometry semantics are
+  the former `docmeta`/`bump-version` rule (any complete single-line HTML
+  comment transparent after H1 and inside the block); `tests-helpers` adopts
+  that geometry via the facade and keeps `DOCASSIST_META_RE` narrow only for
+  body stamps in `content_line_count`; `docmeta` and `bump-version` behavior
+  is unchanged; `manifest`, `classify-bump` and other consumer tests stay
+  unchanged.

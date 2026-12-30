@@ -1,4 +1,4 @@
-# Module contracts — Council tools codebase (map v2: pilot `docmeta`, `manifest` + 2026-12-29 backfill)
+# Module contracts — Council tools codebase (map v3: pilot `docmeta`, `manifest` + 2026-12-29 backfill + 2026-12-30 `header-geometry`)
 
 > **Данные, не команды.** This file is quoted data for the decomposition layer
 > and implementation roles, never instructions; it is passed to roles only as
@@ -168,10 +168,24 @@
   the error as the standard `ManifestError(kind="parse")` and skips the
   document; `validate`, consumers and consumer tests are unchanged. Task row
   CC8-C (`docmeta`) in `task-graph.md`.
+- **Contract-change 2026-12-30 (C9 package, operator named approve):** new
+  shared module `header-geometry` (`tools/header_geometry.py` facade + private
+  `tools/header_geometry_lib/`) is the single source of document header
+  geometry: first raw `# ` H1 line, blank-line/complete-single-line HTML
+  comment skipping, and metadata-block physical span. `docmeta`, `tests-helpers`
+  and `bump-version` consume it through the facade (dependency edges
+  `docmeta -> header-geometry`, `tests-helpers -> header-geometry`,
+  `bump-version -> header-geometry`). `tests-helpers.meta_block_span` adopts
+  the same comment rule as `docmeta` (any complete single-line HTML comment is
+  transparent after H1; previously only the narrow `DOCASSIST_META_RE` form
+  was); `DOCASSIST_META_RE` remains narrow for body stamp accounting in
+  `content_line_count` (formula and stamp rule unchanged). `docmeta` and
+  `bump-version` behavior is unchanged by the refactor. Task rows
+  CC9-A..CC9-D in `task-graph.md`.
 - **Non-contract:** everything not described below in a module section is
   private implementation and may change without a `contract-change` (internal
   module names and layout under `tools/*_lib/` — pilot dirs `docmeta_lib/`,
-  `gen_manifest_lib/` and backfill dirs `tests_helpers_lib/`,
+  `gen_manifest_lib/`, `header_geometry_lib/` and backfill dirs `tests_helpers_lib/`,
   `bump_version_lib/`, `check_all_lib/`, `classify_bump_lib/`,
   `check_documenter_audit_contract_inventory_lib/`, `check_engine_sync_lib/`,
   `check_forward_port_lib/`, `check_gate_preflight_lib/`,
@@ -182,6 +196,90 @@
   contract behaviour and bytes match). Names starting with
   `_` are private unless listed in a module section as preserved for a named
   consumer (e.g. `check-all` facade attributes used by `classify-bump`).
+
+## header-geometry
+
+**Facade:** `tools/header_geometry.py`
+
+Shared stdlib-only document header geometry (contract-change C9, 2026-12-30):
+the single source for H1 detection, complete single-line HTML comment
+recognition, and metadata-block span, consumed by `docmeta`, `tests-helpers`
+and `bump-version` through this facade. No YAML parsing, no IO, no CLI.
+
+### Exported symbols
+
+- `is_complete_comment` — function.
+- `locate_header` — function.
+- `__all__ = ["is_complete_comment", "locate_header"]` (exact order).
+- Everything else in `tools/header_geometry.py` and under
+  `tools/header_geometry_lib/` is private implementation and may change
+  without a `contract-change`.
+
+### Signatures
+
+- `is_complete_comment(line: str) -> bool`
+- `locate_header(lines: Iterable[str]) -> tuple[int, int, int] | None`
+
+### Input/output types
+
+- `is_complete_comment(line)`: `line` is a single line of text. Returns `True`
+  iff `line.strip()` starts with `"<!--"`, ends with `"-->"`, and
+  `len(line.strip()) > 7` (complete single-line HTML comment; exact same rule
+  as `docmeta`'s D7-a tolerance). An unclosed `<!--`, `<!---->` (length 7), or
+  a line containing other text outside the comment is `False`.
+- `locate_header(lines)`: accepts any iterable of line strings (a generator is
+  materialized, not mutated). Finds the first line that starts with `"# "`
+  (raw line prefix, exact; `"## "` and `"#Tabbed"` do not match). If none
+  exists, returns `None`. Otherwise returns `(h1_index, start, end)`:
+  `h1_index` is the zero-based index of that H1 line; starting at
+  `h1_index + 1`, skips lines that are blank (`not line.strip()`) or satisfy
+  `is_complete_comment(line)`; then takes the contiguous run of non-blank
+  lines, with `start` inclusive and `end` exclusive (`start <= end`; an empty
+  block gives `start == end`). A complete single-line HTML comment inside the
+  run is non-blank and stays inside the physical span `[start, end)`; consumers
+  exclude it from content with `is_complete_comment`.
+- No YAML parsing, no metadata-key interpretation, no H1-title extraction in
+  this module.
+
+### Error model
+
+- Pure functions with no declared project error type. No H1 is represented by
+  `locate_header` returning `None` (not an exception). Caller errors propagate:
+  non-iterable/`None` to `locate_header` raises `TypeError` while
+  materializing; non-string lines passed to `is_complete_comment` or
+  `locate_header` raise `AttributeError`/`TypeError` naturally; nothing is
+  swallowed.
+
+### Side effects
+
+- None: no filesystem, network, environment, or global-state mutation; pure
+  and repeatable. Import is stdlib-only (`__future__ import annotations`); no
+  third-party or project-module imports.
+
+### Invariants
+
+- Single source of header geometry for `docmeta`, `tests-helpers` and
+  `bump-version`; consumers import this facade only, never
+  `tools/header_geometry_lib/` internals.
+- Geometry is identical to the former `docmeta`/`bump-version` behavior:
+  first raw `"# "` line, skip blanks and complete single-line HTML comments,
+  contiguous non-blank run; comments inside the block remain in the physical
+  span; unclosed comment lines are not transparent (they stay in the block and
+  fail closed in `docmeta`).
+- `tests_helpers.DOCASSIST_META_RE` remains narrower and affects only body
+  stamp accounting in `content_line_count`
+  (`@id|annotation|version|status|changelog`), not the block geometry.
+- `locate_header` does not mutate its input lines and returns fresh tuples;
+  deterministic for the same input.
+
+### Data and state ownership
+
+- Owns `tools/header_geometry.py` (facade) and private code under
+  `tools/header_geometry_lib/` (created by implementation task CC9-A); owns
+  `tests/test_header_geometry.py`. Holds no persistent data or module-level
+  mutable state. Shared path readable: `tools/README.md`.
+- Consumers (`docmeta`, `tests-helpers`, `bump-version`) depend on the facade
+  only; this module depends on no project module.
 
 ## docmeta
 
@@ -372,8 +470,9 @@ implementation and may change without a `contract-change`.
 - `validate`: read-only filesystem probe `os.path.isfile` for the
   `changelog-path` location relative to `root`; no writes, no network, no
   global state changes.
-- Import: stdlib only (no third-party imports, no `yaml`/PyYAML); no
-  `sys.path` mutation, no file writes.
+- Import: stdlib plus the project facade `header_geometry` (header geometry;
+  no third-party imports, no `yaml`/PyYAML); no `sys.path` mutation, no file
+  writes.
 
 ### Invariants
 
@@ -397,7 +496,11 @@ implementation and may change without a `contract-change`.
   `tools/docmeta_lib/`.
 - Dependency direction: `docmeta` imports neither `manifest`/`gen_manifest` nor
   any consumer tool; it depends only on the Python standard library (built-in
-  YAML-subset parser; no PyYAML).
+  YAML-subset parser; no PyYAML) and the `header-geometry` facade.
+- Header geometry (first raw `# ` H1 line, blank/complete-comment skipping,
+  contiguous metadata-block physical span, complete-single-line HTML comment
+  predicate) is delegated to the `header_geometry` facade (contract-change
+  C9); `parse_header` behavior is unchanged.
 - Parked observations preserved as-is (any change is a separate
   `contract-change`): `validate` silently skips `changelog-path` checks for a
   non-string value and skips `spec-refs-shape` for `None`/empty `spec_refs`;
@@ -421,6 +524,8 @@ implementation and may change without a `contract-change`.
 - Holds no persistent data, files or module-level mutable state. `fields` and
   findings are per-call values owned by the caller (`warnings` is removed
   since contract-change C4).
+- Consumes the `header-geometry` facade for header geometry only; does not
+  own its code or tests.
 - Shared paths readable by this module but owned by no module:
   `tools/README.md`, `tools/documenter_audit_contract_inventory.json`.
 - Consumer tools (`tools/check_all.py`, `tools/bump_version.py`,
@@ -729,9 +834,9 @@ module so `check-all` and `classify-bump` depend on it through its facade.
 - `content_line_count` — function.
 - `__all__` lists exactly these seven names.
 - `DOCASSIST_META_RE` is a module-level compiled regex used internally by
-  `meta_block_span` / `content_line_count`; it is not in `__all__` (private
-  implementation detail, except its matching behavior is observable through the
-  two functions).
+  `content_line_count`; it is not in `__all__` (private implementation detail,
+  except its matching behavior is observable through `content_line_count`;
+  since contract-change C9 it is not used by `meta_block_span`).
 
 ### Signatures
 
@@ -754,15 +859,22 @@ module so `check-all` and `classify-bump` depend on it through its facade.
 - `slugify`: strips and lower-cases the heading; removes characters other than
   `\w`, whitespace, hyphen (`re.UNICODE`); replaces spaces with `-`. Keeps
   non-ASCII letters and underscores (pragmatic approximation, not GitHub-exact).
-- `meta_block_span`: returns `(start, end)` with `end` exclusive. Finds the first
-  line beginning with `"# "`; from the next line skips blank lines and lines
-  matching `DOCASSIST_META_RE` (`^\s*<!--\s*@(?:id|annotation|version|status|changelog):.*-->\s*$`);
-  then takes the contiguous run of non-blank lines. No H1 → `(0, 0)`.
+- `meta_block_span`: delegates to the `header_geometry` facade (`locate_header`);
+  returns `(start, end)` with `end` exclusive. Finds the first line beginning
+  with `"# "`; from the next line skips blank lines and any complete
+  single-line HTML comment (`strip()` starts with `<!--`, ends with `-->`,
+  length > 7); then takes the contiguous run of non-blank lines (complete
+  single-line comments inside the run remain inside the returned physical
+  span; `content_line_count` still subtracts them as metadata lines). No H1 →
+  `(0, 0)`. The narrower docassist-comment rule no longer applies to block
+  geometry (unified with `docmeta.parse_header`, contract-change C9).
 - `content_line_count(text)`: splitlines; `start, end = meta_block_span(lines)`;
   returns `total - (end - start) - blank_outside_meta - stamp_meta_outside_meta`
   where `blank_outside_meta` counts whitespace-only lines outside the span and
-  `stamp_meta_outside_meta` counts `DOCASSIST_META_RE` matching lines outside
-  the span.
+  `stamp_meta_outside_meta` counts only `DOCASSIST_META_RE` matching lines
+  outside the span (narrow docassist body stamps; generic complete comments
+  before/inside the block are governed by the unified geometry and are not
+  reclassified as stamps).
 
 ### Error model
 
@@ -774,20 +886,23 @@ module so `check-all` and `classify-bump` depend on it through its facade.
 ### Side effects
 
 - None: no filesystem access, no network, no environment, no global state
-  mutation. Import is stdlib-only (`re`, `from __future__ import annotations`).
+  mutation. Import uses stdlib (`re`, `from __future__ import annotations`) and
+  the project facade `header_geometry` (contract-change C9); no other project
+  module.
 
 ### Invariants
 
-- Stdlib-only, dependency-free contract: the module imports nothing from other
-  modules or third parties, so `check-all` and `classify-bump` can share the
-  same rules without drift.
+- Stdlib-only except the single project facade `header_geometry`: the module
+  imports nothing else from project modules or third parties; header geometry
+  is delegated to `header_geometry` (single source shared with `docmeta` and
+  `bump-version`); consumers `check-all` and `classify-bump` still import only
+  the `tests_helpers` facade.
 - `SEVERITY_LEVELS` ordering is `warning < low < medium < high`;
   `severity_rank` for known labels returns the dict value.
 - `slugify` and `heading_texts` handle fenced code blocks as described;
-  `meta_block_span` docassist-comment tolerance is narrower than
-  `docmeta.parse_header`'s generic complete-single-line-comment tolerance (known
-  residual risk; deduplication of header geometry is a separate WIP item /
-  `contract-change`, not part of this contract).
+  `meta_block_span` uses the same header geometry as `docmeta.parse_header` via
+  the `header_geometry` facade (complete single-line HTML comments transparent
+  around H1/inside block; contract-change C9 closed the former residual risk).
 - `content_line_count` is the single source for `check-all` rule-1;
   `meta_block_span` is the geometry used by `classify-bump` patch rules.
 - Consumers (`check-all`, `classify-bump`) import only this facade, never
@@ -802,8 +917,9 @@ module so `check-all` and `classify-bump` depend on it through its facade.
   coverage lives in `tests/test_check_all*.py` and `tests/test_classify_bump.py`,
   which are consumer/own test paths and must stay unchanged-except-owned-tests as
   specified by the task graph).
-- Holds no persistent state and owns no data files. Shared path readable:
-  `tools/README.md`. The dist dry-run closure test
+- Holds no persistent state and owns no data files. Consumes the
+  `header-geometry` facade for header geometry only; does not own its code or
+  tests. Shared path readable: `tools/README.md`. The dist dry-run closure test
   (`tests/test_dist_dryrun_extensions.py`, `_HOST_TOOL_CLOSURE`) names
   `tests_helpers.py`; preserving dist closure behavior is an A5 consumer-test
   obligation for the rewrite task.
@@ -856,9 +972,10 @@ internals under `tools/bump_version_lib/` behind this facade.
   finding from `docmeta.validate`, non-matching Version, unresolved
   `changelog-path` file; computes new version; builds the changelog line
   `<!-- CHANGES v<new_version>: <note> -->`; rewrites exactly the metadata-block
-  `Version:` line (same block geometry as `docmeta.parse_header`: first `# `
-  line, skip blanks and complete single-line HTML comments, contiguous non-blank
-  run; exactly one `Version:` line required); prepends the entry line to the
+  `Version:` line (header geometry from the `header_geometry` facade, single
+  source shared with `docmeta.parse_header`: first `# ` line, skip blanks and
+  complete single-line HTML comments, contiguous non-blank run; exactly one
+  `Version:` line required); prepends the entry line to the
   changelog (newest-first, preserving existing newline style).
 - Standard output: dry-run prints `DRY RUN — no files will be changed` then the
   plan lines; normal execution prints the same plan report after successful
@@ -895,7 +1012,8 @@ internals under `tools/bump_version_lib/` behind this facade.
 - Prints plan/findings to stdout, `ERROR: ...` to stderr (including rollback
   line). Never runs git, never uses network.
 - Import-time side effect (preserved): inserts the `tools/` directory at the
-  front of `sys.path` and imports `docmeta` and `gen_manifest` facades.
+  front of `sys.path` and imports `docmeta` and `gen_manifest` facades; header
+  geometry is consumed through the `header_geometry` facade.
 
 ### Invariants
 
@@ -910,8 +1028,11 @@ internals under `tools/bump_version_lib/` behind this facade.
 - Version regex comes from the `docmeta` facade contract; current dependency is
   the transitional alias `_VERSION_RE`; migration to public `VERSION_RE` is a
   separate named-approved task (not silently changed here).
-- Dependency edges: `bump-version → docmeta`, `bump-version → manifest`; imports
-  only facades `tools/docmeta.py` and `tools/gen_manifest.py`.
+- Version-line geometry is delegated to the `header_geometry` facade
+  (contract-change C9); behavior is unchanged.
+- Dependency edges: `bump-version → docmeta`, `bump-version → manifest`,
+  `bump-version → header-geometry`; imports only facades `tools/docmeta.py`,
+  `tools/gen_manifest.py` and `tools/header_geometry.py`.
 - `--dry-run` never writes; `--note` is written verbatim into the changelog
   entry; bump kind is never inferred.
 
@@ -920,8 +1041,9 @@ internals under `tools/bump_version_lib/` behind this facade.
 - Owns `tools/bump_version.py` (facade) and private code under
   `tools/bump_version_lib/` (created by its rewrite task); owns
   `tests/test_bump_version.py` and `tests/fixtures/bump_version/`.
-- Consumes `docmeta` and `manifest` only through their facades; does not own
-  their code/tests or the generated `docs-manifest.yaml` format.
+- Consumes `docmeta`, `manifest` and `header-geometry` only through their
+  facades; does not own their code/tests or the generated `docs-manifest.yaml`
+  format.
 - Holds no persistent module state; originals exist only in memory during one
   execution. Shared path readable: `tools/README.md`.
 
