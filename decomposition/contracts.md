@@ -93,6 +93,23 @@
   or keyword argument (passing `warnings=` raises `TypeError`); `manifest`
   behavior is unchanged (it never read `warnings`; consumer tests stay
   unchanged). Task row CC4 (`docmeta`) in `task-graph.md`.
+- **Contract-change 2026-12-30 (C5 package, operator named approve):** full
+  typed error model in `manifest` (operator chose this semantics of typed
+  `no-documents`). `errors` no longer contains plain strings: every element is
+  a typed error object. `ManifestError(kind: str, filename: str, reason: str)`
+  (frozen dataclass, value equality) covers corpus/read/parse/duplicate errors
+  with `kind` in `{"parse", "read", "duplicate"}`, `filename` = the file's
+  `rel` (or `DocMetaError.filename`), `reason` = the human reason; `str(err)`
+  is `f"{filename}: {reason}"` (the former textual error). `NoDocumentsError()`
+  (frozen dataclass, no fields, value equality) replaces the `"no-documents"`
+  string sentinel; `str(err) == "no-documents"`. `build_entries` returns
+  `list[ManifestError]`; `generate` returns `list[ManifestError |
+  NoDocumentsError]`; `check`/`write` dispatch on type/attributes (not string
+  comparison) and print the same `ERROR` lines and return the same codes as
+  before. Consumers `bump-version` and `classify-bump` format manifest errors
+  via `str(e)` (messages unchanged); their contract behavior and consumer
+  tests stay unchanged. Task rows CC5-A (`manifest`), CC5-B (`bump-version`),
+  CC5-C (`classify-bump`) in `task-graph.md`.
 - **Non-contract:** everything not described below in a module section is
   private implementation and may change without a `contract-change` (internal
   module names and layout under `tools/*_lib/` — pilot dirs `docmeta_lib/`,
@@ -343,13 +360,15 @@ implementation and may change without a `contract-change`.
 
 - `GEN_PREAMBLE` — constant string (manifest preamble).
 - `GEN_MARKER` — constant string (generated marker line).
+- `ManifestError` — typed error class (contract-change C5).
+- `NoDocumentsError` — typed empty-corpus error class (contract-change C5).
 - `build_entries` — function.
 - `render` — function.
 - `generate` — function.
 - `check` — function.
 - `write` — function.
 - `main` — function (CLI entry).
-- The module has no `__all__`; these eight names are the public surface by fact
+- The module has no `__all__`; these ten names are the public surface by fact
   of imports and tests. All other module-level names (`_Dumper`, `_repo_root`,
   `_walk`, `_read_on_disk`, imported modules/names such as `argparse`,
   `docmeta`, `DocMetaError`) are private implementation and may change without
@@ -357,9 +376,14 @@ implementation and may change without a `contract-change`.
 
 ### Signatures
 
-- `build_entries(root: str) -> tuple[list[dict], list[str]]`
+- `ManifestError(kind: str, filename: str, reason: str)` — frozen dataclass
+  with value equality; attributes `.kind`, `.filename`, `.reason`;
+  `str(err) == f"{filename}: {reason}"`.
+- `NoDocumentsError()` — frozen dataclass with no fields and value equality;
+  `str(err) == "no-documents"`.
+- `build_entries(root: str) -> tuple[list[dict], list[ManifestError]]`
 - `render(entries: list[dict]) -> str`
-- `generate(root: str) -> tuple[str | None, list[str]]`
+- `generate(root: str) -> tuple[str | None, list[ManifestError | NoDocumentsError]]`
 - `check(root: str) -> int`
 - `write(root: str) -> int`
 - `main(argv: list[str] | None = None) -> int`
@@ -380,8 +404,8 @@ implementation and may change without a `contract-change`.
   `docmeta.parse_header(text, filename=rel)` through the `docmeta` facade,
   where `rel` is the file path relative to `root` with `/` separators. A read
   failure (`UnicodeDecodeError` for non-UTF-8 content or `OSError`) is caught:
-  a non-empty `"<filename>: <reason>"` string (the file's `rel` as filename)
-  is appended to `errors` and the file is skipped (no traceback).
+  `ManifestError(kind="read", filename=rel, reason=str(exc))` is appended to
+  `errors` and the file is skipped (no traceback).
   Entry dict key order: `id`, `path`, `title`, `version`, `status`,
   `abstraction`, `type`; values are taken from the parsed header fields as
   strings without `str()` coercion (`title` = `f.get("title") or
@@ -392,12 +416,14 @@ implementation and may change without a `contract-change`.
   `changelog-path` (`str`), `references` (`list`), and
   `allow_non_index_paths: True` only when
   `f.get("allow_non_index_paths") is True`. On `DocMetaError`: append
-  `f"{exc.filename}: {exc.reason}"` to `errors` and skip the file. On a
-  duplicate `(type, id)`: print `ERROR: duplicate ...` to `stderr`, append a
-  non-empty `"<filename>: <reason>"` string to `errors` (the skipped duplicate
-  file's `rel` as filename; exact reason wording is not contract), skip the
-  later entry (first entry wins). Final `entries` sorted ascending by `id`. No
-  roots / no documents → `([], [])`.
+  `ManifestError(kind="parse", filename=exc.filename, reason=exc.reason)` to
+  `errors` and skip the file. On a duplicate `(type, id)`: print
+  `ERROR: duplicate ...` to `stderr`, append `ManifestError(kind="duplicate",
+  filename=rel, reason=<reason>)` to `errors` where `rel` is the skipped
+  duplicate file's `rel` and `reason` is a non-empty string (exact reason
+  wording is not contract; `str(err)` is the former `"<rel>: <reason>"` text),
+  skip the later entry (first entry wins). Final `entries` sorted ascending by
+  `id`. No roots / no documents → `([], [])`.
 - `render(entries)`: returns `GEN_PREAMBLE + GEN_MARKER + <built-in stdlib
   YAML-subset dump of {"documents": entries}>` with a blank line inserted
   between entries (every `\n  - id: ` after the first becomes
@@ -416,10 +442,12 @@ implementation and may change without a `contract-change`.
   root manifest). `render` has no empty-list guard (that guard lives in
   `generate`).
 - `generate(root)`: `build_entries(root)` then: `errors` non-empty →
-  `(None, errors)`; `entries` empty → `(None, ["no-documents"])`; otherwise
+  `(None, errors)`; `entries` empty → `(None, [NoDocumentsError()])`; otherwise
   `(render(entries), [])`.
-- `check(root)`: calls `generate`; `errors` non-empty → print `ERROR ...` to
-  `stderr` (a dedicated message for `"no-documents"`), return 2. On-disk file is
+- `check(root)`: calls `generate`; `errors` non-empty → print one `ERROR` line
+  per item to `stderr` (dispatching on the error type: `NoDocumentsError` →
+  the dedicated no-documents message; `ManifestError` → `ERROR <str(err)>`),
+  return 2. On-disk file is
   `<root>/docs-manifest.yaml`; a missing file is treated as the empty string
   `""`. If reading the on-disk manifest fails (`UnicodeDecodeError` or
   `OSError`), print an `ERROR ...` line to `stderr` and return 2 (no traceback,
@@ -427,7 +455,8 @@ implementation and may change without a `contract-change`.
   to `stderr` with `fromfile="docs-manifest.yaml (on disk)"` and
   `tofile="docs-manifest.yaml (generated)"`, return 1.
 - `write(root)`: calls `generate`; `errors` non-empty → print `ERROR ...` to
-  `stderr`, return 2 without touching the target file. Otherwise write
+  `stderr` (same per-item dispatch as `check`), return 2 without touching the
+  target file. Otherwise write
   `<root>/docs-manifest.yaml` via `tempfile.mkstemp(dir=root,
   prefix=".docs-manifest.", suffix=".tmp")`, UTF-8 with `newline="\n"`, then
   `os.replace(tmp, target)`; on any exception remove the temp file if it exists
@@ -437,33 +466,40 @@ implementation and may change without a `contract-change`.
   location) and a required mutually exclusive group `--write` | `--check`;
   usage errors are printed to `stderr` by argparse and raise `SystemExit(2)`;
   `--check` returns `check(root)`; `--write` returns `write(root)`.
-- `errors` format: list of non-empty strings; every entry is
-  `"<filename>: <reason>"` (parse errors, read failures, duplicate `(type, id)`
-  conflicts) except the `"no-documents"` sentinel; consumers only read
-  empty/non-empty.
+- `errors` format (contract-change C5): list of typed error objects, never
+  plain strings. `build_entries` produces `ManifestError` with `kind` in
+  `{"parse", "read", "duplicate"}`: `filename` is the file's `rel` (for
+  `parse`, `DocMetaError.filename`) and `reason` is the human reason; `str(err)`
+  is `f"{filename}: {reason}"` (the former textual form). `generate` may
+  additionally produce `NoDocumentsError()` for an empty corpus (`str(err) ==
+  "no-documents"`). Consumers inspect the error type/attributes and use
+  `str(err)` for messages; they never parse error strings. An empty list means
+  clean.
 
 ### Error model
 
 - Incorrect input (unparsable document header or a strict-type violation
   reported by `docmeta.parse_header` — contract-change C3): `build_entries`
-  catches `DocMetaError` and records `"<filename>: <reason>"` in `errors`;
-  `generate` returns `(None, errors)`; `check`/`write` return 2 and write
-  nothing.
+  catches `DocMetaError` and records `ManifestError(kind="parse",
+  filename=exc.filename, reason=exc.reason)` in `errors`; `generate` returns
+  `(None, errors)`; `check`/`write` return 2 and write nothing.
 - Conflict of state (duplicate `(type, id)`): stderr message
-  `ERROR: duplicate ...`, non-empty `"<filename>: <reason>"` string (the skipped
-  duplicate file's `rel`) appended to `errors`, entry skipped; `generate`
-  returns `(None, errors)`.
+  `ERROR: duplicate ...`, `ManifestError(kind="duplicate", filename=rel,
+  reason=<reason>)` (the skipped duplicate file's `rel`) appended to `errors`,
+  entry skipped; `generate` returns `(None, errors)`. `str(err)` preserves the
+  former `"<rel>: <reason>"` text.
 - Not found / empty corpus (no `docs/` root or no documents):
   `build_entries` returns `([], [])`; `generate` returns `(None,
-  ["no-documents"])`; `check`/`write` print an `ERROR` line to stderr and return
-  2.
+  [NoDocumentsError()])`; `check`/`write` print the dedicated `ERROR` line to
+  stderr and return 2.
 - `check` content mismatch is not an error: return 1 with unified diff on
   stderr. Missing on-disk manifest is the empty string → return 1 when
   documents exist.
 - Non-UTF-8 or unreadable corpus file (`UnicodeDecodeError` / `OSError`) in
-  `build_entries`: recorded as a non-empty `"<filename>: <reason>"` entry in
-  `errors`, file skipped; `generate` returns `(None, errors)`, `check`/`write`
-  print `ERROR ...` to `stderr` and return 2 (no traceback).
+  `build_entries`: recorded as `ManifestError(kind="read", filename=rel,
+  reason=str(exc))` in `errors`, file skipped; `generate` returns `(None,
+  errors)`, `check`/`write` print `ERROR ...` to `stderr` and return 2 (no
+  traceback). `str(err)` is the former `"<rel>: <exc>"` text.
 - Non-UTF-8 or unreadable on-disk manifest in `check`: `ERROR ...` line to
   `stderr`, return 2 (no traceback, no writes).
 - External / I/O failure in `write` while writing or replacing: the temp file is
@@ -473,9 +509,10 @@ implementation and may change without a `contract-change`.
   argparse `SystemExit(2)`.
 - Parked observations preserved by the pilot (each fix is a separate
   `contract-change`): no `fsync` before `os.replace`; temp-file permissions are
-  not normalized; `errors` still carries the untyped `"no-documents"` sentinel;
-  `build_entries` prints to `stderr` from a library function. Exact wording of
-  `ERROR: duplicate ...` is not contract.
+  not normalized; `build_entries` prints to `stderr` from a library function.
+  Exact wording of `ERROR: duplicate ...` is not contract. Since
+  contract-change C5, `errors` uses the typed model (`ManifestError` /
+  `NoDocumentsError`) and carries no untyped string sentinel.
 
 ### Side effects
 
@@ -511,7 +548,11 @@ implementation and may change without a `contract-change`.
   (equal), 1 (different, with unified diff on stderr) and 2 (generation errors,
   printed to stderr).
 - `write` returns 0 on success and 2 on generation errors; it never writes when
-  `generate` reports errors (`no-documents` included).
+  `generate` reports errors (`NoDocumentsError` included).
+- `errors` elements are always typed error objects (`ManifestError` or
+  `NoDocumentsError`), never plain strings; an empty list means clean; `str(err)`
+  preserves the former textual form (`"<filename>: <reason>"` /
+  `"no-documents"`).
 - Determinism: entries are sorted by `id`; traversal order is sorted and fixed
   (`spec`, `guide`, `en`); key order inside an entry is fixed; only
   `allow_non_index_paths is True`, truthy `spec_refs`, truthy `changelog-path`
@@ -525,18 +566,20 @@ implementation and may change without a `contract-change`.
 - Parked observations preserved as-is (any change is a separate
   `contract-change`): empty/falsy frontmatter `title` falls back to `h1_title`;
   no `fsync`; stderr printing from library functions. Duplicate `(type, id)`
-  remains first-wins; since contract-change C2 the `errors` entry is
-  `"<filename>: <reason>"` (the skipped duplicate file's `rel`). Since
-  contract-change C3, `build_entries` takes string schema fields directly
-  from `docmeta.parse_header` without `str()` coercion (strict types are
-  owned by `docmeta`).
+  remains first-wins; since contract-change C2 the duplicate `errors` entry
+  names the skipped duplicate file's `rel`; since contract-change C5 it is a
+  `ManifestError(kind="duplicate")` whose `str()` is the former
+  `"<filename>: <reason>"` text. Since contract-change C3, `build_entries`
+  takes string schema fields directly from `docmeta.parse_header` without
+  `str()` coercion (strict types are owned by `docmeta`).
 
 ### Data and state ownership
 
 - Owns `tools/gen_manifest.py` (facade), private code under
-  `tools/gen_manifest_lib/`, tests `tests/test_gen_manifest.py` and fixtures
-  `tests/fixtures/gen_manifest/` (including the recreated
-  `golden_manifest.yaml`).
+  `tools/gen_manifest_lib/` (including the typed error classes `ManifestError`
+  and `NoDocumentsError` re-exported by the facade), tests
+  `tests/test_gen_manifest.py` and fixtures `tests/fixtures/gen_manifest/`
+  (including the recreated `golden_manifest.yaml`).
 - Consumes `docmeta` only through its facade `tools/docmeta.py` (owned by the
   `docmeta` module); does not own or edit `docmeta` code or tests.
 - Generated `docs-manifest.yaml` at the repository root is a repository
