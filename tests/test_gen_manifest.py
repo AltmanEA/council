@@ -14,7 +14,9 @@ no wrapping, Unicode verbatim, key order, LF-only); ``generate``;
 live repository or the live ``docs-manifest.yaml`` (only temp roots, plus
 one read-only default-root check). Also covers contract-change C1
 (2026-12-30): non-UTF-8 / unreadable corpus files and on-disk manifests are
-recorded as ``errors`` / ``ERROR`` + return 2, never a traceback.
+recorded as ``errors`` / ``ERROR`` + return 2, never a traceback, and
+contract-change C5 (2026-12-30): typed error model ``ManifestError`` /
+``NoDocumentsError`` (``errors`` elements are never plain strings).
 
 PyYAML is used ONLY as an independent consumer oracle (optional import;
 dependent tests skip explicitly when absent — coverage is never hidden).
@@ -24,6 +26,7 @@ Run: ``python -m unittest tests.test_gen_manifest -v`` from the repository
 root. Deterministic; no network; no real clock.
 """
 import ast
+import dataclasses
 import inspect
 import io
 import os
@@ -347,9 +350,11 @@ class BuildEntriesBehaviour(TempRootMixin, unittest.TestCase):
         self.assertEqual([e["id"] for e in entries], ["alpha", "beta"])
         self.assertEqual(len(errors), 1)
         err = errors[0]
-        self.assertIsInstance(err, str)
-        self.assertTrue(err.startswith("docs/en/gamma/broken.md: "), err)
-        self.assertIn("id", err)  # reason names the missing required key
+        self.assertIsInstance(err, gen_manifest.ManifestError)
+        self.assertEqual(err.kind, "parse")
+        self.assertEqual(err.filename, "docs/en/gamma/broken.md")
+        self.assertTrue(str(err).startswith("docs/en/gamma/broken.md: "), str(err))
+        self.assertIn("id", err.reason)  # reason names the missing required key
 
     def test_duplicate_type_id_first_wins_stderr_and_filename_in_errors(self):
         root = self.root()
@@ -365,23 +370,29 @@ class BuildEntriesBehaviour(TempRootMixin, unittest.TestCase):
         self.assertEqual(alphas[0]["path"], "docs/en/one/index.md")
         # Conflict reported: ERROR: duplicate ... on stderr.
         self.assertIn("ERROR: duplicate", err.getvalue())
-        # C2 contract: errors holds exactly one non-empty "<filename>: <reason>"
-        # entry for the skipped duplicate file; never the bare id.
+        # C5 contract: errors holds exactly one typed ManifestError for the
+        # skipped duplicate file; never the bare id.
         self.assertEqual(len(errors), 1)
         dup = errors[0]
-        self.assertIsInstance(dup, str)
-        self.assertTrue(dup.startswith("docs/en/two/index.md: "), dup)
+        self.assertIsInstance(dup, gen_manifest.ManifestError)
+        self.assertEqual(dup.kind, "duplicate")
+        self.assertEqual(dup.filename, "docs/en/two/index.md")
+        self.assertTrue(str(dup).startswith("docs/en/two/index.md: "), str(dup))
         self.assertNotEqual(dup, "alpha")
         # The reason part (after the filename prefix) names the conflicting id.
-        self.assertIn("alpha", dup.split(": ", 1)[1])
+        self.assertIn("alpha", str(dup))
         # generate() on the same corpus: (None, errors) with the same entry.
         err = io.StringIO()
         with redirect_stderr(err):
             text, gen_errors = gen_manifest.generate(root)
         self.assertIsNone(text)
         self.assertEqual(len(gen_errors), 1)
-        self.assertTrue(gen_errors[0].startswith("docs/en/two/index.md: "),
-                        gen_errors[0])
+        gen_err = gen_errors[0]
+        self.assertIsInstance(gen_err, gen_manifest.ManifestError)
+        self.assertEqual(gen_err.kind, "duplicate")
+        self.assertEqual(gen_err.filename, "docs/en/two/index.md")
+        self.assertTrue(str(gen_err).startswith("docs/en/two/index.md: "),
+                        str(gen_err))
 
     def test_only_md_files_and_slash_separated_rel_paths(self):
         root = _mk_root(self.tmp)
@@ -447,9 +458,10 @@ class BuildEntriesStrictTypes(TempRootMixin, unittest.TestCase):
         self.assertEqual(entries, [])  # file skipped, no stringified-id entry
         self.assertEqual(len(errors), 1)
         err = errors[0]
-        self.assertIsInstance(err, str)
-        self.assertTrue(err.startswith("docs/en/bad/index.md: "), err)
-        self.assertIn("id", err.split(": ", 1)[1])  # reason names the field
+        self.assertIsInstance(err, gen_manifest.ManifestError)
+        self.assertEqual(err.kind, "parse")
+        self.assertEqual(err.filename, "docs/en/bad/index.md")
+        self.assertIn("id", err.reason)  # reason names the field
 
     def test_list_status_field_skipped_and_recorded_as_parse_error(self):
         root = _mk_root(self.tmp)
@@ -459,9 +471,10 @@ class BuildEntriesStrictTypes(TempRootMixin, unittest.TestCase):
         self.assertEqual(entries, [])
         self.assertEqual(len(errors), 1)
         err = errors[0]
-        self.assertIsInstance(err, str)
-        self.assertTrue(err.startswith("docs/en/bad/index.md: "), err)
-        self.assertIn("Status", err.split(": ", 1)[1])
+        self.assertIsInstance(err, gen_manifest.ManifestError)
+        self.assertEqual(err.kind, "parse")
+        self.assertEqual(err.filename, "docs/en/bad/index.md")
+        self.assertIn("Status", err.reason)
 
     def test_non_string_title_recorded_and_file_skipped(self):
         root = _mk_root(self.tmp)
@@ -471,9 +484,10 @@ class BuildEntriesStrictTypes(TempRootMixin, unittest.TestCase):
         self.assertEqual(entries, [])
         self.assertEqual(len(errors), 1)
         err = errors[0]
-        self.assertIsInstance(err, str)
-        self.assertTrue(err.startswith("docs/en/bad/index.md: "), err)
-        self.assertIn("title", err.split(": ", 1)[1])
+        self.assertIsInstance(err, gen_manifest.ManifestError)
+        self.assertEqual(err.kind, "parse")
+        self.assertEqual(err.filename, "docs/en/bad/index.md")
+        self.assertIn("title", err.reason)
 
     def test_numeric_version_scalars_normalized_to_strings(self):
         root = _mk_root(self.tmp)
@@ -517,7 +531,7 @@ def _faulty_open(target_rel, fail_path):
 
 
 class ReadFailureEntries(TempRootMixin, unittest.TestCase):
-    """C1: unreadable corpus file -> "<rel>: <reason>" in errors, no raise."""
+    """C1+C5: unreadable corpus file -> typed ManifestError (kind "read")."""
 
     def _root_with_bad(self, bad_bytes=BAD_BYTES):
         root = _mk_root(self.tmp)
@@ -533,20 +547,23 @@ class ReadFailureEntries(TempRootMixin, unittest.TestCase):
         self.assertEqual([e["id"] for e in entries], ["beta"])
         self.assertEqual(len(errors), 1)
         err = errors[0]
-        self.assertIsInstance(err, str)
-        self.assertTrue(err, err)
-        self.assertTrue(err.startswith("docs/en/bad/index.md: "), err)
+        self.assertIsInstance(err, gen_manifest.ManifestError)
+        self.assertEqual(err.kind, "read")
+        self.assertEqual(err.filename, "docs/en/bad/index.md")
+        self.assertTrue(str(err).startswith("docs/en/bad/index.md: "), str(err))
 
     def test_deep_yaml_corpus_file_recorded_no_traceback(self):
         # Integration with CC1-A: deeply nested flow YAML (RecursionError in
-        # docmeta) surfaces as a recorded error string, never a traceback.
+        # docmeta) surfaces as a recorded parse error, never a traceback.
         root, _ = self._root_with_bad(
             ("# T\ndeep: " + "[" * 2000 + "\n").encode("utf-8"))
         entries, errors = gen_manifest.build_entries(root)
         self.assertEqual([e["id"] for e in entries], ["beta"])
         self.assertEqual(len(errors), 1)
-        self.assertTrue(errors[0].startswith("docs/en/bad/index.md: "),
-                        errors[0])
+        err = errors[0]
+        self.assertIsInstance(err, gen_manifest.ManifestError)
+        self.assertEqual(err.kind, "parse")
+        self.assertTrue(str(err).startswith("docs/en/bad/index.md: "), str(err))
 
     def test_generate_with_non_utf8_file_returns_none_and_errors(self):
         root, _ = self._root_with_bad()
@@ -554,8 +571,8 @@ class ReadFailureEntries(TempRootMixin, unittest.TestCase):
         self.assertIsNone(text)  # no rendered text
         self.assertTrue(errors)
         for err in errors:
-            self.assertIsInstance(err, str)
-            self.assertTrue(err, err)
+            self.assertIsInstance(err, gen_manifest.ManifestError)
+            self.assertTrue(str(err), str(err))
 
     def test_oserror_corpus_read_recorded_and_skipped(self):
         root = _mk_root(self.tmp)
@@ -572,7 +589,10 @@ class ReadFailureEntries(TempRootMixin, unittest.TestCase):
         self.assertNotIn("denied", err.getvalue())  # no traceback
         self.assertEqual([e["id"] for e in entries], ["beta"])
         self.assertEqual(len(errors), 1)
-        self.assertTrue(errors[0].startswith(rel + ": "), errors[0])
+        self.assertIsInstance(errors[0], gen_manifest.ManifestError)
+        self.assertEqual(errors[0].kind, "read")
+        self.assertEqual(errors[0].filename, rel)
+        self.assertTrue(str(errors[0]).startswith(rel + ": "), str(errors[0]))
 
 
 class ReadFailureCheck(TempRootMixin, unittest.TestCase):
@@ -853,7 +873,8 @@ class GenerateBehaviour(TempRootMixin, unittest.TestCase):
     def test_empty_corpus_returns_none_and_no_documents(self):
         text, errors = gen_manifest.generate(_mk_root(self.tmp))
         self.assertIsNone(text)
-        self.assertEqual(errors, ["no-documents"])
+        self.assertEqual(errors, [gen_manifest.NoDocumentsError()])
+        self.assertNotIsInstance(errors[0], str)
 
     def test_errors_prevent_rendering(self):
         root = self.root()
@@ -861,7 +882,12 @@ class GenerateBehaviour(TempRootMixin, unittest.TestCase):
         text, errors = gen_manifest.generate(root)
         self.assertIsNone(text)
         self.assertEqual(len(errors), 1)
-        self.assertTrue(errors[0].startswith("docs/en/gamma/broken.md: "))
+        err = errors[0]
+        self.assertIsInstance(err, gen_manifest.ManifestError)
+        self.assertEqual(err.kind, "parse")
+        self.assertEqual(err.filename, "docs/en/gamma/broken.md")
+        self.assertTrue(str(err).startswith("docs/en/gamma/broken.md: "),
+                        str(err))
 
     def test_clean_corpus_returns_rendered_text(self):
         root = self.root()
@@ -871,6 +897,123 @@ class GenerateBehaviour(TempRootMixin, unittest.TestCase):
         self.assertEqual(errors, [])
         with open(GOLDEN, "rb") as fh:
             self.assertEqual(text.encode("utf-8"), fh.read())
+
+
+# ------------------------------------------- contract-change C5: typed errors
+
+class TypedErrorModelC5(TempRootMixin, unittest.TestCase):
+    """C5: typed error model on the facade; errors are never plain strings."""
+
+    def _check_root_with_broken(self):
+        root = self.root()
+        shutil.copytree(CORPUS, root)  # keeps docs/en/gamma/broken.md
+        return root
+
+    def test_facade_exposes_typed_error_classes(self):
+        for name in ("ManifestError", "NoDocumentsError"):
+            obj = getattr(gen_manifest, name)
+            self.assertTrue(isinstance(obj, type), name)
+
+    def test_manifest_error_attributes_str_and_keyword_construction(self):
+        err = gen_manifest.ManifestError("parse", "a.md", "bad")
+        self.assertEqual((err.kind, err.filename, err.reason),
+                         ("parse", "a.md", "bad"))
+        self.assertEqual(str(err), "a.md: bad")
+        kw = gen_manifest.ManifestError(kind="parse", filename="a.md",
+                                        reason="bad")
+        self.assertEqual(err, kw)
+
+    def test_manifest_error_value_equality_and_inequality(self):
+        e1 = gen_manifest.ManifestError("parse", "a.md", "bad")
+        e2 = gen_manifest.ManifestError("parse", "a.md", "bad")
+        self.assertEqual(e1, e2)
+        self.assertNotEqual(
+            e1, gen_manifest.ManifestError("read", "a.md", "bad"))
+        self.assertNotEqual(
+            e1, gen_manifest.ManifestError("parse", "b.md", "bad"))
+
+    def test_manifest_error_frozen(self):
+        err = gen_manifest.ManifestError("parse", "a.md", "bad")
+        for attr, value in (("kind", "read"), ("filename", "b.md"),
+                            ("reason", "worse")):
+            with self.assertRaises((AttributeError, dataclasses.FrozenInstanceError)):
+                setattr(err, attr, value)
+
+    def test_no_documents_error_shape(self):
+        e = gen_manifest.NoDocumentsError()
+        self.assertEqual(str(e), "no-documents")
+        self.assertEqual(e, gen_manifest.NoDocumentsError())
+        with self.assertRaises(AttributeError):
+            e.kind = "x"
+
+    def test_build_entries_errors_never_plain_strings(self):
+        # Broken document -> one parse ManifestError; non-UTF-8 file -> one
+        # read ManifestError; every element is a typed object.
+        root = self._check_root_with_broken()
+        _write_bytes(os.path.join(root, "docs", "en", "zbad", "index.md"),
+                     BAD_BYTES)
+        entries, errors = gen_manifest.build_entries(root)
+        self.assertEqual([e["id"] for e in entries], ["alpha", "beta"])
+        self.assertEqual(len(errors), 2)
+        for err in errors:
+            self.assertNotIsInstance(err, str)
+            self.assertIsInstance(err, gen_manifest.ManifestError)
+        kinds = {(err.filename, err.kind) for err in errors}
+        self.assertIn(("docs/en/gamma/broken.md", "parse"), kinds)
+        self.assertIn(("docs/en/zbad/index.md", "read"), kinds)
+
+    def test_check_empty_corpus_dedicated_message_no_traceback(self):
+        err = io.StringIO()
+        with redirect_stderr(err):
+            rc = gen_manifest.check(_mk_root(self.tmp))
+        self.assertEqual(rc, 2)
+        out = err.getvalue()
+        self.assertIn("ERROR: no documentation root found under", out)
+        self.assertIn("docs/spec/", out)
+        self.assertIn("docs/guide/", out)
+        self.assertIn("docs/en/", out)
+        self.assertNotIn("Traceback", out)
+
+    def test_write_empty_corpus_dedicated_message_target_untouched(self):
+        root = _mk_root(self.tmp)
+        err = io.StringIO()
+        with redirect_stderr(err):
+            rc = gen_manifest.write(root)
+        self.assertEqual(rc, 2)
+        out = err.getvalue()
+        self.assertIn("ERROR: no documentation root found under", out)
+        self.assertFalse(os.path.exists(os.path.join(root, "docs-manifest.yaml")))
+        self.assertEqual(self.temp_leftovers(root), [])
+
+    def test_check_corpus_errors_print_str_of_typed_error(self):
+        root = self._check_root_with_broken()
+        err = io.StringIO()
+        with redirect_stderr(err):
+            rc = gen_manifest.check(root)
+        self.assertEqual(rc, 2)
+        text, errors = gen_manifest.generate(root)
+        self.assertIsNone(text)
+        out = err.getvalue()
+        self.assertNotIn("Traceback", out)
+        lines = [l for l in out.splitlines() if l.startswith("ERROR ")]
+        self.assertEqual(len(lines), len(errors))
+        self.assertIn("ERROR " + str(errors[0]), out)
+
+    def test_write_corpus_errors_target_untouched(self):
+        root = self._check_root_with_broken()
+        target = os.path.join(root, "docs-manifest.yaml")
+        sentinel = "PRE-EXISTING SENTINEL\n"
+        with open(target, "w", newline="\n") as fh:
+            fh.write(sentinel)
+        err = io.StringIO()
+        with redirect_stderr(err):
+            rc = gen_manifest.write(root)
+        self.assertEqual(rc, 2)
+        out = err.getvalue()
+        self.assertIn("ERROR docs/en/gamma/broken.md: ", out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(self.snapshot(target), sentinel.encode("utf-8"))
+        self.assertEqual(self.temp_leftovers(root), [])
 
 
 # ------------------------------------------------------------------- check

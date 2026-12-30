@@ -20,10 +20,12 @@ Modes:
 Parse failures fail loud: every bad file is listed on stderr as
 "ERROR <filename>: <reason>" and the process exits 2 without writing.
 
-Public surface (no ``__all__``): GEN_PREAMBLE, GEN_MARKER, build_entries,
-render, generate, check, write, main. Import-time side effect: ``tools/`` is
-inserted at the front of ``sys.path`` and the ``docmeta`` facade imported, so
-the module works from any working directory.
+Public surface (no ``__all__``): GEN_PREAMBLE, GEN_MARKER, ManifestError,
+NoDocumentsError, build_entries, render, generate, check, write, main. The
+typed error classes carry contract-change C5: ``errors`` elements are always
+``ManifestError`` / ``NoDocumentsError``, never plain strings. Import-time side
+effect: ``tools/`` is inserted at the front of ``sys.path`` and the ``docmeta``
+facade imported, so the module works from any working directory.
 """
 from __future__ import annotations
 
@@ -37,6 +39,7 @@ import docmeta  # noqa: E402,F401  (import-time side effect: facade importable)
 from gen_manifest_lib.check import check  # noqa: E402,F401
 from gen_manifest_lib.cli import main  # noqa: E402,F401
 from gen_manifest_lib.entries import build_entries  # noqa: E402,F401
+from gen_manifest_lib.errors import ManifestError, NoDocumentsError  # noqa: E402,F401
 from gen_manifest_lib.generate import generate  # noqa: E402,F401
 from gen_manifest_lib.constants import GEN_MARKER, GEN_PREAMBLE  # noqa: E402,F401
 from gen_manifest_lib.render import render  # noqa: E402,F401

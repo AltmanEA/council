@@ -5,21 +5,23 @@ legacy ``docs/en`` (type ``spec``) under ``root`` in that fixed order;
 missing roots are skipped; only ``.md`` files, deterministic sorted paths.
 Parses each document through the ``docmeta`` facade (never ``docmeta_lib``);
 ``(type, id)`` must be unique — first entry wins, the later one is skipped
-with an ``ERROR: duplicate ...`` line on stderr and a ``"<rel>: <reason>"``
-error (the skipped duplicate file's ``rel``) appended to ``errors``
-(contract-change C2 — never the bare ``id``). Entries are finally sorted
+with an ``ERROR: duplicate ...`` line on stderr and a typed
+``ManifestError(kind="duplicate", filename=rel, reason=...)`` (the skipped
+duplicate file's ``rel``; ``str(err)`` keeps the ``"<rel>: <reason>"`` text —
+contract-change C2) appended to ``errors``. Entries are finally sorted
 ascending by ``id``.
 
 ``docmeta`` is imported through its facade with ``tools/`` on ``sys.path``
 (the facade ``tools/gen_manifest.py`` performs that import-time side effect
 before importing this module). A file that cannot be read or decoded
 (``UnicodeDecodeError`` / ``OSError``, contract-change C1) is recorded as a
-``"<rel>: <reason>"`` error string and skipped — never a traceback.
+``ManifestError(kind="read", ...)`` and skipped — never a traceback.
+Per contract-change C5 every ``errors`` element is a typed ``ManifestError``
+(``kind`` ``"parse"`` | ``"read"`` | ``"duplicate"``), never a plain string.
 Per contract-change C3 there is no ``str()`` coercion in ``build_entries``:
 the string schema fields come straight from ``docmeta.parse_header``, which
 owns strict types (numeric ``Version`` normalized to a string; non-string
-schema fields raise ``DocMetaError`` and follow the ``"<rel>: <reason>"``
-error path).
+schema fields raise ``DocMetaError`` and follow the ``"parse"`` error path).
 """
 from __future__ import annotations
 
@@ -28,6 +30,8 @@ import sys
 
 import docmeta  # noqa: E402
 from docmeta import DocMetaError  # noqa: E402
+
+from .errors import ManifestError
 
 #: Fixed traversal order: (docs/ subdir, entry type). Legacy ``en`` tree
 #: keeps type ``spec`` (M1 dual-tree redesign).
@@ -86,32 +90,33 @@ def _collect_one(root: str, abs_path: str, typ: str,
             text = fh.read()
         header = docmeta.parse_header(text, filename=rel)
     except DocMetaError as exc:
-        errors.append(f"{exc.filename}: {exc.reason}")
+        errors.append(ManifestError(kind="parse", filename=exc.filename,
+                                    reason=exc.reason))
         return
     except (UnicodeDecodeError, OSError) as exc:
-        errors.append(f"{rel}: {exc}")
+        errors.append(ManifestError(kind="read", filename=rel, reason=str(exc)))
         return
     entry = _make_entry(rel, header, typ)
     dup_key = (entry["type"], entry["id"])
     if dup_key in seen:
-        msg = (f"ERROR: duplicate (type={typ!r}, id={entry['id']!r}) "
-               f"at {rel} conflicts with {seen[dup_key]}")
-        print(msg, file=sys.stderr)
-        errors.append(
-            f"{rel}: duplicate (type={typ!r}, id={entry['id']!r}) "
-            f"conflicts with {seen[dup_key]}")
+        reason = (f"duplicate (type={typ!r}, id={entry['id']!r}) "
+                  f"conflicts with {seen[dup_key]}")
+        print(f"ERROR: {reason}", file=sys.stderr)
+        errors.append(ManifestError(kind="duplicate", filename=rel,
+                                    reason=reason))
         return
     seen[dup_key] = rel
     entries.append(entry)
 
 
-def build_entries(root: str) -> tuple[list[dict], list[str]]:
+def build_entries(root: str) -> tuple[list[dict], list[ManifestError]]:
     """Build manifest entry dicts from the corpus under ``root``.
 
-    Returns (entries, errors); errors is a list of "filename: reason" strings
-    (contract-change C2: parse failures, read failures, and skipped duplicates
-    all use this form — the duplicate entry names the skipped duplicate file's
-    ``rel``). entries is sorted by id.
+    Returns (entries, errors); errors is a list of typed ``ManifestError``
+    objects (contract-change C5: parse failures, read failures, and skipped
+    duplicates; ``str(err)`` keeps the former ``"<rel>: <reason>"`` text — the
+    duplicate error names the skipped duplicate file's ``rel``). entries is
+    sorted by id.
     """
     entries = []
     errors = []

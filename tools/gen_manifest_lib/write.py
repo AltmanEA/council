@@ -1,8 +1,9 @@
 """Atomic regeneration of ``<root>/docs-manifest.yaml`` (manifest module, private).
 
-``write`` is the module's only filesystem mutation. Generation errors (including
-``"no-documents"``) print an ``ERROR`` line per item to stderr and return 2
-without touching the target file. Success writes via ``tempfile.mkstemp``
+``write`` is the module's only filesystem mutation. Generation errors
+(``ManifestError`` / ``NoDocumentsError``, contract-change C5) print an
+``ERROR`` line per item to stderr and return 2 without touching the target
+file. Success writes via ``tempfile.mkstemp``
 (``dir=root``, ``prefix=".docs-manifest."``, ``suffix=".tmp"``), UTF-8 with
 ``newline="\n"``, then ``os.replace(tmp, target)`` and returns 0. Any
 ``BaseException`` removes the temp file if it exists and re-raises (fail-loud;
