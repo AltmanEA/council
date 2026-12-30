@@ -59,10 +59,10 @@ def _reject_high_findings(header, doc_rel: str, root: str) -> None:
 
 def _checked_version(header) -> str:
     """Version field of the parsed header, format-checked against the
-    docmeta facade regex contract (transitional alias ``_VERSION_RE``)."""
+    public ``docmeta.VERSION_RE``."""
     version = str(header.fields["Version"])
-    if not docmeta._VERSION_RE.match(version):
-        raise BumpError(f"Version {version!r} does not match docmeta._VERSION_RE")
+    if not docmeta.VERSION_RE.match(version):
+        raise BumpError(f"Version {version!r} does not match docmeta.VERSION_RE")
     return version
 
 

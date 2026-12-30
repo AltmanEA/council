@@ -663,6 +663,26 @@ class ModuleLayout(unittest.TestCase):
             self.assertEqual(dynamic, [],
                              f"{os.path.basename(path)} uses {dynamic}")
 
+    def test_version_matching_uses_public_docmeta_version_re(self):
+        """C10: version matching goes through the public ``docmeta.VERSION_RE``
+        in both modules; the transitional ``_VERSION_RE`` alias is gone."""
+        for name in ("versioning.py", "plan.py"):
+            path = os.path.join(TOOLS_DIR, "bump_version_lib", name)
+            source = _read_bytes(path).decode("utf-8")
+            self.assertNotIn("_VERSION_RE", source,
+                             f"{name} still references the transitional alias")
+            self.assertIn("docmeta.VERSION_RE", source,
+                          f"{name} does not name the public docmeta.VERSION_RE")
+            calls = [node.func for node in ast.walk(ast.parse(source))
+                     if isinstance(node, ast.Call)]
+            self.assertTrue(any(
+                isinstance(f, ast.Attribute) and f.attr == "match"
+                and isinstance(f.value, ast.Attribute)
+                and f.value.attr == "VERSION_RE"
+                and isinstance(f.value.value, ast.Name)
+                and f.value.value.id == "docmeta" for f in calls),
+                f"{name} does not call docmeta.VERSION_RE.match")
+
     def test_facade_thin_facade_size(self):
         """Facade stays thin: a re-export surface, not the implementation
         (internal logic lives in the package). Counts physical lines,
