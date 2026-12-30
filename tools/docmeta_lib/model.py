@@ -67,9 +67,11 @@ class HeaderData:
 
     h1_title: text of the first `# ` heading (always present on success).
     fields:   mapping of frontmatter key -> parsed value (strings, bools, lists).
-    warnings: free-form non-fatal notes collected during parsing.
+
+    The dead ``warnings`` field was removed by contract-change C4
+    (2026-12-30); it never carried data and passing ``warnings=`` now
+    raises ``TypeError``.
     """
 
     h1_title: str
     fields: dict = field(default_factory=dict)
-    warnings: list = field(default_factory=list)

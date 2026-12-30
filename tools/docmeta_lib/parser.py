@@ -153,4 +153,4 @@ def parse_header(text: str, filename: str = "<string>") -> HeaderData:
     fields = _load_fields(block_lines, filename)
     _check_required(fields, filename)
     _check_strict_types(fields, filename)
-    return HeaderData(h1_title=h1_title, fields=fields, warnings=[])
+    return HeaderData(h1_title=h1_title, fields=fields)

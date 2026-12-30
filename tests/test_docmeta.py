@@ -24,6 +24,7 @@ dependency direction, no ``yaml`` import in owned sources).
 """
 import ast
 import copy
+import dataclasses
 import os
 import shutil
 import subprocess
@@ -182,11 +183,10 @@ class ErrorTypeAndDataTypes(unittest.TestCase):
         h1 = HeaderData(h1_title="T")
         h2 = HeaderData(h1_title="T")
         self.assertEqual(h1.fields, {})
-        self.assertEqual(h1.warnings, [])
         h1.fields["k"] = "v"
-        h1.warnings.append("w")
         self.assertEqual(h2.fields, {})
-        self.assertEqual(h2.warnings, [])
+        self.assertIsNot(h1.fields, h2.fields)
+        self.assertFalse(hasattr(h1, "warnings"))
 
     def test_headerdata_requires_h1_title(self):
         with self.assertRaises(TypeError):
@@ -200,6 +200,34 @@ class ErrorTypeAndDataTypes(unittest.TestCase):
             self.assertFalse(docmeta.is_archived(rel), rel)
 
 
+class HeaderDataC4Contract(unittest.TestCase):
+    """Contract-change C4: ``HeaderData`` has exactly ``h1_title`` + ``fields``;
+    the dead ``warnings`` field/keyword no longer exists."""
+
+    def test_dataclass_fields_are_exactly_h1_title_and_fields(self):
+        names = [f.name for f in dataclasses.fields(HeaderData)]
+        self.assertEqual(names, ["h1_title", "fields"])
+
+    def test_warnings_keyword_alone_raises_type_error(self):
+        with self.assertRaises(TypeError):
+            HeaderData(h1_title="T", warnings=[])
+
+    def test_warnings_keyword_with_fields_raises_type_error(self):
+        with self.assertRaises(TypeError):
+            HeaderData(h1_title="T", fields={}, warnings=[])
+
+    def test_parse_header_result_has_no_warnings_attribute(self):
+        h = parse_header(GOOD, "docs/en/my-doc/index.md")
+        self.assertEqual(h.h1_title, "My Document")
+        self.assertIsInstance(h.fields, dict)
+        self.assertFalse(hasattr(h, "warnings"))
+
+    def test_supplied_fields_mapping_preserved(self):
+        h = HeaderData(h1_title="T", fields={"x": "y"})
+        self.assertEqual(h.fields, {"x": "y"})
+        self.assertEqual(h.h1_title, "T")
+
+
 class ParseHeaderSuccess(_ParseHelper):
     def test_full_fields(self):
         h = parse_header(GOOD, "docs/en/my-doc/index.md")
@@ -208,7 +236,7 @@ class ParseHeaderSuccess(_ParseHelper):
         self.assertEqual(h.fields["title"], "My Document Title")
         self.assertEqual(h.fields["Version"], "0.5.5")
         self.assertEqual(h.fields["references"], ["alpha", "beta"])
-        self.assertEqual(h.warnings, [])
+        self.assertFalse(hasattr(h, "warnings"))
 
     def test_minimal_required_only(self):
         h = parse_header(MINIMAL, "docs/en/minimal/index.md")
@@ -262,11 +290,10 @@ class ParseHeaderSuccess(_ParseHelper):
         self.assertEqual(h.fields["Custom"], "x")
         self.assertEqual(h.fields["Other"], 1)
 
-    def test_pure_deterministic_and_warnings_empty(self):
+    def test_pure_deterministic(self):
         a = parse_header(GOOD)
         b = parse_header(GOOD)
         self.assertEqual(a, b)
-        self.assertEqual(a.warnings, [])
 
 
 class ParserAcceptedConstructs(_ParseHelper):
