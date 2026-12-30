@@ -7,6 +7,7 @@
 - **Contract-change package (2026-12-29):** PyYAML replacement in `docmeta` and `manifest` — rows TC1/TC2 below; approved by a separate named approve on its package (contract + tests + consumers).
 - **Contract-change package (2026-12-30, C1):** `docmeta` catches `RecursionError` (deeply nested YAML) as `DocMetaError`; `manifest` handles non-UTF-8/read errors on corpus files and the on-disk manifest with errors/`stderr` + exit code 2 instead of tracebacks — rows CC1-A/CC1-B below, separate named approve.
 - **Contract-change package (2026-12-30, C2):** `manifest` duplicate `(type, id)` conflicts record `"<filename>: <reason>"` in `errors` (the skipped duplicate file's `rel` included) instead of the bare `id` — row CC2 below, separate named approve.
+- **Contract-change package (2026-12-30, C3):** strict types instead of `str()` coercion — `docmeta` enforces string schema types in `parse_header` (numeric `Version` scalar normalized to a string) and strict `validate` rules without `str()`; `manifest` drops `str()` coercion in `build_entries` — rows CC3-A/CC3-B below, separate named approve.
 
 One table is the task graph and the traceability
 «acceptance criterion of the spec → task → module → test»:
@@ -45,6 +46,8 @@ One table is the task graph and the traceability
 | CC1-A — `contract-change`: `docmeta` catches `RecursionError` as `DocMetaError` | — | contract-change C1 (WIP 2026-12-29) | docmeta | decomposition/contracts.md@b55258c7af5210da578ba9fd6693b1c82dd5928581acc494b04350b7c4c4be2c | tests/test_docmeta.py (updated contract tests); tests/test_bump_version.py; tests/ (full discover) |
 | CC1-B — `contract-change`: `manifest` non-UTF-8/read errors → errors + exit 2 | CC1-A | contract-change C1 (WIP 2026-12-29) | manifest | decomposition/contracts.md@b55258c7af5210da578ba9fd6693b1c82dd5928581acc494b04350b7c4c4be2c | tests/test_gen_manifest.py (updated contract tests); tests/test_docmeta.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 | CC2 — `contract-change`: `manifest` duplicate `(type, id)` error records the duplicate file name | — | contract-change C2 (WIP 2026-12-29) | manifest | decomposition/contracts.md@2a410adcf87a8140eac367f714a4b25951a76b70e8b2a435d98379108da32ecf | tests/test_gen_manifest.py (updated contract tests); tests/test_docmeta.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
+| CC3-A — `contract-change`: `docmeta` strict types instead of `str()` coercion | — | contract-change C3 (WIP 2026-12-29) | docmeta | decomposition/contracts.md@cdc8e152fc906618978250b5fafec7d6dde14ad5c2fe4ada0dd99283ba9d8787 | tests/test_docmeta.py (updated contract tests); tests/test_dual_tree.py; tests/test_bump_version.py; tests/ (full discover) |
+| CC3-B — `contract-change`: `manifest` `build_entries` drops `str()` coercion (strict types from `docmeta`) | CC3-A | contract-change C3 (WIP 2026-12-29) | manifest | decomposition/contracts.md@cdc8e152fc906618978250b5fafec7d6dde14ad5c2fe4ada0dd99283ba9d8787 | tests/test_gen_manifest.py (updated contract tests); tests/test_docmeta.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 
 Notes:
 
@@ -102,14 +105,15 @@ Notes:
   (`tests/test_gen_engine.py`, `tests/test_collect_telemetry.py`,
   `tests/test_install_hooks.py`, `tests/test_check_all_hook_contract.py`) stay
   unowned consumer tests and are covered by the A5 «0 new failures» criterion.
-- **Parked items are not graph rows:** `contract-change` candidates C3–C8
-  (strict types, `warnings`, typed `no-documents`, duplicate YAML keys, `fsync`,
+- **Parked items are not graph rows:** `contract-change` candidates C4–C8
+  (`warnings`, typed `no-documents`, duplicate YAML keys, `fsync`,
   residual Appendix B3 risks),
   header-geometry dedup in `bump_version.py` / `tests_helpers.py`, and
   `bump_version.py` migration to public `VERSION_RE` remain WIP plan items
   outside this graph; each becomes a separate `contract-change` row (contract +
   tests + consumers) with its own named approve. C1 is promoted above as rows
-  CC1-A/CC1-B; C2 is promoted above as row CC2.
+  CC1-A/CC1-B; C2 is promoted above as row CC2; C3 is promoted above as rows
+  CC3-A/CC3-B.
 - **PyYAML replacement contract-change (TC1/TC2):** promoted from the parked
   list to two module rows (one module per row): TC1 rewrites the `docmeta`
   contract to a built-in stdlib YAML-subset parser, TC2 rewrites the `manifest`
@@ -136,3 +140,11 @@ Notes:
   on the C2 package; the commit is a single atomic commit by the orchestrator
   after approval; implementation runs CC2 (`manifest`, one module; tier per the
   `implementation` activation matrix at the Pre-gate).
+- **Contract-change changeset atomicity (C3):** the 2026-12-30 C3 contracts edits
+  + task-graph rows CC3-A/CC3-B are one changeset, approved by the separate named
+  approve on the C3 package; the commit is a single atomic commit by the
+  orchestrator after approval; implementation runs CC3-A then CC3-B (`docmeta`
+  then `manifest`; tier per the `implementation` activation matrix at the
+  Pre-gate). Numeric `Version` scalars (`0.1`, `1`, `1.0`) stay accepted and are
+  normalized to their decimal string form, keeping unchanged consumer tests and
+  the golden manifest byte-equal.

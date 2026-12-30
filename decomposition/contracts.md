@@ -70,6 +70,22 @@
   `"<filename>: <reason>"` convention now covers all non-sentinel `errors`
   entries. Task row CC2 (`manifest`) in `task-graph.md`; consumers are verified
   unchanged.
+- **Contract-change 2026-12-30 (C3 package, operator named approve):** strict
+  types instead of `str()` coercion. `docmeta.parse_header` enforces schema
+  types for string fields: required `id`/`Status`/`Abstraction`/`changelog-path`
+  must be strings; `Version` must be a string or a numeric YAML scalar
+  (`int`/`float`, `bool` excluded), numeric normalized to its decimal string
+  form; optional `title`, when present and not `None`, must be a string; any
+  other type (list/dict/bool) raises `DocMetaError` (incorrect input).
+  `docmeta.validate` checks strictly without `str()`: a non-string non-`None`
+  `Version` is a `version-format` finding; a non-string non-`None` `type` is a
+  `type-invalid` finding. `manifest.build_entries` takes `id`/`title`/`version`/
+  `status`/`abstraction`/`changelog-path` from the parsed fields without `str()`
+  coercion (strings guaranteed by `docmeta`; a violating document surfaces as
+  the standard `"<filename>: <reason>"` parse error and is skipped). Task rows
+  CC3-A (`docmeta`) and CC3-B (`manifest`) in `task-graph.md`; consumers are
+  verified unchanged (unquoted numeric `Version: 0.1`/`1` stays accepted and
+  renders as before).
 - **Non-contract:** everything not described below in a module section is
   private implementation and may change without a `contract-change` (internal
   module names and layout under `tools/*_lib/` — pilot dirs `docmeta_lib/`,
@@ -178,6 +194,16 @@ implementation and may change without a `contract-change`.
   - Missing or empty (`None` or `""`) value of any `REQUIRED_KEYS` item →
     `DocMetaError` (missing required keys). Unknown keys are kept in `fields`
     at parse time (they are reported by `validate`, not rejected here).
+  - Strict types (contract-change C3): after value normalization, the required
+    fields `id`, `Status`, `Abstraction` and `changelog-path` must be `str`
+    values; `Version` must be a `str` or a numeric YAML scalar (`int`/`float`,
+    `bool` excluded) and a numeric `Version` is normalized to its decimal
+    string form (`1` → `"1"`, `0.1` → `"0.1"`, `1.0` → `"1.0"`); optional
+    `title`, when present and not `None`, must be a `str`. Any other type
+    (list, dict, bool, ...) for these fields → `DocMetaError` (incorrect
+    input; the reason names the field; exact wording is not contract). Unknown
+    keys keep arbitrary YAML types. After `parse_header` succeeds, the values
+    of all `REQUIRED_KEYS` (and of `title` when present) are strings.
 - `validate(header: HeaderData, file: str = "<unknown>", root: str = ".") ->
   list[dict]`: returns a list of finding dicts, each with exactly the keys
   `rule: str`, `severity: str` (`"high"` | `"medium"` | `"low"` | `"warning"`),
@@ -185,8 +211,10 @@ implementation and may change without a `contract-change`.
   (preserved behaviour):
   - `required-field` / `high` — a `REQUIRED_KEYS` item is absent from
     `header.fields` or its value is `None` or `""` (defensive check).
-  - `version-format` / `high` — `Version` is not `None` and
-    `VERSION_RE.match(str(Version))` is false.
+  - `version-format` / `high` — `Version` is not `None` and not
+    (`isinstance(Version, str)` and `VERSION_RE.match(Version)`); a non-string
+    `Version` (e.g. int, list) yields this finding — no `str()` coercion
+    (contract-change C3).
   - `changelog-path-location` / `medium` — `changelog-path` is a non-empty
     string and, after replacing `\` with `/`, does not start with
     `"CHANGELOGS/"`.
@@ -202,8 +230,9 @@ implementation and may change without a `contract-change`.
     `Last Modified`; under `is_archived(file.replace("\\", "/"))` keys from
     `ARCHIVE_LEGACY_KEYS` are silently tolerated (other unknown keys still
     report).
-  - `type-invalid` / `high` — `type` is a string and not `"spec"` or
-    `"guide"`.
+  - `type-invalid` / `high` — `type` is not `None` and not a `str` value
+    `"spec"` or `"guide"`; a non-string `type` (e.g. int, list) yields this
+    finding instead of being silently skipped (contract-change C3).
   - `spec-refs-shape` / `high` — `spec_refs` is not `None` and either is not a
     list (one finding), or contains an element that is not a mapping (one
     finding per element), or a mapping lacking string `id` or string `version`
@@ -218,8 +247,11 @@ implementation and may change without a `contract-change`.
 - `DocMetaError` is the module's declared error type (host class: incorrect
   input). Raised only by `parse_header`; triggers: no H1 heading, empty
   metadata block, unparsable YAML, metadata block not a mapping, non-string
-  metadata key, missing/empty required key, deeply nested YAML input hitting
-  the parser recursion limit (reported as unparsable YAML). Caller recovery:
+  metadata key, missing/empty required key, non-string value (or non-string
+  `title`) of a schema string field (contract-change C3: required fields must
+  be strings, `Version` may be a numeric YAML scalar normalized to a string),
+  deeply nested YAML input hitting the parser recursion limit (reported as
+  unparsable YAML). Caller recovery:
   catch `DocMetaError` and treat the document as unparseable (as
   `manifest.build_entries` does).
 - `validate` never raises for content problems and never signals failure via
@@ -246,8 +278,10 @@ implementation and may change without a `contract-change`.
 ### Invariants
 
 - Success of `parse_header` implies every `REQUIRED_KEYS` item is present with a
-  non-`None`, non-`""` value; `fields` contains every key of the parsed mapping
-  with normalized values (unknown keys included, nothing dropped).
+  non-`None`, non-`""`, `str` value (since contract-change C3: numeric
+  `Version` normalized to a string; a non-string value of a schema string
+  field raises `DocMetaError`); `fields` contains every key of the parsed
+  mapping with normalized values (unknown keys included, nothing dropped).
 - `HeaderData` containers are fresh per call (no shared mutable defaults);
   `validate` does not mutate its `header` argument; the returned findings list
   is fresh and deterministic for a given input.
@@ -265,11 +299,13 @@ implementation and may change without a `contract-change`.
   YAML-subset parser; no PyYAML).
 - Parked observations preserved as-is (any change is a separate
   `contract-change`): `HeaderData.warnings` is always empty; `validate`
-  silently skips `changelog-path` checks for a non-string value, skips
-  `type-invalid` for a non-string `type`, and skips `spec_refs-shape` for
-  `None`/empty `spec_refs`; `validate` coerces `Version` via `str()`;
-  duplicate YAML keys last-wins; BOM → no-H1. Deeply nested YAML raises
-  `DocMetaError` (unparsable YAML) since contract-change C1.
+  silently skips `changelog-path` checks for a non-string value and skips
+  `spec-refs-shape` for `None`/empty `spec_refs`; duplicate YAML keys
+  last-wins; BOM → no-H1. Deeply nested YAML raises `DocMetaError`
+  (unparsable YAML) since contract-change C1. Since contract-change C3,
+  `validate` no longer coerces `Version` via `str()` and no longer skips
+  `type-invalid` for a non-string `type`; strict types are enforced by
+  `parse_header` and by the `validate` rules above.
 
 ### Data and state ownership
 
@@ -335,10 +371,14 @@ implementation and may change without a `contract-change`.
   a non-empty `"<filename>: <reason>"` string (the file's `rel` as filename)
   is appended to `errors` and the file is skipped (no traceback).
   Entry dict key order: `id`, `path`, `title`, `version`, `status`,
-  `abstraction`, `type` (all strings via `str()`, except `title` =
-  `str(f.get("title") or header.h1_title)`), then optional keys only when
-  truthy in frontmatter: `spec_refs` (`list`), `changelog-path` (`str`),
-  `references` (`list`), and `allow_non_index_paths: True` only when
+  `abstraction`, `type`; values are taken from the parsed header fields as
+  strings without `str()` coercion (`title` = `f.get("title") or
+  header.h1_title`; since contract-change C3 `docmeta.parse_header`
+  guarantees string schema fields — a non-string schema field raises
+  `DocMetaError` and is recorded through the error path below), then
+  optional keys only when truthy in frontmatter: `spec_refs` (`list`),
+  `changelog-path` (`str`), `references` (`list`), and
+  `allow_non_index_paths: True` only when
   `f.get("allow_non_index_paths") is True`. On `DocMetaError`: append
   `f"{exc.filename}: {exc.reason}"` to `errors` and skip the file. On a
   duplicate `(type, id)`: print `ERROR: duplicate ...` to `stderr`, append a
@@ -392,9 +432,11 @@ implementation and may change without a `contract-change`.
 
 ### Error model
 
-- Incorrect input (unparsable document header): `build_entries` catches
-  `DocMetaError` and records `"<filename>: <reason>"` in `errors`; `generate`
-  returns `(None, errors)`; `check`/`write` return 2 and write nothing.
+- Incorrect input (unparsable document header or a strict-type violation
+  reported by `docmeta.parse_header` — contract-change C3): `build_entries`
+  catches `DocMetaError` and records `"<filename>: <reason>"` in `errors`;
+  `generate` returns `(None, errors)`; `check`/`write` return 2 and write
+  nothing.
 - Conflict of state (duplicate `(type, id)`): stderr message
   `ERROR: duplicate ...`, non-empty `"<filename>: <reason>"` string (the skipped
   duplicate file's `rel`) appended to `errors`, entry skipped; `generate`
@@ -469,11 +511,13 @@ implementation and may change without a `contract-change`.
   wrapping, Unicode verbatim), keeping byte-exact output for the fixture and
   live corpora.
 - Parked observations preserved as-is (any change is a separate
-  `contract-change`): `str()` coercion of `id`/`Version`/`Status`/`Abstraction`;
-  empty/falsy frontmatter `title` falls back to `h1_title`; no `fsync`; stderr
-  printing from library functions. Duplicate `(type, id)` remains first-wins;
-  since contract-change C2 the `errors` entry is `"<filename>: <reason>"` (the
-  skipped duplicate file's `rel`).
+  `contract-change`): empty/falsy frontmatter `title` falls back to `h1_title`;
+  no `fsync`; stderr printing from library functions. Duplicate `(type, id)`
+  remains first-wins; since contract-change C2 the `errors` entry is
+  `"<filename>: <reason>"` (the skipped duplicate file's `rel`). Since
+  contract-change C3, `build_entries` takes string schema fields directly
+  from `docmeta.parse_header` without `str()` coercion (strict types are
+  owned by `docmeta`).
 
 ### Data and state ownership
 
