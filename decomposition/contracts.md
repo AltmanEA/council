@@ -86,6 +86,13 @@
   CC3-A (`docmeta`) and CC3-B (`manifest`) in `task-graph.md`; consumers are
   verified unchanged (unquoted numeric `Version: 0.1`/`1` stays accepted and
   renders as before).
+- **Contract-change 2026-12-30 (C4 package, operator named approve):** the dead
+  public field `HeaderData.warnings` is removed from `docmeta`. `HeaderData`
+  has exactly the fields `h1_title: str` and `fields: dict`; `parse_header`
+  returns `HeaderData(h1_title=..., fields=...)` without a `warnings` attribute
+  or keyword argument (passing `warnings=` raises `TypeError`); `manifest`
+  behavior is unchanged (it never read `warnings`; consumer tests stay
+  unchanged). Task row CC4 (`docmeta`) in `task-graph.md`.
 - **Non-contract:** everything not described below in a module section is
   private implementation and may change without a `contract-change` (internal
   module names and layout under `tools/*_lib/` — pilot dirs `docmeta_lib/`,
@@ -132,9 +139,9 @@ implementation and may change without a `contract-change`.
 - `is_archived(rel: str) -> bool`
 - `DocMetaError(filename: str, reason: str)` — exception; attributes
   `.filename: str`, `.reason: str`; `str(exc) == f"{filename}: {reason}"`.
-- `HeaderData(h1_title: str, fields: dict = <new empty dict>, warnings: list =
-  <new empty list>)` — dataclass; `h1_title` required, `fields` and `warnings`
-  default to fresh empty containers.
+- `HeaderData(h1_title: str, fields: dict = <new empty dict>)` — dataclass;
+  `h1_title` required, `fields` defaults to a fresh empty dict; there is no
+  `warnings` field or keyword argument (contract-change C4).
 - `parse_header(text: str, filename: str = "<string>") -> HeaderData`
 - `validate(header: HeaderData, file: str = "<unknown>", root: str = ".") ->
   list[dict]`
@@ -152,7 +159,9 @@ implementation and may change without a `contract-change`.
     "docs/spec/archive/", "docs/guide/archive/", "docs/archive/")`
   - `ARCHIVE_LEGACY_KEYS = ("has_translation",)`
 - `HeaderData`: `h1_title: str`; `fields: dict` — mapping of frontmatter key ->
-  normalized value; `warnings: list` — currently always empty (`[]`).
+  normalized value. Contract-change C4 removed the dead `warnings` field: the
+  dataclass accepts only `h1_title` and `fields`; no `warnings` attribute or
+  keyword argument exists (`HeaderData(..., warnings=[])` raises `TypeError`).
 - `parse_header(text: str, filename: str)`: `text` is arbitrary document text;
   `filename` is used only in error messages. Returns `HeaderData` on success;
   raises `DocMetaError` with the given `filename` on failure. Parsing rules
@@ -282,7 +291,8 @@ implementation and may change without a `contract-change`.
   `Version` normalized to a string; a non-string value of a schema string
   field raises `DocMetaError`); `fields` contains every key of the parsed
   mapping with normalized values (unknown keys included, nothing dropped).
-- `HeaderData` containers are fresh per call (no shared mutable defaults);
+- `HeaderData.fields` is a fresh container per call (no shared mutable
+  default); since contract-change C4 `HeaderData` has no `warnings` attribute;
   `validate` does not mutate its `header` argument; the returned findings list
   is fresh and deterministic for a given input.
 - `validate` runs the rules above and returns only finding dicts with keys
@@ -298,22 +308,24 @@ implementation and may change without a `contract-change`.
   any consumer tool; it depends only on the Python standard library (built-in
   YAML-subset parser; no PyYAML).
 - Parked observations preserved as-is (any change is a separate
-  `contract-change`): `HeaderData.warnings` is always empty; `validate`
-  silently skips `changelog-path` checks for a non-string value and skips
-  `spec-refs-shape` for `None`/empty `spec_refs`; duplicate YAML keys
-  last-wins; BOM → no-H1. Deeply nested YAML raises `DocMetaError`
-  (unparsable YAML) since contract-change C1. Since contract-change C3,
-  `validate` no longer coerces `Version` via `str()` and no longer skips
-  `type-invalid` for a non-string `type`; strict types are enforced by
-  `parse_header` and by the `validate` rules above.
+  `contract-change`): `validate` silently skips `changelog-path` checks for a
+  non-string value and skips `spec-refs-shape` for `None`/empty `spec_refs`;
+  duplicate YAML keys last-wins; BOM → no-H1. Deeply nested YAML raises
+  `DocMetaError` (unparsable YAML) since contract-change C1. Since
+  contract-change C3, `validate` no longer coerces `Version` via `str()` and
+  no longer skips `type-invalid` for a non-string `type`; strict types are
+  enforced by `parse_header` and by the `validate` rules above. Since
+  contract-change C4 the dead `HeaderData.warnings` field is removed from the
+  public API.
 
 ### Data and state ownership
 
 - Owns `tools/docmeta.py` (facade) and private code under `tools/docmeta_lib/`;
   owns `tests/test_docmeta.py`; owns the frontmatter constants and parsing /
   validation rules.
-- Holds no persistent data, files or module-level mutable state. `fields`,
-  `warnings` and findings are per-call values owned by the caller.
+- Holds no persistent data, files or module-level mutable state. `fields` and
+  findings are per-call values owned by the caller (`warnings` is removed
+  since contract-change C4).
 - Shared paths readable by this module but owned by no module:
   `tools/README.md`, `tools/documenter_audit_contract_inventory.json`.
 - Consumer tools (`tools/check_all.py`, `tools/bump_version.py`,
