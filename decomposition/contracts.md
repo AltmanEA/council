@@ -62,6 +62,14 @@
   `stderr` and returning 2; thereby `generate`/`check`/`write`/CLI report code
   2 instead of a traceback. Task rows CC1-A (`docmeta`) and CC1-B (`manifest`)
   in `task-graph.md`; consumers are verified unchanged.
+- **Contract-change 2026-12-30 (C2 package, operator named approve):** `manifest`
+  records a duplicate `(type, id)` conflict in `errors` as
+  `"<filename>: <reason>"` (filename = `rel` of the skipped duplicate file,
+  non-empty reason) instead of the bare `id`; the `stderr` message
+  `ERROR: duplicate ...` and the first-wins skip behavior stay unchanged; the
+  `"<filename>: <reason>"` convention now covers all non-sentinel `errors`
+  entries. Task row CC2 (`manifest`) in `task-graph.md`; consumers are verified
+  unchanged.
 - **Non-contract:** everything not described below in a module section is
   private implementation and may change without a `contract-change` (internal
   module names and layout under `tools/*_lib/` — pilot dirs `docmeta_lib/`,
@@ -333,10 +341,11 @@ implementation and may change without a `contract-change`.
   `references` (`list`), and `allow_non_index_paths: True` only when
   `f.get("allow_non_index_paths") is True`. On `DocMetaError`: append
   `f"{exc.filename}: {exc.reason}"` to `errors` and skip the file. On a
-  duplicate `(type, id)`: print `ERROR: duplicate ...` to `stderr`, append the
-  current `id` (a non-empty string) to `errors`, skip the later entry (first
-  entry wins). Final `entries` sorted ascending by `id`. No roots / no
-  documents → `([], [])`.
+  duplicate `(type, id)`: print `ERROR: duplicate ...` to `stderr`, append a
+  non-empty `"<filename>: <reason>"` string to `errors` (the skipped duplicate
+  file's `rel` as filename; exact reason wording is not contract), skip the
+  later entry (first entry wins). Final `entries` sorted ascending by `id`. No
+  roots / no documents → `([], [])`.
 - `render(entries)`: returns `GEN_PREAMBLE + GEN_MARKER + <built-in stdlib
   YAML-subset dump of {"documents": entries}>` with a blank line inserted
   between entries (every `\n  - id: ` after the first becomes
@@ -376,8 +385,9 @@ implementation and may change without a `contract-change`.
   location) and a required mutually exclusive group `--write` | `--check`;
   usage errors are printed to `stderr` by argparse and raise `SystemExit(2)`;
   `--check` returns `check(root)`; `--write` returns `write(root)`.
-- `errors` format: list of non-empty strings (`"<filename>: <reason>"`,
-  `"no-documents"`, or the bare `id` for a duplicate); consumers only read
+- `errors` format: list of non-empty strings; every entry is
+  `"<filename>: <reason>"` (parse errors, read failures, duplicate `(type, id)`
+  conflicts) except the `"no-documents"` sentinel; consumers only read
   empty/non-empty.
 
 ### Error model
@@ -386,8 +396,9 @@ implementation and may change without a `contract-change`.
   `DocMetaError` and records `"<filename>: <reason>"` in `errors`; `generate`
   returns `(None, errors)`; `check`/`write` return 2 and write nothing.
 - Conflict of state (duplicate `(type, id)`): stderr message
-  `ERROR: duplicate ...`, non-empty string appended to `errors`, entry skipped;
-  `generate` returns `(None, errors)`.
+  `ERROR: duplicate ...`, non-empty `"<filename>: <reason>"` string (the skipped
+  duplicate file's `rel`) appended to `errors`, entry skipped; `generate`
+  returns `(None, errors)`.
 - Not found / empty corpus (no `docs/` root or no documents):
   `build_entries` returns `([], [])`; `generate` returns `(None,
   ["no-documents"])`; `check`/`write` print an `ERROR` line to stderr and return
@@ -408,9 +419,9 @@ implementation and may change without a `contract-change`.
   argparse `SystemExit(2)`.
 - Parked observations preserved by the pilot (each fix is a separate
   `contract-change`): no `fsync` before `os.replace`; temp-file permissions are
-  not normalized; `errors` mixes `"filename: reason"`, `"no-documents"` and bare
-  `id`; `build_entries` prints to `stderr` from a library function. Exact
-  wording of `ERROR: duplicate ...` is not contract.
+  not normalized; `errors` still carries the untyped `"no-documents"` sentinel;
+  `build_entries` prints to `stderr` from a library function. Exact wording of
+  `ERROR: duplicate ...` is not contract.
 
 ### Side effects
 
@@ -459,9 +470,10 @@ implementation and may change without a `contract-change`.
   live corpora.
 - Parked observations preserved as-is (any change is a separate
   `contract-change`): `str()` coercion of `id`/`Version`/`Status`/`Abstraction`;
-  empty/falsy frontmatter `title` falls back to `h1_title`; duplicate `(type,
-  id)` first-wins with bare `id` appended to `errors`; no `fsync`; stderr
-  printing from library functions.
+  empty/falsy frontmatter `title` falls back to `h1_title`; no `fsync`; stderr
+  printing from library functions. Duplicate `(type, id)` remains first-wins;
+  since contract-change C2 the `errors` entry is `"<filename>: <reason>"` (the
+  skipped duplicate file's `rel`).
 
 ### Data and state ownership
 
