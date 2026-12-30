@@ -14,7 +14,12 @@ bool excluded), numeric values normalized to their decimal string form;
 optional `title`, when present and not None, must be a string; unknown keys
 keep arbitrary YAML types. Contract-change C6 (2026-12-30): duplicate YAML
 keys (any mapping — top-level, nested block, flow, list-item) fail closed as
-`DocMetaError`. Stdlib only — no ``yaml``/PyYAML.
+`DocMetaError`. Contract-change C8-C (2026-12-30): explicit metadata-block
+limits — a block line longer than 10000 characters or a parsed container
+nested deeper than 50 levels (top-level mapping = 1, each nested
+mapping/sequence +1, scalars +0) raises `DocMetaError` (unparsable YAML
+metadata block); H1 and body lines are exempt from the line limit. Stdlib
+only — no ``yaml``/PyYAML.
 """
 from __future__ import annotations
 
@@ -22,6 +27,37 @@ from datetime import date, datetime
 
 from .model import REQUIRED_KEYS, DocMetaError, HeaderData
 from .yaml_block import YamlParseError, loads
+
+
+#: Contract-change C8-C (2026-12-30): explicit metadata-block limits — a
+#: block line longer than ``_MAX_LINE`` characters or a parsed container
+#: nested deeper than ``_MAX_DEPTH`` levels (top-level mapping = 1, each
+#: nested mapping/sequence +1, scalars +0) is rejected as an unparsable
+#: metadata block.
+_MAX_LINE = 10000
+_MAX_DEPTH = 50
+
+
+def _container_depth(value) -> int:
+    """Maximum container nesting depth of a parsed YAML value (iterative;
+    deep trees never hit Python's recursion limit). Top-level container = 1;
+    each nested mapping/sequence adds 1; scalars add 0."""
+    if not isinstance(value, (dict, list)):
+        return 0
+    stack = [(value, 1)]
+    depth = 1
+    while stack:
+        node, level = stack.pop()
+        depth = max(depth, level)
+        if isinstance(node, dict):
+            for child in node.values():
+                if isinstance(child, (dict, list)):
+                    stack.append((child, level + 1))
+        else:
+            for child in node:
+                if isinstance(child, (dict, list)):
+                    stack.append((child, level + 1))
+    return depth
 
 
 def _normalize_value(value):
@@ -81,13 +117,27 @@ def _load_fields(block_lines: list[str], filename: str) -> dict:
     mapping/string keys; normalize. RecursionError from deeply nested flow
     input is converted to DocMetaError (contract-change C1), not propagated.
     Duplicate YAML keys (contract-change C6) surface here as DocMetaError
-    ("unparsable YAML metadata block: ...")."""
+    ("unparsable YAML metadata block: ..."). Contract-change C8-C: a block
+    line longer than 10000 characters or a parsed container nested deeper
+    than 50 levels is likewise rejected ("unparsable YAML metadata block")."""
+    for line in block_lines:
+        if len(line) > _MAX_LINE:
+            raise DocMetaError(
+                filename,
+                f"unparsable YAML metadata block: line longer than "
+                f"{_MAX_LINE} characters ({len(line)})")
     try:
         data = loads("\n".join(block_lines))
     except RecursionError as exc:
         raise DocMetaError(filename, "unparsable YAML metadata block: nesting too deep") from exc
     except YamlParseError as exc:
         raise DocMetaError(filename, f"unparsable YAML metadata block: {exc}") from exc
+    depth = _container_depth(data)
+    if depth > _MAX_DEPTH:
+        raise DocMetaError(
+            filename,
+            f"unparsable YAML metadata block: nesting deeper than "
+            f"{_MAX_DEPTH} levels ({depth})")
     if data is None or not isinstance(data, dict):
         raise DocMetaError(filename, "metadata block is not a YAML mapping")
     fields = {}
@@ -151,7 +201,9 @@ def parse_header(text: str, filename: str = "<string>") -> HeaderData:
     (numeric ones are normalized to their decimal string form), or a
     present non-None optional title is not a string. A repeated resolved
     YAML key in any mapping (contract-change C6) raises the unparsable-block
-    error.
+    error. A metadata-block line longer than 10000 characters or a parsed
+    container nested deeper than 50 levels (contract-change C8-C) raises
+    the same error; H1 and body lines are exempt from the line limit.
     """
     lines = text.splitlines()
     h1_index, h1_title = _find_h1(lines, filename)

@@ -541,6 +541,50 @@ class ParseHeaderParkedBehaviour(unittest.TestCase):
         self.assertTrue(ctx.exception.reason)
 
 
+class MetadataLimitsC8C(_ParseHelper):
+    """Contract-change C8-C: metadata-block limits — a block line longer than
+    10000 characters and container nesting deeper than 50 (top-level mapping
+    = 1, nested mapping/sequence +1, scalars +0) each raise DocMetaError;
+    H1 and body lines are not subject to the line limit."""
+
+    def test_line_length_boundary(self):
+        line = "note: " + "a" * 9994  # exactly 10000 chars
+        self.assertEqual(len(line), 10000)
+        h = parse_header(_doc_extra(line))
+        self.assertEqual(h.fields["id"], "t")
+        self.assertTrue(all(k in h.fields for k in docmeta.REQUIRED_KEYS))
+        self.assert_parse_error(_doc_extra("note: " + "a" * 9995))
+
+    def test_h1_and_body_exempt_line_limit(self):
+        h = parse_header("# " + "L" * 10001 + "\n" + _doc(_base_block()))
+        self.assertEqual(h.h1_title, "L" * 10001)
+        text = (_doc(_base_block()) + "\nbody text\n"
+                + "b" * 10001 + "\nmore body\n")
+        self.assertEqual(parse_header(text).fields["id"], "t")
+
+    def test_long_comment_in_block_region_excluded(self):
+        text = "# T\n<!-- " + "x" * 10000 + " -->\n" + _doc(_base_block())
+        self.assertEqual(parse_header(text).fields["id"], "t")
+
+    def test_flow_depth_boundary(self):
+        def flow_doc(n):
+            return _doc_extra("deep: " + "[" * n + "]" * n)
+        h = parse_header(flow_doc(49))
+        self.assertEqual(h.fields["id"], "t")
+        self.assert_parse_error(flow_doc(50))
+
+    def test_block_depth_boundary(self):
+        def nested_lines(depth):
+            lines = ["n0:"]
+            lines += [" " * (2 * i) + "n%d:" % i
+                      for i in range(1, depth - 1)]
+            lines.append(" " * (2 * (depth - 1)) + "n%d: x" % (depth - 1))
+            return lines
+        self.assertEqual(
+            parse_header(_doc_extra(*nested_lines(50))).fields["id"], "t")
+        self.assert_parse_error(_doc_extra(*nested_lines(51)))
+
+
 class DuplicateYamlKeysC6(_ParseHelper):
     """Contract-change C6: a repeated resolved key in ANY mapping (top-level
     frontmatter, nested block mapping, flow mapping, list-item mapping) fails
