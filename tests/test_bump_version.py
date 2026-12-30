@@ -633,13 +633,28 @@ class ModuleLayout(unittest.TestCase):
     def test_no_internal_lib_imports_in_owned_code(self):
         """Contract dependency edges: docmeta/manifest consumed only through
         their facades — never ``docmeta_lib`` / ``gen_manifest_lib``."""
-        banned = ("docmeta_lib", "gen_manifest_lib")
+        banned = ("docmeta_lib", "gen_manifest_lib", "header_geometry_lib")
         for path in _owned_source_files():
             source = _read_bytes(path).decode("utf-8")
             for module, _dynamic in _module_level_imports(source):
                 top = module.split(".")[0]
                 self.assertNotIn(top, banned,
                                  f"{os.path.basename(path)} imports {module}")
+
+    def test_textops_uses_header_geometry_facade(self):
+        """C9: Version-line geometry is delegated to the shared
+        ``header_geometry`` facade — never ``header_geometry_lib`` — via
+        ``locate_header`` (contract-change C9)."""
+        path = os.path.join(TOOLS_DIR, "bump_version_lib", "textops.py")
+        source = _read_bytes(path).decode("utf-8")
+        modules = [m for m, _ in _module_level_imports(source)]
+        self.assertIn("header_geometry", modules,
+                      "textops does not import the header_geometry facade")
+        self.assertNotIn("header_geometry_lib", modules)
+        calls = [node.func.attr for node in ast.walk(ast.parse(source))
+                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)]
+        self.assertIn("locate_header", calls,
+                      "textops does not call header_geometry.locate_header")
 
     def test_no_dynamic_imports_in_owned_code(self):
         for path in _owned_source_files():

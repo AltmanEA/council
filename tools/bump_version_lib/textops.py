@@ -2,12 +2,17 @@
 
 Newline-preserving document rewrite, changelog prepend, and atomic binary
 write; error strings are preserved verbatim from the pre-change module.
+Header geometry (H1 detection, comment skipping, metadata-block span) is
+delegated to the shared ``header_geometry`` facade (contract-change C9);
+imports are stdlib + facades only, no PyYAML.
 """
 from __future__ import annotations
 
 import os
 import re
 import tempfile
+
+import header_geometry
 
 from bump_version_lib.errors import BumpError
 
@@ -21,39 +26,20 @@ def read_text(path: str) -> str:
         return fh.read()
 
 
-def _is_complete_comment(line: str) -> bool:
-    """Complete single-line HTML comment (docassist metadata line form).
-
-    An unclosed comment (opening ``<!--`` without ``-->``) is NOT a complete
-    comment and stays in the metadata block (fail closed).
-    """
-    s = line.strip()
-    return s.startswith("<!--") and s.endswith("-->") and len(s) > 7
-
-
 def rewrite_document_version(text: str, new_version: str, file: str) -> str:
     """Return ``text`` with ONLY the metadata-block Version line replaced.
 
-    The metadata block is defined exactly as docmeta.parse_header does: the
-    first `# ` line, then blank-line skip, then the contiguous non-blank run.
+    The metadata block geometry comes from the shared ``header_geometry``
+    facade (contract-change C9): the first `# ` line, blank-line/complete-
+    single-line-HTML-comment skipping, then the contiguous non-blank run
+    (same rule as docmeta.parse_header; single source).
     """
     lines = text.splitlines(keepends=True)
-    try:
-        h1 = next(i for i, ln in enumerate(lines) if ln.startswith("# "))
-    except StopIteration:
-        raise BumpError(f"{file}: no H1 heading (`# ` title line) found") from None
-
-    # D7-a tolerance, mirrored from docmeta.parse_header: complete single-line
-    # HTML comments (docassist metadata lines) adjacent to H1 or inside the
-    # block are skipped when locating the block and never count as Version
-    # lines; an unclosed comment stays in the block (fail closed).
-    i = h1 + 1
-    while i < len(lines) and (not lines[i].strip() or _is_complete_comment(lines[i])):
-        i += 1
-    start = i
-    while i < len(lines) and lines[i].strip():
-        i += 1
-    hits = [j for j in range(start, i) if _VERSION_LINE_RE.match(lines[j])]
+    loc = header_geometry.locate_header(lines)
+    if loc is None:
+        raise BumpError(f"{file}: no H1 heading (`# ` title line) found")
+    _, start, end = loc
+    hits = [j for j in range(start, end) if _VERSION_LINE_RE.match(lines[j])]
     if len(hits) != 1:
         raise BumpError(f"{file}: expected exactly one `Version:` line in the metadata "
                         f"block, found {len(hits)} (line-based rewrite unsupported here)")
