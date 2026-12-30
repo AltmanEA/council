@@ -23,7 +23,7 @@ def _resolve_entry(root: str, doc_id: str) -> dict:
     """Manifest entry for *doc_id*; refuses on build errors or unknown id."""
     entries, errors = gen_manifest.build_entries(root)
     if errors:
-        raise BumpError("manifest build errors: " + "; ".join(errors))
+        raise BumpError("manifest build errors: " + "; ".join(str(e) for e in errors))
     entry = next((e for e in entries if e["id"] == doc_id), None)
     if entry is None:
         raise BumpError(f"unknown document id: {doc_id!r} (not in manifest entries)")

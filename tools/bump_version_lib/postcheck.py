@@ -42,7 +42,8 @@ def _check_manifest(plan: dict, manifest_text: str) -> None:
     written, and its entry for the id carries the new version."""
     regenerated, errors = gen_manifest.generate(plan["root"])
     if errors:
-        raise BumpError("post-check: manifest regeneration errors: " + "; ".join(errors))
+        raise BumpError("post-check: manifest regeneration errors: "
+                        + "; ".join(str(e) for e in errors))
     if regenerated != manifest_text:
         raise BumpError("post-check: regenerated manifest is not byte-identical to written")
     entries, _ = gen_manifest.build_entries(plan["root"])

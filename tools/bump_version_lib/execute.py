@@ -61,7 +61,8 @@ def _write_artifacts(plan: dict, written: list) -> str:
     # (3) manifest — always last; abort (rollback) on build errors
     manifest_text, errors = gen_manifest.generate(plan["root"])
     if errors:
-        raise BumpError("manifest regeneration failed: " + "; ".join(errors))
+        raise BumpError("manifest regeneration failed: "
+                        + "; ".join(str(e) for e in errors))
     atomic_write(plan["manifest_abs"], manifest_text.encode("utf-8"))
     written.append(plan["manifest_abs"])
     return manifest_text
