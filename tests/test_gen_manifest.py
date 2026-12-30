@@ -1168,6 +1168,68 @@ class WriteBehaviour(TempRootMixin, unittest.TestCase):
         self.assertEqual(self.snapshot(target), sentinel.encode("utf-8"))
 
 
+# ------------------------------- contract-change C7: fsync before os.replace
+
+class WriteFsyncBeforeReplaceC7(TempRootMixin, unittest.TestCase):
+    """C7: the temp file is flushed + os.fsync'd before os.replace (temp only)."""
+
+    def _clean_root(self):
+        root = self.root()
+        shutil.copytree(CORPUS, root)
+        os.remove(os.path.join(root, "docs", "en", "gamma", "broken.md"))
+        return root
+
+    def test_success_fsyncs_temp_file_once_before_replace(self):
+        root = self._clean_root()
+        order, fds = [], []
+        real_fsync, real_replace = os.fsync, os.replace
+
+        def rec_fsync(fd):
+            order.append("fsync")
+            fds.append(fd)
+            return real_fsync(fd)
+
+        def rec_replace(src, dst):
+            order.append("replace")
+            return real_replace(src, dst)
+
+        os.fsync, os.replace = rec_fsync, rec_replace
+        try:
+            rc = gen_manifest.write(root)
+        finally:
+            os.fsync, os.replace = real_fsync, real_replace
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.snapshot(os.path.join(root, "docs-manifest.yaml")),
+                         self.snapshot(GOLDEN))
+        self.assertEqual(self.temp_leftovers(root), [])
+        self.assertEqual(order, ["fsync", "replace"])  # temp file only
+        self.assertEqual(len(fds), 1)
+        self.assertIsInstance(fds[0], int)
+
+    def test_fsync_failure_propagates_replace_not_reached_target_untouched(self):
+        root = self._clean_root()
+        target = os.path.join(root, "docs-manifest.yaml")
+        sentinel = "PRE-EXISTING SENTINEL\n"
+        with open(target, "w", newline="\n") as fh:
+            fh.write(sentinel)
+        real_fsync, real_replace = os.fsync, os.replace
+
+        def boom(fd):
+            raise OSError("simulated fsync failure")
+
+        def rec_replace(src, dst):
+            raise AssertionError("os.replace must not be reached on fsync failure")
+
+        os.fsync, os.replace = boom, rec_replace
+        try:
+            with self.assertRaises(OSError):
+                gen_manifest.write(root)
+        finally:
+            os.fsync, os.replace = real_fsync, real_replace
+        self.assertEqual(self.snapshot(target), sentinel.encode("utf-8"))
+        self.assertEqual(self.temp_leftovers(root), [])
+
+
 # -------------------------------------------------------------------- main
 
 class MainBehaviour(TempRootMixin, unittest.TestCase):
