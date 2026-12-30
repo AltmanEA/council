@@ -10,7 +10,9 @@ to ``errors``. Entries are finally sorted ascending by ``id``.
 
 ``docmeta`` is imported through its facade with ``tools/`` on ``sys.path``
 (the facade ``tools/gen_manifest.py`` performs that import-time side effect
-before importing this module).
+before importing this module). A file that cannot be read or decoded
+(``UnicodeDecodeError`` / ``OSError``, contract-change C1) is recorded as a
+``"<rel>: <reason>"`` error string and skipped — never a traceback.
 """
 from __future__ import annotations
 
@@ -73,6 +75,9 @@ def _collect_one(root: str, abs_path: str, typ: str,
         header = docmeta.parse_header(text, filename=rel)
     except DocMetaError as exc:
         errors.append(f"{exc.filename}: {exc.reason}")
+        return
+    except (UnicodeDecodeError, OSError) as exc:
+        errors.append(f"{rel}: {exc}")
         return
     entry = _make_entry(rel, header, typ)
     dup_key = (entry["type"], entry["id"])

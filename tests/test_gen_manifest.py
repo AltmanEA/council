@@ -12,7 +12,9 @@ no wrapping, Unicode verbatim, key order, LF-only); ``generate``;
 ``check`` (0/1/2, no writes); ``write`` (atomicity, idempotence, fail-loud);
 ``main`` argparse behaviour; the real CLI as a subprocess. Never touches the
 live repository or the live ``docs-manifest.yaml`` (only temp roots, plus
-one read-only default-root check).
+one read-only default-root check). Also covers contract-change C1
+(2026-12-30): non-UTF-8 / unreadable corpus files and on-disk manifests are
+recorded as ``errors`` / ``ERROR`` + return 2, never a traceback.
 
 PyYAML is used ONLY as an independent consumer oracle (optional import;
 dependent tests skip explicitly when absent — coverage is never hidden).
@@ -31,6 +33,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 
@@ -395,6 +398,159 @@ class BuildEntriesBehaviour(TempRootMixin, unittest.TestCase):
         entries, errors = gen_manifest.build_entries(root)
         self.assertEqual(errors, [])
         self.assertNotIn("allow_non_index_paths", entries[0])
+
+
+# ---------------------------------------- contract-change C1: read failures
+
+BAD_BYTES = b"# Bad\n\xff\xfe\x00\n"  # undecodable as UTF-8
+
+
+def _write_bytes(path, data):
+    """Create <path> (parents auto-created) with raw ``data`` bytes."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as fh:
+        fh.write(data)
+
+
+def _faulty_open(target_rel, fail_path):
+    """open() delegating wrapper raising PermissionError for one exact path."""
+    real_open = open
+
+    def faulty(path, *args, **kwargs):
+        if (isinstance(path, str)
+                and os.path.normpath(path) == fail_path):
+            raise PermissionError("denied")
+        return real_open(path, *args, **kwargs)
+
+    faulty.target_rel = target_rel
+    return faulty
+
+
+class ReadFailureEntries(TempRootMixin, unittest.TestCase):
+    """C1: unreadable corpus file -> "<rel>: <reason>" in errors, no raise."""
+
+    def _root_with_bad(self, bad_bytes=BAD_BYTES):
+        root = _mk_root(self.tmp)
+        _write_doc(os.path.join(root, "docs", "en", "good", "index.md"),
+                   DOC_BETA)
+        bad = os.path.join(root, "docs", "en", "bad", "index.md")
+        _write_bytes(bad, bad_bytes)
+        return root, bad
+
+    def test_non_utf8_file_recorded_and_skipped(self):
+        root, _ = self._root_with_bad()
+        entries, errors = gen_manifest.build_entries(root)  # no exception
+        self.assertEqual([e["id"] for e in entries], ["beta"])
+        self.assertEqual(len(errors), 1)
+        err = errors[0]
+        self.assertIsInstance(err, str)
+        self.assertTrue(err, err)
+        self.assertTrue(err.startswith("docs/en/bad/index.md: "), err)
+
+    def test_deep_yaml_corpus_file_recorded_no_traceback(self):
+        # Integration with CC1-A: deeply nested flow YAML (RecursionError in
+        # docmeta) surfaces as a recorded error string, never a traceback.
+        root, _ = self._root_with_bad(
+            ("# T\ndeep: " + "[" * 2000 + "\n").encode("utf-8"))
+        entries, errors = gen_manifest.build_entries(root)
+        self.assertEqual([e["id"] for e in entries], ["beta"])
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(errors[0].startswith("docs/en/bad/index.md: "),
+                        errors[0])
+
+    def test_generate_with_non_utf8_file_returns_none_and_errors(self):
+        root, _ = self._root_with_bad()
+        text, errors = gen_manifest.generate(root)
+        self.assertIsNone(text)  # no rendered text
+        self.assertTrue(errors)
+        for err in errors:
+            self.assertIsInstance(err, str)
+            self.assertTrue(err, err)
+
+    def test_oserror_corpus_read_recorded_and_skipped(self):
+        root = _mk_root(self.tmp)
+        _write_doc(os.path.join(root, "docs", "en", "good", "index.md"),
+                   DOC_BETA)
+        _write_doc(os.path.join(root, "docs", "en", "locked", "index.md"),
+                   DOC_BETA)  # real, decodable file; access denied below
+        rel = "docs/en/locked/index.md"
+        fail_path = os.path.normpath(os.path.join(root, *rel.split("/")))
+        err = io.StringIO()
+        with mock.patch("builtins.open", _faulty_open(rel, fail_path)):
+            with redirect_stderr(err):
+                entries, errors = gen_manifest.build_entries(root)
+        self.assertNotIn("denied", err.getvalue())  # no traceback
+        self.assertEqual([e["id"] for e in entries], ["beta"])
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(errors[0].startswith(rel + ": "), errors[0])
+
+
+class ReadFailureCheck(TempRootMixin, unittest.TestCase):
+    """C1: non-UTF-8 / unreadable on-disk manifest -> ERROR + return 2."""
+
+    def _clean_root_with_golden(self):
+        root = os.path.join(self.tmp, "repo")
+        shutil.copytree(CORPUS, root)
+        os.remove(os.path.join(root, "docs", "en", "gamma", "broken.md"))
+        shutil.copy(GOLDEN, os.path.join(root, "docs-manifest.yaml"))
+        return root
+
+    def test_non_utf8_manifest_returns_two_no_writes(self):
+        root = self._clean_root_with_golden()
+        manifest = os.path.join(root, "docs-manifest.yaml")
+        _write_bytes(manifest, b"\xff\xfe\x00\n")
+        before = self.snapshot(manifest)
+        err = io.StringIO()
+        with redirect_stderr(err):
+            rc = gen_manifest.check(root)
+        self.assertEqual(rc, 2)
+        out = err.getvalue()
+        self.assertIn("ERROR", out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(self.snapshot(manifest), before)
+        self.assertEqual(self.temp_leftovers(root), [])
+
+    def test_unreadable_manifest_returns_two_no_writes(self):
+        # A directory in place of the manifest: open() raises OSError on
+        # both Windows and Linux.
+        root = os.path.join(self.tmp, "repo")
+        shutil.copytree(CORPUS, root)
+        os.remove(os.path.join(root, "docs", "en", "gamma", "broken.md"))
+        os.makedirs(os.path.join(root, "docs-manifest.yaml"))
+        before = sorted(os.listdir(root))
+        err = io.StringIO()
+        with redirect_stderr(err):
+            rc = gen_manifest.check(root)
+        self.assertEqual(rc, 2)
+        out = err.getvalue()
+        self.assertIn("ERROR", out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(sorted(os.listdir(root)), before)  # no writes
+        self.assertEqual(self.temp_leftovers(root), [])
+
+
+class ReadFailureWrite(TempRootMixin, unittest.TestCase):
+    """C1: non-UTF-8 corpus file -> write returns 2, target untouched."""
+
+    def test_non_utf8_corpus_write_returns_two_target_untouched(self):
+        root = _mk_root(self.tmp)
+        _write_doc(os.path.join(root, "docs", "en", "good", "index.md"),
+                   DOC_BETA)
+        _write_bytes(os.path.join(root, "docs", "en", "bad", "index.md"),
+                     BAD_BYTES)
+        target = os.path.join(root, "docs-manifest.yaml")
+        sentinel = "PRE-EXISTING SENTINEL\n"
+        with open(target, "w", newline="\n") as fh:
+            fh.write(sentinel)
+        err = io.StringIO()
+        with redirect_stderr(err):
+            rc = gen_manifest.write(root)
+        self.assertEqual(rc, 2)
+        out = err.getvalue()
+        self.assertIn("ERROR", out)
+        self.assertNotIn("Traceback", out)
+        self.assertEqual(self.snapshot(target), sentinel.encode("utf-8"))
+        self.assertEqual(self.temp_leftovers(root), [])
 
 
 # ------------------------------------------------------------------ render
@@ -891,6 +1047,47 @@ class CliSubprocess(TempRootMixin, unittest.TestCase):
         self.assertEqual(proc.returncode, 2)
         self.assertIn("ERROR", proc.stderr)
         self.assertFalse(os.path.exists(os.path.join(root, "docs-manifest.yaml")))
+
+    # ---- contract-change C1: unreadable input exits 2 with ERROR ----
+
+    def _root_with_bad_corpus(self):
+        root = self.root()
+        _write_doc(os.path.join(root, "docs", "en", "good", "index.md"),
+                   DOC_BETA)
+        _write_bytes(os.path.join(root, "docs", "en", "bad", "index.md"),
+                     BAD_BYTES)
+        return root
+
+    def test_check_non_utf8_corpus_exit_2_error_no_traceback(self):
+        root = self._root_with_bad_corpus()
+        proc = self.run_cli("--root", root, "--check")
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("ERROR", proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+
+    def test_write_non_utf8_corpus_exit_2_target_untouched(self):
+        root = self._root_with_bad_corpus()
+        target = os.path.join(root, "docs-manifest.yaml")
+        sentinel = "PRE-EXISTING SENTINEL\n"
+        with open(target, "w", newline="\n") as fh:
+            fh.write(sentinel)
+        proc = self.run_cli("--root", root, "--write")
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("ERROR", proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertEqual(self.snapshot(target), sentinel.encode("utf-8"))
+        self.assertEqual(self.temp_leftovers(root), [])
+
+    def test_check_non_utf8_manifest_exit_2_error_no_traceback(self):
+        root = self.root()
+        shutil.copytree(CORPUS, root)
+        os.remove(os.path.join(root, "docs", "en", "gamma", "broken.md"))
+        _write_bytes(os.path.join(root, "docs-manifest.yaml"),
+                     b"\xff\xfe\x00\n")
+        proc = self.run_cli("--root", root, "--check")
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("ERROR", proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
 
 
 if __name__ == "__main__":

@@ -3,9 +3,10 @@
 ``check`` never writes to the filesystem: generation errors print an ``ERROR``
 line per item to stderr and return 2 (a dedicated message for the
 ``"no-documents"`` sentinel); a missing on-disk manifest is treated as the
-empty string ``""``; identical text returns 0; otherwise a unified diff with
-the labels ``docs-manifest.yaml (on disk)`` / ``docs-manifest.yaml
-(generated)`` goes to stderr and the return is 1.
+empty string ``""``; an unreadable or non-UTF-8 on-disk manifest (contract-
+change C1) prints an ``ERROR`` line and returns 2; identical text returns 0;
+otherwise a unified diff with the labels ``docs-manifest.yaml (on disk)`` /
+``docs-manifest.yaml (generated)`` goes to stderr and the return is 1.
 """
 from __future__ import annotations
 
@@ -45,7 +46,11 @@ def check(root: str) -> int:
     if errors:
         print_errors(errors, root)
         return 2
-    on_disk = _read_on_disk(root)
+    try:
+        on_disk = _read_on_disk(root)
+    except (UnicodeDecodeError, OSError) as exc:
+        print(f"ERROR: cannot read docs-manifest.yaml: {exc}", file=sys.stderr)
+        return 2
     if text == on_disk:
         return 0
     diff = difflib.unified_diff(
