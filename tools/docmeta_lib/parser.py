@@ -6,24 +6,31 @@ consensus): first `# ` H1 anywhere in the text; a contiguous metadata block
 after it; complete single-line HTML comments transparent (D7-a docassist
 coexistence, 2026-12-18); block parsed with the built-in stdlib YAML-subset
 parser (``docmeta_lib.yaml_block.loads``) as a single mapping; required keys
-must be present and non-empty. Contract-change C3 (2026-12-30): after the
-presence/empty check, strict schema types are enforced on the normalized
-fields — required `id`/`Status`/`Abstraction`/`changelog-path` must be
-strings; `Version` must be a string or a numeric YAML scalar (int/float,
-bool excluded), numeric values normalized to their decimal string form;
-optional `title`, when present and not None, must be a string; unknown keys
-keep arbitrary YAML types. Contract-change C6 (2026-12-30): duplicate YAML
-keys (any mapping — top-level, nested block, flow, list-item) fail closed as
-`DocMetaError`. Contract-change C8-C (2026-12-30): explicit metadata-block
-limits — a block line longer than 10000 characters or a parsed container
-nested deeper than 50 levels (top-level mapping = 1, each nested
-mapping/sequence +1, scalars +0) raises `DocMetaError` (unparsable YAML
-metadata block); H1 and body lines are exempt from the line limit. Stdlib
-only — no ``yaml``/PyYAML.
+must be present and non-empty. Contract-change C9 (2026-12-30): header
+geometry — H1 detection, complete-single-line HTML comment recognition, and
+the metadata-block physical span — is delegated to the shared
+``header_geometry`` facade (``locate_header``/``is_complete_comment``);
+``parse_header`` behaviour is unchanged. Contract-change C3 (2026-12-30):
+after the presence/empty check, strict schema types are enforced on the
+normalized fields — required `id`/`Status`/`Abstraction`/`changelog-path`
+must be strings; `Version` must be a string or a numeric YAML scalar
+(int/float, bool excluded), numeric values normalized to their decimal
+string form; optional `title`, when present and not None, must be a string;
+unknown keys keep arbitrary YAML types. Contract-change C6 (2026-12-30):
+duplicate YAML keys (any mapping — top-level, nested block, flow,
+list-item) fail closed as `DocMetaError`. Contract-change C8-C (2026-12-30):
+explicit metadata-block limits — a block line longer than 10000 characters
+or a parsed container nested deeper than 50 levels (top-level mapping = 1,
+each nested mapping/sequence +1, scalars +0) raises `DocMetaError`
+(unparsable YAML metadata block); H1 and body lines are exempt from the
+line limit. Stdlib plus the ``header_geometry`` facade — no
+``yaml``/PyYAML.
 """
 from __future__ import annotations
 
 from datetime import date, datetime
+
+import header_geometry
 
 from .model import REQUIRED_KEYS, DocMetaError, HeaderData
 from .yaml_block import YamlParseError, loads
@@ -71,45 +78,30 @@ def _normalize_value(value):
     return value
 
 
-def _find_h1(lines: list[str], filename: str) -> tuple[int, str]:
-    """Return (index, stripped title) of the first `# ` line; raise if none."""
-    for i, line in enumerate(lines):
-        if line.startswith("# "):
-            return i, line[2:].strip()
-    raise DocMetaError(filename, "no H1 heading (`# ` title line) found")
+def _extract_block(lines: list[str], filename: str) -> tuple[int, str, list[str]]:
+    """Locate the header via the ``header_geometry`` facade (contract-change
+    C9) and return ``(h1_index, h1_title, block_lines)``.
 
-
-def _is_comment(line: str) -> bool:
-    """True for a COMPLETE single-line HTML comment (`<!-- ... -->`).
-
-    A line merely opening a comment without closing it is NOT a comment here:
-    it stays in the metadata block and fails closed as unparsable YAML.
+    ``locate_header`` fixes the first raw `# ` H1 line, skips blanks and
+    complete single-line HTML comments after it (D7-a docassist tolerance),
+    and takes the contiguous non-blank physical span; complete comments
+    inside the span stay inside it physically and are excluded here with
+    ``is_complete_comment`` before parsing (an unclosed comment stays in
+    the block and fails closed as unparsable YAML). No H1 -> the
+    ``no H1 heading`` error; empty block -> missing-required-keys error.
     """
-    s = line.strip()
-    return s.startswith("<!--") and s.endswith("-->") and len(s) > 7
-
-
-def _extract_block(lines: list[str], h1_index: int, filename: str) -> list[str]:
-    """Metadata block: skip blanks/comments after H1, take the non-blank run,
-    drop complete comments inside it. Empty result -> missing-keys error."""
-    # D7-a (2026-12-18, docassist coexistence): COMPLETE single-line HTML
-    # comments (docassist metadata lines) adjacent to the H1 or inside the
-    # block region are transparent — skipped when locating the block start and
-    # excluded from the YAML text. A line merely OPENING a comment without
-    # closing it stays in the block and fails closed (unparsable YAML): this
-    # tolerance never swallows malformed headers.
-    i = h1_index + 1
-    while i < len(lines) and (not lines[i].strip() or _is_comment(lines[i])):
-        i += 1
-    block_start = i
-    while i < len(lines) and lines[i].strip():
-        i += 1
-    block_lines = [l for l in lines[block_start:i] if not _is_comment(l)]
+    loc = header_geometry.locate_header(lines)
+    if loc is None:
+        raise DocMetaError(filename, "no H1 heading (`# ` title line) found")
+    h1_index, start, end = loc
+    h1_title = lines[h1_index][2:].strip()
+    block_lines = [ln for ln in lines[start:end]
+                   if not header_geometry.is_complete_comment(ln)]
     if not block_lines:
         missing = ", ".join(REQUIRED_KEYS)
         raise DocMetaError(filename,
                            f"missing required key(s): {missing} (empty metadata block)")
-    return block_lines
+    return h1_index, h1_title, block_lines
 
 
 def _load_fields(block_lines: list[str], filename: str) -> dict:
@@ -204,10 +196,11 @@ def parse_header(text: str, filename: str = "<string>") -> HeaderData:
     error. A metadata-block line longer than 10000 characters or a parsed
     container nested deeper than 50 levels (contract-change C8-C) raises
     the same error; H1 and body lines are exempt from the line limit.
+    Header geometry (H1 detection, comment recognition, block span) comes
+    from the ``header_geometry`` facade (contract-change C9).
     """
     lines = text.splitlines()
-    h1_index, h1_title = _find_h1(lines, filename)
-    block_lines = _extract_block(lines, h1_index, filename)
+    _, h1_title, block_lines = _extract_block(lines, filename)
     fields = _load_fields(block_lines, filename)
     _check_required(fields, filename)
     _check_strict_types(fields, filename)

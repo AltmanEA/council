@@ -131,6 +131,18 @@ class PublicSurface(unittest.TestCase):
             "docs/guide/archive/", "docs/archive/"))
         self.assertEqual(docmeta.ARCHIVE_LEGACY_KEYS, ("has_translation",))
 
+    def test_docmeta_import_loads_header_geometry_facade(self):
+        # Contract-change C9: the docmeta import loads the shared
+        # header_geometry facade (single source of header geometry).
+        code = ("import sys; sys.path.insert(0, %r); import docmeta; "
+                "mod = sys.modules.get('header_geometry'); "
+                "print(mod.__all__ if mod else 'ABSENT')" % _TOOLS)
+        proc = subprocess.run([sys.executable, "-c", code],
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.strip(),
+                         "['is_complete_comment', 'locate_header']")
+
     def test_facade_has_no_cli_main(self):
         self.assertFalse(hasattr(docmeta, "main"))
 

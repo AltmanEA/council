@@ -4,8 +4,9 @@
 Thin facade: the implementation lives under ``tools/docmeta_lib/`` (private
 layout; nothing there is a public contract — this file's ``__all__`` is).
 Import layout: the ``tools/`` directory on ``sys.path`` and a top-level
-``import docmeta``; dependencies are Python stdlib only (built-in
-YAML-subset parser; no ``yaml``/PyYAML, no third-party imports). Pure
+``import docmeta``; dependencies are the Python stdlib (built-in
+YAML-subset parser; no ``yaml``/PyYAML, no third-party imports) plus the
+``header_geometry`` facade (header geometry; contract-change C9). Pure
 functions, no CLI ``main``, no side effects, no filesystem writes.
 
 Canonical header format (documentation-rules §2.2, configuration-guide §Manifest Field
