@@ -16,6 +16,7 @@
 - **Contract-change package (2026-12-30, C8-B):** `manifest` `build_entries` no longer prints duplicate `(type, id)` errors to `stderr` (operator semantics: remove only the `build_entries` duplicate print; `check`/`write`/`main` still print one `ERROR <str(err)>` line per error) — row CC8-B below, separate named approve; `docmeta` and consumers unchanged.
 - **Contract-change package (2026-12-30, C8-C):** `docmeta` enforces explicit metadata-block limits (operator semantics: container nesting depth <= 50 and line length <= 10000 in the metadata block; exceeding either raises `DocMetaError`, unparsable YAML metadata block) — row CC8-C below, separate named approve; `manifest` surfaces the standard parse error and consumers unchanged.
 - **Contract-change package (2026-12-30, C9):** new shared module `header-geometry` (`tools/header_geometry.py` facade + `tools/header_geometry_lib/`) is the single source of header geometry (first raw `# ` H1 line, complete single-line HTML comment predicate, metadata-block span); `docmeta`, `tests-helpers` and `bump-version` consume it through the facade; `tests-helpers.meta_block_span` adopts the `docmeta` comment rule (any complete single-line HTML comment transparent after H1; `DOCASSIST_META_RE` stays narrow for body stamps in `content_line_count`) — rows CC9-A..CC9-D below, separate named approve.
+- **Contract-change package (2026-12-30, C10):** `bump-version` migrates from the transitional `docmeta._VERSION_RE` alias to the public `docmeta.VERSION_RE`; then `docmeta` removes the transitional `_VERSION_RE` alias entirely (`docmeta._VERSION_RE` no longer exists) — rows CC10-A/CC10-B below, separate named approve.
 
 One table is the task graph and the traceability
 «acceptance criterion of the spec → task → module → test»:
@@ -69,6 +70,8 @@ One table is the task graph and the traceability
 | CC9-B — `contract-change`: `docmeta` consumes `header-geometry` facade (geometry single source; behavior unchanged) | CC9-A | contract-change C9 (WIP 2026-12-30) | docmeta | decomposition/contracts.md@225bc1bc664a72cc4ce2dd5ae3b8b596d3c02051e4f49f1a485f501caac8266a | tests/test_docmeta.py; tests/test_gen_manifest.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 | CC9-C — `contract-change`: `tests-helpers` delegates header geometry to `header-geometry`; generic-comment rule | CC9-A | contract-change C9 (WIP 2026-12-30) | tests-helpers | decomposition/contracts.md@225bc1bc664a72cc4ce2dd5ae3b8b596d3c02051e4f49f1a485f501caac8266a | tests/test_tests_helpers.py (updated contract tests); tests/test_check_all.py; tests/test_classify_bump.py; tests/ (full discover) |
 | CC9-D — `contract-change`: `bump-version` consumes `header-geometry` facade (geometry single source; behavior unchanged) | CC9-A | contract-change C9 (WIP 2026-12-30) | bump-version | decomposition/contracts.md@225bc1bc664a72cc4ce2dd5ae3b8b596d3c02051e4f49f1a485f501caac8266a | tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
+| CC10-A — `contract-change`: `bump-version` migrates to public `docmeta.VERSION_RE` | — | contract-change C10 (WIP 2026-12-30) | bump-version | decomposition/contracts.md@362cd6782ca11da0ab5bd5f32d33aea76ca9edc4356462903b71bcfc561613c8 | tests/test_bump_version.py (updated contract tests); tests/test_dual_tree.py; tests/ (full discover) |
+| CC10-B — `contract-change`: `docmeta` removes transitional `_VERSION_RE` alias | CC10-A | contract-change C10 (WIP 2026-12-30) | docmeta | decomposition/contracts.md@362cd6782ca11da0ab5bd5f32d33aea76ca9edc4356462903b71bcfc561613c8 | tests/test_docmeta.py (updated contract tests); tests/test_gen_manifest.py; tests/test_dual_tree.py; tests/ (full discover) |
 
 Notes:
 
@@ -126,15 +129,15 @@ Notes:
   (`tests/test_gen_engine.py`, `tests/test_collect_telemetry.py`,
   `tests/test_install_hooks.py`, `tests/test_check_all_hook_contract.py`) stay
   unowned consumer tests and are covered by the A5 «0 new failures» criterion.
-- **Parked items are not graph rows:** `bump_version.py` migration to public
-  `VERSION_RE` remains a WIP plan item outside this graph; it becomes a separate
-  `contract-change` row (contract + tests + consumers) with its own named
-  approve. C1 is promoted above as rows CC1-A/CC1-B; C2 is promoted above as row
+- **Parked items are not graph rows:** C1 is promoted above as rows CC1-A/CC1-B;
+  C2 is promoted above as row
   CC2; C3 is promoted above as rows CC3-A/CC3-B; C4 is promoted above as row CC4;
   C5 is promoted above as rows CC5-A/CC5-B/CC5-C; C6 is promoted above as row
   CC6; C7 is promoted above as row CC7; C8-A is promoted above as row CC8-A;
   C8-B is promoted above as row CC8-B; C8-C is promoted above as row CC8-C; C9
-  (header-geometry dedup) is promoted above as rows CC9-A..CC9-D.
+  (header-geometry dedup) is promoted above as rows CC9-A..CC9-D; C10
+  (VERSION_RE migration and alias removal) is promoted above as rows
+  CC10-A/CC10-B.
 - **PyYAML replacement contract-change (TC1/TC2):** promoted from the parked
   list to two module rows (one module per row): TC1 rewrites the `docmeta`
   contract to a built-in stdlib YAML-subset parser, TC2 rewrites the `manifest`
@@ -246,3 +249,16 @@ Notes:
   body stamps in `content_line_count`; `docmeta` and `bump-version` behavior
   is unchanged; `manifest`, `classify-bump` and other consumer tests stay
   unchanged.
+- **Contract-change changeset atomicity (C10):** the 2026-12-30 C10 contracts
+  edits + task-graph rows CC10-A/CC10-B are one changeset, approved by the
+  separate named approve on the C10 package; the commit is a single atomic
+  commit by the orchestrator after approval; implementation runs CC10-A
+  (`bump-version`, one module) then CC10-B (`docmeta`, one module), tier per
+  the `implementation` activation matrix at the Pre-gate. CC10-A switches
+  `bump-version` (versioning + plan + fixture prose + README row + updated
+  contract tests) from `docmeta._VERSION_RE` to the public `docmeta.VERSION_RE`
+  while behavior is unchanged and the alias still exists; CC10-B removes the
+  transitional `_VERSION_RE` alias from `docmeta` (`docmeta._VERSION_RE` no
+  longer exists; `VERSION_RE` stays public in `__all__`; internal docmeta
+  modules use the public name; updated contract tests + README row);
+  `manifest`, `classify-bump` and other consumer tests stay unchanged.

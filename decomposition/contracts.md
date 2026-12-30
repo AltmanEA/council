@@ -38,7 +38,8 @@
   `tools/gen_manifest.py`); `tools/tests_helpers.py` is out of scope
   (`shared_paths`); test replacement is replacement-by-equivalence limited to
   `tests/test_docmeta.py` and `tests/test_gen_manifest.py`; `VERSION_RE` becomes
-  public with a transitional `_VERSION_RE` alias; error-model gaps are parked
+  public with a transitional `_VERSION_RE` alias (alias removed by
+  contract-change C10 below); error-model gaps are parked
   (current behaviour preserved, each fix is a separate `contract-change`);
   acceptance is “0 new failures against the recorded baseline” on this host
   with `tests/fixtures/gen_manifest/golden_manifest.yaml` normalized to LF
@@ -182,6 +183,17 @@
   `content_line_count` (formula and stamp rule unchanged). `docmeta` and
   `bump-version` behavior is unchanged by the refactor. Task rows
   CC9-A..CC9-D in `task-graph.md`.
+- **Contract-change 2026-12-30 (C10 package, operator named approve):**
+  `bump-version` migrates from the transitional `docmeta._VERSION_RE` alias to
+  the public `docmeta.VERSION_RE` (the same compiled pattern; version matching
+  behavior unchanged; the defensive `plan._checked_version` refusal message
+  names `docmeta.VERSION_RE`); then `docmeta` removes the transitional
+  `_VERSION_RE` alias entirely: `VERSION_RE` is the single public compiled
+  regex listed in `__all__`, `docmeta._VERSION_RE` no longer exists as a module
+  attribute (`hasattr(docmeta, "_VERSION_RE")` is `False`), and internal
+  `docmeta` modules use the public name. Consumers other than `bump-version`
+  are unchanged. Task rows CC10-A (`bump-version`) and CC10-B (`docmeta`) in
+  `task-graph.md`.
 - **Non-contract:** everything not described below in a module section is
   private implementation and may change without a `contract-change` (internal
   module names and layout under `tools/*_lib/` — pilot dirs `docmeta_lib/`,
@@ -296,12 +308,10 @@ and `bump-version` through this facade. No YAML parsing, no IO, no CLI.
 - `HeaderData` — dataclass.
 - `parse_header` — function.
 - `validate` — function.
-- `VERSION_RE` — compiled regular expression; new public name added to `__all__`
-  (operator decision 2026-12-28, point 5).
-- `_VERSION_RE` — transitional compatibility alias for `VERSION_RE` (the same
-  object); stays a module attribute and is readable as `docmeta._VERSION_RE`
-  while consumer `tools/bump_version.py` migrates (migration is out of scope).
-  Not listed in `__all__`.
+- `VERSION_RE` — compiled regular expression; public name in `__all__`
+  (operator decision 2026-12-28, point 5). Since contract-change C10 the
+  transitional `_VERSION_RE` alias is removed: `docmeta` has no `_VERSION_RE`
+  attribute.
 
 `__all__` lists the nine pre-existing public names above plus `VERSION_RE`.
 Everything else in `tools/docmeta.py` and under `tools/docmeta_lib/` is private
@@ -488,8 +498,10 @@ implementation and may change without a `contract-change`.
 - `validate` runs the rules above and returns only finding dicts with keys
   `rule`, `severity`, `file`, `description`; `severity` is one of `high`,
   `medium`, `low`, `warning`.
-- `VERSION_RE.pattern == r"^\d+(\.\d+){0,2}(-draft)?$"`; `_VERSION_RE is
-  VERSION_RE`; `docmeta._VERSION_RE.match(...)` stays callable.
+- `VERSION_RE.pattern == r"^\d+(\.\d+){0,2}(-draft)?$"`; `docmeta.VERSION_RE.match(...)`
+  is callable; since contract-change C10 `VERSION_RE` is the only version regex
+  name: `hasattr(docmeta, "_VERSION_RE")` is `False` (the transitional alias
+  was removed after `bump-version` migrated).
 - Import layout: the module is imported as top-level `docmeta` with the `tools/`
   directory on `sys.path` (consumers and tests do this); the facade keeps that
   entry point and re-exports the public symbols; internal modules live under
@@ -531,9 +543,9 @@ implementation and may change without a `contract-change`.
 - Consumer tools (`tools/check_all.py`, `tools/bump_version.py`,
   `tools/classify_bump.py`) are separate modules in this manifest (backfilled
   2026-12-29: `check-all`, `bump-version`, `classify-bump`); they consume
-  `docmeta` only through this facade `tools/docmeta.py`. Migration of
-  `bump_version.py` from the transitional `_VERSION_RE` alias to public
-  `VERSION_RE` is a separate named-approved task (not part of the rewrite).
+  `docmeta` only through this facade `tools/docmeta.py`. Since contract-change
+  C10 `bump-version` consumes the public `docmeta.VERSION_RE`; the transitional
+  `_VERSION_RE` alias is removed.
 
 ## manifest
 
@@ -957,8 +969,8 @@ internals under `tools/bump_version_lib/` behind this facade.
 ### Input/output types
 
 - `version`: must match the `docmeta` facade version regex contract
-  (`^\d+(\.\d+){0,2}(-draft)?$`; today via the transitional alias
-  `docmeta._VERSION_RE`); a trailing `-draft` is preserved verbatim; missing
+  (`^\d+(\.\d+){0,2}(-draft)?$`; through the public `docmeta.VERSION_RE`,
+  contract-change C10); a trailing `-draft` is preserved verbatim; missing
   numeric components are treated as `0`; the result always has three components
   (`major.minor.patch`, plus `-draft` when present). Invalid version or unknown
   kind raises `BumpError`.
@@ -1025,9 +1037,10 @@ internals under `tools/bump_version_lib/` behind this facade.
   all written files are restored to their originals (or removed if absent) and
   exit code is `2`.
 - Atomicity: temp file + replace per write; temp files removed on failure.
-- Version regex comes from the `docmeta` facade contract; current dependency is
-  the transitional alias `_VERSION_RE`; migration to public `VERSION_RE` is a
-  separate named-approved task (not silently changed here).
+- Version regex comes from the `docmeta` facade contract through the public
+  `VERSION_RE` name (`docmeta.VERSION_RE`; contract-change C10); the
+  transitional `_VERSION_RE` alias is no longer referenced and is removed from
+  `docmeta`. Version matching behavior is unchanged.
 - Version-line geometry is delegated to the `header_geometry` facade
   (contract-change C9); behavior is unchanged.
 - Dependency edges: `bump-version → docmeta`, `bump-version → manifest`,
