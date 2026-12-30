@@ -152,6 +152,22 @@
   dispatch (for a duplicate: `ERROR <rel>: duplicate ...`), and `main` is
   unchanged. `docmeta`, `bump-version`, `classify-bump` and consumer tests are
   unchanged. Task row CC8-B (`manifest`) in `task-graph.md`.
+- **Contract-change 2026-12-30 (C8-C package, operator named approve):** `docmeta`
+  enforces explicit metadata-block limits (operator chose: depth <= 50 and
+  line length <= 10000 in the metadata block). In `parse_header`, the metadata
+  block text passed to the parser (the contiguous block lines after complete
+  single-line HTML comment exclusion) rejects any line longer than 10000
+  characters (`len(line) > 10000`) and any parsed container nesting deeper
+  than 50 levels: the top-level mapping has depth 1, each nested mapping or
+  sequence adds 1, scalars add 0; a container with depth > 50 exceeds the
+  limit. Exceeding either limit raises `DocMetaError` (unparsable YAML
+  metadata block; exact reason wording is not contract). Depth <= 50 and line
+  length <= 10000 are accepted as before; H1 and document body lines are not
+  subject to the line limit; the C1 `RecursionError` catch remains for deeper
+  input that hits Python's recursion limit during parsing. `manifest` surfaces
+  the error as the standard `ManifestError(kind="parse")` and skips the
+  document; `validate`, consumers and consumer tests are unchanged. Task row
+  CC8-C (`docmeta`) in `task-graph.md`.
 - **Non-contract:** everything not described below in a module section is
   private implementation and may change without a `contract-change` (internal
   module names and layout under `tools/*_lib/` — pilot dirs `docmeta_lib/`,
@@ -258,7 +274,13 @@ implementation and may change without a `contract-change`.
     metadata block); last-wins is no longer behaviour. A deeply nested YAML
     input that makes the parser hit Python's recursion limit (`RecursionError`)
     is caught and reported as `DocMetaError` (unparsable YAML) — not
-    propagated as `RecursionError`.
+    propagated as `RecursionError`. Metadata-block limits (contract-change
+    C8-C): any metadata block line (after complete-comment exclusion) longer
+    than 10000 characters (`len(line) > 10000`) → `DocMetaError`; parsed
+    container nesting depth > 50 (top-level mapping = 1, each nested mapping
+    or sequence adds 1, scalars add 0) → `DocMetaError` (unparsable YAML
+    metadata block; exact reason not contract). Depth <= 50 and line length
+    <= 10000 are accepted; H1/body lines are not subject to the line limit.
   - Value normalization in `HeaderData.fields`: `datetime` → ISO date string
     `YYYY-MM-DD`; `date` → ISO date string; `list` → recursively normalized;
     `bool` / `int` / `str` / `dict` / `None` unchanged.
@@ -322,6 +344,8 @@ implementation and may change without a `contract-change`.
   `title`) of a schema string field (contract-change C3: required fields must
   be strings, `Version` may be a numeric YAML scalar normalized to a string),
   duplicate YAML key in any mapping (contract-change C6, fail-closed),
+  metadata block line longer than 10000 characters or container nesting depth
+  > 50 (contract-change C8-C, reported as unparsable YAML metadata block),
   deeply nested YAML input hitting the parser recursion limit (reported as
   unparsable YAML). Caller recovery:
   catch `DocMetaError` and treat the document as unparseable (as
@@ -335,7 +359,10 @@ implementation and may change without a `contract-change`.
   Deeply nested YAML is no longer a parked escape: since contract-change C1 it
   raises `DocMetaError` (unparsable YAML). Duplicate YAML keys are no longer a
   parked escape either: since contract-change C6 a repeated key in any mapping
-  raises `DocMetaError` (unparsable YAML metadata block).
+  raises `DocMetaError` (unparsable YAML metadata block). YAML metadata limits
+  are no longer a parked escape: since contract-change C8-C metadata block
+  lines > 10000 characters and container nesting depth > 50 raise
+  `DocMetaError` (unparsable YAML metadata block).
 - Exact wording of `reason` and `description` strings is not contract (the
   pilot oracle preserves the current wording during tests).
 
@@ -381,7 +408,10 @@ implementation and may change without a `contract-change`.
   `validate` rules above. Since contract-change C4 the dead
   `HeaderData.warnings` field is removed from the public API. Since
   contract-change C6 duplicate keys in any mapping raise `DocMetaError`
-  (unparsable YAML metadata block) instead of last-wins.
+  (unparsable YAML metadata block) instead of last-wins. Since contract-change
+  C8-C, metadata block lines > 10000 characters and container nesting depth
+  > 50 raise `DocMetaError` (unparsable YAML metadata block); depth <= 50 and
+  line length <= 10000 stay accepted.
 
 ### Data and state ownership
 
