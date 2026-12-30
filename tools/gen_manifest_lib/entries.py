@@ -5,8 +5,10 @@ legacy ``docs/en`` (type ``spec``) under ``root`` in that fixed order;
 missing roots are skipped; only ``.md`` files, deterministic sorted paths.
 Parses each document through the ``docmeta`` facade (never ``docmeta_lib``);
 ``(type, id)`` must be unique — first entry wins, the later one is skipped
-with an ``ERROR: duplicate ...`` line on stderr and its bare ``id`` appended
-to ``errors``. Entries are finally sorted ascending by ``id``.
+with an ``ERROR: duplicate ...`` line on stderr and a ``"<rel>: <reason>"``
+error (the skipped duplicate file's ``rel``) appended to ``errors``
+(contract-change C2 — never the bare ``id``). Entries are finally sorted
+ascending by ``id``.
 
 ``docmeta`` is imported through its facade with ``tools/`` on ``sys.path``
 (the facade ``tools/gen_manifest.py`` performs that import-time side effect
@@ -85,7 +87,9 @@ def _collect_one(root: str, abs_path: str, typ: str,
         msg = (f"ERROR: duplicate (type={typ!r}, id={entry['id']!r}) "
                f"at {rel} conflicts with {seen[dup_key]}")
         print(msg, file=sys.stderr)
-        errors.append(dup_key[1])  # anything non-empty so caller sees error
+        errors.append(
+            f"{rel}: duplicate (type={typ!r}, id={entry['id']!r}) "
+            f"conflicts with {seen[dup_key]}")
         return
     seen[dup_key] = rel
     entries.append(entry)
@@ -95,8 +99,9 @@ def build_entries(root: str) -> tuple[list[dict], list[str]]:
     """Build manifest entry dicts from the corpus under ``root``.
 
     Returns (entries, errors); errors is a list of "filename: reason" strings
-    for files that failed to parse (plus bare duplicate ids). entries is
-    sorted by id.
+    (contract-change C2: parse failures, read failures, and skipped duplicates
+    all use this form — the duplicate entry names the skipped duplicate file's
+    ``rel``). entries is sorted by id.
     """
     entries = []
     errors = []

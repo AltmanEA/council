@@ -351,7 +351,7 @@ class BuildEntriesBehaviour(TempRootMixin, unittest.TestCase):
         self.assertTrue(err.startswith("docs/en/gamma/broken.md: "), err)
         self.assertIn("id", err)  # reason names the missing required key
 
-    def test_duplicate_type_id_first_wins_stderr_and_bare_id_in_errors(self):
+    def test_duplicate_type_id_first_wins_stderr_and_filename_in_errors(self):
         root = self.root()
         _write_doc(os.path.join(root, "docs", "en", "one", "index.md"), DOC_ALPHA)
         _write_doc(os.path.join(root, "docs", "en", "two", "index.md"), DOC_ALPHA)
@@ -363,12 +363,25 @@ class BuildEntriesBehaviour(TempRootMixin, unittest.TestCase):
         alphas = [e for e in entries if e["id"] == "alpha"]
         self.assertEqual(len(alphas), 1)
         self.assertEqual(alphas[0]["path"], "docs/en/one/index.md")
-        # Conflict reported: ERROR: duplicate ... on stderr; bare id in errors.
+        # Conflict reported: ERROR: duplicate ... on stderr.
         self.assertIn("ERROR: duplicate", err.getvalue())
-        self.assertIn("alpha", errors)
-        for e in errors:
-            self.assertIsInstance(e, str)
-            self.assertTrue(e)
+        # C2 contract: errors holds exactly one non-empty "<filename>: <reason>"
+        # entry for the skipped duplicate file; never the bare id.
+        self.assertEqual(len(errors), 1)
+        dup = errors[0]
+        self.assertIsInstance(dup, str)
+        self.assertTrue(dup.startswith("docs/en/two/index.md: "), dup)
+        self.assertNotEqual(dup, "alpha")
+        # The reason part (after the filename prefix) names the conflicting id.
+        self.assertIn("alpha", dup.split(": ", 1)[1])
+        # generate() on the same corpus: (None, errors) with the same entry.
+        err = io.StringIO()
+        with redirect_stderr(err):
+            text, gen_errors = gen_manifest.generate(root)
+        self.assertIsNone(text)
+        self.assertEqual(len(gen_errors), 1)
+        self.assertTrue(gen_errors[0].startswith("docs/en/two/index.md: "),
+                        gen_errors[0])
 
     def test_only_md_files_and_slash_separated_rel_paths(self):
         root = _mk_root(self.tmp)
