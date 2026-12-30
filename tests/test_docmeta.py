@@ -107,11 +107,24 @@ class PublicSurface(unittest.TestCase):
         self.assertIn("VERSION_RE", docmeta.__all__)
         self.assertNotIn("_VERSION_RE", docmeta.__all__)
 
-    def test_version_re_pattern_and_alias(self):
+    def test_version_re_pattern_and_no_alias(self):
         self.assertEqual(docmeta.VERSION_RE.pattern,
                          r"^\d+(\.\d+){0,2}(-draft)?$")
-        self.assertIs(docmeta._VERSION_RE, docmeta.VERSION_RE)
-        self.assertTrue(callable(docmeta._VERSION_RE.match))
+        self.assertTrue(callable(docmeta.VERSION_RE.match))
+        self.assertFalse(hasattr(docmeta, "_VERSION_RE"))
+        self.assertNotIn("_VERSION_RE", docmeta.__all__)
+
+    def test_docmeta_sources_use_public_version_re_no_alias(self):
+        # Contract-change C10: the transitional ``_VERSION_RE`` alias is
+        # removed; facade and lib sources reference only the public name.
+        paths = [os.path.join(_TOOLS, "docmeta.py"),
+                 os.path.join(_TOOLS, "docmeta_lib", "model.py"),
+                 os.path.join(_TOOLS, "docmeta_lib", "validator.py")]
+        for path in paths:
+            with open(path, encoding="utf-8") as fh:
+                source = fh.read()
+            self.assertNotIn("_VERSION_RE", source, path)
+            self.assertIn("VERSION_RE", source, path)
 
     def test_version_re_matches_contract_values(self):
         for v in ("1", "0.5", "0.5.5", "0.19.0-draft", "2.0-draft"):

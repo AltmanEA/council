@@ -34,7 +34,7 @@ from docmeta_lib.model import (
     ARCHIVE_PREFIXES,
     KNOWN_KEYS,
     REQUIRED_KEYS,
-    _VERSION_RE,
+    VERSION_RE,
     DocMetaError,
     HeaderData,
     is_archived,
@@ -55,8 +55,7 @@ __all__ = [
     "VERSION_RE",
 ]
 
-#: Version format (X|X.Y|X.Y.Z)(-draft)?; public since the 2026-12-28 module
-#: re-layout (operator decision, point 5). ``_VERSION_RE`` stays as a
-#: transitional compatibility alias for the same object while consumer
-#: ``tools/bump_version.py`` migrates (out of scope for this change).
-VERSION_RE = _VERSION_RE
+#: Version format (X|X.Y|X.Y.Z)(-draft)?; ``VERSION_RE`` is the public
+#: version regex exported by ``tools/docmeta.py`` in ``__all__`` (operator
+#: decision 2026-12-28, point 5; single public name since contract-change
+#: C10).

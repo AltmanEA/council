@@ -18,7 +18,7 @@ from .model import (
     KNOWN_KEYS,
     REQUIRED_KEYS,
     HeaderData,
-    _VERSION_RE,
+    VERSION_RE,
     is_archived,
 )
 
@@ -46,7 +46,7 @@ def _version_findings(fields: dict, file: str) -> list:
     """
     version = fields.get("Version")
     if version is not None and not (
-            isinstance(version, str) and _VERSION_RE.match(version)):
+            isinstance(version, str) and VERSION_RE.match(version)):
         return [_finding(
             "version-format", "high", file,
             f"Version {version!r} does not match (X|X.Y|X.Y.Z)(-draft)?")]

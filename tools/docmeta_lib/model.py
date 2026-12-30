@@ -41,10 +41,9 @@ ARCHIVE_PREFIXES = (
 ARCHIVE_LEGACY_KEYS = ("has_translation",)
 
 #: Version format: (X|X.Y|X.Y.Z)(-draft)?. Public as ``VERSION_RE`` on the
-#: facade (contract, operator decision 2026-12-28 point 5); the transitional
-#: private alias ``_VERSION_RE`` is the same object, kept for the migrating
-#: consumer ``tools/bump_version.py``.
-_VERSION_RE = re.compile(r"^\d+(\.\d+){0,2}(-draft)?$")
+#: facade: the public version regex exported by ``tools/docmeta.py`` in
+#: ``__all__`` (contract, operator decision 2026-12-28 point 5).
+VERSION_RE = re.compile(r"^\d+(\.\d+){0,2}(-draft)?$")
 
 
 def is_archived(rel: str) -> bool:
