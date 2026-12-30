@@ -13,6 +13,7 @@
 - **Contract-change package (2026-12-30, C6):** `docmeta` rejects duplicate YAML keys fail-closed: a repeated key in any mapping (top-level frontmatter, nested block mapping, flow mapping `{...}`, list-item mapping `- key: value`) raises `DocMetaError` (unparsable YAML metadata block) instead of silent last-wins — row CC6 below, separate named approve; `manifest` and consumers unchanged (a rejected document surfaces as `ManifestError(kind="parse")`).
 - **Contract-change package (2026-12-30, C7):** `manifest` `write` flushes and `os.fsync`s the temp file before `os.replace` (operator semantics: temp file only, no directory fsync; an fsync failure is fail-loud, removes the temp file, leaves `docs-manifest.yaml` untouched) — row CC7 below, separate named approve; `docmeta` and consumers unchanged.
 - **Contract-change package (2026-12-30, C8-A):** `manifest` `write` normalizes the temp file permissions before `os.replace` (operator semantics: preserve the existing target's mode; otherwise the umask-derived default `0o666 & ~umask`; a `stat`/`chmod`/`umask` failure is fail-loud, removes the temp file, leaves `docs-manifest.yaml` untouched) — row CC8-A below, separate named approve; `docmeta` and consumers unchanged.
+- **Contract-change package (2026-12-30, C8-B):** `manifest` `build_entries` no longer prints duplicate `(type, id)` errors to `stderr` (operator semantics: remove only the `build_entries` duplicate print; `check`/`write`/`main` still print one `ERROR <str(err)>` line per error) — row CC8-B below, separate named approve; `docmeta` and consumers unchanged.
 
 One table is the task graph and the traceability
 «acceptance criterion of the spec → task → module → test»:
@@ -60,6 +61,7 @@ One table is the task graph and the traceability
 | CC6 — `contract-change`: `docmeta` rejects duplicate YAML keys (`DocMetaError`, fail-closed) | — | contract-change C6 (WIP 2026-12-29) | docmeta | decomposition/contracts.md@110e0e4a94beb574bfcb598a1106dedf3ddb2eb687e37007ffbead3e004686b6 | tests/test_docmeta.py (updated contract tests); tests/test_gen_manifest.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 | CC7 — `contract-change`: `manifest` `write` fsyncs the temp file before `os.replace` | — | contract-change C7 (WIP 2026-12-29) | manifest | decomposition/contracts.md@540f212cd7bdb5588147fbd4bcfb91c9daa56d59ca173fb2f600f74a99f9ba7c | tests/test_gen_manifest.py (updated contract tests); tests/test_docmeta.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 | CC8-A — `contract-change`: `manifest` `write` normalizes temp-file permissions before `os.replace` | — | contract-change C8-A (WIP 2026-12-29) | manifest | decomposition/contracts.md@21b9ae9d979dce7b612777ab7f19960a208ba9144b88da95b321206badbba162 | tests/test_gen_manifest.py (updated contract tests); tests/test_docmeta.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
+| CC8-B — `contract-change`: `manifest` `build_entries` does not print duplicate errors to `stderr` | — | contract-change C8-B (WIP 2026-12-29) | manifest | decomposition/contracts.md@5e6942aaff1cc1c8682b3a809a5e53fbde183f61e9ef24fa414c5a8228c490d5 | tests/test_gen_manifest.py (updated contract tests); tests/test_docmeta.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 
 Notes:
 
@@ -117,9 +119,8 @@ Notes:
   (`tests/test_gen_engine.py`, `tests/test_collect_telemetry.py`,
   `tests/test_install_hooks.py`, `tests/test_check_all_hook_contract.py`) stay
   unowned consumer tests and are covered by the A5 «0 new failures» criterion.
-- **Parked items are not graph rows:** `contract-change` candidates C8-B
-  (stderr printing from library functions) and C8-C (YAML depth/line-length
-  limits), header-geometry
+- **Parked items are not graph rows:** `contract-change` candidate C8-C
+  (YAML depth/line-length limits), header-geometry
   dedup in `bump_version.py` / `tests_helpers.py`, and `bump_version.py`
   migration to public `VERSION_RE` remain WIP plan items outside this graph;
   each becomes a separate `contract-change` row (contract + tests + consumers)
@@ -127,7 +128,7 @@ Notes:
   promoted above as row CC2; C3 is promoted above as rows CC3-A/CC3-B; C4 is
   promoted above as row CC4; C5 is promoted above as rows CC5-A/CC5-B/CC5-C;
   C6 is promoted above as row CC6; C7 is promoted above as row CC7; C8-A is
-  promoted above as row CC8-A.
+  promoted above as row CC8-A; C8-B is promoted above as row CC8-B.
 - **PyYAML replacement contract-change (TC1/TC2):** promoted from the parked
   list to two module rows (one module per row): TC1 rewrites the `docmeta`
   contract to a built-in stdlib YAML-subset parser, TC2 rewrites the `manifest`
@@ -205,3 +206,12 @@ Notes:
   `stat`/`chmod`/`umask` failure propagates (fail-loud), removes the temp file,
   and leaves `docs-manifest.yaml` untouched; `docmeta`, `bump-version`,
   `classify-bump` and consumer tests stay unchanged.
+- **Contract-change changeset atomicity (C8-B):** the 2026-12-30 C8-B contracts
+  edits + task-graph row CC8-B are one changeset, approved by the separate named
+  approve on the C8-B package; the commit is a single atomic commit by the
+  orchestrator after approval; implementation runs CC8-B (`manifest`, one
+  module; tier per the `implementation` activation matrix at the Pre-gate).
+  `build_entries` no longer prints duplicate errors to `stderr`; duplicates
+  remain in `errors` (`ManifestError(kind="duplicate")`, first-wins) and are
+  printed once as `ERROR <str(err)>` by `check`/`write`/CLI; `docmeta`,
+  `bump-version`, `classify-bump` and consumer tests stay unchanged.

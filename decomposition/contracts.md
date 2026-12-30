@@ -141,6 +141,17 @@
   (fail-loud), removes the temp file, and leaves the target untouched (replace
   is not reached). `docmeta`, `bump-version`, `classify-bump` and consumer tests
   are unchanged. Task row CC8-A (`manifest`) in `task-graph.md`.
+- **Contract-change 2026-12-30 (C8-B package, operator named approve):** `manifest`
+  `build_entries` no longer prints duplicate `(type, id)` errors to `stderr`
+  from the library function (operator chose: remove only the `build_entries`
+  duplicate print; `check`/`write`/`main` output stays as specified). On a
+  duplicate, `build_entries` only appends `ManifestError(kind="duplicate",
+  filename=rel, reason=...)` to `errors` and skips the later entry (first entry
+  wins); it writes nothing to `stderr`. `check`/`write` still print one
+  `ERROR <str(err)>` line per error through the existing `print_errors`
+  dispatch (for a duplicate: `ERROR <rel>: duplicate ...`), and `main` is
+  unchanged. `docmeta`, `bump-version`, `classify-bump` and consumer tests are
+  unchanged. Task row CC8-B (`manifest`) in `task-graph.md`.
 - **Non-contract:** everything not described below in a module section is
   private implementation and may change without a `contract-change` (internal
   module names and layout under `tools/*_lib/` — pilot dirs `docmeta_lib/`,
@@ -149,8 +160,8 @@
   `check_documenter_audit_contract_inventory_lib/`, `check_engine_sync_lib/`,
   `check_forward_port_lib/`, `check_gate_preflight_lib/`,
   `extract_project_findings_lib/`, `prune_engines_lib/`; helper names, internal
-  call order, exact `reason` / `description` / `ERROR: duplicate ...` wording
-  beyond the structure fixed here,
+  call order, exact `reason` / `description` wording beyond the structure fixed
+  here,
   internal layout of the built-in YAML-subset parser/dumper as long as the
   contract behaviour and bytes match). Names starting with
   `_` are private unless listed in a module section as preserved for a named
@@ -454,13 +465,14 @@ implementation and may change without a `contract-change`.
   `allow_non_index_paths: True` only when
   `f.get("allow_non_index_paths") is True`. On `DocMetaError`: append
   `ManifestError(kind="parse", filename=exc.filename, reason=exc.reason)` to
-  `errors` and skip the file. On a duplicate `(type, id)`: print
-  `ERROR: duplicate ...` to `stderr`, append `ManifestError(kind="duplicate",
-  filename=rel, reason=<reason>)` to `errors` where `rel` is the skipped
-  duplicate file's `rel` and `reason` is a non-empty string (exact reason
-  wording is not contract; `str(err)` is the former `"<rel>: <reason>"` text),
-  skip the later entry (first entry wins). Final `entries` sorted ascending by
-  `id`. No roots / no documents → `([], [])`.
+  `errors` and skip the file. On a duplicate `(type, id)`: append
+  `ManifestError(kind="duplicate", filename=rel, reason=<reason>)` to `errors`
+  where `rel` is the skipped duplicate file's `rel` and `reason` is a non-empty
+  string (exact reason wording is not contract; `str(err)` is the former
+  `"<rel>: <reason>"` text), skip the later entry (first entry wins); since
+  contract-change C8-B `build_entries` writes nothing to `stderr` for
+  duplicates. Final `entries` sorted ascending by `id`. No roots / no documents
+  → `([], [])`.
 - `render(entries)`: returns `GEN_PREAMBLE + GEN_MARKER + <built-in stdlib
   YAML-subset dump of {"documents": entries}>` with a blank line inserted
   between entries (every `\n  - id: ` after the first becomes
@@ -527,11 +539,12 @@ implementation and may change without a `contract-change`.
   catches `DocMetaError` and records `ManifestError(kind="parse",
   filename=exc.filename, reason=exc.reason)` in `errors`; `generate` returns
   `(None, errors)`; `check`/`write` return 2 and write nothing.
-- Conflict of state (duplicate `(type, id)`): stderr message
-  `ERROR: duplicate ...`, `ManifestError(kind="duplicate", filename=rel,
-  reason=<reason>)` (the skipped duplicate file's `rel`) appended to `errors`,
-  entry skipped; `generate` returns `(None, errors)`. `str(err)` preserves the
-  former `"<rel>: <reason>"` text.
+- Conflict of state (duplicate `(type, id)`): `ManifestError(kind="duplicate",
+  filename=rel, reason=<reason>)` (the skipped duplicate file's `rel`) appended
+  to `errors`, entry skipped; since contract-change C8-B `build_entries` prints
+  nothing to `stderr`; `generate` returns `(None, errors)`; `check`/`write`
+  print one `ERROR <str(err)>` line per error through the existing dispatch.
+  `str(err)` preserves the former `"<rel>: <reason>"` text.
 - Not found / empty corpus (no `docs/` root or no documents):
   `build_entries` returns `([], [])`; `generate` returns `(None,
   [NoDocumentsError()])`; `check`/`write` print the dedicated `ERROR` line to
@@ -555,16 +568,19 @@ implementation and may change without a `contract-change`.
 - `render` failures propagate (fail-loud). `main` usage errors exit through
   argparse `SystemExit(2)`.
 - Parked observations preserved by the pilot (each fix is a separate
-  `contract-change`): `build_entries` prints to `stderr` from a library
-  function. Exact wording of `ERROR: duplicate ...` is not contract. Since
-  contract-change C5, `errors` uses the typed model (`ManifestError` /
-  `NoDocumentsError`) and carries no untyped string sentinel. Since
-  contract-change C7, `write` flushes and fsyncs the temp file before
-  `os.replace` (temp file only; no directory fsync); an `fsync` failure is
-  fail-loud with temp cleanup and target untouched. Since contract-change
-  C8-A, `write` normalizes the temp file mode before `os.replace` (existing
-  target's mode, otherwise `0o666 & ~umask`); a `stat`/`chmod`/`umask` failure
-  is fail-loud with temp cleanup and target untouched.
+  `contract-change`): exact `reason` wording is not contract; `check`/`write`
+  keep their contract `stderr` output (C8-B removed only the extra
+  `build_entries` duplicate print). Since contract-change C5, `errors` uses
+  the typed model (`ManifestError` / `NoDocumentsError`) and carries no untyped
+  string sentinel. Since contract-change C7, `write` flushes and fsyncs the
+  temp file before `os.replace` (temp file only; no directory fsync); an
+  `fsync` failure is fail-loud with temp cleanup and target untouched. Since
+  contract-change C8-A, `write` normalizes the temp file mode before
+  `os.replace` (existing target's mode, otherwise `0o666 & ~umask`); a
+  `stat`/`chmod`/`umask` failure is fail-loud with temp cleanup and target
+  untouched. Since contract-change C8-B, `build_entries` writes nothing to
+  `stderr` for duplicates; duplicates surface only in `errors` and are printed
+  once as `ERROR <str(err)>` by `check`/`write`/CLI.
 
 ### Side effects
 
@@ -574,8 +590,9 @@ implementation and may change without a `contract-change`.
   of the temp file, or the process umask when the target is absent; contract-change
   C8-A), and replaces `<root>/docs-manifest.yaml` (the only filesystem
   mutation).
-- Prints to `stderr` from `build_entries` (duplicates), `check`, `write`, and
-  argparse (`main`).
+- Prints to `stderr` from `check`, `write`, and argparse (`main`); since
+  contract-change C8-B `build_entries` writes nothing to `stderr` (duplicates
+  are returned in `errors` only).
 - Import-time side effect: inserts the `tools/` directory at the front of
   `sys.path` and imports the `docmeta` facade so the generator works when run
   from any working directory; this side effect is preserved.
@@ -628,7 +645,8 @@ implementation and may change without a `contract-change`.
   live corpora.
 - Parked observations preserved as-is (any change is a separate
   `contract-change`): empty/falsy frontmatter `title` falls back to `h1_title`;
-  stderr printing from library functions. Duplicate `(type, id)` remains
+  `check`/`write` print their contract output to `stderr` (C8-B removed only
+  the extra `build_entries` duplicate print). Duplicate `(type, id)` remains
   first-wins; since contract-change C2 the duplicate `errors` entry names the
   skipped duplicate file's `rel`; since contract-change C5 it is a
   `ManifestError(kind="duplicate")` whose `str()` is the former
@@ -640,7 +658,8 @@ implementation and may change without a `contract-change`.
   untouched. Since contract-change C8-A, `write` normalizes the temp file mode
   before `os.replace` (target's mode when present, otherwise `0o666 & ~umask`);
   a `stat`/`chmod`/`umask` failure is fail-loud with temp cleanup and target
-  untouched.
+  untouched. Since contract-change C8-B, `build_entries` writes nothing to
+  `stderr` for duplicates.
 
 ### Data and state ownership
 
