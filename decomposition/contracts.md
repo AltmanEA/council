@@ -130,6 +130,17 @@
   temp file if present, and leaves `docs-manifest.yaml` untouched (replace is
   not reached). `docmeta`, `bump-version`, `classify-bump` and consumer tests
   are unchanged. Task row CC7 (`manifest`) in `task-graph.md`.
+- **Contract-change 2026-12-30 (C8-A package, operator named approve):** `manifest`
+  `write` normalizes the temp file permissions before `os.replace` (operator
+  chose: preserve the existing target's mode, otherwise the umask-derived
+  default). After closing the flushed/fsynced temp file and before `os.replace`,
+  the mode is applied with `os.chmod(tmp, mode)`: when `<root>/docs-manifest.yaml`
+  exists, `mode = os.stat(target).st_mode & 0o7777`; when it does not exist
+  (`FileNotFoundError`), `mode = 0o666 & ~umask` (the process umask read via
+  `os.umask` and restored). A `stat`/`chmod`/`umask` failure propagates
+  (fail-loud), removes the temp file, and leaves the target untouched (replace
+  is not reached). `docmeta`, `bump-version`, `classify-bump` and consumer tests
+  are unchanged. Task row CC8-A (`manifest`) in `task-graph.md`.
 - **Non-contract:** everything not described below in a module section is
   private implementation and may change without a `contract-change` (internal
   module names and layout under `tools/*_lib/` — pilot dirs `docmeta_lib/`,
@@ -139,7 +150,7 @@
   `check_forward_port_lib/`, `check_gate_preflight_lib/`,
   `extract_project_findings_lib/`, `prune_engines_lib/`; helper names, internal
   call order, exact `reason` / `description` / `ERROR: duplicate ...` wording
-  beyond the structure fixed here, temp-file permissions,
+  beyond the structure fixed here,
   internal layout of the built-in YAML-subset parser/dumper as long as the
   contract behaviour and bytes match). Names starting with
   `_` are private unless listed in a module section as preserved for a named
@@ -485,11 +496,15 @@ implementation and may change without a `contract-change`.
   target file. Otherwise write `<root>/docs-manifest.yaml` via
   `tempfile.mkstemp(dir=root, prefix=".docs-manifest.", suffix=".tmp")`, UTF-8
   with `newline="\n"`, flush the text stream and call
-  `os.fsync(fh.fileno())` on the temp file before closing and
-  `os.replace(tmp, target)` (contract-change C7: temp file only, no directory
-  fsync). On any exception (including an `fsync` failure) remove the temp file
-  if it exists and re-raise; an `fsync` failure leaves the target untouched
-  (replace is not reached); return 0.
+  `os.fsync(fh.fileno())` on the temp file before closing, normalize the temp
+  file mode with `os.chmod(tmp, mode)` (contract-change C8-A: `mode =
+  os.stat(target).st_mode & 0o7777` when the target exists, otherwise
+  `0o666 & ~umask` with the process umask read via `os.umask` and restored),
+  and `os.replace(tmp, target)` (contract-change C7: temp file only, no
+  directory fsync). On any exception (including an `fsync`, `stat`, `chmod` or
+  `umask` failure) remove the temp file if it exists and re-raise; an `fsync`
+  or mode-normalization failure leaves the target untouched (replace is not
+  reached); return 0.
 - `main(argv=None)`: argparse parser with `--root` (default: repository root =
   directory that is the parent of `tools/`, computed from the facade file
   location) and a required mutually exclusive group `--write` | `--check`;
@@ -531,28 +546,33 @@ implementation and may change without a `contract-change`.
   traceback). `str(err)` is the former `"<rel>: <exc>"` text.
 - Non-UTF-8 or unreadable on-disk manifest in `check`: `ERROR ...` line to
   `stderr`, return 2 (no traceback, no writes).
-- External / I/O failure in `write` while writing, flushing/`fsync`-ing or
-  replacing: the temp file is removed if present and the exception propagates
-  (fail-loud; no partial target); an `fsync` failure leaves the target
-  untouched (contract-change C7; replace is not reached); the function does not
-  convert it into an exit code.
+- External / I/O failure in `write` while writing, flushing/`fsync`-ing,
+  normalizing permissions (`stat`/`chmod`/`umask`), or replacing: the temp file
+  is removed if present and the exception propagates (fail-loud; no partial
+  target); an `fsync` or permission-normalization failure leaves the target
+  untouched (contract-change C7/C8-A; replace is not reached); the function
+  does not convert it into an exit code.
 - `render` failures propagate (fail-loud). `main` usage errors exit through
   argparse `SystemExit(2)`.
 - Parked observations preserved by the pilot (each fix is a separate
-  `contract-change`): temp-file permissions are not normalized;
-  `build_entries` prints to `stderr` from a library function. Exact wording of
-  `ERROR: duplicate ...` is not contract. Since contract-change C5, `errors`
-  uses the typed model (`ManifestError` / `NoDocumentsError`) and carries no
-  untyped string sentinel. Since contract-change C7, `write` flushes and
-  fsyncs the temp file before `os.replace` (temp file only; no directory
-  fsync); an `fsync` failure is fail-loud with temp cleanup and target
-  untouched.
+  `contract-change`): `build_entries` prints to `stderr` from a library
+  function. Exact wording of `ERROR: duplicate ...` is not contract. Since
+  contract-change C5, `errors` uses the typed model (`ManifestError` /
+  `NoDocumentsError`) and carries no untyped string sentinel. Since
+  contract-change C7, `write` flushes and fsyncs the temp file before
+  `os.replace` (temp file only; no directory fsync); an `fsync` failure is
+  fail-loud with temp cleanup and target untouched. Since contract-change
+  C8-A, `write` normalizes the temp file mode before `os.replace` (existing
+  target's mode, otherwise `0o666 & ~umask`); a `stat`/`chmod`/`umask` failure
+  is fail-loud with temp cleanup and target untouched.
 
 ### Side effects
 
 - Reads the document corpus under `root`; `check` reads
   `<root>/docs-manifest.yaml`; `write` creates a temp file in `root`, flushes
-  and fsyncs it, and replaces `<root>/docs-manifest.yaml` (the only filesystem
+  and fsyncs it, normalizes its mode (`stat` of an existing target and `chmod`
+  of the temp file, or the process umask when the target is absent; contract-change
+  C8-A), and replaces `<root>/docs-manifest.yaml` (the only filesystem
   mutation).
 - Prints to `stderr` from `build_entries` (duplicates), `check`, `write`, and
   argparse (`main`).
@@ -581,7 +601,12 @@ implementation and may change without a `contract-change`.
   temp file is flushed and fsynced before `os.replace` (temp file only; no
   directory fsync — contract-change C7); on an exception (including `fsync`
   failure) the temp file is removed and the exception propagates, and an
-  `fsync` failure leaves the target untouched (replace is not reached).
+  `fsync` failure leaves the target untouched (replace is not reached). The
+  temp file mode is normalized before `os.replace` (contract-change C8-A):
+  when the target exists, the replaced file keeps the target's permission
+  bits (`st_mode & 0o7777`); when the target is absent, the mode is
+  `0o666 & ~umask`; a `stat`/`chmod`/`umask` failure removes the temp file,
+  propagates, and leaves the target untouched.
 - `check` never writes to the filesystem; its return values are exactly 0
   (equal), 1 (different, with unified diff on stderr) and 2 (generation errors,
   printed to stderr).
@@ -612,6 +637,9 @@ implementation and may change without a `contract-change`.
   `str()` coercion (strict types are owned by `docmeta`). Since contract-change
   C7, `write` flushes and fsyncs the temp file before `os.replace` (no
   directory fsync); fsync failure is fail-loud with temp cleanup and target
+  untouched. Since contract-change C8-A, `write` normalizes the temp file mode
+  before `os.replace` (target's mode when present, otherwise `0o666 & ~umask`);
+  a `stat`/`chmod`/`umask` failure is fail-loud with temp cleanup and target
   untouched.
 
 ### Data and state ownership
