@@ -10,6 +10,7 @@
 - **Contract-change package (2026-12-30, C3):** strict types instead of `str()` coercion — `docmeta` enforces string schema types in `parse_header` (numeric `Version` scalar normalized to a string) and strict `validate` rules without `str()`; `manifest` drops `str()` coercion in `build_entries` — rows CC3-A/CC3-B below, separate named approve.
 - **Contract-change package (2026-12-30, C4):** the dead public field `HeaderData.warnings` is removed from `docmeta` (`HeaderData` keeps `h1_title` and `fields` only; no `warnings` attribute or keyword) — row CC4 below, separate named approve; `manifest` behavior unchanged (consumer verification only).
 - **Contract-change package (2026-12-30, C5):** full typed error model in `manifest` (operator semantics: typed error objects, not strings): `ManifestError(kind, filename, reason)` for parse/read/duplicate errors and `NoDocumentsError()` for the empty-corpus sentinel; `str(err)` preserves the former text; `check`/`write` dispatch on type; consumers `bump-version` and `classify-bump` format errors via `str(e)` (messages unchanged) — rows CC5-A/CC5-B/CC5-C below, separate named approve.
+- **Contract-change package (2026-12-30, C6):** `docmeta` rejects duplicate YAML keys fail-closed: a repeated key in any mapping (top-level frontmatter, nested block mapping, flow mapping `{...}`, list-item mapping `- key: value`) raises `DocMetaError` (unparsable YAML metadata block) instead of silent last-wins — row CC6 below, separate named approve; `manifest` and consumers unchanged (a rejected document surfaces as `ManifestError(kind="parse")`).
 
 One table is the task graph and the traceability
 «acceptance criterion of the spec → task → module → test»:
@@ -54,6 +55,7 @@ One table is the task graph and the traceability
 | CC5-A — `contract-change`: `manifest` typed error model (`ManifestError` + `NoDocumentsError`) | — | contract-change C5 (WIP 2026-12-29) | manifest | decomposition/contracts.md@a5a90bae10be9127663c4285d9e54d4b7ea62959ef35886cc151e80004f2a30c | tests/test_gen_manifest.py (updated contract tests); tests/test_docmeta.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 | CC5-B — `contract-change`: `bump-version` consumer adaptation to typed manifest errors (`str(e)` formatting; messages unchanged) | CC5-A | contract-change C5 (WIP 2026-12-29) | bump-version | decomposition/contracts.md@a5a90bae10be9127663c4285d9e54d4b7ea62959ef35886cc151e80004f2a30c | tests/test_bump_version.py (unchanged consumer tests); tests/test_dual_tree.py; tests/ (full discover) |
 | CC5-C — `contract-change`: `classify-bump` consumer adaptation to typed manifest errors (`str(e)` formatting; messages unchanged) | CC5-A | contract-change C5 (WIP 2026-12-29) | classify-bump | decomposition/contracts.md@a5a90bae10be9127663c4285d9e54d4b7ea62959ef35886cc151e80004f2a30c | tests/test_classify_bump.py (unchanged consumer tests); tests/test_dual_tree.py; tests/ (full discover) |
+| CC6 — `contract-change`: `docmeta` rejects duplicate YAML keys (`DocMetaError`, fail-closed) | — | contract-change C6 (WIP 2026-12-29) | docmeta | decomposition/contracts.md@110e0e4a94beb574bfcb598a1106dedf3ddb2eb687e37007ffbead3e004686b6 | tests/test_docmeta.py (updated contract tests); tests/test_gen_manifest.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 
 Notes:
 
@@ -111,14 +113,15 @@ Notes:
   (`tests/test_gen_engine.py`, `tests/test_collect_telemetry.py`,
   `tests/test_install_hooks.py`, `tests/test_check_all_hook_contract.py`) stay
   unowned consumer tests and are covered by the A5 «0 new failures» criterion.
-- **Parked items are not graph rows:** `contract-change` candidates C6–C8
-  (duplicate YAML keys, `fsync`, residual Appendix B3 risks), header-geometry
+- **Parked items are not graph rows:** `contract-change` candidates C7–C8
+  (`fsync`, residual Appendix B3 risks), header-geometry
   dedup in `bump_version.py` / `tests_helpers.py`, and `bump_version.py`
   migration to public `VERSION_RE` remain WIP plan items outside this graph;
   each becomes a separate `contract-change` row (contract + tests + consumers)
   with its own named approve. C1 is promoted above as rows CC1-A/CC1-B; C2 is
   promoted above as row CC2; C3 is promoted above as rows CC3-A/CC3-B; C4 is
-  promoted above as row CC4; C5 is promoted above as rows CC5-A/CC5-B/CC5-C.
+  promoted above as row CC4; C5 is promoted above as rows CC5-A/CC5-B/CC5-C;
+  C6 is promoted above as row CC6.
 - **PyYAML replacement contract-change (TC1/TC2):** promoted from the parked
   list to two module rows (one module per row): TC1 rewrites the `docmeta`
   contract to a built-in stdlib YAML-subset parser, TC2 rewrites the `manifest`
@@ -168,3 +171,12 @@ Notes:
   Pre-gate). The typed error model changes `manifest` return types and its
   owned tests; the consumer rows only adapt error formatting to
   `str(e)` (user-facing messages unchanged), consumer tests stay unchanged.
+- **Contract-change changeset atomicity (C6):** the 2026-12-30 C6 contracts
+  edits + task-graph row CC6 are one changeset, approved by the separate named
+  approve on the C6 package; the commit is a single atomic commit by the
+  orchestrator after approval; implementation runs CC6 (`docmeta`, one module;
+  tier per the `implementation` activation matrix at the Pre-gate). Rejecting
+  duplicate YAML keys changes `docmeta` only (`manifest` surfaces the
+  `DocMetaError` as its standard parse error); consumer tests stay unchanged;
+  the existing corpus and fixtures contain no duplicate keys (probed before
+  approval).

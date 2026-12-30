@@ -110,6 +110,17 @@
   via `str(e)` (messages unchanged); their contract behavior and consumer
   tests stay unchanged. Task rows CC5-A (`manifest`), CC5-B (`bump-version`),
   CC5-C (`classify-bump`) in `task-graph.md`.
+- **Contract-change 2026-12-30 (C6 package, operator named approve):** `docmeta`
+  rejects duplicate YAML keys fail-closed (operator chose this semantics): a
+  repeated key in any mapping — top-level frontmatter, nested block mapping,
+  flow mapping `{...}`, or list-item mapping `- key: value` — raises
+  `DocMetaError` (unparsable YAML metadata block; exact wording is not
+  contract) instead of silently letting the last value win (last-wins is no
+  longer behaviour). Duplicates compare resolved keys at parse time.
+  `manifest` behavior is unchanged: a document rejected by `parse_header`
+  surfaces as the standard `ManifestError(kind="parse")` and is skipped;
+  consumers and consumer tests stay unchanged. Task row CC6 (`docmeta`) in
+  `task-graph.md`.
 - **Non-contract:** everything not described below in a module section is
   private implementation and may change without a `contract-change` (internal
   module names and layout under `tools/*_lib/` — pilot dirs `docmeta_lib/`,
@@ -210,10 +221,13 @@ implementation and may change without a `contract-change`.
     `DocMetaError` (unparsable YAML). Root `None`, list or scalar →
     `DocMetaError` (not a YAML mapping). Non-string top-level key (e.g. a key
     resolved to int/bool/null) → `DocMetaError` (non-string metadata key).
-    Duplicate keys are last-wins (preserved). A deeply nested YAML input that
-    makes the parser hit Python's recursion limit (`RecursionError`) is caught
-    and reported as `DocMetaError` (unparsable YAML) — not propagated as
-    `RecursionError`.
+    Duplicate keys are rejected fail-closed (contract-change C6): a repeated
+    resolved key in any mapping (top-level or nested block mapping, flow
+    mapping `{...}`, list-item mapping) → `DocMetaError` (unparsable YAML
+    metadata block); last-wins is no longer behaviour. A deeply nested YAML
+    input that makes the parser hit Python's recursion limit (`RecursionError`)
+    is caught and reported as `DocMetaError` (unparsable YAML) — not
+    propagated as `RecursionError`.
   - Value normalization in `HeaderData.fields`: `datetime` → ISO date string
     `YYYY-MM-DD`; `date` → ISO date string; `list` → recursively normalized;
     `bool` / `int` / `str` / `dict` / `None` unchanged.
@@ -276,6 +290,7 @@ implementation and may change without a `contract-change`.
   metadata key, missing/empty required key, non-string value (or non-string
   `title`) of a schema string field (contract-change C3: required fields must
   be strings, `Version` may be a numeric YAML scalar normalized to a string),
+  duplicate YAML key in any mapping (contract-change C6, fail-closed),
   deeply nested YAML input hitting the parser recursion limit (reported as
   unparsable YAML). Caller recovery:
   catch `DocMetaError` and treat the document as unparseable (as
@@ -285,10 +300,11 @@ implementation and may change without a `contract-change`.
   / high).
 - `is_archived` has no failures (returns bool).
 - Not in the error model (parked observations, preserved by the pilot): BOM at
-  the start of `text` prevents H1 detection and yields the no-H1 error;
-  duplicate YAML keys silently let the last one win. Deeply nested YAML is no
-  longer a parked escape: since contract-change C1 it raises `DocMetaError`
-  (unparsable YAML).
+  the start of `text` prevents H1 detection and yields the no-H1 error.
+  Deeply nested YAML is no longer a parked escape: since contract-change C1 it
+  raises `DocMetaError` (unparsable YAML). Duplicate YAML keys are no longer a
+  parked escape either: since contract-change C6 a repeated key in any mapping
+  raises `DocMetaError` (unparsable YAML metadata block).
 - Exact wording of `reason` and `description` strings is not contract (the
   pilot oracle preserves the current wording during tests).
 
@@ -327,13 +343,14 @@ implementation and may change without a `contract-change`.
 - Parked observations preserved as-is (any change is a separate
   `contract-change`): `validate` silently skips `changelog-path` checks for a
   non-string value and skips `spec-refs-shape` for `None`/empty `spec_refs`;
-  duplicate YAML keys last-wins; BOM → no-H1. Deeply nested YAML raises
-  `DocMetaError` (unparsable YAML) since contract-change C1. Since
-  contract-change C3, `validate` no longer coerces `Version` via `str()` and
-  no longer skips `type-invalid` for a non-string `type`; strict types are
-  enforced by `parse_header` and by the `validate` rules above. Since
-  contract-change C4 the dead `HeaderData.warnings` field is removed from the
-  public API.
+  BOM → no-H1. Deeply nested YAML raises `DocMetaError` (unparsable YAML)
+  since contract-change C1. Since contract-change C3, `validate` no longer
+  coerces `Version` via `str()` and no longer skips `type-invalid` for a
+  non-string `type`; strict types are enforced by `parse_header` and by the
+  `validate` rules above. Since contract-change C4 the dead
+  `HeaderData.warnings` field is removed from the public API. Since
+  contract-change C6 duplicate keys in any mapping raise `DocMetaError`
+  (unparsable YAML metadata block) instead of last-wins.
 
 ### Data and state ownership
 
