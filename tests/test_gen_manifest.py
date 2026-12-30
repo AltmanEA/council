@@ -1230,6 +1230,167 @@ class WriteFsyncBeforeReplaceC7(TempRootMixin, unittest.TestCase):
         self.assertEqual(self.temp_leftovers(root), [])
 
 
+# ------------------------- contract-change C8-A: temp-file mode normalization
+
+class ModeNormalizingWrite(TempRootMixin, unittest.TestCase):
+    """C8-A: ``os.chmod(tmp, mode)`` between fsync and replace; fail-loud."""
+
+    SENTINEL = "PRE-EXISTING SENTINEL\n"
+
+    def _clean_root(self):
+        root = self.root()
+        shutil.copytree(CORPUS, root)
+        os.remove(os.path.join(root, "docs", "en", "gamma", "broken.md"))
+        return root
+
+    def _sentinel(self, root):
+        target = os.path.join(root, "docs-manifest.yaml")
+        with open(target, "w", newline="\n") as fh:
+            fh.write(self.SENTINEL)
+        return target
+
+    def _write_ok(self, root):
+        err = io.StringIO()
+        with redirect_stderr(err):
+            rc = gen_manifest.write(root)
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.snapshot(os.path.join(root, "docs-manifest.yaml")),
+                         self.snapshot(GOLDEN))
+        self.assertEqual(self.temp_leftovers(root), [])
+
+    @staticmethod
+    def _rec(rec, name, fn):
+        def wrapper(*a, **kw):
+            rec["calls"].append((name,) + a)
+            return fn(*a, **kw)
+        return wrapper
+
+    def _recorder(self, target_path, missing=False):
+        """Record stat/chmod/fsync/replace/umask; delegate to the real fns.
+
+        ``missing``: the fake ``os.stat`` raises FileNotFoundError for the
+        target path; otherwise it reports ``st_mode = 0o100640`` for it.
+        """
+        rec = {"calls": [], "state": {"umask": 0o027}}
+        real = {n: getattr(os, n) for n in
+                ("stat", "chmod", "fsync", "replace", "umask")}
+
+        def rec_stat(path, *a, **kw):
+            rec["calls"].append(("stat", path))
+            if os.path.normpath(path) == os.path.normpath(target_path):
+                if missing:
+                    raise FileNotFoundError(path)
+                return type("S", (), {"st_mode": 0o100640})()
+            return real["stat"](path, *a, **kw)
+
+        def rec_umask(mask):
+            rec["calls"].append(("umask", mask))
+            prev = rec["state"]["umask"]
+            rec["state"]["umask"] = mask
+            return prev
+
+        os.stat, os.umask = rec_stat, rec_umask
+        for name in ("chmod", "fsync", "replace"):
+            setattr(os, name, self._rec(rec, name, real[name]))
+        return rec, real
+
+    def _restore(self, real):
+        for n, fn in real.items():
+            setattr(os, n, fn)
+
+    def _chmod_once(self, rec):
+        chmods = [a for a in rec["calls"] if a[0] == "chmod"]
+        self.assertEqual(len(chmods), 1)
+        self.assertTrue(os.path.basename(chmods[0][1]).startswith(".docs-manifest."))
+        return chmods[0][2]
+
+    def _order(self, rec):
+        return [a[0] for a in rec["calls"]
+                if a[0] in ("fsync", "chmod", "replace")]
+
+    def _failure(self, root, target, patches):
+        """OSError propagates, temp removed, target untouched/absent."""
+        real = {n: getattr(os, n) for n in patches}
+        for n, fn in patches.items():
+            setattr(os, n, fn)
+        try:
+            with self.assertRaises(OSError):
+                gen_manifest.write(root)
+        finally:
+            self._restore(real)
+        if target is None:
+            self.assertFalse(os.path.exists(os.path.join(root, "docs-manifest.yaml")))
+        else:
+            self.assertEqual(self.snapshot(target), self.SENTINEL.encode("utf-8"))
+        self.assertEqual(self.temp_leftovers(root), [])
+
+    def test_existing_target_keeps_target_mode_fsync_chmod_replace_order(self):
+        root = self._clean_root()
+        target = self._sentinel(root)
+        rec, real = self._recorder(target)
+        try:
+            self._write_ok(root)
+        finally:
+            self._restore(real)
+        self.assertIn(("stat", target), rec["calls"])
+        self.assertEqual(self._chmod_once(rec), 0o100640 & 0o7777)
+        self.assertEqual(self._order(rec), ["fsync", "chmod", "replace"])
+
+    def test_absent_target_uses_umask_default_and_restores_it(self):
+        root = self._clean_root()
+        rec, real = self._recorder(os.path.join(root, "docs-manifest.yaml"),
+                                   missing=True)
+        try:
+            self._write_ok(root)
+        finally:
+            self._restore(real)
+        umasks = [a for a in rec["calls"] if a[0] == "umask"]
+        self.assertEqual(umasks, [("umask", 0), ("umask", 0o027)])
+        self.assertEqual(rec["state"]["umask"], 0o027)
+        self.assertEqual(self._chmod_once(rec), 0o666 & ~0o027)
+        self.assertEqual(self._order(rec), ["fsync", "chmod", "replace"])
+
+    def test_stat_failure_propagates_chmod_replace_not_called(self):
+        root = self._clean_root()
+        target = self._sentinel(root)
+        real_stat = os.stat
+
+        def boom_stat(path, *a, **kw):
+            if os.path.normpath(path) == target:
+                raise OSError("simulated stat failure")
+            return real_stat(path, *a, **kw)
+
+        def never(*a, **kw):
+            raise AssertionError("chmod/replace must not be reached")
+
+        self._failure(root, target,
+                      {"stat": boom_stat, "chmod": never, "replace": never})
+
+    def test_chmod_failure_propagates_replace_not_called_target_untouched(self):
+        root = self._clean_root()
+        target = self._sentinel(root)
+
+        def boom_chmod(path, mode):
+            raise OSError("simulated chmod failure")
+
+        def never(src, dst):
+            raise AssertionError("replace must not be reached")
+
+        self._failure(root, target, {"chmod": boom_chmod, "replace": never})
+
+    def test_umask_failure_propagates_chmod_replace_not_called_target_absent(self):
+        root = self._clean_root()
+
+        def boom_umask(mask):
+            raise OSError("simulated umask failure")
+
+        def never(*a, **kw):
+            raise AssertionError("chmod/replace must not be reached")
+
+        self._failure(root, None,
+                      {"umask": boom_umask, "chmod": never, "replace": never})
+
+
 # -------------------------------------------------------------------- main
 
 class MainBehaviour(TempRootMixin, unittest.TestCase):
