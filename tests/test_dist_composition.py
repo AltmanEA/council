@@ -1081,8 +1081,25 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                         '[project]\nname = "docassist"\nversion = "0.0.1"\n')
             with open(os.path.join(da_repo, "docassist", "__init__.py"), "w") as f:
                 f.write('__version__ = "0.0.1"\n')
+            # Document-home fixture (VA1): shipped subset paths must exist.
+            cd_repo = os.path.join(fixtures, "council-docs")
+            for rel in (
+                ".agents/skills/documentation/SKILL.md",
+                "tools/header_geometry.py",
+                "tools/header_geometry_lib/__init__.py",
+                "tools/docmeta.py",
+                "tools/docmeta_lib/__init__.py",
+                "tools/gen_manifest.py",
+                "tools/gen_manifest_lib/__init__.py",
+                "tools/bump_version.py",
+                "tools/bump_version_lib/__init__.py",
+            ):
+                p = os.path.join(cd_repo, *rel.split("/"))
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w") as f:
+                    f.write("# placeholder\n")
             git_id = ["-c", "user.name=Fix", "-c", "user.email=fix@example"]
-            for r_path, tag in ((da_repo, "v0.0.1"),):
+            for r_path, tag in ((da_repo, "v0.0.1"), (cd_repo, "v0.1.0")):
                 subprocess.run(["git", "-C", r_path] + git_id + ["init", "-q"],
                                check=True)
                 subprocess.run(["git", "-C", r_path] + git_id + ["add", "-A"],
@@ -1093,6 +1110,7 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                                ["tag", tag], check=True)
             relock_env = os.environ.copy()
             relock_env["COUNCIL_DOCASSIST_REPO"] = da_repo
+            relock_env["COUNCIL_DOCS_REPO"] = cd_repo
             relock = _run([BASH, "dist/build.sh", "--relock"],
                           env=relock_env, cwd=repo)
             self.assertEqual(relock.returncode, 0,
@@ -1100,6 +1118,7 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
 
             env = os.environ.copy()
             env["COUNCIL_DOCASSIST_REPO"] = da_repo
+            env["COUNCIL_DOCS_REPO"] = cd_repo
             env["COUNCIL_ALLOW_DIRTY"] = "1"
             result = _run([BASH, "dist/build.sh", "staging-test"],
                           env=env, cwd=repo)

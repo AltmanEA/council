@@ -88,6 +88,7 @@ def _setup_build_repo(tmpdir):
     fixtures = _make_component_fixtures(tmpdir)
     vendor_env = os.environ.copy()
     vendor_env["COUNCIL_DOCASSIST_REPO"] = os.path.join(fixtures, "docassist")
+    vendor_env["COUNCIL_DOCS_REPO"] = os.path.join(fixtures, "council-docs")
     relock = _run([BASH, os.path.join(dist_dir, "build.sh"), "--relock"],
                   cwd=repo, env=vendor_env)
     assert relock.returncode == 0, f"relock failed: {relock.stderr[:500]}"
@@ -127,7 +128,7 @@ def _copy_item(src, dst):
 
 
 def _make_component_fixtures(tmpdir):
-    """Synthetic docassist git repo for vendoring (sess-v4-dist-channel)."""
+    """Synthetic docassist + council-docs git repos for vendoring."""
     fixtures = os.path.join(tmpdir, "components")
     da = os.path.join(fixtures, "docassist")
     os.makedirs(os.path.join(da, "docassist"))
@@ -137,8 +138,25 @@ def _make_component_fixtures(tmpdir):
                 '[project]\nname = "docassist"\nversion = "0.0.1"\n')
     with open(os.path.join(da, "docassist", "__init__.py"), "w") as f:
         f.write('__version__ = "0.0.1"\n')
+    # Document-home fixture (VA1): shipped subset paths must exist in the tag.
+    cd = os.path.join(fixtures, "council-docs")
+    for rel in (
+        ".agents/skills/documentation/SKILL.md",
+        "tools/header_geometry.py",
+        "tools/header_geometry_lib/__init__.py",
+        "tools/docmeta.py",
+        "tools/docmeta_lib/__init__.py",
+        "tools/gen_manifest.py",
+        "tools/gen_manifest_lib/__init__.py",
+        "tools/bump_version.py",
+        "tools/bump_version_lib/__init__.py",
+    ):
+        p = os.path.join(cd, *rel.split("/"))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f:
+            f.write("# placeholder\n")
     gid = ["-c", "user.name=Fix", "-c", "user.email=fix@example"]
-    for r in (da,):
+    for r in (da, cd):
         subprocess.run(["git", "-C", r] + gid + ["init", "-q"], check=True)
         subprocess.run(["git", "-C", r] + gid + ["add", "-A"], check=True)
         subprocess.run(["git", "-C", r] + gid + ["commit", "-q", "-m", "f"], check=True)

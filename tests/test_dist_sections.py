@@ -34,7 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tests.test_dist_vendor_lock import (  # noqa: E402
     _run, _commit_all, _build_scratch_council_repo,
-    _build_docassist_fixture,
+    _build_docassist_fixture, _build_council_docs_fixture,
 )
 
 try:
@@ -78,6 +78,7 @@ class SectionInstallMixin(unittest.TestCase):
     def setUpClass(cls):
         cls._fx_tmp = tempfile.mkdtemp(prefix="ds-fixtures.")
         cls.docassist_repo, _, _ = _build_docassist_fixture(cls._fx_tmp)
+        cls.council_docs_repo = _build_council_docs_fixture(cls._fx_tmp)
 
     @classmethod
     def tearDownClass(cls):
@@ -94,6 +95,7 @@ class SectionInstallMixin(unittest.TestCase):
         env = os.environ.copy()
         env.pop("COUNCIL_ALLOW_DIRTY", None)
         env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
+        env["COUNCIL_DOCS_REPO"] = self.council_docs_repo
 
         r = _run([BASH, "dist/build.sh", "--relock"], cwd=repo, env=env)
         self.assertEqual(r.returncode, 0,
@@ -386,16 +388,72 @@ class TestOldInstallPathsStillGreen(SectionInstallMixin):
 # Test 8: archive ships the section fragments
 # ---------------------------------------------------------------------------
 class TestArchiveContainsComponents(SectionInstallMixin):
-    """The built archive carries components/install.d/10-council.sh — the
-    orchestrator has something to orchestrate."""
+    """The built archive carries the section fragments — the orchestrator has
+    something to orchestrate (10-council, 15-docshome, 20-docassist)."""
 
     def test_archive_contains_components(self):
-        entry = "council-dist/components/install.d/10-council.sh"
+        expected = (
+            "council-dist/components/install.d/10-council.sh",
+            "council-dist/components/install.d/15-docshome.sh",
+            "council-dist/components/install.d/20-docassist.sh",
+        )
         with tarfile.open(self.archive, "r:gz") as tf:
             names = set(tf.getnames())
-        self.assertIn(entry, names,
-                      "archive must contain %s (found %d entries)"
-                      % (entry, len(names)))
+        for entry in expected:
+            self.assertIn(entry, names,
+                          "archive must contain %s (found %d entries)"
+                          % (entry, len(names)))
+
+
+# ---------------------------------------------------------------------------
+# Test 9: VA1 document-home section (15-docshome)
+# ---------------------------------------------------------------------------
+class TestDocHomeSection(SectionInstallMixin):
+    """VA1: the documentation skill and writer cluster are delivered by the
+    15-docshome section from vendor/council-docs/, not from core."""
+
+    def test_docshome_section_delivers_skill_and_writers(self):
+        self.extract_archive()
+        target = self.make_target()
+        result = self.run_install(target=target)
+        self.assertEqual(result.returncode, 0,
+                         "install failed:\n%s\n%s" % (result.stdout[-3000:],
+                                                      result.stderr[-1000:]))
+        for rel in (".council/skills/documentation/SKILL.md",
+                    ".council/tools/header_geometry.py",
+                    ".council/tools/docmeta.py",
+                    ".council/tools/gen_manifest.py",
+                    ".council/tools/bump_version.py",
+                    ".council/.install/docshome.complete"):
+            self.assertTrue(os.path.isfile(os.path.join(target, rel)),
+                            "missing after install: %s" % rel)
+        self.assertFalse(
+            os.path.exists(os.path.join(
+                target, ".council", ".agents", "skills", "documentation")),
+            "documentation skill must not be installed from core (.agents)")
+        with open(os.path.join(target, ".council", "core-manifest.txt")) as f:
+            manifest = f.read()
+        self.assertNotIn("docmeta.py", manifest)
+        self.assertNotIn("skills/documentation", manifest)
+
+    def test_council_only_selection_has_no_docshome_state(self):
+        self.extract_archive()
+        target = self.make_target()
+        result = self.run_install(
+            target=target,
+            extra_args=["--mode", "init", "--project-name", "sectest",
+                        "--skip-deps-check", "--components=council"])
+        self.assertEqual(result.returncode, 0,
+                         "council-only install failed:\n%s\n%s"
+                         % (result.stdout[-3000:], result.stderr[-1000:]))
+        self.assertFalse(
+            os.path.exists(os.path.join(target, ".council", ".install",
+                                        "docshome.complete")),
+            "docshome marker must not exist when the section was not selected")
+        self.assertFalse(
+            os.path.exists(os.path.join(target, ".council", "tools",
+                                        "docmeta.py")),
+            "doc-home writer must not appear when docshome was not selected")
 
 
 if __name__ == "__main__":

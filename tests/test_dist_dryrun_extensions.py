@@ -3,21 +3,24 @@
 
 Spec: sess-v4-dist-channel consensus D6 acceptance (target-task plan item 4).
 The combined dry-run is the release gate BEFORE the first real host install;
-the extended script must cover A1–A9, adding stages [7/14]…[13/14] (plus
-[14/14] host-rules):
+the extended script must cover A1–A10, adding stages [7/15]…[14/15] (plus
+[15/15] document-home pin):
 
-    [7/14]  A1'  vendored hashes ↔ bundle.lock fail-closed at INSTALL
-    [8/14]  A2'  opencode config: relative managed entry, foreign preserved
+    [7/15]  A1'  vendored hashes ↔ bundle.lock fail-closed at INSTALL
+    [8/15]  A2'  opencode config: relative managed entry, foreign preserved
                  (retired aside not written, no /home/)
-    [9/14]  A4   idempotent re-run (no sentinel loss)
-    [10/14] A5+A5' partial failure + --components consistency + retired
+    [9/15]  A4   idempotent re-run (no sentinel loss)
+    [10/15] A5+A5' partial failure + --components consistency + retired
                  aside removal on update
-    [11/14] A7   uninstall three worlds
-    [12/14] A8   two-machines rule (relative paths only)
-    [13/14] A9   rebuild determinism
+    [11/15] A7   uninstall three worlds
+    [12/15] A8   two-machines rule (relative paths only)
+    [13/15] A9   rebuild determinism
+    [14/15] host-rules seed + byte-survival
+    [15/15] A10  document-home pin: section delivery + core exclusion +
+                 fail-closed tree digest
 
 plus the documented test hook: env COUNCIL_DRYRUN_INJECT_A1P_SKIP=1 makes
-stage [7/14] SKIP its wheel-corruption step — against a clean vendor tree the
+stage [7/15] SKIP its wheel-corruption step — against a clean vendor tree the
 A1' expect-fail cannot hold, so the script MUST exit non-zero (negative anchor
 proving the stage has real bite instead of being a vacuous echo).
 
@@ -45,7 +48,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tests.test_dist_vendor_lock import (  # noqa: E402
     _commit_all, _build_scratch_council_repo,
-    _build_docassist_fixture,
+    _build_docassist_fixture, _build_council_docs_fixture,
 )
 
 try:
@@ -60,11 +63,11 @@ def setUpModule():
 WORKTREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DRY_RUN_SH_SRC = os.path.join(WORKTREE, "dist", "test-dry-run.sh")
 
-# The seven acceptance tags exactly as they will appear inside pass "..." lines.
-PASS_TAGS = ("A1'", "A2'", "A4", "A5'", "A7", "A8", "A9")
+# The acceptance tags exactly as they will appear inside pass "..." lines.
+PASS_TAGS = ("A1'", "A2'", "A4", "A5'", "A7", "A8", "A9", "A10")
 
-# The fourteen stage banners ([N/14] numbering, 1..14 inclusive).
-STAGE_BANNERS = tuple("[%d/14]" % n for n in range(1, 15))
+# The fifteen stage banners ([N/15] numbering, 1..15 inclusive).
+STAGE_BANNERS = tuple("[%d/15]" % n for n in range(1, 16))
 
 FINAL_LINE = "DRY-RUN PASSED"
 
@@ -77,7 +80,7 @@ HOOK_ENV = "COUNCIL_DRYRUN_INJECT_A1P_SKIP"
 class TestDryRunStaticTags(unittest.TestCase):
     """Pure source-read guard: dist/test-dry-run.sh must carry the seven
     acceptance tags as pass-line arguments, all fourteen stage banners
-    ([N/14] numbering), and retain the final "DRY-RUN PASSED" line.
+    ([N/15] numbering), and retain the final "DRY-RUN PASSED" line.
     Runs NOTHING — constant cost."""
 
     def test_static_tags_present(self):
@@ -97,12 +100,15 @@ class TestDryRunStaticTags(unittest.TestCase):
             self.assertIn(banner, src,
                           "stage banner %s missing from script" % banner)
 
-        # Old [N/6] and [N/13] numbering fully retired; final verdict retained.
+        # Old [N/6], [N/13] and [N/14] numbering fully retired; final verdict
+        # retained.
         self.assertNotIn("[N/6]", src)
         self.assertFalse(any(("[%d/6]" % n) in src for n in range(1, 7)),
-                         "old [N/6] banners must be renumbered to [N/14]")
+                         "old [N/6] banners must be renumbered to [N/15]")
         self.assertFalse(any(("[%d/13]" % n) in src for n in range(1, 14)),
-                         "old [N/13] banners must be renumbered to [N/14]")
+                         "old [N/13] banners must be renumbered to [N/15]")
+        self.assertFalse(any(("[%d/14]" % n) in src for n in range(1, 15)),
+                         "old [N/14] banners must be renumbered to [N/15]")
         self.assertIn(FINAL_LINE, src,
                       "final verdict line %r must remain" % FINAL_LINE)
 
@@ -145,7 +151,7 @@ class TestSmokeArchivesIsolated(unittest.TestCase):
 def _seed_host_manifest_corpus(repo):
     """Seed parseable docs corpora into the scratch repo and commit them.
 
-    Stage [2/14] of the dry-run requires BOTH host manifests.  gen_manifest.py
+    Stage [2/15] of the dry-run requires BOTH host manifests.  gen_manifest.py
     exits 2 on unparsable headers ("required key(s) ... empty metadata block"):
     the HOST scan hits docs/spec/<id>/ (fix = one seeded doc), the CORE scan
     hits every .council/docs/spec/*/index.md copied from the synthetic sources
@@ -217,7 +223,7 @@ class _LiveRunMixin(unittest.TestCase):
     # tools/ with a single placeholder check_all.py, but install AC-4 generates
     # BOTH manifests via .council/tools/gen_manifest.py (which imports docmeta
     # + tests_helpers + gen_manifest from its own dir).  Without these real
-    # copies EVERY live run dies at the [2/14] manifest stage — fixture gap in
+    # copies EVERY live run dies at the [2/15] manifest stage — fixture gap in
     # the shared builder, patched here locally (test_dist_vendor_lock.py is
     # out of scope for this task).
     _HOST_TOOL_CLOSURE = ("gen_manifest.py", "docmeta.py", "tests_helpers.py",
@@ -242,6 +248,8 @@ class _LiveRunMixin(unittest.TestCase):
     def setUpClass(cls):
         cls._fx_tmp = tempfile.mkdtemp(prefix="dd-fixtures.")
         cls.docassist_repo, _, _ = _build_docassist_fixture(cls._fx_tmp)
+        cls.council_docs_repo = _build_council_docs_fixture(
+            cls._fx_tmp, real_writers=True)
 
         cls._ws_tmp = tempfile.mkdtemp(prefix="dd-ws.")
         cls.repo = _build_scratch_council_repo(cls._ws_tmp)
@@ -250,6 +258,7 @@ class _LiveRunMixin(unittest.TestCase):
         env = os.environ.copy()
         env.pop("COUNCIL_ALLOW_DIRTY", None)
         env["COUNCIL_DOCASSIST_REPO"] = cls.docassist_repo
+        env["COUNCIL_DOCS_REPO"] = cls.council_docs_repo
         r = subprocess.run([BASH, "dist/build.sh", "--relock"],
                            cwd=cls.repo, env=env,
                            capture_output=True, text=True, timeout=300)
@@ -272,6 +281,7 @@ class _LiveRunMixin(unittest.TestCase):
         env = os.environ.copy()
         env.pop("COUNCIL_ALLOW_DIRTY", None)
         env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
+        env["COUNCIL_DOCS_REPO"] = self.council_docs_repo
         # POSIX spelling: bash-side mktemp/tar reject Windows drive paths
         # ("Cannot connect to C:" from GNU tar).
         env["TMPDIR_OPENCODE"] = bash_path(tmp_open)
@@ -293,7 +303,7 @@ class _LiveRunMixin(unittest.TestCase):
 class TestLiveDryRunGate(_LiveRunMixin):
     """Runs the FULL extended dry-run hermetically.  COST: three builds +
     many installs (~2–4 min alone); RED baseline expected until the script
-    gains stages [7/14]…[13/14]."""
+    gains stages [7/15]…[15/15]."""
 
     def test_live_dry_run_passes_with_all_tags(self):
         result = self.run_dry_run()
@@ -317,7 +327,7 @@ class TestLiveDryRunGate(_LiveRunMixin):
 # ---------------------------------------------------------------------------
 class TestA1PNegativeAnchor(_LiveRunMixin):
     """Same full dry-run as T2, but COUNCIL_DRYRUN_INJECT_A1P_SKIP=1 skips
-    the wheel corruption of stage [7/14]; a clean vendor tree cannot trigger
+    the wheel corruption of stage [7/15]; a clean vendor tree cannot trigger
     the mismatch the stage expects, so fail() must fire → rc != 0 and no
     final verdict.  COST: another full run (~2–4 min)."""
 
@@ -325,22 +335,22 @@ class TestA1PNegativeAnchor(_LiveRunMixin):
         result = self.run_dry_run({HOOK_ENV: "1"})
         out = result.stdout + result.stderr
         self.assertNotEqual(result.returncode, 0,
-                            "hook=%s=1 must abort at stage [7/14] (clean "
+                            "hook=%s=1 must abort at stage [7/15] (clean "
                             "tree ⇒ no mismatch ⇒ A1' cannot pass):\n%s\n%s"
                             % (HOOK_ENV, result.stdout[-4000:],
                                result.stderr[-1500:]))
         self.assertNotIn(FINAL_LINE, result.stdout,
                          "%r printed despite the injected A1' skip"
                          % FINAL_LINE)
-        # The failure must be attributable to stage [7/14]: either the
+        # The failure must be attributable to stage [7/15]: either the
         # banner was reached without a later pass, or the fail() message
         # itself names the stage/tag.
-        reached_banner = "[7/14]" in out
+        reached_banner = "[7/15]" in out
         fail_names_a1p = any(
-            ln.startswith("FAIL:") and ("A1'" in ln or "[7/14]" in ln)
+            ln.startswith("FAIL:") and ("A1'" in ln or "[7/15]" in ln)
             for ln in out.splitlines())
         self.assertTrue(reached_banner or fail_names_a1p,
-                        "non-zero exit not traceable to stage [7/14]/A1':\n"
+                        "non-zero exit not traceable to stage [7/15]/A1':\n"
                         "%s" % out[-4000:])
 
 

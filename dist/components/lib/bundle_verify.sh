@@ -5,9 +5,19 @@
 # match, 1 on any mismatch/absence problem, printing a FATAL line.  With no
 # bundle.lock present the caller must not call this (framework-only path).
 # The retired opencode-aside tree is no longer vendored (track 0′, 2026-12-31).
+# The document-home tree (council-docs shipped subset, VA1 2026-12-31) is
+# verified by the tree digest sealed in bundle.lock (same routine as build.sh
+# docs_home_tree_digest).
+_docs_home_tree_digest() {
+  ( cd "$1" && find . -type f -print0 | sort -z | while IFS= read -r -d '' f; do
+      printf '%s  %s\n' "$(sha256sum < "$f" | cut -d' ' -f1)" "${f#./}"
+    done | sha256sum | cut -d' ' -f1 )
+}
+
 verify_bundle_against_lock() {
   local LOCK="$1" VENDOR="$2"
   local B_DA_WHEEL B_DA_SHA ACT_SHA
+  local B_DOCS_TAG B_DOCS_TREE ACT_TREE
   lock_get() { grep "^$2=" "$1" 2>/dev/null | head -n1 | cut -d= -f2-; }
   B_DA_WHEEL=$(lock_get "$LOCK" docassist_wheel)
   B_DA_SHA=$(lock_get "$LOCK" docassist_wheel_sha256)
@@ -22,6 +32,21 @@ verify_bundle_against_lock() {
   ACT_SHA=$(sha256sum < "$VENDOR/wheels/$B_DA_WHEEL" | cut -d' ' -f1)
   if [[ "$ACT_SHA" != "$B_DA_SHA" ]]; then
     echo "FATAL: vendor wheel sha256 mismatch for $B_DA_WHEEL (lock $B_DA_SHA, found $ACT_SHA)" >&2
+    return 1
+  fi
+  B_DOCS_TAG=$(lock_get "$LOCK" council_docs_tag)
+  B_DOCS_TREE=$(lock_get "$LOCK" council_docs_tree_sha256)
+  if [[ -z "$B_DOCS_TAG" || -z "$B_DOCS_TREE" ]]; then
+    echo "FATAL: bundle.lock incomplete (council_docs tag/tree sha missing)" >&2
+    return 1
+  fi
+  if [[ ! -d "$VENDOR/council-docs" ]]; then
+    echo "FATAL: bundle.lock present but vendor/council-docs/ missing" >&2
+    return 1
+  fi
+  ACT_TREE=$(_docs_home_tree_digest "$VENDOR/council-docs")
+  if [[ "$ACT_TREE" != "$B_DOCS_TREE" ]]; then
+    echo "FATAL: vendor council-docs tree sha256 mismatch for $B_DOCS_TAG (lock $B_DOCS_TREE, found $ACT_TREE)" >&2
     return 1
   fi
   return 0

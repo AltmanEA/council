@@ -25,14 +25,27 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # ---------------------------------------------------------------------------
 # Vendored bundle (consensus sess-v4-dist-channel D1/D5/D6): the archive
-# embeds the docassist wheel (rebuilt offline from the pinned tag).  Pins live
-# in the committed dist/bundle.lock; every mismatch is FATAL (fail-closed).
-# (The opencode-aside plugin tree was retired — track (0′), 2026-12-31; the
-# lock now carries the four docassist keys only.)
+# embeds the docassist wheel (rebuilt offline from the pinned tag) and the
+# document-home shipped subset (documentation skill + the four corpus writer
+# modules, exported from the pinned council-docs tag — VA1, 2026-12-31).  Pins
+# live in the committed dist/bundle.lock; every mismatch is FATAL (fail-closed).
+# (The opencode-aside plugin tree was retired — track (0′), 2026-12-31.)
 # The dirty-tree guard below already covers dist/bundle.lock: a dirty lock is a
 # dirty dist/ and refuses the build.
 DOCASSIST_REPO="${COUNCIL_DOCASSIST_REPO:-$ROOT_DIR/../docassist}"
+DOCS_HOME_REPO="${COUNCIL_DOCS_REPO:-$ROOT_DIR/../council-docs}"
 LOCK_FILE="$SCRIPT_DIR/bundle.lock"
+
+# Shipped subset of the document home (VA1): the documentation skill and the
+# four writer modules with their private _lib packages.  Council keeps the
+# canon docs/spec/documentation-rules in core; the home owns the writers.
+DOCS_HOME_VENDOR_PATHS=(
+  ".agents/skills/documentation"
+  "tools/header_geometry.py" "tools/header_geometry_lib"
+  "tools/docmeta.py" "tools/docmeta_lib"
+  "tools/gen_manifest.py" "tools/gen_manifest_lib"
+  "tools/bump_version.py" "tools/bump_version_lib"
+)
 
 if [[ "${1:-}" == "--relock" ]]; then
   # Explicit lock-bump ritual (D6): regenerate dist/bundle.lock from the
@@ -58,6 +71,35 @@ fi
 # backslashes (Windows drive-letter paths under Git Bash would prefix the
 # digest with '\' and break lock comparison).
 sha256_of() { sha256sum < "$1" | cut -d' ' -f1; }
+
+# Deterministic digest over a staged tree: sha256 of the sorted listing
+# "<file-sha256>  <relpath>" (relpaths relative to $1).  Same routine on both
+# the --relock and the build side; a mismatch is FATAL.  Also mirrored in
+# components/lib/bundle_verify.sh (install/update-time check).
+docs_home_tree_digest() {
+  ( cd "$1" && find . -type f -print0 | sort -z | while IFS= read -r -d '' f; do
+      printf '%s  %s\n' "$(sha256sum < "$f" | cut -d' ' -f1)" "${f#./}"
+    done | sha256sum | cut -d' ' -f1 )
+}
+
+# stage_docs_home <tag> <dest_dir>: export the document-home shipped subset
+# from the pinned tag and apply the host path remap to its SKILL.md (the same
+# deterministic transform at --relock and build time, so the tree digest seals
+# exactly the bytes that ship to hosts).
+stage_docs_home() {
+  local tag="$1" dest="$2"
+  mkdir -p "$dest"
+  if ! git -C "$DOCS_HOME_REPO" archive "$tag" -- "${DOCS_HOME_VENDOR_PATHS[@]}" \
+       | tar -x -C "$dest"; then
+    echo "FATAL: cannot export document-home tree at tag '$tag' from $DOCS_HOME_REPO" >&2
+    exit 1
+  fi
+  if ! python3 "$SCRIPT_DIR/remap_host_paths.py" \
+       "$dest/.agents/skills/documentation/SKILL.md" >/dev/null; then
+    echo "FATAL: host path remap failed for document-home SKILL.md" >&2
+    exit 1
+  fi
+}
 
 lock_get() { grep "^$2=" "$1" 2>/dev/null | head -n1 | cut -d= -f2-; }
 
@@ -93,12 +135,14 @@ require_git_repo() {
   fi
 }
 
-# Parse + validate bundle.lock inputs fail-fast (lock keys, component repo,
-# docassist commit pin).  Exports DA_* / WHEEL_* globals.
+# Parse + validate bundle.lock inputs fail-fast (lock keys, component repos,
+# docassist commit pin, document-home commit pin).  Exports DA_* / CD_* globals.
 LOCK_KEYS=(docassist_tag docassist_commit docassist_wheel
-           docassist_wheel_sha256)
+           docassist_wheel_sha256
+           council_docs_tag council_docs_commit council_docs_tree_sha256)
 validate_bundle_inputs() {
   require_git_repo "$DOCASSIST_REPO" docassist
+  require_git_repo "$DOCS_HOME_REPO" council-docs
   if [[ ! -f "$LOCK_FILE" ]]; then
     echo "FATAL: bundle.lock not found: $LOCK_FILE (run: bash dist/build.sh --relock)" >&2
     exit 1
@@ -114,6 +158,9 @@ validate_bundle_inputs() {
   DA_COMMIT=$(lock_get "$LOCK_FILE" docassist_commit)
   DA_WHEEL=$(lock_get "$LOCK_FILE" docassist_wheel)
   DA_WHEEL_SHA=$(lock_get "$LOCK_FILE" docassist_wheel_sha256)
+  CD_TAG=$(lock_get "$LOCK_FILE" council_docs_tag)
+  CD_COMMIT=$(lock_get "$LOCK_FILE" council_docs_commit)
+  CD_TREE_SHA=$(lock_get "$LOCK_FILE" council_docs_tree_sha256)
   if ! git -C "$DOCASSIST_REPO" rev-parse -q --verify "refs/tags/$DA_TAG" >/dev/null; then
     echo "FATAL: docassist tag not found in $DOCASSIST_REPO: $DA_TAG" >&2
     exit 1
@@ -122,30 +169,48 @@ validate_bundle_inputs() {
     echo "FATAL: bundle.lock docassist_commit mismatch for tag $DA_TAG" >&2
     exit 1
   fi
+  if ! git -C "$DOCS_HOME_REPO" rev-parse -q --verify "refs/tags/$CD_TAG" >/dev/null; then
+    echo "FATAL: council-docs tag not found in $DOCS_HOME_REPO: $CD_TAG" >&2
+    exit 1
+  fi
+  if [[ "$(git -C "$DOCS_HOME_REPO" rev-list -n1 "$CD_TAG")" != "$CD_COMMIT" ]]; then
+    echo "FATAL: bundle.lock council_docs_commit mismatch for tag $CD_TAG" >&2
+    exit 1
+  fi
 }
 
-# --relock: regenerate the lock from the highest v*-tag of the document
-# component repo (docassist).
+# --relock: regenerate the lock from the highest v*-tags of the two component
+# repos (docassist wheel; council-docs document-home tree).
 if [[ "$RELOCK_ONLY" -eq 1 ]]; then
   echo "Re-locking bundle from component repos ..."
   require_git_repo "$DOCASSIST_REPO" docassist
+  require_git_repo "$DOCS_HOME_REPO" council-docs
   DA_TAG=$(git -C "$DOCASSIST_REPO" tag -l 'v*' | sort -V | tail -n1)
-  if [[ -z "$DA_TAG" ]]; then
-    echo "FATAL: no v*-tag found (docassist: '$DA_TAG')" >&2
+  CD_TAG=$(git -C "$DOCS_HOME_REPO" tag -l 'v*' | sort -V | tail -n1)
+  if [[ -z "$DA_TAG" || -z "$CD_TAG" ]]; then
+    echo "FATAL: no v*-tag found (docassist: '$DA_TAG', council-docs: '$CD_TAG')" >&2
     exit 1
   fi
   DA_COMMIT=$(git -C "$DOCASSIST_REPO" rev-list -n1 "$DA_TAG")
+  CD_COMMIT=$(git -C "$DOCS_HOME_REPO" rev-list -n1 "$CD_TAG")
   TMP_LOCK_DIR=$(mktemp -d)
   rebuild_wheel "$DOCASSIST_REPO" "$DA_TAG" "$TMP_LOCK_DIR"
   TMP_WHEEL=$(find "$TMP_LOCK_DIR" -maxdepth 1 -name '*.whl' | head -n1)
   DA_WHEEL=$(basename "$TMP_WHEEL")
   DA_WHEEL_SHA=$(sha256_of "$TMP_WHEEL")
   rm -rf "$TMP_LOCK_DIR"
+  TMP_DOCS_DIR=$(mktemp -d)
+  stage_docs_home "$CD_TAG" "$TMP_DOCS_DIR/tree"
+  CD_TREE_SHA=$(docs_home_tree_digest "$TMP_DOCS_DIR/tree")
+  rm -rf "$TMP_DOCS_DIR"
   {
     echo "docassist_tag=$DA_TAG"
     echo "docassist_commit=$DA_COMMIT"
     echo "docassist_wheel=$DA_WHEEL"
     echo "docassist_wheel_sha256=$DA_WHEEL_SHA"
+    echo "council_docs_tag=$CD_TAG"
+    echo "council_docs_commit=$CD_COMMIT"
+    echo "council_docs_tree_sha256=$CD_TREE_SHA"
   } > "$LOCK_FILE"
   echo "  [relock] wrote $LOCK_FILE:"
   cat "$LOCK_FILE"
@@ -217,11 +282,24 @@ copy_core() {
   fi
 }
 
-# Deterministic tools
+# Deterministic tools — Council-owned tools only.  The four corpus writer
+# modules (header_geometry, docmeta, gen_manifest, bump_version + _lib) moved
+# to the document home (VA1); they are vendored from vendor/council-docs/ and
+# installed by the 15-docshome section, never from core.
 copy_core "tools"
+for moved in header_geometry.py header_geometry_lib \
+             docmeta.py docmeta_lib \
+             gen_manifest.py gen_manifest_lib \
+             bump_version.py bump_version_lib; do
+  rm -rf "$OUT_DIR/$DIST_NAME/core/tools/$moved"
+done
+echo "  [core] excluded document-home writer cluster from core/tools/ (pin-delivered)"
 
-# Agent skill contract (OpenCode / Claude Code / etc.)
-copy_core ".agents"
+# Agent skill contract (OpenCode / Claude Code / etc.) — implementation and
+# decomposition stay in Council core; the documentation skill moved to the
+# document home (VA1) and ships via vendor/council-docs/.
+copy_core ".agents/skills/implementation"
+copy_core ".agents/skills/decomposition"
 
 # Model-neutral opencode agent definition.  The source repo's
 # .opencode/opencode.jsonc pins a local model and is deliberately NOT shipped:
@@ -417,20 +495,20 @@ for f in "$OUT_DIR/$DIST_NAME/core/docs/spec/documentation-rules/index.md"; do
   fi
 done
 
-# (d) Host path remap: AGENTS.md.template and the shipped SKILL.md files are
-#     verbatim copies of the SOURCE-REPO layout (tools/, docs/spec/<framework-id>/,
-#     .agents/skills/), which does not resolve on a host where the framework is
-#     isolated under .council/ (sess-dist-isolated-install-2026-11-22).  Without
-#     this remap host agents conclude "tools/ and documentation-rules are
-#     missing" and try to hand-write the manifest.  The script prefixes every
-#     framework path with .council/, adds explicit --root flags to audit and
-#     manifest commands (tool defaults would otherwise point at .council/), and
-#     appends a layout note to AGENTS.md.template.  Host-owned paths
-#     (root docs-manifest.yaml, host docs/spec/<id>/, CHANGELOGS/)
-#     are deliberately left unprefixed.
+# (d) Host path remap: AGENTS.md.template (and the document-home SKILL.md,
+#     remapped at staging time inside stage_docs_home) are copies of the
+#     SOURCE-REPO layout (tools/, docs/spec/<framework-id>/, .agents/skills/),
+#     which does not resolve on a host where the framework is isolated under
+#     .council/ (sess-dist-isolated-install-2026-11-22).  Without this remap
+#     host agents conclude "tools/ and documentation-rules are missing" and try
+#     to hand-write the manifest.  The script prefixes every framework path
+#     with .council/, adds explicit --root flags to audit and manifest commands
+#     (tool defaults would otherwise point at .council/), adapts the
+#     document-home skill to host wording, and appends a layout note to
+#     AGENTS.md.template.  Host-owned paths (root docs-manifest.yaml, host
+#     docs/spec/<id>/, CHANGELOGS/) are deliberately left unprefixed.
 python3 "$SCRIPT_DIR/remap_host_paths.py" \
   "$OUT_DIR/$DIST_NAME/templates/AGENTS.md.template" \
-  "$OUT_DIR/$DIST_NAME/core/.agents/skills/documentation/SKILL.md" \
   --host-note
 
 # ---------------------------------------------------------------------------
@@ -472,6 +550,17 @@ if [[ "$WHEEL_SHA" != "$DA_WHEEL_SHA" ]]; then
   exit 1
 fi
 echo "  [vendor] wheels/$DA_WHEEL (sha256 verified)"
+
+# Document-home tree: exported from the pinned council-docs tag (shipped
+# subset: documentation skill + writer cluster); stage_docs_home applies the
+# host path remap, the digest seals exactly the shipped bytes.
+stage_docs_home "$CD_TAG" "$VENDOR_DIR/council-docs"
+DOCS_TREE_SHA=$(docs_home_tree_digest "$VENDOR_DIR/council-docs")
+if [[ "$DOCS_TREE_SHA" != "$CD_TREE_SHA" ]]; then
+  echo "FATAL: vendored council-docs tree sha256 mismatch for tag $CD_TAG (lock $CD_TREE_SHA, vendored $DOCS_TREE_SHA)" >&2
+  exit 1
+fi
+echo "  [vendor] council-docs @ $CD_TAG (tree sha verified)"
 
 # bundle.lock rides at archive root (next to install.sh) for host-side verify
 cp "$LOCK_FILE" "$OUT_DIR/$DIST_NAME/bundle.lock"
@@ -520,4 +609,4 @@ echo "  bash install.sh --target ../my-project --mode init --project-name my-pro
 echo ""
 echo "Overlay (existing project):"
 echo "  bash install.sh --target /path/to/existing --mode overlay --project-name existing"
-echo "Bundle: dist/bundle.lock pins docassist (bump: bash dist/build.sh --relock)"
+echo "Bundle: dist/bundle.lock pins docassist + council-docs (bump: bash dist/build.sh --relock)"

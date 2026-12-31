@@ -153,30 +153,10 @@ fi
 
 # ---------------------------------------------------------------------------
 # AC-4: Documentation manifests
-#   CORE manifest at .council/docs-manifest.yaml (always generated if PyYAML)
-#   HOST manifest at root only when host has docs (existing behavior kept)
+#   Moved to the 15-docshome section (VA1, 2026-12-31): the writer
+#   gen_manifest.py and its cluster are pin-delivered by that section
+#   (document home), not shipped in core.
 # ---------------------------------------------------------------------------
-echo ""
-echo "Ensuring documentation manifest ..."
-if python3 -c "import yaml" 2>/dev/null; then
-  if python3 "$TARGET_ABS/.council/tools/gen_manifest.py" --root "$TARGET_ABS/.council" --write >/dev/null 2>&1; then
-    echo "  [manifest] generated .council/docs-manifest.yaml (core)"
-  else
-    echo "  WARNING: core manifest generation failed (see error above)"
-  fi
-else
-  echo "  [manifest] skipped — PyYAML not available (run pip install pyyaml)"
-fi
-
-if [[ -f "docs-manifest.yaml" ]]; then
-  echo "  [manifest] docs-manifest.yaml already exists — kept host version"
-elif python3 -c "import yaml" 2>/dev/null; then
-  if python3 .council/tools/gen_manifest.py --root "$TARGET_ABS" --write >/dev/null 2>&1; then
-    echo "  [manifest] generated host docs-manifest.yaml"
-  else
-    echo "  WARNING: host manifest generation failed (see error above)"
-  fi
-fi
 
 # ---------------------------------------------------------------------------
 # AC-3: OpenCode config wiring — opencode.jsonc

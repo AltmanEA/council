@@ -270,6 +270,34 @@ if [[ -d "$NEW_DIR/components/install.d" ]]; then
     fi
   done
 fi
+
+# VA1 migration (2026-12-31): hosts installed before the document-home
+# section existed carry the documentation skill and the writer cluster in the
+# old core manifest; the new core no longer ships them.  Install the
+# 15-docshome section once for any host that has the council section but not
+# its marker (same interface, fail-closed; no-op for framework-only archives).
+if [[ -f ".council/.install/council.complete" \
+      && ! -f ".council/.install/docshome.complete" \
+      && -f "$NEW_DIR/bundle.lock" \
+      && -d "$NEW_DIR/vendor/council-docs" \
+      && -f "$NEW_DIR/components/install.d/15-docshome.sh" ]]; then
+  echo "Installing section: docshome (VA1 migration) ..."
+  SCRIPT_DIR="$NEW_DIR"
+  # shellcheck disable=SC1090
+  source "$NEW_DIR/components/install.d/15-docshome.sh"
+  if ! install_section_docshome; then
+    echo "ERROR: section docshome migration failed — rolling back" >&2
+    rollback_section_docshome
+    exit 1
+  fi
+  if ! verify_section_docshome; then
+    echo "ERROR: section docshome failed verification after update — rolling back" >&2
+    rollback_section_docshome
+    exit 1
+  fi
+  echo "docshome=$NEW_VERSION" > ".council/.install/docshome.complete"
+  SECTION_RERUN="$SECTION_RERUN docshome"
+fi
 if [[ -f "$NEW_DIR/bundle.lock" ]]; then
   cp "$NEW_DIR/bundle.lock" .council/bundle.lock
   echo "  [bundle] host lock refreshed → .council/bundle.lock"

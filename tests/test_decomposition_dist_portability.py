@@ -240,12 +240,18 @@ class TestImplementationWhitelistIsBriefParameter(unittest.TestCase):
 class TestDistShipsSkillAsIs(unittest.TestCase):
     def test_decomposition_is_not_rewritten_by_remap(self):
         build = (REPO / "dist" / "build.sh").read_text(encoding="utf-8")
-        call_start = build.index('python3 "$SCRIPT_DIR/remap_host_paths.py"')
-        call_end = build.index("--host-note", call_start)
-        call = build[call_start:call_end]
-        self.assertIn(".agents/skills/documentation/SKILL.md", call)
+        # The documentation skill is remapped at document-home staging time
+        # (stage_docs_home); the template remap call carries only the AGENTS
+        # template.  Decomposition is never remapped.
+        self.assertIn('"$dest/.agents/skills/documentation/SKILL.md"', build)
+        call_start = build.index(
+            'python3 "$SCRIPT_DIR/remap_host_paths.py" \\\n'
+            '  "$OUT_DIR/$DIST_NAME/templates/AGENTS.md.template"')
+        call = build[call_start:call_start + 300]
+        self.assertIn("--host-note", call)
         self.assertNotIn("decomposition", call,
                          "decomposition skill ships as-is, never path-remapped")
+        self.assertNotIn(".agents/skills/documentation", call)
 
     def test_skill_relative_references_exist(self):
         text = DSKILL.read_text(encoding="utf-8")
@@ -256,15 +262,23 @@ class TestDistShipsSkillAsIs(unittest.TestCase):
             self.assertTrue((DIST_SKILL / ref).is_file(),
                             f"skill-relative reference missing: {ref}")
 
-    def test_build_and_install_ship_whole_agents_tree(self):
+    def test_build_and_install_ship_council_skills_from_core(self):
         build = (REPO / "dist" / "build.sh").read_text(encoding="utf-8")
-        self.assertIn('copy_core ".agents"', build)
-        self.assertNotIn(".agents/skills/decomposition", build,
-                         "decomposition skill must not be specially rewritten")
+        lines = [ln.strip() for ln in build.splitlines()]
+        # Council core ships implementation + decomposition only; the
+        # documentation skill moved to the document home (VA1) and arrives via
+        # the 15-docshome section from vendor/council-docs/.
+        self.assertIn('copy_core ".agents/skills/implementation"', lines)
+        self.assertIn('copy_core ".agents/skills/decomposition"', lines)
+        self.assertNotIn('copy_core ".agents"', lines)
         section = (REPO / "dist" / "components" / "install.d"
                    / "10-council.sh").read_text(encoding="utf-8")
         self.assertIn('"$TARGET_ABS/.council/.agents/skills"', section)
         self.assertIn('"$TARGET_ABS/.council/skills"', section)
+        docshome = (REPO / "dist" / "components" / "install.d"
+                    / "15-docshome.sh").read_text(encoding="utf-8")
+        self.assertIn(".agents/skills/documentation", docshome)
+        self.assertIn('"$TARGET_ABS/.council/skills/documentation"', docshome)
 
     def test_dist_prose_contract_synced(self):
         readme = (REPO / "dist" / "README.md").read_text(encoding="utf-8")

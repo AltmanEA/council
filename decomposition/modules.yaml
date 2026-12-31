@@ -6,7 +6,11 @@
 # brief parameter and is never stored here as an absolute path.
 #
 # Map version: v3 — added module `header-geometry` (contract-change C9,
-# 2026-12-30); previous: v2 — backfill changeset 2026-12-29, operator named order
+# 2026-12-30). VA1 (2026-12-31): `header-geometry`, `docmeta`, `manifest` and
+# `bump-version` are marked `moved_to: council-docs` (the document home owns
+# them; Council consumes them by pin from VA2; the local copies and these
+# rows stay until that pin delivery). Previous: v2 — backfill changeset
+# 2026-12-29, operator named order
 # (`слой декомпозиции (backfill)`; object `sessions/sess-tools-redo-pilot/
 # consensus-doc.md`; project root `C:\workspace\council`; artifact dir
 # `decomposition/`). Extends the pilot map v1 (docmeta, manifest) to the rest of
@@ -54,6 +58,7 @@ modules:
       - "tests/test_header_geometry.py"
     depends_on: []
     contract: "decomposition/contracts.md#header-geometry"
+    moved_to: "council-docs"
 
   - id: "docmeta"
     responsibility: "Parse and validate document header (frontmatter) metadata; frontmatter constants and validation rules"
@@ -66,6 +71,7 @@ modules:
     depends_on:
       - "header-geometry"
     contract: "decomposition/contracts.md#docmeta"
+    moved_to: "council-docs"
 
   - id: "manifest"
     responsibility: "Generate, byte-check and atomically write docs-manifest.yaml from document headers"
@@ -79,6 +85,7 @@ modules:
     depends_on:
       - "docmeta"
     contract: "decomposition/contracts.md#manifest"
+    moved_to: "council-docs"
 
   - id: "tests-helpers"
     responsibility: "Shared deterministic text helpers for the compliance tools (severity ranking, ATX headings, slugify, metadata block span, content line count)"
@@ -106,6 +113,7 @@ modules:
       - "manifest"
       - "header-geometry"
     contract: "decomposition/contracts.md#bump-version"
+    moved_to: "council-docs"
 
   - id: "check-all"
     responsibility: "Deterministic documentation compliance audit engine: rule groups, findings, JSON/human output and CLI"

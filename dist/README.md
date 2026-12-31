@@ -65,7 +65,7 @@ Before shipping an archive after any change to `dist/*.sh`, run the acceptance
 gate once:
 
 ```bash
-bash dist/test-dry-run.sh          # exit 0 = 14-stage acceptance gate (A1–A9) passed (see RUNBOOK §9)
+bash dist/test-dry-run.sh          # exit 0 = 15-stage acceptance gate (A1–A10) passed (see RUNBOOK §9)
 ```
 
 Copy BOTH `council-dist-<VERSION>.tar.gz` and `SHA256SUMS` to the host, then
@@ -91,14 +91,14 @@ council-dist/
 ├── bundle.lock         # upstream pins + sha256 of every vendored artifact (build --relock)
 ├── host-rules/         # host-owned coding rules (universal.md + hosts/<project>.md) — staged unmodified, outside core-manifest.txt; copied ONCE at install to the host root file named by the host_rules: pointer in council.local.yaml; never touched by update.sh
 ├── vendor/
-│   └── wheels/         # docassist wheel, rebuilt offline from the tagged checkout
+│   ├── wheels/         # docassist wheel, rebuilt offline from the tagged checkout
+│   └── council-docs/   # document-home shipped subset (documentation skill + writer cluster), exported from the pinned council-docs tag and host-remapped
 ├── RUNBOOK.md          # host-operator procedure (install/update/rollback/emergency)
 ├── version.txt         # release identifier
 ├── core-manifest.txt   # list of paths considered "core"
 ├── core/               # framework files (read-only reference)
-│   ├── tools/
-│   ├── .agents/
-│   ├── .opencode/agents/
+│   ├── tools/          # Council-owned tools only (writer cluster is pin-delivered)
+│   ├── .agents/        # implementation + decomposition skills (documentation skill is pin-delivered)
 │   ├── docs/spec/documentation-rules/
 │   ├── docs/spec/documenter-service/
 │   ├── docs/spec/protocol-core/
@@ -112,15 +112,21 @@ council-dist/
     └── CHANGELOGS/project-concept.changes.md
 ```
 
-> Vendored bundle (consensus `sess-v4-dist-channel`, D1/D5/D6): `vendor/` and
-> `bundle.lock` sit at the archive root, OUTSIDE `core/` and `core-manifest.txt`
-> — `update.sh` never treats them as core.  `build.sh --relock` refreshes the
-> pins from the highest `v*` tag of the docassist repo (env override
-> `COUNCIL_DOCASSIST_REPO`; the opencode-aside component was retired —
-> track (0′, 2026-12-31) — so the lock carries the four docassist keys only);
-> a missing, incomplete, or stale lock is FATAL, and `install.sh`/`update.sh`
-> verify vendored bytes against the lock fail-closed before any section runs.
-> Rebuilds of one checkout are byte-deterministic (`SOURCE_DATE_EPOCH`).
+> Vendored bundle (consensus `sess-v4-dist-channel`, D1/D5/D6; document-home
+> lock group — VA1, 2026-12-31): `vendor/` and `bundle.lock` sit at the
+> archive root, OUTSIDE `core/` and `core-manifest.txt` — `update.sh` never
+> treats them as core.  `build.sh --relock` refreshes the pins from the
+> highest `v*` tags of the two component repos: docassist (wheel; env override
+> `COUNCIL_DOCASSIST_REPO`) and council-docs (document-home tree; env override
+> `COUNCIL_DOCS_REPO`, default `../council-docs`).  The lock carries seven
+> keys: four docassist keys plus the lock group `council_docs_tag`,
+> `council_docs_commit`, `council_docs_tree_sha256` (the opencode-aside
+> component was retired — track (0′, 2026-12-31)).  The document-home tree
+> digest seals the shipped bytes (the skill is host-remapped at staging
+> time); a missing, incomplete, or stale lock is FATAL, and
+> `install.sh`/`update.sh` verify the wheel hash and the council-docs tree
+> digest against the lock fail-closed before any section runs.  Rebuilds of
+> one checkout are byte-deterministic (`SOURCE_DATE_EPOCH`).
 
 > Spec+Guide composition (consensus `sess-dist-spec-guide-migration`,
 > 2026-11-27, **Option X**): the framework corpus ships under `docs/spec/`
@@ -138,15 +144,18 @@ council-dist/
 > and the council CHANGELOGS bulk do not ship to hosts.
 
 > Host path remap (build-time transform (d), `remap_host_paths.py`):
-> `AGENTS.md.template` and the shipped `SKILL.md` file (documentation) are a
-> verbatim source-repo copy whose paths (`tools/`, framework
-> `docs/spec/<id>/`, `.agents/skills/`,
-> `fallback/`) do not resolve on a host where the framework is isolated under
-> `.council/`.  The remap prefixes every framework path with `.council/`, maps
-> `.agents/skills/` to the installer's `.council/skills/` location, adds
-> explicit `--root .` (`--core-root .council` for `check_all`) to audit/manifest
-> commands (the tools' default root is their own parent, i.e. `.council/`), and
-> appends a layout note to `AGENTS.md.template`.  The prefix map is bifurcated
+> `AGENTS.md.template` and the shipped documentation `SKILL.md` (exported from
+> the pinned council-docs tag into `vendor/council-docs/` and remapped there)
+> are copies of the SOURCE-REPO layout whose paths (`tools/`, framework
+> `docs/spec/<id>/`, `.agents/skills/`, `fallback/`) do not resolve on a host
+> where the framework is isolated under `.council/`.  The remap prefixes every
+> framework path with `.council/`, maps `.agents/skills/` to the installer's
+> `.council/skills/` location, adds explicit `--root .` (`--core-root .council`
+> for `check_all`) to audit/manifest commands (the tools' default root is their
+> own parent, i.e. `.council/`), normalises the document-home skill's
+> home-only wording (strips the Home adaptation note, maps AGENTS.md §2/§3
+> references back to the host template's §1.6/§1.7 guards), and appends a
+> layout note to `AGENTS.md.template`.  The prefix map is bifurcated
 > (`docs/spec/`: shipped ids; `docs/guide/`: empty under Option X, preserved for
 > a future Option-Y opt-in).  Host-owned paths (host `docs/spec/<id>/`, root
 > `docs-manifest.yaml`, `CHANGELOGS/`) stay unprefixed.  Without this transform
@@ -188,11 +197,13 @@ bash /path/to/council-dist/install.sh --target . --mode overlay --project-name "
 ## Selecting components / uninstalling
 
 Installation runs as independent sections `components/install.d/NN-<name>.sh`
-(`10-council` core, `20-docassist` wheel into the dedicated `.council/venv`;
-the former `30-aside` plugin section is retired — track (0′, 2026-12-31) —
-and legacy hosts are migrated by `update.sh`, see RUNBOOK §4).  A completion
-marker per section (`.council/.install/<name>.complete`)
-makes a repeated run idempotent — re-running `install.sh` IS the recovery path.
+(`10-council` core, `15-docshome` documentation skill + writer cluster from
+`vendor/council-docs/` and the documentation manifests, `20-docassist` wheel
+into the dedicated `.council/venv`; the former `30-aside` plugin section is
+retired — track (0′, 2026-12-31) — and legacy hosts are migrated by
+`update.sh`, see RUNBOOK §4).  A completion marker per section
+(`.council/.install/<name>.complete`) makes a repeated run idempotent —
+re-running `install.sh` IS the recovery path.
 
 ```bash
 bash install.sh --target <host> --mode overlay --project-name <name> --components=council
@@ -218,8 +229,11 @@ the **union** of the host's `.council/core-manifest.txt` and the new archive's
 manifest: entries present in the new archive are updated; entries listed in
 the host manifest but absent from the new release are **removed**
 (`[removed]`, with a restore path shown).  Bundle sections are re-installed
-only where their completion markers were present.  Project-specific templates
-are never touched.  A timestamped backup is made in
+only where their completion markers were present; a pre-VA1 host without the
+`docshome` marker gets the `15-docshome` section installed once by the same
+update (the old core-shipped documentation skill and writer cluster are
+removed by the manifest union and re-delivered by the section from the pin).
+Project-specific templates are never touched.  A timestamped backup is made in
 `.council/backup-<timestamp>/` before any overwrite or removal; the host copy
 `.council/bundle.lock` is refreshed.  A host carrying the retired
 opencode-aside section (marker, vendored tree or managed plugin entry) is
@@ -235,8 +249,8 @@ root, and they are the mandated wiring.
 
 | Component | Source | Updated by `update.sh` | Purpose |
 |-----------|--------|------------------------|---------|
-| `.council/tools/` | `core/tools/` | **Yes** | Deterministic audit, manifest |
-| `.council/skills/` | `core/.agents/skills/` | **Yes** | Skill contracts (registered in `opencode.jsonc`; re-mapped from `.council/.agents/skills` at install and after every update) |
+| `.council/tools/` | `core/tools/` (Council-owned tools) + `vendor/council-docs/tools/` (writer cluster, by section `15-docshome`) | **Yes** | Deterministic audit, manifest; the four corpus writers (`header_geometry`, `docmeta`, `gen_manifest`, `bump_version` + `_lib`) are document-home owned and pin-delivered |
+| `.council/skills/` | `core/.agents/skills/` (implementation, decomposition) + `vendor/council-docs/.agents/skills/documentation/` (by section `15-docshome`) | **Yes** | Skill contracts (registered in `opencode.jsonc`; re-mapped from `.council/.agents/skills` at install and after every update) |
 | `.council/docs-manifest.yaml` | generated at install | **No** | Core manifest, generated by `.council/tools/gen_manifest.py --root .council --write` |
 | `.council/docs/spec/documentation-rules/` | `core/` | **Yes** | Normative documentation rules |
 | `.council/docs/spec/documenter-service/` | `core/` | **Yes** | Documenter specification & impl guide |
