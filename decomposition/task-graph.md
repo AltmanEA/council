@@ -1,8 +1,8 @@
-# Task graph and traceability — Council tools codebase (map v2: pilot + 2026-12-29 backfill)
+# Task graph and traceability — Council tools codebase (map v3: pilot + 2026-12-29 backfill + 2026-12-30 header-geometry)
 
 - **Spec (object):** `sessions/sess-tools-redo-pilot/consensus-doc.md` (v2, operator disposition 2026-12-28)
 - **Backfill basis:** operator named order 2026-12-29 «запуск слоя декомпозиции (backfill) по отдельному именованному заказу оператора» (confirmed: object `sessions/sess-tools-redo-pilot/consensus-doc.md`, project root `C:\workspace\council`, artifact dir `decomposition/`); scope — `WIP.md` position «Переписывание кодовой базы проекта по новым навыкам — план» (2026-12-29), item «Слой декомпозиции (backfill)».
-- **Manifest:** `decomposition/modules.yaml` (map v2: 12 modules)
+- **Manifest:** `decomposition/modules.yaml` (map v3: 13 modules)
 - **Contracts:** `decomposition/contracts.md`
 - **Contract-change package (2026-12-29):** PyYAML replacement in `docmeta` and `manifest` — rows TC1/TC2 below; approved by a separate named approve on its package (contract + tests + consumers).
 - **Contract-change package (2026-12-30, C1):** `docmeta` catches `RecursionError` (deeply nested YAML) as `DocMetaError`; `manifest` handles non-UTF-8/read errors on corpus files and the on-disk manifest with errors/`stderr` + exit code 2 instead of tracebacks — rows CC1-A/CC1-B below, separate named approve.
@@ -42,14 +42,14 @@ One table is the task graph and the traceability
 | T2 — `manifest` (completed 2026-12-28) | T1 | A3, A4, A5, A6, A7, A8, A9, A10 | manifest | decomposition/contracts.md@40656db4bbdfe7b3c8cd49cfde8590c23f3ebf733689e008d6c41d117fcf8eb9 | tests/test_gen_manifest.py; tests/test_docmeta.py; tests/ (full discover) |
 | T3 — `tests-helpers` (completed 2026-12-29) | — | A5, A8, A9, A10 | tests-helpers | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_tests_helpers.py (new contract test); tests/test_check_all.py; tests/test_classify_bump.py |
 | T4 — `bump-version` (completed 2026-12-29) | — | A5, A8, A9, A10 | bump-version | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_bump_version.py; tests/ (full discover) |
-| T5 — `check-all` | T3 | A5, A8, A9, A10 | check-all | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_check_all*.py (module-owned set); tests/test_archive_skip.py; tests/test_glossary_parser.py; tests/test_link_integrity.py; tests/ (full discover) |
-| T6 — `classify-bump` | T3, T5 | A5, A8, A9, A10 | classify-bump | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_classify_bump.py; tests/test_dual_tree.py; tests/ (full discover) |
-| T7 — `check-documenter-audit-contract-inventory` | — | A5, A8, A9, A10 | check-documenter-audit-contract-inventory | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_documenter_audit_contract_inventory.py; tests/ (full discover) |
-| T8 — `check-engine-sync` | — | A5, A8, A9, A10 | check-engine-sync | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_check_engine_sync.py; tests/ (full discover) |
-| T9 — `check-forward-port` | — | A5, A8, A9, A10 | check-forward-port | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_check_forward_port.py; tests/ (full discover) |
-| T10 — `check-gate-preflight` | — | A5, A8, A9, A10 | check-gate-preflight | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_gate_preflight.py; tests/ (full discover) |
-| T11 — `extract-project-findings` | — | A5, A8, A9, A10 | extract-project-findings | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_extract_project_findings.py; tests/ (full discover) |
-| T12 — `prune-engines` | — | A5, A8, A9, A10 | prune-engines | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_prune_engines.py; tests/ (full discover) |
+| T5 — `check-all` (completed 2026-12-29) | T3 | A5, A8, A9, A10 | check-all | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_check_all*.py (module-owned set); tests/test_archive_skip.py; tests/test_glossary_parser.py; tests/test_link_integrity.py; tests/ (full discover) |
+| T6 — `classify-bump` (completed 2026-12-29) | T3, T5 | A5, A8, A9, A10 | classify-bump | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_classify_bump.py; tests/test_dual_tree.py; tests/ (full discover) |
+| T7 — `check-documenter-audit-contract-inventory` (completed 2026-12-29) | — | A5, A8, A9, A10 | check-documenter-audit-contract-inventory | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_documenter_audit_contract_inventory.py; tests/ (full discover) |
+| T8 — `check-engine-sync` (completed 2026-12-29) | — | A5, A8, A9, A10 | check-engine-sync | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_check_engine_sync.py; tests/ (full discover) |
+| T9 — `check-forward-port` (completed 2026-12-29) | — | A5, A8, A9, A10 | check-forward-port | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_check_forward_port.py; tests/ (full discover) |
+| T10 — `check-gate-preflight` (completed 2026-12-29) | — | A5, A8, A9, A10 | check-gate-preflight | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_gate_preflight.py; tests/ (full discover) |
+| T11 — `extract-project-findings` (completed 2026-12-29) | — | A5, A8, A9, A10 | extract-project-findings | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_extract_project_findings.py; tests/ (full discover) |
+| T12 — `prune-engines` (completed 2026-12-29) | — | A5, A8, A9, A10 | prune-engines | decomposition/contracts.md@8c050e89b878ef1a4f116d81ebef13729e7d14617cac0fdc0616f858fb2548e8 | tests/test_prune_engines.py; tests/ (full discover) |
 | TC1 — `contract-change`: `docmeta` stdlib YAML-subset parser | — | contract-change (PyYAML replacement, WIP 2026-12-29) | docmeta | decomposition/contracts.md@3ff8505a57473839bee109e18e8e6d3cec0f0701e7968b1e5d253384e70e1a74 | tests/test_docmeta.py (rewritten contract tests); tests/test_gen_manifest.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 | TC2 — `contract-change`: `manifest` stdlib YAML-subset dumper + golden recreation | TC1 | contract-change (PyYAML replacement, WIP 2026-12-29) | manifest | decomposition/contracts.md@3ff8505a57473839bee109e18e8e6d3cec0f0701e7968b1e5d253384e70e1a74 | tests/test_gen_manifest.py (rewritten contract tests; recreated tests/fixtures/gen_manifest/golden_manifest.yaml); tests/test_docmeta.py; tests/test_bump_version.py; tests/test_dual_tree.py; tests/ (full discover) |
 | CC1-A — `contract-change`: `docmeta` catches `RecursionError` as `DocMetaError` | — | contract-change C1 (WIP 2026-12-29) | docmeta | decomposition/contracts.md@b55258c7af5210da578ba9fd6693b1c82dd5928581acc494b04350b7c4c4be2c | tests/test_docmeta.py (updated contract tests); tests/test_bump_version.py; tests/ (full discover) |
@@ -87,10 +87,13 @@ Notes:
   `tools/README.md` row same commit), A9 (`boundary_check.py check` exit 0,
   contract pin verified twice, atomic commits), A10 (report with numbers) apply
   to every backfill task.
-- **T1/T2 completed:** pilot closed 2026-12-29; their rows remain for M1/M4
+- **T1–T12 completed:** pilot closed 2026-12-29; their rows remain for M1/M4
   traceability, not as pending work. **T3/T4 completed 2026-12-29** (backfill
-  map v2: `9996a28` tests-helpers, `fc21d9c` bump-version); their rows remain
-  for M1/M4 traceability, not as pending work.
+  map v2: `9996a28` tests-helpers, `fc21d9c` bump-version); **T5–T12 completed
+  2026-12-29** (backfill map v2); their rows remain for M1/M4 traceability, not
+  as pending work. **Map v3 (2026-12-30):** module `header-geometry` added by
+  contract-change C9 (13 modules), rows CC9-A..CC9-D above; the current map
+  version is recorded in `decomposition/modules.yaml`.
 - **Tests and anti-reversed-TDD baseline:** for modules with existing owned
   tests (`test_bump_version.py`, `test_check_all*.py`, `test_classify_bump.py`,
   `test_documenter_audit_contract_inventory.py`, `test_check_engine_sync.py`,
@@ -105,10 +108,9 @@ Notes:
   baseline before code) and the rewrite task preserves that file; the existing
   indirect coverage (`tests/test_check_all.py`, `tests/test_classify_bump.py`)
   stays unchanged.
-- **Order and atomicity:** one task at a time in ready order. T3 and T4 are
-  complete; T5 follows T3 (now unblocked), then T6 follows T5 (`check-all →
-  classify-bump`); T7–T12 are independent ready tasks (T1–T4 already
-  complete).
+- **Order and atomicity:** one task at a time in ready order. T3–T12 and
+  contract-change packages TC1/TC2 and C1–C10 are complete; no graph task or
+  contract-change row is pending.
   Each task is one atomic commit: facade + internal modules under
   `tools/<stem>_lib/` + its tests from the contract + its `tools/README.md` row
   + WIP update as required; `tools/README.md` is a shared path explicitly listed
