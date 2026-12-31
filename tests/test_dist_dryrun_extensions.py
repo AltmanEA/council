@@ -49,9 +49,9 @@ from tests.test_dist_vendor_lock import (  # noqa: E402
 )
 
 try:
-    from tests.support import BASH, require_bash, require_posix_venv
+    from tests.support import BASH, require_bash, bash_path
 except ImportError:
-    from support import BASH, require_bash, require_posix_venv
+    from support import BASH, require_bash, bash_path
 
 
 def setUpModule():
@@ -220,7 +220,10 @@ class _LiveRunMixin(unittest.TestCase):
     # copies EVERY live run dies at the [2/14] manifest stage — fixture gap in
     # the shared builder, patched here locally (test_dist_vendor_lock.py is
     # out of scope for this task).
-    _HOST_TOOL_CLOSURE = ("gen_manifest.py", "docmeta.py", "tests_helpers.py")
+    _HOST_TOOL_CLOSURE = ("gen_manifest.py", "docmeta.py", "tests_helpers.py",
+                          "header_geometry.py")
+    _HOST_TOOL_CLOSURE_DIRS = ("gen_manifest_lib", "docmeta_lib",
+                               "tests_helpers_lib", "header_geometry_lib")
 
     @classmethod
     def _install_tool_closure(cls, repo):
@@ -229,10 +232,14 @@ class _LiveRunMixin(unittest.TestCase):
         for name in cls._HOST_TOOL_CLOSURE:
             shutil.copy(os.path.join(src_tools, name),
                         os.path.join(dst_tools, name))
+        for name in cls._HOST_TOOL_CLOSURE_DIRS:
+            shutil.copytree(
+                os.path.join(src_tools, name),
+                os.path.join(dst_tools, name),
+                ignore=shutil.ignore_patterns("__pycache__"))
 
     @classmethod
     def setUpClass(cls):
-        require_posix_venv()
         cls._fx_tmp = tempfile.mkdtemp(prefix="dd-fixtures.")
         cls.docassist_repo, _, _ = _build_docassist_fixture(cls._fx_tmp)
 
@@ -265,7 +272,9 @@ class _LiveRunMixin(unittest.TestCase):
         env = os.environ.copy()
         env.pop("COUNCIL_ALLOW_DIRTY", None)
         env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
-        env["TMPDIR_OPENCODE"] = tmp_open
+        # POSIX spelling: bash-side mktemp/tar reject Windows drive paths
+        # ("Cannot connect to C:" from GNU tar).
+        env["TMPDIR_OPENCODE"] = bash_path(tmp_open)
         if extra_env:
             env.update(extra_env)
         try:

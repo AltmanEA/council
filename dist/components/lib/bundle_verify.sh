@@ -19,7 +19,7 @@ verify_bundle_against_lock() {
     echo "FATAL: bundle.lock present but vendor/wheels/$B_DA_WHEEL missing" >&2
     return 1
   fi
-  ACT_SHA=$(sha256sum "$VENDOR/wheels/$B_DA_WHEEL" | cut -d' ' -f1)
+  ACT_SHA=$(sha256sum < "$VENDOR/wheels/$B_DA_WHEEL" | cut -d' ' -f1)
   if [[ "$ACT_SHA" != "$B_DA_SHA" ]]; then
     echo "FATAL: vendor wheel sha256 mismatch for $B_DA_WHEEL (lock $B_DA_SHA, found $ACT_SHA)" >&2
     return 1

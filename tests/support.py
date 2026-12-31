@@ -117,20 +117,6 @@ def require_bash():
     return BASH
 
 
-def require_posix_venv():
-    """Skip tests that install the docassist section on non-POSIX hosts.
-
-    ``20-docassist.sh`` hardcodes the POSIX venv layout
-    (``.council/venv/bin/python``), while Windows ``python -m venv`` creates
-    ``Scripts/python.exe``.  Adapting the product script is out of scope for
-    the test-suite cross-platform work.
-    """
-    if os.name == "nt":
-        raise unittest.SkipTest(
-            "docassist dist section expects POSIX venv layout (bin/python); "
-            "not available on Windows")
-
-
 def bash_path(path):
     """Return *path* spelled the way the resolved bash sees it.
 

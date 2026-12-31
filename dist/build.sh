@@ -54,7 +54,10 @@ fi
 # ---------------------------------------------------------------------------
 # Bundle helpers
 # ---------------------------------------------------------------------------
-sha256_of() { sha256sum "$1" | cut -d' ' -f1; }
+# Hash via stdin so GNU sha256sum never escapes filenames containing
+# backslashes (Windows drive-letter paths under Git Bash would prefix the
+# digest with '\' and break lock comparison).
+sha256_of() { sha256sum < "$1" | cut -d' ' -f1; }
 
 lock_get() { grep "^$2=" "$1" 2>/dev/null | head -n1 | cut -d= -f2-; }
 

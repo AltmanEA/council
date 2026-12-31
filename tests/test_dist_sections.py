@@ -38,9 +38,9 @@ from tests.test_dist_vendor_lock import (  # noqa: E402
 )
 
 try:
-    from tests.support import BASH, require_bash, require_posix_venv
+    from tests.support import BASH, require_bash
 except ImportError:
-    from support import BASH, require_bash, require_posix_venv
+    from support import BASH, require_bash
 
 
 def setUpModule():
@@ -169,7 +169,6 @@ class TestSectionMarkers(SectionInstallMixin):
     .council/.install/council.complete containing "council=<DIST_VERSION>"."""
 
     def test_install_creates_sections_markers(self):
-        require_posix_venv()
         self.extract_archive()
         target = self.make_target()
         result = self.run_install(target=target)
@@ -200,7 +199,6 @@ class TestRerunIdempotent(SectionInstallMixin):
     leaves the installed tree intact (a sentinel survives)."""
 
     def test_rerun_idempotent(self):
-        require_posix_venv()
         self.extract_archive()
         target = self.make_target()
         r1 = self.run_install(target=target)
@@ -239,7 +237,6 @@ class TestMarkerVerifyFailureReinstalls(SectionInstallMixin):
     section reinstalls and the run still succeeds."""
 
     def test_marker_verify_failure_reinstalls(self):
-        require_posix_venv()
         self.extract_archive()
         target = self.make_target()
         # Bogus marker present before anything was ever installed.
@@ -366,7 +363,6 @@ class TestOldInstallPathsStillGreen(SectionInstallMixin):
     AC-5 file set present, opencode.jsonc wired to ./.council/skills."""
 
     def test_old_install_paths_still_green(self):
-        require_posix_venv()
         self.extract_archive()
         target = self.make_target()
         result = self.run_install(target=target)

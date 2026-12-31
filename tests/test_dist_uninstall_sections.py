@@ -56,9 +56,9 @@ from tests.test_dist_vendor_lock import (  # noqa: E402
 )
 
 try:
-    from tests.support import BASH, require_bash, bash_path, require_posix_venv
+    from tests.support import BASH, require_bash, bash_path
 except ImportError:
-    from support import BASH, require_bash, bash_path, require_posix_venv
+    from support import BASH, require_bash, bash_path
 
 
 def setUpModule():
@@ -148,6 +148,20 @@ def _find_config(target):
         if os.path.isfile(p):
             return p
     return None
+
+
+def _venv_python(target):
+    """Path to the .council/venv interpreter for this platform layout.
+
+    POSIX venv puts it at bin/python; Windows venv at Scripts/python.exe.
+    Returns the first existing candidate (falls back to the POSIX path).
+    """
+    venv = os.path.join(target, ".council", "venv")
+    for rel in (("Scripts", "python.exe"), ("bin", "python")):
+        candidate = os.path.join(venv, *rel)
+        if os.path.exists(candidate):
+            return candidate
+    return os.path.join(venv, "bin", "python")
 
 
 def _listdir_names(path):
@@ -360,13 +374,15 @@ class UninstallSectionsMixin(unittest.TestCase):
         return [p for p in os.listdir(target) if p.startswith(".council-rollback")]
 
     def walk_has_venv_python(self, root):
-        """True iff any .council/venv/bin/python exists below root."""
-        for dirpath, _dirnames, filenames in os.walk(root):
+        """True iff any .council/venv interpreter exists below root
+        (POSIX bin/python or Windows Scripts/python.exe)."""
+        for dirpath, dirnames, _filenames in os.walk(root):
             base = os.path.basename(dirpath)
             parent = os.path.basename(os.path.dirname(dirpath))
-            if (base == "venv" and parent == ".council"
-                    and "python" in filenames):
-                return True
+            if base == "venv" and parent == ".council":
+                for rel in (("bin", "python"), ("Scripts", "python.exe")):
+                    if os.path.exists(os.path.join(dirpath, *rel)):
+                        return True
         return False
 
     # -- update-invocation helpers (T8/T9) ---------------------------------------
@@ -466,7 +482,6 @@ class TestDocassistGreenPath(UninstallSectionsMixin):
     tag pinned in bundle.lock."""
 
     def test_docassist_green_path(self):
-        require_posix_venv()
         self.extract_archive()
         target = self.make_target()
         result = self.run_install(target=target)
@@ -478,7 +493,7 @@ class TestDocassistGreenPath(UninstallSectionsMixin):
         tag = lock.get("docassist_tag")
         self.assertTrue(tag, "bundle.lock must pin docassist_tag")
 
-        venv_py = os.path.join(target, ".council", "venv", "bin", "python")
+        venv_py = _venv_python(target)
         self.assertTrue(os.path.exists(venv_py),
                         "venv python missing: %s" % venv_py)
         imp = _run([venv_py, "-c", "import docassist"])
@@ -671,14 +686,12 @@ class TestUninstallThreeWorlds(UninstallSectionsMixin):
     backup (world 3) — host foreign config survives, no stash leftovers."""
 
     def test_uninstall_three_worlds(self):
-        require_posix_venv()
         dist_dir, target = self._full_install(seed_config=True)
         self.add_legacy_aside_entry(target)  # legacy pre-0′ config cleanup
 
         # Sanity before uninstall: everything the contract removes exists.
         self.assertTrue(os.path.isdir(os.path.join(target, ".council")))
-        self.assertTrue(os.path.exists(
-            os.path.join(target, ".council", "venv", "bin", "python")))
+        self.assertTrue(os.path.exists(_venv_python(target)))
 
         result = self.run_uninstall(dist_dir=dist_dir, target=target)
         self.assertEqual(result.returncode, 0,
@@ -821,7 +834,6 @@ class TestUpdateSectionPath(UninstallSectionsMixin):
     an immediate --force re-run with the SAME archive stays green."""
 
     def test_update_section_path(self):
-        require_posix_venv()
         # vA install (sectest) into a host.
         _dist_dir, target = self._full_install()
         host_lock = os.path.join(target, ".council", "bundle.lock")
@@ -852,7 +864,7 @@ class TestUpdateSectionPath(UninstallSectionsMixin):
                          "host bundle.lock must equal the archive lock")
 
         # Sections actually re-ran: docassist still imports.
-        imp = _run([os.path.join(target, ".council", "venv", "bin", "python"),
+        imp = _run([_venv_python(target),
                     "-c", "import docassist"])
         self.assertEqual(imp.returncode, 0,
                          "docassist must import after update:\n%s\n%s"
@@ -864,7 +876,7 @@ class TestUpdateSectionPath(UninstallSectionsMixin):
         self.assertEqual(upd2.returncode, 0,
                          "forced re-update must stay green:\n%s\n%s"
                          % (upd2.stdout[-3000:], upd2.stderr[-1000:]))
-        imp2 = _run([os.path.join(target, ".council", "venv", "bin", "python"),
+        imp2 = _run([_venv_python(target),
                      "-c", "import docassist"])
         self.assertEqual(imp2.returncode, 0,
                          "docassist must import after forced re-update:\n"
@@ -880,7 +892,6 @@ class TestUpdateFailClosedVendor(UninstallSectionsMixin):
     value and the venv is untouched."""
 
     def test_update_fail_closed_vendor(self):
-        require_posix_venv()
         dist_dir, target = self._full_install()
         host_lock = os.path.join(target, ".council", "bundle.lock")
         self.assertTrue(os.path.isfile(host_lock),
@@ -916,7 +927,7 @@ class TestUpdateFailClosedVendor(UninstallSectionsMixin):
         self.assertEqual(new_lock_text, old_lock_text,
                          "host .council/bundle.lock must stay UNCHANGED on a "
                          "failed update")
-        imp = _run([os.path.join(target, ".council", "venv", "bin", "python"),
+        imp = _run([_venv_python(target),
                     "-c", "import docassist"])
         self.assertEqual(imp.returncode, 0,
                          "venv must survive a refused update:\n%s\n%s"

@@ -21,10 +21,10 @@ import tempfile
 import unittest
 
 try:
-    from tests.support import (BASH, require_bash, require_posix_venv,
+    from tests.support import (BASH, require_bash,
                                symlink_or_skip, bash_path)
 except ImportError:
-    from support import (BASH, require_bash, require_posix_venv,
+    from support import (BASH, require_bash,
                          symlink_or_skip, bash_path)
 
 
@@ -79,7 +79,6 @@ class BaseIsolatedLayout(unittest.TestCase):
         if missing:
             raise unittest.SkipTest(
                 "dev workspace: no fallback/ (missing: %s)" % ", ".join(missing))
-        require_posix_venv()
         env = os.environ.copy()
         env["COUNCIL_ALLOW_DIRTY"] = "1"
         result = _run([BASH, BUILD_SH, "isolated-layout-test"], env=env)

@@ -10,6 +10,17 @@
 # Managed python location (world 2 of the uninstall contract).
 COUNCIL_VENV="$TARGET_ABS/.council/venv"
 
+# Resolve the venv interpreter across platform layouts: POSIX puts it at
+# bin/python, Windows venv at Scripts/python.exe.  Prints the path, or
+# nothing when the venv (or its interpreter) is absent.
+_council_venv_python() {
+  if [[ -x "$COUNCIL_VENV/bin/python" ]]; then
+    echo "$COUNCIL_VENV/bin/python"
+  elif [[ -x "$COUNCIL_VENV/Scripts/python.exe" ]]; then
+    echo "$COUNCIL_VENV/Scripts/python.exe"
+  fi
+}
+
 install_section_docassist() {
   if [[ ! -f "$SCRIPT_DIR/bundle.lock" ]]; then
     echo "  [section docassist] SKIPPED — no bundle.lock (framework-only install)"
@@ -25,7 +36,7 @@ install_section_docassist() {
   fi
   # Defensive re-check (orchestrator gate is primary; cheap for one file).
   local ACT
-  ACT=$(sha256sum "$SCRIPT_DIR/vendor/wheels/$WHEEL" | cut -d' ' -f1)
+  ACT=$(sha256sum < "$SCRIPT_DIR/vendor/wheels/$WHEEL" | cut -d' ' -f1)
   if [[ "$ACT" != "$WHEEL_SHA" ]]; then
     echo "  [section docassist] FATAL: wheel sha256 mismatch ($ACT)" >&2
     return 1
@@ -40,15 +51,22 @@ install_section_docassist() {
       || { rm -rf "$STASH"; echo "  WARNING: [section docassist] rollback snapshot failed"; }
   fi
 
-  if [[ ! -x "$COUNCIL_VENV/bin/python" ]]; then
+  local VPY
+  VPY=$(_council_venv_python)
+  if [[ -z "$VPY" ]]; then
     mkdir -p "$TARGET_ABS/.council"
     python3 -m venv "$COUNCIL_VENV" \
       || { echo "  [section docassist] FATAL: python3 -m venv failed" >&2; return 1; }
+    VPY=$(_council_venv_python)
+    if [[ -z "$VPY" ]]; then
+      echo "  [section docassist] FATAL: venv interpreter missing after python3 -m venv" >&2
+      return 1
+    fi
   fi
   mkdir -p "$TARGET_ABS/.council/.install"
   # Offline, no deps (wheel is dependency-free), force-reinstall ⇒ re-run and
   # update are idempotent (D3.2: re-run IS the recovery path).
-  "$COUNCIL_VENV/bin/pip" install --no-index --no-deps --force-reinstall \
+  "$VPY" -m pip install --no-index --no-deps --force-reinstall \
     "$SCRIPT_DIR/vendor/wheels/$WHEEL" \
     >"$TARGET_ABS/.council/.install/docassist-pip.log" 2>&1 \
     || { echo "  [section docassist] FATAL: pip install failed (see .council/.install/docassist-pip.log)" >&2; return 1; }
@@ -60,11 +78,13 @@ install_section_docassist() {
 
 verify_section_docassist() {
   [[ -f "$SCRIPT_DIR/bundle.lock" ]] || return 0   # skipped section verifies trivially
-  if [[ ! -x "$COUNCIL_VENV/bin/python" ]]; then
-    echo "  [section docassist] verify FAILED — .council/venv/bin/python missing" >&2
+  local VPY
+  VPY=$(_council_venv_python)
+  if [[ -z "$VPY" ]]; then
+    echo "  [section docassist] verify FAILED — .council/venv python interpreter missing" >&2
     return 1
   fi
-  if ! "$COUNCIL_VENV/bin/python" -c "import docassist" >/dev/null 2>&1; then
+  if ! "$VPY" -c "import docassist" >/dev/null 2>&1; then
     echo "  [section docassist] verify FAILED — import docassist failed" >&2
     return 1
   fi

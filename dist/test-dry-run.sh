@@ -398,10 +398,10 @@ grep -q '^host_rules: HOST-CODING-RULES.md$' "$WORK/host14/council.local.yaml" \
   || fail "14/14: council.local.yaml lacks 'host_rules: HOST-CODING-RULES.md' pointer"
 # Byte survival across update: edit + hash, force V2 update, hash again.
 echo "- host edit, must survive any update" >> "$HCR"
-SHA_BEFORE=$(sha256sum "$HCR" | cut -d' ' -f1)
+SHA_BEFORE=$(sha256sum < "$HCR" | cut -d' ' -f1)
 OUT_HR=$( cd "$WORK/host14" && bash .council/update.sh "$WORK/upd/council-dist-$V2.tar.gz" --force ) \
   || fail "14/14: update.sh --force failed: $OUT_HR"
-[[ "$(sha256sum "$HCR" | cut -d' ' -f1)" == "$SHA_BEFORE" ]] \
+[[ "$(sha256sum < "$HCR" | cut -d' ' -f1)" == "$SHA_BEFORE" ]] \
   || fail "14/14: HOST-CODING-RULES.md bytes changed across update (host-owned file must never be touched)"
 grep -q '^host_rules: HOST-CODING-RULES.md$' "$WORK/host14/council.local.yaml" \
   || fail "14/14: host_rules pointer lost after update"
