@@ -24,22 +24,27 @@ files, outside Documenter scope per `AGENTS.md` §1.6). Current phase: Stage A
 | `check_forward_port.py` | Forward-port / premise-shift audit CLI: checks backport commits on a development branch (default `v2-dev`) have proper `backport-of:` and `premise-shift:` trailers and content parity with source-side fix commits. Required flags: `--base`, `--branch`, `--path`; optional: `--source` (default `HEAD`), `--against` (default = `--path`; pass `draft/` when the branch side keeps content under `draft/`), `--root` (default cwd), `--min-len` (default 10). Fix commits enumerated as `git log <base>..<source> -- <path>`. Backport trailer match via full backport-of body scan (not `--grep`). Premise-shift validation also via body scan. Content check: added lines from fix must appear verbatim in branch's `--against` tree. Markdown-only lines and lines shorter than `--min-len` are exempted. Always exit 0 for audit findings; exit 2 for usage errors. Stderr usage prefix: `check_forward_port: `. Read-only: subprocess git plumbing only. Module layout since the 2026-12-29 re-layout (task T9): thin facade `tools/check_forward_port.py` re-exporting the public surface (`CheckErrorParser`, `parse_args`, `get_fix_commits`, `find_backport_commits`, `check_premise_shift`, `get_branch_files`, `get_file_lines`, `check_content`, `build_added_lines`, `main`, no `__all__`) from private `tools/check_forward_port_lib/` (`constants.py`, `gitops.py`, `rules.py`, `cli.py`); behaviour unchanged. | operational | `tools/check_forward_port.py` (CLI contract) |
 | `check_documenter_audit_contract_inventory.py` | Documenter Audit Contract Inventory validator: validates `tools/documenter_audit_contract_inventory.json` against the inventory record schema (required fields, enum values, disk-resolved source paths from two sources, non-empty assertions, version tag, source_pair count, ID pattern, enforceability class presence). Prints each violating item id on stdout; exit 0 clean, exit 1 violations, exit 2 argparse error. Module layout since the 2026-12-29 re-layout (task T7): thin facade `tools/check_documenter_audit_contract_inventory.py` re-exporting the public surface (constants `REQUIRED_ITEM_FIELDS`, `VALID_ENFORCEABILITY_VALUES`, `ID_PATTERN`, `KNOWN_SOURCE_PATHS_RELATIVE` plus `validate_inventory` and `main`, no `__all__`) from private `tools/check_documenter_audit_contract_inventory_lib/` (`constants.py`, `paths.py`, `loading.py`, `top_level.py`, `items.py`, `validate.py`, `cli.py`); behaviour unchanged. | operational | `tools/check_documenter_audit_contract_inventory.py` (CLI contract) |
 | `install-hooks.sh` | One-time setup per clone: sets `core.hooksPath <hooks-dir>` and self-checks. Optional first argument sets the hooks dir (default `tools/hooks`; hosts pass `.council/tools/hooks`). | operational (Stage B) | `tools/install-hooks.sh` |
+| `sync_docshome.sh` | VA2 reverse pin delivery (2026-12-31): materializes the pinned document-home subset (documentation skill + four corpus writer modules + `_lib`) from the sibling `council-docs` tag recorded in `dist/bundle.lock` (`council_docs_tag` / `council_docs_commit` / `council_docs_tree_sha256`; tag commit and shipped-tree digest are verified fail-closed with the same algorithm as `dist/build.sh`) into the gitignored workspace paths `tools/` and `.agents/skills/documentation/`. `--check` verifies the pin and the materialized bytes without writing. Env `COUNCIL_DOCS_REPO` (default `../council-docs`). Exit 0 ok / 1 verification or I/O failure / 2 usage. | operational (VA2) | `tools/sync_docshome.sh` (pin contract: `dist/bundle.lock`), consensus `sess-v5-project-boundaries` |
 | `question_gate.py` / `question_gate_judge.py` / `operator_dialog_core.py` | **ВЫНЕСЕНО 2026-12-10** в отдельный проект `~/projects/human-helper` (операторское решение): question-gate ядра (детерминированный + судейский слой) и ядро предикатов плагина операторского диалога. **С 2026-12-12 (решение оператора Q2=B, sess-v4-opening-consilium) плагин в council-dev НЕ подключён: симлинк `.opencode/plugins/operator_dialog/` не заводится, декларация убрана из инвентаря** — плагин живёт только в `~/projects/human-helper` (там же TS-плагин `plugin/operator_dialog/` и ядра). Провенанс: consensi `sess-v3-qgate-*`, `sess-v3-opplugin-council`, `sess-v3-opplugin-secretary`. | archived (вынесено в human-helper 2026-12-10; подключение в council-dev снято 2026-12-12) | `~/projects/human-helper/README.md`, `~/projects/human-helper/core/` |
 | `moderator_cli.py` | **УДАЛЕНО 2026-12-12** (D4 code-Moderator закрыт операторским решением, consensus `sess-v4-fallback-primary`, approve «пакет sess-v4-fallback-primary — консенсус + пачка архивации D4»): код-оркестратор фазы 4 + CLI `init/record-phase/phase4/status/recover`, 25+2 тест-файлов и `moderator/` удалены; эталон — git-тег `d4-closed-2026-12-12` (restore: `git checkout d4-closed-2026-12-12 -- moderator/ tools/moderator_cli.py tests/`); reopen — только новым операторским решением. Режим `dev-moderator` выведен из `check_all.py._KNOWN_MODES`. | archived | consensus `sess-v4-fallback-primary` |
 | `tests_helpers.py` | Shared slugify / line-accounting rules used by `check_all.py` and its tests. Module layout since the 2026-12-29 re-layout (task T3): thin facade `tools/tests_helpers.py` re-exporting the public surface (`__all__` with seven names) from private `tools/tests_helpers_lib/` (`headings.py` — constants/regexes, `heading_texts`, `slugify`; `linecount.py` — `meta_block_span`, `content_line_count`); behaviour unchanged. Contract-change C9 (2026-12-30): header geometry (H1/comment/block span) is delegated to the shared `header_geometry` facade via `meta_block_span`; complete single-line HTML comments now follow the docmeta rule; `DOCASSIST_META_RE` remains narrow only for body stamps in `content_line_count`; formula unchanged. | operational | `tools/tests_helpers.py` (facade contract) |
 | `tests/` | Dry-run fixture area for the tooling (`impl-guide` §Definition of done convention; created on demand). The retired `check_drift/phase4/` fixtures were removed 2026-11-28 (consensus `sess-fix-tool-inventories`; recoverable via git history). The **active test suite lives at the repository root `tests/`** (40+ files), outside this canonical inventory (see Scope and boundaries). | operational (fixture area, currently empty) | — |
 | `collect_telemetry.sh` | Local opt-in diagnostics collector: reads JSONL from stdin, redacts sensitive data, bundles to gzip-tar. Manual, no network, no daemon. | operational | `dist/RUNBOOK.md` §Telemetry |
 
-## Moved to the document home (`council-docs`) — VA1, 2026-12-31
+## Moved to the document home (`council-docs`) — VA1/VA2, 2026-12-31
 
-The four corpus writer modules moved to the separate document home
-(`council-docs`, VA0). Since VA1 they are owned there and delivered to
-hosts from the document-home pin (`council_docs_tag` / `council_docs_commit` /
+The four corpus writer modules are owned by the separate document home
+(`council-docs`, VA0). Since VA1 they are vendored into the distribution
+archive from the document-home pin (`council_docs_tag` / `council_docs_commit` /
 `council_docs_tree_sha256` in `dist/bundle.lock`, install.d section
-`15-docshome`); the council-docs inventory (`tools/README.md` of that repo)
-is their canonical table. The Council copies stay in `tools/` until VA2
-reverse pin delivery; the rows below remain referenced by the
-`tools-inventory` advisory.
+`15-docshome`). Since VA2 (reverse pin delivery) Council itself consumes the
+same pin: `tools/sync_docshome.sh` materializes the writer cluster and the
+documentation skill from the pinned tag into the gitignored workspace paths
+(`tools/`, `.agents/skills/documentation/`), and `check_all.py` /
+`classify_bump.py` / the pre-commit hook import them from there. The
+council-docs inventory (`tools/README.md` of that repo) is their canonical
+table; the rows below remain referenced by the `tools-inventory` advisory
+(the files exist on disk only when the pin is materialized).
 
 | Tool | Status | Owner |
 | --- | --- | --- |
@@ -69,8 +74,8 @@ pointer here, and the Documenter specs reference this table as the inventory
 authority. Boundary rules — what is in the inventory and what is not:
 
 - **In:** operational `tools/*.py` / `tools/*.sh` executables — one table row
-  each (the four writer modules moved to council-docs in VA1 and keep a
-  `moved` row above until VA2).
+  each (the four writer modules owned by council-docs keep a `moved` row
+  above; they appear under `tools/` only as pin-delivered, gitignored files).
 - **Row, not executable:** `hooks/pre-commit` (warn-only hook) has a table row;
   the `tools/hooks/` directory itself is not a separate inventory item.
 - **Not in:** `tools/archive/` — retired tools, history rows in the table are
@@ -233,10 +238,16 @@ imports are permitted in `tools/*.py`.
 ## Installation (once per clone)
 
 ```bash
+bash tools/sync_docshome.sh     # VA2: materialize the pinned document-home subset
 bash tools/install-hooks.sh
 ```
 
-This sets `git config core.hooksPath tools/hooks` (repository-local) so the
+`sync_docshome.sh` exports the documentation skill and the four writer modules
+from the `council-docs` tag pinned in `dist/bundle.lock` (fail-closed digest
+check) into the gitignored paths `tools/` and `.agents/skills/documentation/`;
+`check_all.py`, `classify_bump.py` and the hook import them from there (the
+`sync_docshome.sh --check` mode re-verifies pin + bytes). `install-hooks.sh`
+sets `git config core.hooksPath tools/hooks` (repository-local) so the
 versioned hook runs on commit; nothing is copied into `.git/hooks`.
 
 ## On hosts (installed via `dist/`)

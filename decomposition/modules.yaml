@@ -8,8 +8,11 @@
 # Map version: v3 — added module `header-geometry` (contract-change C9,
 # 2026-12-30). VA1 (2026-12-31): `header-geometry`, `docmeta`, `manifest` and
 # `bump-version` are marked `moved_to: council-docs` (the document home owns
-# them; Council consumes them by pin from VA2; the local copies and these
-# rows stay until that pin delivery). Previous: v2 — backfill changeset
+# them). VA2 (2026-12-31, reverse pin delivery): the Council local copies are
+# removed from git; `tools/sync_docshome.sh` materializes the pinned writer
+# cluster from `dist/bundle.lock` into the gitignored `tools/` path, and the
+# rows below stay as the moved-module map (their tests/fixtures live in
+# council-docs as the single set). Previous: v2 — backfill changeset
 # 2026-12-29, operator named order
 # (`слой декомпозиции (backfill)`; object `sessions/sess-tools-redo-pilot/
 # consensus-doc.md`; project root `C:\workspace\council`; artifact dir
@@ -27,7 +30,8 @@
 #
 # Shell/hook classification (2026-12-29 backfill, explicit exceptions, NOT
 # modules): `tools/gen_engine.sh`, `tools/collect_telemetry.sh`,
-# `tools/install-hooks.sh`, `tools/hooks/pre-commit`. Rationale: executable bash
+# `tools/install-hooks.sh`, `tools/sync_docshome.sh` (VA2 pin materializer),
+# `tools/hooks/pre-commit`. Rationale: executable bash
 # scripts with a CLI contract and no Python import surface/facade (the module
 # model's facade-only import rule and private internals do not apply); their
 # behavioral contracts are pinned by dedicated tests (tests/test_gen_engine.py,

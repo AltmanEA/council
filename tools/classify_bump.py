@@ -51,7 +51,23 @@ from __future__ import annotations
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+_TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _TOOLS_DIR)
+
+# VA2 reverse pin delivery: the document-home writers must be materialized
+# next to this facade (dist/bundle.lock pin via tools/sync_docshome.sh, or the
+# 15-docshome section on hosts).  Fail closed when the pin is not present.
+_MISSING_WRITERS = [n for n in ("header_geometry.py", "docmeta.py",
+                                "gen_manifest.py")
+                    if not os.path.isfile(os.path.join(_TOOLS_DIR, n))]
+if _MISSING_WRITERS:
+    sys.stderr.write(
+        "classify_bump: ERROR — document-home writer cluster missing "
+        "next to classify_bump.py (%s).\n"
+        "remediation: run `bash tools/sync_docshome.sh` (pinned delivery "
+        "from dist/bundle.lock); on a host reinstall the 15-docshome "
+        "section.\n" % ", ".join(_MISSING_WRITERS))
+    raise SystemExit(2)
 
 import check_all  # noqa: F401,E402  (module attribute by fact of import)
 import docmeta  # noqa: F401,E402  (module attribute by fact of import)

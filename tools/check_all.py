@@ -115,7 +115,25 @@ from __future__ import annotations
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+_TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _TOOLS_DIR)
+
+# VA2 reverse pin delivery (2026-12-31): the document-home writer cluster
+# (header_geometry, docmeta, gen_manifest) is delivered next to this facade —
+# materialized from the dist/bundle.lock pin in the Council dev workspace
+# (tools/sync_docshome.sh) or installed by the 15-docshome section on hosts.
+# Fail closed with an actionable message when the pin is not materialized.
+_MISSING_WRITERS = [n for n in ("header_geometry.py", "docmeta.py",
+                                "gen_manifest.py")
+                    if not os.path.isfile(os.path.join(_TOOLS_DIR, n))]
+if _MISSING_WRITERS:
+    sys.stderr.write(
+        "check_all: INTERNAL ERROR — document-home writer cluster missing "
+        "next to check_all.py (%s).\n"
+        "remediation: run `bash tools/sync_docshome.sh` (pinned delivery "
+        "from dist/bundle.lock); on a host reinstall the 15-docshome "
+        "section.\n" % ", ".join(_MISSING_WRITERS))
+    raise SystemExit(2)
 
 import gen_manifest  # noqa: F401  (facade dependency; kept as module attribute)
 import tests_helpers  # noqa: F401  (facade dependency; kept as module attribute)
