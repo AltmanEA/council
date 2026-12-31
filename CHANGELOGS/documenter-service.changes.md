@@ -1,3 +1,4 @@
+<!-- CHANGES v2.3.0: VA3: operating-model step 3 approval answer follows the unified closed answer grammar of documentation-rules §6.1 (одобрено / одобрено: <object>, no hashes or paths in the answer) -->
 <!-- CHANGES v2.2.1: debt A-2: numeric documentation-rules section references normalized to file-bound path form (consensus sess-v3-debt-xref-a2, operator approve 2026-12-22) -->
 <!-- CHANGES v2.2.0: canonical-home declaration: Principles+Operating model sole owner of doctrine (consensus sess-fix-doctrine-duplication) -->
 <!-- CHANGES v2.1.0: §Surviving tooling degraded to canonical-inventory pointer (tools/README.md) per consensus sess-fix-tool-inventories -->

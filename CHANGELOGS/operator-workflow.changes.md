@@ -1,3 +1,4 @@
+<!-- CHANGES v0.3.2: VA3: documentation cycle answer step uses одобрено / одобрено: <объект> per documentation-rules §6.1; spec_refs refreshed -->
 <!-- CHANGES v0.3.1: debt A-2: numeric documentation-rules section references normalized to file-bound path form (consensus sess-v3-debt-xref-a2, operator approve 2026-12-22) -->
 <!-- CHANGES v0.3.0: Removal of the Operator Assistant section (consensus sess-v4-opassistant-rework D8/Q2=B, operator approve 2026-12-19: guide cleanup, skill contract deleted with phase B) -->
 <!-- CHANGES v0.2.0: Операторский Ассистент: новая секция руководства (консенсусы sess-v3-operator-assistant, sess-v3-opassistant-lc) -->

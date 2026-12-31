@@ -2,7 +2,7 @@
 <!-- @id: D-T1X2MK6RFS | @annotation: Documenter implementation guide: script-versus-prompt allocation, deterministic core, Approval Card template canon, approve grammar, phasing | @version: 2 | @status: active | @changelog: applied debt-a2-v2-D-T1X2MK6RFS -->
 
 id: documenter-service-impl-guide
-Version: 0.8.0
+Version: 0.9.0
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/documenter-service-impl-guide.changes.md
@@ -43,7 +43,7 @@ disk-verified inventory is the `tools/README.md` tool table (consensus
 | Version/changelog/manifest writer | script | `tools/bump_version.py` (atomic, ordered) |
 | Bump classification proposal | script (read-only) | `tools/classify_bump.py` (spec strict; `skipped-guide` for guides) |
 | Mechanical/semantic classification | prompt | agent judgment; labeled card line; operator override; no machine classifier |
-| Approval grammar (`approve` / `approve: <object>`) | prompt | operator act (**Instant operator approval**), card-bound |
+| Approval answer grammar (`одобрено` / `одобрено: <object>`, closed grammar of `docs/spec/documentation-rules/index.md` §6.1) | prompt | operator act (**Instant operator approval**), card-bound |
 | Pre-commit hook | script (warn-only) | `tools/hooks/pre-commit` |
 | Staging for complex edits | prompt procedure + gitignored area | `sessions/<id>/staging/` |
 
@@ -64,7 +64,7 @@ step of `index.md` §Operating model:
 |---|---|---|
 | 1 Propose + bundle | assemble changeset (staged work if complex), one commit bundle | prompt |
 | 2 Advisory audit | dispatch `check_all.py`; merge verdict into card | script |
-| 3 Operator review + `approve` | render Approval Card; await in-chat reply | prompt + operator |
+| 3 Operator review + approval answer | render Approval Card; await in-chat reply | prompt + operator |
 | 4 Write | dispatch writers in order (content → changelog → manifest) | script |
 | 5 Post-commit audit / revert | operator runs `check_all.py`; `git revert` | script + operator |
 
@@ -146,23 +146,30 @@ State: <final | intermediate>                          # staged work only
   (Council Layer 2, ADR-018).
 
 ## Approve grammar
-<!-- @id: E-7BGJJ5XDS0 | @annotation: Bare approve for mechanical, named approve for semantic, boundary rulings, labeled card field with operator override; no hashes or paths in the operator's answer; decision card and closed answer grammar owned by documentation-rules §6.1 -->
+<!-- @id: E-7BGJJ5XDS0 | @annotation: Approval answer grammar: одобрено for mechanical, одобрено: <object> for semantic, boundary rulings, labeled card field with operator override; no hashes or paths in the operator's answer; unified closed answer grammar owned by documentation-rules §6.1, dual-lexicon transition -->
 
-(a) Bare `approve` approves a mechanical change. (b) A semantic change
-requires `approve: <noun phrase>` naming its object in simple words — no
-hashes or paths are requested in the operator's answer; the digest and
-preconditions are held by the write mechanics, never by the human reply.
-(c) Boundary rulings: version bump + changelog = mechanical; glossary term
-addition = semantic. (d) The agent always renders classification as a labeled
-card field, never buried in prose; the operator may override. (e) In the
-implementation loop (decomposition layer and implementation skill), approval
-requests use the unified decision card and the closed answer grammar owned by
-`docs/spec/documentation-rules/index.md` §6.1: a reversible decision accepts a
-simple phrase when it is the single pending decision and the last shown card;
-an irreversible decision requires the object named in simple words as the card
-shows it; ambiguous answers and silence are not approval; the machine
-fingerprint, pair-link, fail-closed invalidation, and the ban on silent re-pin
-are defined there and referenced here, never restated.
+The single closed answer grammar owned by
+`docs/spec/documentation-rules/index.md` §6.1 applies to both approval paths —
+the documentation path (the Approval Card above) and the implementation loop
+(the decision card). (a) A mechanical change is approved with `одобрено`.
+(b) A semantic change requires `одобрено: <noun phrase>` naming its object in
+simple words — no hashes or paths are requested in the operator's answer; the
+digest and preconditions are held by the write mechanics, never by the human
+reply. (c) Boundary rulings: version bump + changelog = mechanical; glossary
+term addition = semantic. (d) The agent always renders classification as a
+labeled card field, never buried in prose; the operator may override.
+(e) During the dual-lexicon transition the legacy wording (`approve` /
+`approve: <object>`) stays documented; no third form is introduced, and a reply
+in the old lexicon is re-asked in plain words — it is never interpreted as
+consent by itself. (f) In the implementation loop (decomposition layer and
+implementation skill), approval requests use the unified decision card and the
+same closed answer grammar: a reversible decision accepts a simple phrase when
+it is the single pending decision and the last shown card; an irreversible
+decision requires the object named in simple words as the card shows it;
+ambiguous answers and silence are not approval; the machine fingerprint,
+pair-link, fail-closed invalidation, and the ban on silent re-pin are defined
+in `docs/spec/documentation-rules/index.md` §6.1 and referenced here, never
+restated.
 
 ## Simplicity and displacement (guidance)
 <!-- @id: E-35BK1NQAVQ | @annotation: No numeric tooling ceiling; operator judges complexity at approval; displacement recommended, not required -->

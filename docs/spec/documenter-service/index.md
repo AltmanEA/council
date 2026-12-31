@@ -2,7 +2,7 @@
 <!-- @id: D-3X7SBBD68K | @annotation: Documenter specification: three operator principles, approval loop, audit-engine contract, accepted risks, surviving tooling | @version: 2 | @status: active | @changelog: applied debt-a2-v2-D-3X7SBBD68K -->
 
 id: documenter-service
-Version: 2.2.1
+Version: 2.3.0
 Status: active
 Abstraction: conceptual
 allow_non_index_paths: true
@@ -34,7 +34,7 @@ The loop per change:
 
 1. An agent (or the operator) proposes a changeset; the Documentation Worker skill prepares it and bundles **all files of one logical update into one changeset**; after the operator's `approve` the primary agent lands that changeset as **exactly one commit** (the single-commit invariant — the foundation that keeps revert a viable recovery). The skill itself never runs `git`.
 2. The agent runs the audit tool on the change (advisory pre-commit pass). The result is merged into the approval summary: **silent when clean**; findings appear as a short list with one-line fix hints. The audit never blocks — findings inform the operator, the operator decides.
-3. The operator reviews the summary (affected files, change category, line delta, mechanical/semantic flag) and answers `approve`. A **semantic** change (substantive rewrite of meaning) must name its object: `approve: rewrite of the Safety section`. A mechanical change accepts a bare `approve`. The agent proposes the mechanical/semantic classification; the operator may override it.
+3. The operator reviews the summary (affected files, change category, line delta, mechanical/semantic flag) and answers under the closed answer grammar owned by `docs/spec/documentation-rules/index.md` §6.1: `одобрено` for a mechanical change; a **semantic** change (substantive rewrite of meaning) requires `одобрено: <object>` naming its object in simple words (e.g. `одобрено: переписывание раздела Safety`) — no hashes or paths are requested in the operator's answer; the internal digest and preconditions are held by the write mechanics. During the dual-lexicon transition a reply in the legacy `approve` wording is re-asked in plain words and is never interpreted as consent by itself. The agent proposes the mechanical/semantic classification; the operator may override it.
 4. The Documentation Worker skill writes the files (its dispatches to `tools/` keep the order: document content → changelog → manifest); the primary agent then commits the assembled bundle as one atomic commit and reports its hash.
 5. Later, on demand, the operator runs the audit over recent commits; on a bad commit the operator reverts it. The revert decision is entirely the operator's judgment.
 

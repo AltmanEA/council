@@ -2,14 +2,14 @@
 
 title: Operator Workflow
 id: operator-workflow
-Version: 0.3.1
+Version: 0.3.2
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/operator-workflow.changes.md
 spec_refs:
   - {id: "protocol-core", version: "0.14.0"}
-  - {id: "documentation-rules", version: "0.16.1"}
-  - {id: "documenter-service", version: "2.2.1"}
+  - {id: "documentation-rules", version: "0.20.0"}
+  - {id: "documenter-service", version: "2.3.0"}
 
 ---
 
@@ -92,8 +92,10 @@ approval**). Порядок:
    (молчит, если чисто; никогда не блокирует).
 2. Вы видите **карточку согласования**: затронутые файлы, категория, дельта
    строк, механическая/смысловая классификация, вердикт аудита.
-3. Отвечаете `approve` для механического изменения, либо `approve: <объект>`
-   для смыслового (например, `approve: переписывание раздела Safety`).
+3. Отвечаете `одобрено` для механического изменения, либо `одобрено: <объект>`
+   для смыслового (например, `одобрено: переписывание раздела Safety`). Закрытая
+   грамматика ответа одна для обоих путей
+   (`docs/spec/documentation-rules/index.md` §6.1).
 4. После одобрения каждое логическое обновление укладывается ровно одним атомарным
    коммитом (**single-commit invariant**); откат — `git revert`, а не
    предварительные шлюзы (**Commit audit as primary error control**).
