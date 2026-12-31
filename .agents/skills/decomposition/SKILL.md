@@ -2,7 +2,7 @@
 name: decomposition
 description: When an approved consensus-doc (ТЗ) needs a module map, module contracts (internal API), and a task graph with traceability before implementation — the trigger checklist is detected automatically and emits a signal card/line, but the layer runs only on an explicit named operator order. Produces at most three artifacts under the brief-parameterized artifact directory in the target project root (outside docs/ and the session workspace). Sole writer is the orchestrator on the primary model; no new gates, Approval Cards, or subagent roles. Do NOT use for a change inside one existing module, for documentation under docs/, or in place of implementation cycles.
 metadata:
-  version: "1.6.0"
+  version: "1.7.0"
 ---
 
 # Decomposition Worker
@@ -199,22 +199,11 @@ required `modules`.
 ### Digest approval card
 
 A map+contracts changeset is presented to the operator as a **digest approval
-card** (дайджест-карточка одобрения) of **≤60 lines**: an instance of the
-unified decision card of `implementation` §Operator Cards (link, not
-restatement; the working text is in explicit agreement with the operator
-communication standard `docs/spec/documentation-rules/index.md` §6.1). The card
-is a message form, not a new Approval Card process or gate. It extends the
-four-field contract (`ЧТО случилось → ПОЧЕМУ → ЧТО ОТ ВАС → чего мы НЕ
-делаем`) with consequences, reversibility, and the invalidation rule.
-
-The card carries the mandatory decision fields in plain Russian: what we
-decide/approve; what changes and what does not change; reversibility + how to
-roll back; what we ask from you; what we do NOT do; the invalidation rule
-phrase. The module table and pointer lines belong to the optional technical
-details block at the end, never to the main text; YAML and contracts are an
-appendix by reference (`путь@sha256`), never pasted into the main text. The
-main text obeys the stop-list of `implementation` §Operator Cards (no hashes,
-paths, codes, internal names, or English calques).
+card** (дайджест-карточка одобрения) of **≤60 lines** — an instance of the
+unified decision card owned by `docs/spec/documentation-rules/index.md` §6.1
+(link, not restatement; `implementation` §Operator Cards owns the message
+template instance and the five stop message types). The card is a message form,
+not a new process, gate, or Approval Card type.
 
 Template (single owner — this section):
 
@@ -241,33 +230,22 @@ Template (single owner — this section):
 
 ### Named approve, versions, and budget
 
-- **Approval follows the unified decision card and closed answer grammar**
-  owned by `implementation` §Operator Cards (link, not restatement) and is in
-  explicit agreement with `docs/spec/documentation-rules/index.md` §6.1:
-  hashes and paths are never requested in the operator's answer. The human
-  confirms the meaning; the orchestrator computes and verifies the internal
-  fingerprint.
+- **Approval follows `docs/spec/documentation-rules/index.md` §6.1** (link, not
+  restatement): the decision card form, main-text stop-list, closed answer
+  grammar, and internal fingerprint binding are owned there; hashes and paths
+  are never requested in the operator's answer.
 - **The map approval is reversible until implementation starts**, so a simple
   phrase is enough: the operator answers «одобряю» when this is the single
   pending decision and the last shown card (a short «одобряю карту модулей
-  v<N>» is also accepted). If the card marks a decision irreversible, the
-  answer names the object in simple words exactly as the card shows in «Что от
-  вас» — without hashes or paths; the human anchor is not a verified token,
-  the machine fingerprint holds the binding.
+  v<N>» is also accepted).
 - **One changeset — one approve:** the map and contracts are approved by one
   named approve per changeset. Each `contract-change` is a separate task row
   and gets its **own named approve on its package** (contract + tests +
   consumers); it is never covered by the map approval.
-- **Fingerprint, pair-link, and invalidation:** before showing the card the
-  orchestrator computes `sha256` of the manifest and contracts files and fixes
-  it in the existing carrier together with the pair-link «card ⇒ pin» (the
-  shown card's human identifier, e.g. «карта модулей v2», next to the
-  fingerprints). No new storage is introduced. Any change of a hashed file
-  after the operator's answer invalidates the approval (fail-closed: the agent
-  does not judge the materiality of the change) — stop, tell the operator
-  «содержимое изменилось, прежнее одобрение недействительно», and show a new
-  card. Silent re-pin is forbidden for every approval object (the map,
-  contracts, and each contract-change package), not only the contract pin.
+- **Fingerprint, pair-link, and invalidation follow §6.1:** before showing the
+  card the orchestrator fixes the `sha256` of the manifest and contracts files
+  in the existing carrier together with the pair-link «card ⇒ pin»; the ban on
+  silent re-pin covers the map, contracts, and each contract-change package.
 - **Budget (recommendation, revised by M5):** ≤2 named approvals per
   decomposition changeset is a recommendation, not a hard MVP norm; pilot
   measure M5 revises it.

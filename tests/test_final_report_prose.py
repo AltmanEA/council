@@ -26,7 +26,7 @@ class TestFinalReportProse(unittest.TestCase):
                             f"{name}: no line contains all of {needles}")
 
     def test_a_version(self):  # 1: front-matter bumped
-        self.assertIn('version: "1.10.0"', self.text, "1: version line not bumped to 1.10.0")
+        self.assertIn('version: "1.11.0"', self.text, "1: version line not bumped to 1.11.0")
 
     def test_b_section_heading(self):  # 2: new section title
         self.has("2", "## Финальный отчёт и сокращение контекста")

@@ -62,7 +62,7 @@ class TestDecompositionIntegrationProse(unittest.TestCase):
         self.assertIn(needle, flat, f"section phrase missing: {needle!r}")
 
     def test_implementation_skill_version_bumped(self):  # (1)
-        self.assertIn('version: "1.10.0"', self.text)
+        self.assertIn('version: "1.11.0"', self.text)
 
     def test_target_task_additive_fields_and_signal_line(self):  # (2) D5.1
         self.sec_flat(self.pre_gate, "`module: <id>`")

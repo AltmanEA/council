@@ -70,8 +70,8 @@ class TestDistClassification(unittest.TestCase):
         self.flat = _flat(self.sec)
 
     def test_versions_bumped(self):
-        self.assertIn('version: "1.6.0"', self.text)
-        self.assertIn('version: "1.10.0"', IMPL_SKILL.read_text(encoding="utf-8"))
+        self.assertIn('version: "1.7.0"', self.text)
+        self.assertIn('version: "1.11.0"', IMPL_SKILL.read_text(encoding="utf-8"))
 
     def test_three_classes_documented(self):
         self.assertIn("**как есть**", self.flat)

@@ -56,18 +56,18 @@ class TestApprovalVersionsProse(unittest.TestCase):
     # --- decomposition skill: approval and versions ---
 
     def test_decomposition_skill_version_bumped(self):  # (1)
-        self.assertIn('version: "1.6.0"', self.dtext)
+        self.assertIn('version: "1.7.0"', self.dtext)
 
     def test_approval_section_exists(self):  # (2)
         self.assertIn("## Approval and versions (D3, D7)", self.dtext)
 
-    def test_digest_card_cap_and_unified_decision_form(self):  # (3) D2/D5
+    def test_digest_card_cap_and_link_to_norm(self):  # (3) D5 link-not-restatement
         self.sec_has("**digest approval card** (дайджест-карточка одобрения) of **≤60 lines**")
-        self.sec_has("unified decision card of `implementation` §Operator Cards")
-        self.sec_has("docs/spec/documentation-rules/index.md` §6.1")
-        self.sec_has("ЧТО случилось → ПОЧЕМУ → ЧТО ОТ ВАС → чего мы НЕ делаем")
-        self.sec_has("not a new Approval Card process or gate")
-        self.sec_has("stop-list of `implementation` §Operator Cards")
+        self.sec_has("instance of the unified decision card owned by `docs/spec/documentation-rules/index.md` §6.1")
+        self.sec_has("link, not restatement")
+        self.sec_has("not a new process, gate, or Approval Card type")
+        self.assertNotIn("ЧТО случилось → ПОЧЕМУ → ЧТО ОТ ВАС → чего мы НЕ делаем", self.sec_flat)
+        self.assertNotIn("stop-list of `implementation` §Operator Cards", self.sec_flat)
 
     def test_digest_card_plain_main_text_and_technical_block(self):  # (4) D2/D4
         self.sec_has("КАРТОЧКА ОДОБРЕНИЯ · карта модулей v<N>")
@@ -89,15 +89,16 @@ class TestApprovalVersionsProse(unittest.TestCase):
         self.assertNotIn("sha256", main)
         self.assertNotIn("@<", main)
 
-    def test_named_approve_no_hashes_in_answer(self):  # (5) D1/D3/D4
+    def test_named_approve_links_norm_no_hashes_in_answer(self):  # (5) D1/D3/D4/D5
+        self.sec_has("**Approval follows `docs/spec/documentation-rules/index.md` §6.1**")
+        self.sec_has("(link, not restatement)")
         self.sec_has("hashes and paths are never requested in the operator's answer")
         self.sec_has("The map approval is reversible until implementation starts")
         self.sec_has("a simple phrase is enough")
-        self.sec_has("names the object in simple words exactly as the card shows")
-        self.sec_has("Silent re-pin is forbidden for every approval object")
+        self.sec_has("Fingerprint, pair-link, and invalidation follow §6.1")
         self.sec_has("pair-link «card ⇒ pin»")
-        self.sec_has("fail-closed: the agent does not judge the materiality of the change")
-        self.sec_has("содержимое изменилось, прежнее одобрение недействительно")
+        self.assertNotIn("fail-closed: the agent does not judge the materiality of the change", self.sec_flat)
+        self.assertNotIn("Silent re-pin is forbidden for every approval object", self.sec_flat)
         self.assertNotIn("Named approve names the object, version, and hashes", self.sec)
 
     def test_one_approve_per_map_contracts_changeset(self):  # (6) D7
@@ -157,7 +158,7 @@ class TestApprovalVersionsProse(unittest.TestCase):
     # --- implementation skill: contract prompt surface ---
 
     def test_implementation_skill_version_bumped(self):  # (15)
-        self.assertIn('version: "1.10.0"', self.itext)
+        self.assertIn('version: "1.11.0"', self.itext)
 
     def test_prompt_contract_has_quoted_data_slot(self):  # (16) D3
         self.prompt_has("quoted data")

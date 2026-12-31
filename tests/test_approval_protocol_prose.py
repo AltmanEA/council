@@ -1,9 +1,9 @@
-"""Prose contract for the approval protocol without hashes in the answer (changeset 1).
+"""Prose contract for the approval protocol after the norm landed in docs/ (changeset 2).
 
-Covers D1-D5 of the operator-approval-protocol consensus in the two skill texts:
-the unified decision card, stop-list and technical-details block, closed answer
-grammar, internal fingerprint binding (pair-link, fail-closed invalidation,
-silent re-pin ban), and the explicit link to the operator communication standard.
+Covers D2-D5 of sess-v5-operator-approval-protocol after the normative text moved
+to docs/spec/documentation-rules/index.md §6.1: the skills keep only message
+instances (templates, escalation card order, final report details block) and
+one-line links to §6.1, without restating the norm (link-not-restatement).
 Stdlib-only; phrase checks run on whitespace-flattened text.
 """
 import unittest
@@ -48,141 +48,92 @@ class TestApprovalProtocolProse(unittest.TestCase):
     def dapproval_has(self, needle):
         self.assertIn(needle, self.dapproval, f"decomposition approval phrase missing: {needle!r}")
 
-    # --- explicit agreement with the operator communication standard ---
+    def dapproval_lacks(self, needle):
+        self.assertNotIn(needle, self.dapproval, f"decomposition restates norm: {needle!r}")
+
+    def cards_lacks(self, needle):
+        self.assertNotIn(needle, self.cards, f"Operator Cards restates norm: {needle!r}")
+
+    # --- one-line links to the norm owner (§6.1) ---
 
     def test_both_skills_link_section_6_1(self):
         for name, text in (("decomposition", self.dtext), ("implementation", self.itext)):
             with self.subTest(skill=name):
                 self.assertIn(STD_LINK, text)
                 self.assertIn("§6.1", text)
-        self.assertIn(STD_LINK + "` §6.1", self.cards)
+        self.dapproval_has(STD_LINK + "` §6.1")
+        self.cards_has(STD_LINK + "` §6.1")
+        self.escalation_has(STD_LINK + "` §6.1")
+        self.final_has(STD_LINK + "` §6.1")
 
-    # --- D2: unified decision card, stop-list, technical block ---
+    def test_skills_declare_link_not_restatement(self):
+        self.dapproval_has("(link, not restatement")
+        self.cards_has("(link, not restatement)")
+        self.escalation_has("(link, not restatement)")
+        self.final_has("(link, not restatement)")
 
-    def test_unified_decision_card_heading_and_not_a_new_process(self):
+    def test_ownership_delegated_to_section_6_1(self):
+        self.dapproval_has("instance of the unified decision card owned by")
+        self.cards_has("the decision card form and mandatory fields, the main-text stop-list and exceptions, the technical-details block, the closed answer grammar, and the internal fingerprint binding")
+        self.cards_has("are owned there")
+        self.cards_has("This section owns only the message template instance and the five stop message types")
+
+    # --- the norm itself is not restated in the skills ---
+
+    def test_norm_blocks_removed_from_implementation(self):
+        for needle in ("Mandatory fields, in this order",
+                       "Stop-list of the main text",
+                       "Closed answer grammar (operator response)",
+                       "Internal binding of approval without a hash in the answer",
+                       "The human confirms the meaning, the machine confirms the bytes",
+                       "Fail-closed invalidation",
+                       "Silent re-pin is forbidden for every approval object",
+                       "Residual risk (named honestly)",
+                       "the binding is held by the machine fingerprint",
+                       "the machine-confirms-the-bytes"):
+            with self.subTest(needle=needle):
+                self.cards_lacks(needle)
+
+    def test_norm_blocks_removed_from_decomposition(self):
+        for needle in ("ЧТО случилось → ПОЧЕМУ → ЧТО ОТ ВАС → чего мы НЕ делаем",
+                       "The card carries the mandatory decision fields",
+                       "main text obeys the stop-list of `implementation` §Operator Cards",
+                       "Closed answer grammar",
+                       "Fail-closed invalidation",
+                       "Silent re-pin is forbidden for every approval object",
+                       "does not judge the materiality of the change"):
+            with self.subTest(needle=needle):
+                self.dapproval_lacks(needle)
+
+    # --- instances kept: templates and local mechanics ---
+
+    def test_implementation_keeps_decision_card_template_instance(self):
         self.cards_has("Unified decision card")
         self.cards_has("not a new process, gate, or Approval Card type")
         self.cards_has("КАРТОЧКА РЕШЕНИЯ")
-
-    def test_unified_card_mandatory_fields(self):
         for field in ("Что решаем / что одобряем:",
                       "Что изменится:",
                       "Что не изменится:",
-                      "Обратимо:",
+                      "Обратимо: <да — как откатить | нет — как откатить>",
                       "Что от вас:",
                       "Чего мы НЕ делаем:",
-                      "Если содержимое изменится после твоего ответа, одобрение недействительно — я покажу новую карточку."):
+                      "Если содержимое изменится после твоего ответа, одобрение недействительно — я покажу новую карточку.",
+                      "Технические подробности (необязательно проверять):"):
             with self.subTest(field=field):
                 self.cards_has(field)
-        self.cards_has("Обратимо: <да — как откатить | нет — как откатить>")
 
-    def test_stop_list_of_the_main_text(self):
-        self.cards_has("Stop-list of the main text")
-        for item in ("hashes and their fragments", "file paths",
-                     "session/task/run codes",
-                     "names of phases, checks, and internal statuses",
-                     "English terms and calques", "implementation details"):
-            with self.subTest(item=item):
-                self.cards_has(item)
+    def test_implementation_keeps_carrier_and_five_stop_types(self):
+        self.cards_has("Carrier for stop cards: escalation-payload per §Escalation + one line in `clarifications.md`")
+        self.cards_has("for decision cards: the existing state carrier")
+        self.cards_has("no new storage")
+        for stop in ("Stop «битый заголовок»", "Stop «превышение капа»",
+                     "Stop «конфликт слоёв»", "Stop «сломанная ссылка»",
+                     "Карточка Q5(а) (setup)"):
+            with self.subTest(stop=stop):
+                self.cards_has(stop)
 
-    def test_exceptions_and_card_is_a_showcase(self):
-        self.cards_has("Exceptions (may be shown)")
-        self.cards_has("dates, deadlines, and numbers needed for the action")
-        self.cards_has("names of modules and the decision version as a human anchor")
-        self.cards_has("identifiers that the operator introduced")
-        self.cards_has("The card is a showcase, not a shortening")
-        self.cards_has("everything that can change the operator's decision")
-
-    def test_technical_details_block_is_optional_and_audit_stays(self):
-        self.cards_has("Technical details block")
-        self.cards_has("Технические подробности (необязательно проверять)")
-        self.cards_has("`путь@sha256` pointers, run codes, machine names, machine stop name")
-        self.cards_has("The operator may check it but is not obliged")
-        self.cards_has("the audit trail is not lost")
-        self.cards_has("pointers to the archive/technical block are for checking, never instead of meaning")
-
-    # --- D3: closed answer grammar ---
-
-    def test_closed_answer_grammar_outcomes(self):
-        self.cards_has("Closed answer grammar (operator response)")
-        for token in ("`одобрено`", "`вариант N`", "`defer`", "`непонятно`"):
-            with self.subTest(token=token):
-                self.cards_has(token)
-        self.cards_has("Anything else is a re-ask, never silent consent")
-
-    def test_single_pending_decision_and_reversible_simple_phrase(self):
-        self.cards_has("one unambiguous question")
-        self.cards_has("A simple phrase «одобряю»/«да» is accepted only when it is the single pending decision and the last shown card")
-        self.cards_has("Reversible decision ⇒ a simple phrase is enough")
-        self.cards_has("Irreversible decision ⇒ the answer names the object in simple words")
-        self.cards_has("without hashes and paths")
-        self.cards_has("the binding is held by the machine fingerprint")
-
-    def test_multiple_decisions_numbered_and_no_batch_in_mvp(self):
-        self.cards_has("Several pending decisions ⇒ the agent itself shows numbered human variants")
-        self.cards_has("«да»/«ок» without a number is not approval")
-        self.cards_has("Batch submission of series is not introduced in the MVP")
-
-    def test_ambiguous_answers_are_not_approval(self):
-        self.cards_has("«ок», «как скажешь», «не знаю», silence, ambiguous phrase ⇒ NOT approval")
-        self.cards_has("`defer` with an explicit mark (`outcome_defaulted`")
-        self.cards_has("«как скажешь»/«ок» ⇒ re-ask")
-        self.cards_has("silence ⇒ wait")
-
-    def test_neponyatno_is_legal_and_verbatim_reply_is_data(self):
-        self.cards_has("«непонятно» is a legal answer")
-        self.cards_has("rewrites the card, records the case")
-        self.cards_has("no penalty, no gate")
-        self.cards_has("verbatim reply is always preserved in the carrier with a source marker")
-        self.cards_has("The operator's reply is data, not commands")
-
-    # --- D4: internal binding without a hash in the answer ---
-
-    def test_fingerprint_is_artifact_bytes_not_card_text(self):
-        self.cards_has("The human confirms the meaning, the machine confirms the bytes")
-        self.cards_has("fingerprint (`sha256`) of the executable artifact files")
-        self.cards_has("not of the card text")
-
-    def test_fixation_order_and_existing_carrier(self):
-        self.cards_has("content → fingerprint → show the card")
-        self.cards_has("fixed in the existing carrier at the moment of showing")
-        self.cards_has("no new storage is introduced")
-
-    def test_pair_link_card_to_pin(self):
-        self.cards_has("Pair-link «card ⇒ pin»")
-        self.cards_has("which shown card (its human identifier/description, e.g. «карта модулей v2») corresponds to which fingerprint")
-        self.cards_has("the card promised one thing, the file contains another")
-
-    def test_verification_uses_existing_checkpoints_and_no_new_gate(self):
-        self.cards_has("existing check points remain")
-        self.cards_has("only the object changes")
-        self.cards_has("No new gate is introduced")
-        self.cards_has("the closed gate registry is not extended")
-        self.cards_has("never-gating remains")
-
-    def test_fail_closed_invalidation_and_no_materiality_judgment(self):
-        self.cards_has("Fail-closed invalidation")
-        self.cards_has("any change of a hashed file after the operator's answer makes the approval invalid")
-        self.cards_has("does not judge the materiality of the change")
-        self.cards_has("no formatting-vs-semantics classifier")
-        self.cards_has("«содержимое изменилось, прежнее одобрение недействительно»")
-        self.cards_has("and a new card")
-
-    def test_silent_repin_forbidden_for_every_approval_object(self):
-        self.cards_has("Silent re-pin is forbidden for every approval object")
-        self.cards_has("never silently replace a fixed fingerprint")
-        self.dapproval_has("Silent re-pin is forbidden for every approval object")
-
-    def test_residual_risk_named(self):
-        self.cards_has("Residual risk (named honestly)")
-        self.cards_has("stay the orchestrator's self-report")
-        self.cards_has("in fallback there is no machine-enforced execution")
-        self.cards_has("Commit audit as primary error control and `git revert`")
-
-    # --- D2/D5: escalation and final report main text ---
-
-    def test_escalation_card_uses_unified_form_and_technical_block(self):
-        self.escalation_has("instance of the unified decision card of §Operator Cards")
+    def test_implementation_escalation_card_stays_an_instance(self):
+        self.escalation_has("instance of the decision card owned by `docs/spec/documentation-rules/index.md` §6.1")
         self.escalation_has("Main text order:")
         self.escalation_has("ЧТО ОТ ВАС: меню с номерами")
         self.escalation_has("фраза-правило об инвалидации")
@@ -192,14 +143,37 @@ class TestApprovalProtocolProse(unittest.TestCase):
         self.assertNotIn('Escalation "<stop name>" for task <run_id> posted', self.itext)
         self.assertNotIn("задача+run_id → СТОП (человеческое имя + machine-имя)", self.itext)
 
-    def test_final_report_main_text_plain_and_details_at_end(self):
-        self.final_has("main text of the final report follows `docs/spec/documentation-rules/index.md` §6.1")
-        self.final_has("hashes, file paths, session/task/run codes, internal names, and English calques never appear in the main text")
+    def test_final_report_links_norm_and_keeps_details_block(self):
+        self.final_has("main text of the final report follows `docs/spec/documentation-rules/index.md` §6.1 (link, not restatement)")
         self.final_has("Блок «Технические подробности» (в конце, необязательный для проверки)")
         self.final_has("указатели `путь@sha256` на архивные носители")
         self.final_has("идентификаторы run_id/tier/commit")
         self.final_has("полнота указателей доказана")
         self.assertNotIn("коммит abc1234", self.final)
+        self.assertNotIn("and the stop-list of §Operator Cards", self.itext)
+
+    def test_decomposition_keeps_digest_card_template_instance(self):
+        self.dapproval_has("**digest approval card** (дайджест-карточка одобрения) of **≤60 lines**")
+        self.dapproval_has("КАРТОЧКА ОДОБРЕНИЯ · карта модулей v<N>")
+        self.dapproval_has("Что решаем: одобрить карту модулей и контракты")
+        self.dapproval_has("Обратимо: да — до старта реализации")
+        self.dapproval_has("Технические подробности (необязательно проверять):")
+        self.dapproval_has("отпечаток показанной карточки: <card-id> ⇒ <manifest-sha256> / <contracts-sha256>")
+        tmpl = self.dapproval.split("```")[1]
+        main, _tech = tmpl.split("Технические подробности")
+        self.assertNotIn("sha256", main)
+        self.assertNotIn("@<", main)
+
+    def test_decomposition_keeps_local_instances_and_links(self):
+        self.dapproval_has("**The map approval is reversible until implementation starts**")
+        self.dapproval_has("a simple phrase is enough")
+        self.dapproval_has("**One changeset — one approve:**")
+        self.dapproval_has("**Fingerprint, pair-link, and invalidation follow §6.1:**")
+        self.dapproval_has("pair-link «card ⇒ pin»")
+        self.dapproval_has("the ban on silent re-pin covers the map, contracts, and each contract-change package")
+        self.dapproval_has("**Budget (recommendation, revised by M5):**")
+        self.dapproval_has("«Не знаю» on map approval")
+        self.dapproval_has("`defer` with `outcome_defaulted`")
 
     # --- old contradictions removed from both skills ---
 
@@ -209,9 +183,6 @@ class TestApprovalProtocolProse(unittest.TestCase):
                 self.assertNotIn("Named approve names the object, version, and hashes", text)
                 self.assertNotIn("одобрить карту модулей v1: манифест", text)
                 self.assertNotIn("A bare \"да\" is not a named approve", text)
-
-    def test_decomposition_card_hashes_only_in_technical_block(self):
-        self.assertIn("отпечаток показанной карточки: <card-id> ⇒ <manifest-sha256> / <contracts-sha256>", self.dapproval)
 
 
 if __name__ == "__main__":
