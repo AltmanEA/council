@@ -2,7 +2,7 @@
 <!-- @id: D-3X7SBBD68K | @annotation: Documenter specification: three operator principles, approval loop, audit-engine contract, accepted risks, surviving tooling | @version: 2 | @status: active | @changelog: applied debt-a2-v2-D-3X7SBBD68K -->
 
 id: documenter-service
-Version: 2.3.0
+Version: 2.3.1
 Status: active
 Abstraction: conceptual
 allow_non_index_paths: true
@@ -19,7 +19,7 @@ This version adopts the Spec + Guide documentation model (consensus `sess-doc-re
 <!-- @id: E-YJ13HG6DTR | @annotation: Canonical sole home of the three operator principles plus the evolution stance; other documents reference by bold name only -->
 > **Canonical home (sole owner).** This section and §Operating model below are the single authoritative source for the three operator principles, the approval loop, the approve grammar, the single-commit invariant, and the never-gating rule. Every other document (`AGENTS.md`, `documentation-rules`, the Documentation Worker skill) references these by canonical bold name (`docs/spec/documentation-rules/index.md` §7.7) and a pointer — never by restating the body (consensus `sess-fix-doctrine-duplication`, BLG-sess-doc-7).
 
-- **Instant operator approval.** A single operator may approve any documentation edit at any moment. No waiting, no gating: no tiers, policy gates, interlocks, readiness sentinels, out-of-band approval flows, or blocking pre-checks. The approval act is one conversation turn: the operator answers `approve` to a proposed changeset.
+- **Instant operator approval.** A single operator may approve any documentation edit at any moment. No waiting, no gating: no tiers, policy gates, interlocks, readiness sentinels, out-of-band approval flows, or blocking pre-checks. The approval act is one conversation turn: the operator answers a proposed changeset under the closed answer grammar of `docs/spec/documentation-rules/index.md` §6.1.
 - **Maximum simplicity.** Every retained mechanism must justify its existence; the default is deletion. There is no fixed numeric ceiling on tooling: the operator judges complexity at approval time under **Instant operator approval**.
 - **Commit audit as primary error control.** Errors are controlled after the fact: commits are audited against the documentation rules, and a bad commit is reverted with git. Audit never blocks any action.
 
@@ -32,7 +32,7 @@ Historical note: before consensus `sess-principle-identifiers` (2026-11-25) the 
 
 The loop per change:
 
-1. An agent (or the operator) proposes a changeset; the Documentation Worker skill prepares it and bundles **all files of one logical update into one changeset**; after the operator's `approve` the primary agent lands that changeset as **exactly one commit** (the single-commit invariant — the foundation that keeps revert a viable recovery). The skill itself never runs `git`.
+1. An agent (or the operator) proposes a changeset; the Documentation Worker skill prepares it and bundles **all files of one logical update into one changeset**; after the operator's approval answer the primary agent lands that changeset as **exactly one commit** (the single-commit invariant — the foundation that keeps revert a viable recovery). The skill itself never runs `git`.
 2. The agent runs the audit tool on the change (advisory pre-commit pass). The result is merged into the approval summary: **silent when clean**; findings appear as a short list with one-line fix hints. The audit never blocks — findings inform the operator, the operator decides.
 3. The operator reviews the summary (affected files, change category, line delta, mechanical/semantic flag) and answers under the closed answer grammar owned by `docs/spec/documentation-rules/index.md` §6.1: `одобрено` for a mechanical change; a **semantic** change (substantive rewrite of meaning) requires `одобрено: <object>` naming its object in simple words (e.g. `одобрено: переписывание раздела Safety`) — no hashes or paths are requested in the operator's answer; the internal digest and preconditions are held by the write mechanics. During the dual-lexicon transition a reply in the legacy `approve` wording is re-asked in plain words and is never interpreted as consent by itself. The agent proposes the mechanical/semantic classification; the operator may override it.
 4. The Documentation Worker skill writes the files (its dispatches to `tools/` keep the order: document content → changelog → manifest); the primary agent then commits the assembled bundle as one atomic commit and reports its hash.
@@ -43,7 +43,7 @@ The Documentation Worker skill (`.agents/skills/documentation/SKILL.md`) remains
 ### Complex edits
 <!-- @id: E-016H4KVK23 | @annotation: Intermediate non-committed edits allowed before the final bundle; approval binds to the assembled card state -->
 
-For complex updates spanning multiple steps, the skill may perform intermediate edits before assembling the final bundle. Intermediate states are not commits and do not violate the single-commit invariant (which applies only to the final commit). The operator's `approve` binds to the final assembled state on the Approval Card — the plan is agent-internal working context, never an approval object. The audit pass runs on the assembled bundle only. Intermediate files live in a session-scoped area outside the `docs/` tree; `sessions/` is gitignored by repository convention.
+For complex updates spanning multiple steps, the skill may perform intermediate edits before assembling the final bundle. Intermediate states are not commits and do not violate the single-commit invariant (which applies only to the final commit). The operator's approval answer binds to the final assembled state on the Approval Card — the plan is agent-internal working context, never an approval object. The audit pass runs on the assembled bundle only. Intermediate files live in a session-scoped area outside the `docs/` tree; `sessions/` is gitignored by repository convention.
 
 ### Structural migrations
 <!-- @id: E-MTVQC5ZV5W | @annotation: Large reorganizations follow documentation-rules §5.5 Migration Protocol: atomic declaration-plus-implementation under a frozen window -->

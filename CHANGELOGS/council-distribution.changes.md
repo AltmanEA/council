@@ -1,3 +1,4 @@
+<!-- CHANGES v0.6.1: VA3 follow-up: Documenter workflow wording in §8 updated to approval answer per documentation-rules §6.1 -->
 <!-- CHANGES v0.6.0: VA2 reverse pin delivery: tools/sync_docshome.sh materializes the pinned documentation skill + writer cluster from bundle.lock into the Council dev workspace; check_all/classify_bump/hook import the delivered path -->
 <!-- CHANGES v0.5.0: VA1 document-home pin: seven-key bundle.lock (council_docs_* group), 15-docshome install.d section and manifest generation, core extract of documentation skill + writer cluster, 15-stage dry run (A10) -->
 <!-- CHANGES v0.4.0: Remove retired opencode-aside from the distribution spec (track 0'): four-key bundle.lock, sections council+docassist, legacy host removal procedure, 14-stage acceptance -->

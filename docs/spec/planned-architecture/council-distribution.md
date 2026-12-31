@@ -1,7 +1,7 @@
 # Council Distribution System
 <!-- @id: D-V67WCNF1FH | @annotation: Zero-registry bundle channel: vendored archive layout, sectional installer with fail-closed verification, three-world uninstall, bundle.lock pinning, authenticity scope, acceptance matrix | @version: 3 | @status: active | @changelog: applied oq2-archive-over-the-wall-2026-12-21 -->
 id: council-distribution
-Version: 0.6.0
+Version: 0.6.1
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/council-distribution.changes.md
@@ -211,7 +211,7 @@ The distribution system is an **implementation file** (per `AGENTS.md` §1.6)
 and operates outside Documenter scope. The documents it distributes remain
 manifest-tracked project documents: a host editing its own project documents
 applies the standard Documenter workflow (Documentation Worker, audit,
-operator `approve`, single commit).
+operator approval answer, single commit).
 
 ---
 

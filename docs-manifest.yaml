@@ -47,7 +47,7 @@ documents:
   - id: council-distribution
     path: docs/spec/planned-architecture/council-distribution.md
     title: Council Distribution System
-    version: 0.6.0
+    version: 0.6.1
     status: active
     abstraction: protocol
     type: spec
@@ -74,7 +74,7 @@ documents:
   - id: documenter-service
     path: docs/spec/documenter-service/index.md
     title: Documenter
-    version: 2.3.0
+    version: 2.3.1
     status: active
     abstraction: conceptual
     type: spec
@@ -258,7 +258,7 @@ documents:
   - id: operator-workflow
     path: docs/guide/operator-workflow/index.md
     title: Operator Workflow
-    version: 0.3.2
+    version: 0.3.3
     status: active
     abstraction: reference
     type: guide
@@ -268,7 +268,7 @@ documents:
       - id: documentation-rules
         version: 0.20.0
       - id: documenter-service
-        version: 2.3.0
+        version: 2.3.1
     changelog-path: CHANGELOGS/operator-workflow.changes.md
 
   - id: planned-architecture
