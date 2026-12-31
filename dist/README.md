@@ -65,7 +65,7 @@ Before shipping an archive after any change to `dist/*.sh`, run the acceptance
 gate once:
 
 ```bash
-bash dist/test-dry-run.sh          # exit 0 = 13-stage matrix A1–A9 passed (see RUNBOOK §9)
+bash dist/test-dry-run.sh          # exit 0 = 14-stage acceptance gate (A1–A9) passed (see RUNBOOK §9)
 ```
 
 Copy BOTH `council-dist-<VERSION>.tar.gz` and `SHA256SUMS` to the host, then

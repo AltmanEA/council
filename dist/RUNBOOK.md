@@ -302,14 +302,16 @@ core framework files.
 From the source repo:
 
 ```bash
-bash dist/test-dry-run.sh          # exit 0 = acceptance matrix A1–A9 passed (13 stages)
+bash dist/test-dry-run.sh          # exit 0 = 14-stage acceptance gate (A1–A9) passed
 ```
 
-The 13-stage gate covers: build + sums (A1), fail-closed vendor↔lock
-refusal (A1′), init-empty (A2), relative aside registration (A2′),
-overlay-dirty (A3), idempotent re-run (A4), fail-closed abort + `--components`
-consistency (A5′), update (A6), three-world uninstall (A7), two-machines rule
-(A8), rebuild determinism (A9).  Run it after any change to `dist/*.sh`,
+The 14-stage gate covers: build + sums (A1), init install into an empty host,
+update with checksum verification, `[removed]` branch + backup restore, tamper
+detection, overlay install + broken-install precheck, fail-closed vendor↔lock
+refusal (A1′), relative aside registration (A2′), idempotent re-run (A4),
+fail-closed abort + `--components` consistency (A5′), three-world uninstall
+(A7), two-machines rule (A8), rebuild determinism (A9), host-rules seed +
+byte-survival.  Run it after any change to `dist/*.sh`,
 before shipping an archive to a real host.  Smoke builds go to a private temp
 dir via `COUNCIL_OUT_DIR` — the run never touches release artifacts staged in
 `dist/out/` (BLG-sess-v3--18).

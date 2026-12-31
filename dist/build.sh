@@ -31,7 +31,7 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # committed dist/bundle.lock; every mismatch is FATAL (fail-closed).
 # The dirty-tree guard below already covers dist/bundle.lock: a dirty lock is a
 # dirty dist/ and refuses the build.
-DOCASSIST_REPO="${COUNCIL_DOCASSIST_REPO:-$HOME/projects/documenter}"
+DOCASSIST_REPO="${COUNCIL_DOCASSIST_REPO:-$ROOT_DIR/../docassist}"
 ASIDE_REPO="${COUNCIL_ASIDE_REPO:-$HOME/projects/opencode-aside}"
 LOCK_FILE="$SCRIPT_DIR/bundle.lock"
 
