@@ -88,7 +88,6 @@ def _setup_build_repo(tmpdir):
     fixtures = _make_component_fixtures(tmpdir)
     vendor_env = os.environ.copy()
     vendor_env["COUNCIL_DOCASSIST_REPO"] = os.path.join(fixtures, "docassist")
-    vendor_env["COUNCIL_ASIDE_REPO"] = os.path.join(fixtures, "aside")
     relock = _run([BASH, os.path.join(dist_dir, "build.sh"), "--relock"],
                   cwd=repo, env=vendor_env)
     assert relock.returncode == 0, f"relock failed: {relock.stderr[:500]}"
@@ -128,7 +127,7 @@ def _copy_item(src, dst):
 
 
 def _make_component_fixtures(tmpdir):
-    """Synthetic docassist+aside git repos for vendoring (sess-v4-dist-channel)."""
+    """Synthetic docassist git repo for vendoring (sess-v4-dist-channel)."""
     fixtures = os.path.join(tmpdir, "components")
     da = os.path.join(fixtures, "docassist")
     os.makedirs(os.path.join(da, "docassist"))
@@ -138,12 +137,8 @@ def _make_component_fixtures(tmpdir):
                 '[project]\nname = "docassist"\nversion = "0.0.1"\n')
     with open(os.path.join(da, "docassist", "__init__.py"), "w") as f:
         f.write('__version__ = "0.0.1"\n')
-    asd = os.path.join(fixtures, "aside")
-    os.makedirs(os.path.join(asd, "plugin", "aside"))
-    with open(os.path.join(asd, "plugin", "aside", "index.ts"), "w") as f:
-        f.write("export const v = 1;\n")
     gid = ["-c", "user.name=Fix", "-c", "user.email=fix@example"]
-    for r in (da, asd):
+    for r in (da,):
         subprocess.run(["git", "-C", r] + gid + ["init", "-q"], check=True)
         subprocess.run(["git", "-C", r] + gid + ["add", "-A"], check=True)
         subprocess.run(["git", "-C", r] + gid + ["commit", "-q", "-m", "f"], check=True)

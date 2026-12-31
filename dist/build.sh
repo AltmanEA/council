@@ -25,14 +25,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # ---------------------------------------------------------------------------
 # Vendored bundle (consensus sess-v4-dist-channel D1/D5/D6): the archive
-# embeds the docassist wheel (rebuilt offline from the pinned tag) and the
-# opencode-aside plugin tree (tagged checkout, tracked files only — node_modules
-# can never enter because git archive ships tracked content).  Pins live in the
-# committed dist/bundle.lock; every mismatch is FATAL (fail-closed).
+# embeds the docassist wheel (rebuilt offline from the pinned tag).  Pins live
+# in the committed dist/bundle.lock; every mismatch is FATAL (fail-closed).
+# (The opencode-aside plugin tree was retired — track (0′), 2026-12-31; the
+# lock now carries the four docassist keys only.)
 # The dirty-tree guard below already covers dist/bundle.lock: a dirty lock is a
 # dirty dist/ and refuses the build.
 DOCASSIST_REPO="${COUNCIL_DOCASSIST_REPO:-$ROOT_DIR/../docassist}"
-ASIDE_REPO="${COUNCIL_ASIDE_REPO:-$HOME/projects/opencode-aside}"
 LOCK_FILE="$SCRIPT_DIR/bundle.lock"
 
 if [[ "${1:-}" == "--relock" ]]; then
@@ -56,15 +55,6 @@ fi
 # Bundle helpers
 # ---------------------------------------------------------------------------
 sha256_of() { sha256sum "$1" | cut -d' ' -f1; }
-
-# Deterministic digest over an exported tree: sha256 of the sorted listing
-# "<file-sha256>  <relpath>" (relpaths relative to $1).  Same routine on both
-# the --relock and the build side; a mismatch is FATAL.
-aside_tree_digest() {
-  ( cd "$1" && find . -type f -print0 | sort -z | while IFS= read -r -d '' f; do
-      printf '%s  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "${f#./}"
-    done | sha256sum | cut -d' ' -f1 )
-}
 
 lock_get() { grep "^$2=" "$1" 2>/dev/null | head -n1 | cut -d= -f2-; }
 
@@ -100,13 +90,12 @@ require_git_repo() {
   fi
 }
 
-# Parse + validate bundle.lock inputs fail-fast (lock keys, component repos,
-# docassist commit pin).  Exports DA_* / AS_* / WHEEL_* globals.
+# Parse + validate bundle.lock inputs fail-fast (lock keys, component repo,
+# docassist commit pin).  Exports DA_* / WHEEL_* globals.
 LOCK_KEYS=(docassist_tag docassist_commit docassist_wheel
-           docassist_wheel_sha256 aside_tag aside_tree_sha256)
+           docassist_wheel_sha256)
 validate_bundle_inputs() {
   require_git_repo "$DOCASSIST_REPO" docassist
-  require_git_repo "$ASIDE_REPO" aside
   if [[ ! -f "$LOCK_FILE" ]]; then
     echo "FATAL: bundle.lock not found: $LOCK_FILE (run: bash dist/build.sh --relock)" >&2
     exit 1
@@ -122,8 +111,6 @@ validate_bundle_inputs() {
   DA_COMMIT=$(lock_get "$LOCK_FILE" docassist_commit)
   DA_WHEEL=$(lock_get "$LOCK_FILE" docassist_wheel)
   DA_WHEEL_SHA=$(lock_get "$LOCK_FILE" docassist_wheel_sha256)
-  AS_TAG=$(lock_get "$LOCK_FILE" aside_tag)
-  AS_TREE_SHA=$(lock_get "$LOCK_FILE" aside_tree_sha256)
   if ! git -C "$DOCASSIST_REPO" rev-parse -q --verify "refs/tags/$DA_TAG" >/dev/null; then
     echo "FATAL: docassist tag not found in $DOCASSIST_REPO: $DA_TAG" >&2
     exit 1
@@ -132,21 +119,16 @@ validate_bundle_inputs() {
     echo "FATAL: bundle.lock docassist_commit mismatch for tag $DA_TAG" >&2
     exit 1
   fi
-  if ! git -C "$ASIDE_REPO" rev-parse -q --verify "refs/tags/$AS_TAG" >/dev/null; then
-    echo "FATAL: aside tag not found in $ASIDE_REPO: $AS_TAG" >&2
-    exit 1
-  fi
 }
 
-# --relock: regenerate the lock from the highest v*-tags of both repos.
+# --relock: regenerate the lock from the highest v*-tag of the document
+# component repo (docassist).
 if [[ "$RELOCK_ONLY" -eq 1 ]]; then
   echo "Re-locking bundle from component repos ..."
   require_git_repo "$DOCASSIST_REPO" docassist
-  require_git_repo "$ASIDE_REPO" aside
   DA_TAG=$(git -C "$DOCASSIST_REPO" tag -l 'v*' | sort -V | tail -n1)
-  AS_TAG=$(git -C "$ASIDE_REPO" tag -l 'v*' | sort -V | tail -n1)
-  if [[ -z "$DA_TAG" || -z "$AS_TAG" ]]; then
-    echo "FATAL: no v*-tag found (docassist: '$DA_TAG', aside: '$AS_TAG')" >&2
+  if [[ -z "$DA_TAG" ]]; then
+    echo "FATAL: no v*-tag found (docassist: '$DA_TAG')" >&2
     exit 1
   fi
   DA_COMMIT=$(git -C "$DOCASSIST_REPO" rev-list -n1 "$DA_TAG")
@@ -155,17 +137,12 @@ if [[ "$RELOCK_ONLY" -eq 1 ]]; then
   TMP_WHEEL=$(find "$TMP_LOCK_DIR" -maxdepth 1 -name '*.whl' | head -n1)
   DA_WHEEL=$(basename "$TMP_WHEEL")
   DA_WHEEL_SHA=$(sha256_of "$TMP_WHEEL")
-  mkdir -p "$TMP_LOCK_DIR/aside"
-  git -C "$ASIDE_REPO" archive "$AS_TAG" plugin/ | tar -x -C "$TMP_LOCK_DIR/aside/"
-  AS_TREE_SHA=$(aside_tree_digest "$TMP_LOCK_DIR/aside")
   rm -rf "$TMP_LOCK_DIR"
   {
     echo "docassist_tag=$DA_TAG"
     echo "docassist_commit=$DA_COMMIT"
     echo "docassist_wheel=$DA_WHEEL"
     echo "docassist_wheel_sha256=$DA_WHEEL_SHA"
-    echo "aside_tag=$AS_TAG"
-    echo "aside_tree_sha256=$AS_TREE_SHA"
   } > "$LOCK_FILE"
   echo "  [relock] wrote $LOCK_FILE:"
   cat "$LOCK_FILE"
@@ -493,17 +470,6 @@ if [[ "$WHEEL_SHA" != "$DA_WHEEL_SHA" ]]; then
 fi
 echo "  [vendor] wheels/$DA_WHEEL (sha256 verified)"
 
-# aside plugin tree: tagged checkout.  git archive ships TRACKED files only —
-# node_modules is untracked upstream, so the D6 exclusion holds by construction.
-mkdir -p "$VENDOR_DIR/aside"
-git -C "$ASIDE_REPO" archive "$AS_TAG" plugin/ | tar -x -C "$VENDOR_DIR/aside/"
-TREE_SHA=$(aside_tree_digest "$VENDOR_DIR/aside")
-if [[ "$TREE_SHA" != "$AS_TREE_SHA" ]]; then
-  echo "FATAL: aside tree sha256 mismatch for tag $AS_TAG (lock $AS_TREE_SHA, vendored $TREE_SHA)" >&2
-  exit 1
-fi
-echo "  [vendor] aside/plugin @ $AS_TAG (tree sha verified)"
-
 # bundle.lock rides at archive root (next to install.sh) for host-side verify
 cp "$LOCK_FILE" "$OUT_DIR/$DIST_NAME/bundle.lock"
 echo "  [vendor] bundle.lock"
@@ -551,4 +517,4 @@ echo "  bash install.sh --target ../my-project --mode init --project-name my-pro
 echo ""
 echo "Overlay (existing project):"
 echo "  bash install.sh --target /path/to/existing --mode overlay --project-name existing"
-echo "Bundle: dist/bundle.lock pins docassist+aside (bump: bash dist/build.sh --relock)"
+echo "Bundle: dist/bundle.lock pins docassist (bump: bash dist/build.sh --relock)"

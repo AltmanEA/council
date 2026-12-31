@@ -2,16 +2,7 @@
   "$schema": "https://opencode.ai/config.json",
   "skills": ["./.agents/skills"],
   "plugins": [
-    "./plugins/force-subagent-model",
-    {
-      "package": "/home/pn/projects/opencode-aside/plugin/aside",
-      "options": {
-        "keybind": "ctrl+alt+s",
-        "aside": {
-          "language": "ru"
-        }
-      }
-    }
+    "./plugins/force-subagent-model"
   ],
   "agents": {
     "general": {

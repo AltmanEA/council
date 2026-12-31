@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""managed_jsonc.py — Council-managed entries in host opencode.jsonc.
+"""managed_jsonc.py — managed entries in host opencode.jsonc (cleanup only).
 
-Part of the dist channel (consensus sess-v4-dist-channel D2/D3.5): the aside
-section registers its plugin with a RELATIVE path; uninstall removes exactly
-that managed entry and nothing else.  Occupied foreign entries are never
-overwritten (warn-not-overwrite).  Output protocol: single "MANAGEJC: <word>"
-lines consumed by the sections; exit 0 normal, exit 3 on unparseable config
-(caller warns — a corrupt host config must never fail the install).
+Retired component cleanup (track 0′, 2026-12-31): the 30-aside section that
+used to register its plugin with a RELATIVE path is gone.  This lib is now
+used by `--uninstall` and by update.sh's retired-section removal procedure to
+strip exactly that managed entry and nothing else (foreign entries are never
+touched).  Output protocol: single "MANAGEJC: <word>" lines; exit 0 normal,
+exit 3 on unparseable config (caller warns — a corrupt host config must never
+fail the install/update).
 """
 import json
 import sys
 
-USAGE = ("usage: managed_jsonc.py {add-plugin|remove-plugin} <path.jsonc> "
-         "<package>")
+USAGE = ("usage: managed_jsonc.py remove-plugin <path.jsonc> <package>")
 
 
 def _strip_comments(text):
@@ -73,7 +73,7 @@ def _save(path, data):
 
 
 def main(argv):
-    if len(argv) != 4 or argv[1] not in ("add-plugin", "remove-plugin"):
+    if len(argv) != 4 or argv[1] != "remove-plugin":
         print(USAGE)
         return 2
     action, path, package = argv[1], argv[2], argv[3]
@@ -85,28 +85,11 @@ def main(argv):
     if plugins is None:
         plugins = []
     if not isinstance(plugins, list):
-        # Foreign key shape we do not own — warn-not-overwrite, never rewrite.
+        # Foreign key shape we do not own - warn-not-overwrite, never rewrite.
         print("MANAGEJC: occupied")
         return 0
 
-    if action == "add-plugin":
-        for entry in plugins:
-            if _entry_package(entry) == package:
-                print("MANAGEJC: occupied")
-                return 0
-        plugins.append({
-            "package": package,
-            "options": {
-                "keybind": "ctrl+alt+s",
-                "aside": {"language": "ru"},
-            },
-        })
-        data["plugins"] = plugins
-        _save(path, data)
-        print("MANAGEJC: added")
-        return 0
-
-    # remove-plugin — drop ONLY the matching managed entry, keep the rest.
+    # remove-plugin - drop ONLY the matching managed entry, keep the rest.
     kept = [e for e in plugins if _entry_package(e) != package]
     if len(kept) == len(plugins):
         print("MANAGEJC: absent")

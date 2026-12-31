@@ -158,7 +158,7 @@ class TestApprovalVersionsProse(unittest.TestCase):
     # --- implementation skill: contract prompt surface ---
 
     def test_implementation_skill_version_bumped(self):  # (15)
-        self.assertIn('version: "1.11.0"', self.itext)
+        self.assertIn('version: "1.12.0"', self.itext)
 
     def test_prompt_contract_has_quoted_data_slot(self):  # (16) D3
         self.prompt_has("quoted data")

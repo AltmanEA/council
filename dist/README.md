@@ -91,8 +91,7 @@ council-dist/
 ├── bundle.lock         # upstream pins + sha256 of every vendored artifact (build --relock)
 ├── host-rules/         # host-owned coding rules (universal.md + hosts/<project>.md) — staged unmodified, outside core-manifest.txt; copied ONCE at install to the host root file named by the host_rules: pointer in council.local.yaml; never touched by update.sh
 ├── vendor/
-│   ├── wheels/         # docassist wheel, rebuilt offline from the tagged checkout
-│   └── aside/          # opencode-aside source tree at tag (no node_modules)
+│   └── wheels/         # docassist wheel, rebuilt offline from the tagged checkout
 ├── RUNBOOK.md          # host-operator procedure (install/update/rollback/emergency)
 ├── version.txt         # release identifier
 ├── core-manifest.txt   # list of paths considered "core"
@@ -116,11 +115,12 @@ council-dist/
 > Vendored bundle (consensus `sess-v4-dist-channel`, D1/D5/D6): `vendor/` and
 > `bundle.lock` sit at the archive root, OUTSIDE `core/` and `core-manifest.txt`
 > — `update.sh` never treats them as core.  `build.sh --relock` refreshes the
-> pins from the highest `v*` tags of the upstream repos (env overrides
-> `COUNCIL_DOCASSIST_REPO` / `COUNCIL_ASIDE_REPO`); a missing, incomplete, or
-> stale lock is FATAL, and `install.sh`/`update.sh` verify vendored bytes
-> against the lock fail-closed before any section runs.  Rebuilds of one
-> checkout are byte-deterministic (`SOURCE_DATE_EPOCH`).
+> pins from the highest `v*` tag of the docassist repo (env override
+> `COUNCIL_DOCASSIST_REPO`; the opencode-aside component was retired —
+> track (0′, 2026-12-31) — so the lock carries the four docassist keys only);
+> a missing, incomplete, or stale lock is FATAL, and `install.sh`/`update.sh`
+> verify vendored bytes against the lock fail-closed before any section runs.
+> Rebuilds of one checkout are byte-deterministic (`SOURCE_DATE_EPOCH`).
 
 > Spec+Guide composition (consensus `sess-dist-spec-guide-migration`,
 > 2026-11-27, **Option X**): the framework corpus ships under `docs/spec/`
@@ -188,9 +188,10 @@ bash /path/to/council-dist/install.sh --target . --mode overlay --project-name "
 ## Selecting components / uninstalling
 
 Installation runs as independent sections `components/install.d/NN-<name>.sh`
-(`10-council` core, `20-docassist` wheel into the dedicated `.council/venv`,
-`30-aside` vendored plugin tree with a relative managed registration in
-`opencode.jsonc`).  A completion marker per section (`.council/.install/<name>.complete`)
+(`10-council` core, `20-docassist` wheel into the dedicated `.council/venv`;
+the former `30-aside` plugin section is retired — track (0′, 2026-12-31) —
+and legacy hosts are migrated by `update.sh`, see RUNBOOK §4).  A completion
+marker per section (`.council/.install/<name>.complete`)
 makes a repeated run idempotent — re-running `install.sh` IS the recovery path.
 
 ```bash
@@ -220,7 +221,11 @@ the host manifest but absent from the new release are **removed**
 only where their completion markers were present.  Project-specific templates
 are never touched.  A timestamped backup is made in
 `.council/backup-<timestamp>/` before any overwrite or removal; the host copy
-`.council/bundle.lock` is refreshed.
+`.council/bundle.lock` is refreshed.  A host carrying the retired
+opencode-aside section (marker, vendored tree or managed plugin entry) is
+migrated in place by the same update: a notice plus managed removal of the
+plugin registration, `.council/vendor/opencode-aside/` and `aside.complete`
+(never a fail-stop; foreign config entries untouched).
 
 ## What gets installed
 
@@ -241,7 +246,6 @@ root, and they are the mandated wiring.
 | `.council/CHANGELOGS/` (seeds) | `core/` | **Yes** | Seed changelogs referenced by shipped core docs' frontmatter |
 | `.council/fallback/` | `core/` | Conditional | Fallback-mode procedure; shipped only when `fallback/` is present in the build source tree (guarded `copy_core`). Spec+Guide builds from the dev workspace ship without it — run council sessions per `.council/docs/spec/protocol-core/index.md` |
 | `.council/venv/` | `vendor/wheels/` (offline pip, `--no-index`) | sections re-install by markers | Dedicated python env for the docassist wheel — the host's python world is never touched |
-| `.council/vendor/opencode-aside/` | `vendor/aside/` | sections re-install by markers | Vendored plugin tree (relative managed registration in `opencode.jsonc`) |
 | `.council/bundle.lock` | archive root | **Yes** (refreshed each update) | Host copy of the pins — basis for update-time fail-closed re-verification |
 | `.council/.install/<name>.complete` | written per section | n/a (state) | Completion markers; a re-run skips completed sections |
 | `AGENTS.md` | `templates/` | **No** (root) | Host-project agent instructions (derived from template) |
@@ -254,13 +258,14 @@ root, and they are the mandated wiring.
 > `defaults/translation.lock`, `docs/spec/translation-project/`).
 
 Host-root wiring beyond the templates above: the installer creates or merges
-`opencode.jsonc` with managed entries — `"skills": ["./.council/skills"]` and,
-when the aside section runs, a `plugins` entry
-`{"package": "./.council/vendor/opencode-aside/plugin/aside"}` — **relative
-paths only, never absolute** (two-machines rule).  An occupied key is never
-overwritten (warn-not-overwrite; the installer warns and asks the operator to
-add the entry manually), and `--uninstall` removes exactly these managed
-entries (`components/lib/managed_jsonc.py`).  Framework-internal ignores
+`opencode.jsonc` with managed entries — `"skills": ["./.council/skills"]` —
+**relative paths only, never absolute** (two-machines rule); the former
+`plugins` registration of the retired opencode-aside tree is never written
+again and is stripped from legacy hosts by `update.sh` / `--uninstall`
+(`components/lib/managed_jsonc.py`, remove-plugin only).  An occupied key is
+never overwritten (warn-not-overwrite; the installer warns and asks the
+operator to add the entry manually), and `--uninstall` removes exactly these
+managed entries.  Framework-internal ignores
 (`backup-*/`, `**/__pycache__/`, `telemetry/**/*.jsonl`) live in
 `.council/.gitignore`, written by the installer relative to `.council/`.  Git
 hooks are installed automatically: `core.hooksPath` points at

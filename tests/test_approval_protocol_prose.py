@@ -139,7 +139,8 @@ class TestApprovalProtocolProse(unittest.TestCase):
         self.escalation_has("фраза-правило об инвалидации")
         self.escalation_has("Технические подробности")
         self.escalation_has("The main card shows only the human stop name; the machine name stays in the technical details block")
-        self.escalation_has("Остановка «<человеческое имя>»: ответьте здесь или в aside; технические подробности — в архиве.")
+        self.escalation_has("Единственный канал эскалации — чат")
+        self.assertNotIn("в aside", self.escalation)
         self.assertNotIn('Escalation "<stop name>" for task <run_id> posted', self.itext)
         self.assertNotIn("задача+run_id → СТОП (человеческое имя + machine-имя)", self.itext)
 

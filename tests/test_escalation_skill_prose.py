@@ -34,14 +34,17 @@ class TestEscalationProse(unittest.TestCase):
         with self.subTest(msg=f"{name}: {needles}"):
             self.assertTrue(any(all(n in l for n in needles) for l in self.lines),
                             f"{name}: no line contains all of {needles}")
-    def test_a_version(self):  # A: SKILL.md v1.11.0 (approval protocol, changeset 1)
-        self.assertIn('version: "1.11.0"', self.text, "A: version line not bumped to 1.11.0")
+    def test_a_version(self):  # A: SKILL.md v1.12.0 (chat-only channel, track 0′)
+        self.assertIn('version: "1.12.0"', self.text, "A: version line not bumped to 1.12.0")
     def test_b_timeout_formula(self):  # B/D3: formula owner + tier floors in one line + old norm removed
         self.flat_has("B", "timeout_seconds = max(tier-пол, 2 × строка оценки стоимости из target-task.md)")
         self.line_with("B", "T1=10", "T2=40", "T3=60")
         self.assertNotIn("hard timeout 20 minutes", self.text, "B-negative: old norm must be gone (D3)")
-    def test_c_duplicate_line_template(self):  # C/D5.2 + OQ3: plain-Russian template (no path/code)
-        self.flat_has("C", 'Остановка «<человеческое имя>»: ответьте здесь или в aside; технические подробности — в архиве.')
+    def test_c_chat_only_channel(self):  # C/D5: chat is the only channel (aside retired, track 0′)
+        self.flat_has("C", "Единственный канал эскалации — чат")
+        self.flat_has("C", "`channel: in-chat|null`")
+        self.assertNotIn("в aside", self.sec,
+                         "C-negative: aside channel wording must be gone from §Escalation")
     def test_d_payload_contract(self):  # D/D5: payload-contract strings
         for p in PAYLOAD:
             self.flat_has("D", p)
@@ -76,8 +79,8 @@ class TestEscalationProse(unittest.TestCase):
         self.assertEqual(bad, [], "L: decomposition bounds live only in §Pre-launch decomposition")
     def test_m1_operator_cards_kept(self):  # M guard: section stays (green now)
         self.assertIn("#### Operator Cards", self.text, "M-1: operator cards section must stay")
-    def test_m2_escalation_sections(self):  # M: channel (aside), card (≤60), archive
-        for p in ("aside", "≤60", "архив"):
+    def test_m2_escalation_sections(self):  # M: channel (in-chat), card (≤60), archive
+        for p in ("in-chat", "≤60", "архив"):
             self.assertIn(p, self.sec, f"M-2: §Escalation must cover: {p!r}")
     def test_m3_injection_norm(self):  # M-3/D5.4: infected output stays marked verbatim, not card directing text
         for s in ("Заражённый тестовый вывод", "остаётся в архиве помеченным вербатимом", "не становится directing-текстом карточки"):

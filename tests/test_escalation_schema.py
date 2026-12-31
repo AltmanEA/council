@@ -71,7 +71,7 @@ class TestCycleStateSchema(unittest.TestCase):
     def test_escalation_state_enum(self):  # (7)
         self.assertEqual(self.esc("state").get("enum"), ["pending", "delivered", "answered"], "state enum mismatch")
     def test_escalation_channel_enum(self):  # (8)
-        self.assertEqual(self.esc("channel").get("enum"), ["aside", "in-chat", None], "channel enum mismatch")
+        self.assertEqual(self.esc("channel").get("enum"), ["in-chat", None], "channel enum mismatch")
     def test_escalation_outcome_closed_enum(self):  # (9)
         e = self.esc("outcome").get("enum")
         self.assertIsNotNone(e, "escalation.properties.outcome.enum missing")

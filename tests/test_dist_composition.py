@@ -1070,8 +1070,8 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                             ignore=shutil.ignore_patterns("out", "__pycache__"))
 
             # Vendoring prerequisites (sess-v4-dist-channel): synthetic
-            # component repos + a relock-generated bundle.lock (uncommitted —
-            # COUNCIL_ALLOW_DIRTY below already covers it).
+            # docassist fixture repo + a relock-generated bundle.lock
+            # (uncommitted — COUNCIL_ALLOW_DIRTY below already covers it).
             fixtures = tempfile.mkdtemp()
             da_repo = os.path.join(fixtures, "docassist")
             os.makedirs(os.path.join(da_repo, "docassist"))
@@ -1081,12 +1081,8 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                         '[project]\nname = "docassist"\nversion = "0.0.1"\n')
             with open(os.path.join(da_repo, "docassist", "__init__.py"), "w") as f:
                 f.write('__version__ = "0.0.1"\n')
-            as_repo = os.path.join(fixtures, "aside")
-            os.makedirs(os.path.join(as_repo, "plugin", "aside"))
-            with open(os.path.join(as_repo, "plugin", "aside", "index.ts"), "w") as f:
-                f.write("export const v = 1;\n")
             git_id = ["-c", "user.name=Fix", "-c", "user.email=fix@example"]
-            for r_path, tag in ((da_repo, "v0.0.1"), (as_repo, "v0.0.1")):
+            for r_path, tag in ((da_repo, "v0.0.1"),):
                 subprocess.run(["git", "-C", r_path] + git_id + ["init", "-q"],
                                check=True)
                 subprocess.run(["git", "-C", r_path] + git_id + ["add", "-A"],
@@ -1097,7 +1093,6 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                                ["tag", tag], check=True)
             relock_env = os.environ.copy()
             relock_env["COUNCIL_DOCASSIST_REPO"] = da_repo
-            relock_env["COUNCIL_ASIDE_REPO"] = as_repo
             relock = _run([BASH, "dist/build.sh", "--relock"],
                           env=relock_env, cwd=repo)
             self.assertEqual(relock.returncode, 0,
@@ -1105,7 +1100,6 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
 
             env = os.environ.copy()
             env["COUNCIL_DOCASSIST_REPO"] = da_repo
-            env["COUNCIL_ASIDE_REPO"] = as_repo
             env["COUNCIL_ALLOW_DIRTY"] = "1"
             result = _run([BASH, "dist/build.sh", "staging-test"],
                           env=env, cwd=repo)

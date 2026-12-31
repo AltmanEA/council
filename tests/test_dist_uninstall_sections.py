@@ -2,22 +2,27 @@
 """test_dist_uninstall_sections.py — unittests for plan item 3 behavior.
 
 Spec: sess-v4-dist-channel consensus D3.3 (three-world uninstall) / D3.5
-(occupied keys warn-not-overwrite) / D2 (relative aside path in managed
-plugins block) / D3.1+D5 (fail-closed sums on UPDATE, section re-install)
-/ A7 acceptance.  Operator decision 2026-12-21: python world lives in the
-dedicated ``.council/venv`` — the host ``.venv`` is NEVER touched.
+(occupied keys warn-not-overwrite) / D3.1+D5 (fail-closed sums on UPDATE,
+section re-install) / A7 acceptance.  Operator decision 2026-12-21: python
+world lives in the dedicated ``.council/venv`` — the host ``.venv`` is NEVER
+touched.  Track (0′, 2026-12-31): the opencode-aside section was retired, so
+fresh installs never create aside state while update.sh migrates legacy hosts
+(notice + managed removal, pattern TRANSLATOR_REMOVED).
 
 Covers the §Tests T1–T10 anchors of the target task:
 
   T1   docassist section green path (venv + importable + marker + version)
-  T2   framework-only distribution (no vendor/, no bundle.lock): both
-       component sections SKIPPED, install stays green
-  T3   aside registration into opencode.jsonc (relative package path,
-       default keybind, foreign entries preserved — warn-not-overwrite)
-  T4   occupied managed entry left EXACTLY as-is ("MANAGEJC: occupied")
+  T2   framework-only distribution (no vendor/, no bundle.lock): docassist
+       section SKIPPED, install stays green
+  T3   retired aside removal on update: legacy marker/vendor/managed plugin
+       registration removed with notice, foreign config preserved; a corrupt
+       config never fails the update (notice-only)
+  T4   fresh full install carries NO retired aside state (marker, vendor
+       tree, plugin registration) and keeps the managed skills entry
   T5   uninstall three worlds (config / python / .council → backup)
   T6   uninstall without .council ⇒ exit 1 + FATAL-ish message
-  T7   --components=council skips docassist+aside; later uninstall clean
+  T7   --components=council skips docassist (and never creates aside state);
+       later uninstall clean
   T8   update.sh section path (bundle.lock lands on host, sections
        re-installed idempotently, --force re-run stays green)
   T9   update fail-closed: corrupted vendored wheel rejected AFTER the
@@ -26,8 +31,8 @@ Covers the §Tests T1–T10 anchors of the target task:
        install.sh and update.sh (grep-level regression guard)
 
 All git activity uses synthetic fixture repos (helpers imported from
-tests.test_dist_vendor_lock); COUNCIL_DOCASSIST_REPO / COUNCIL_ASIDE_REPO
-always point at fixtures — the build under test never touches any real repo.
+tests.test_dist_vendor_lock); COUNCIL_DOCASSIST_REPO always points at the
+fixture — the build under test never touches any real repo.
 
 Run from repo root:
     python3 -m unittest tests.test_dist_uninstall_sections -v
@@ -47,7 +52,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tests.test_dist_vendor_lock import (  # noqa: E402
     _run, _commit_all, _build_scratch_council_repo,
-    _build_docassist_fixture, _build_aside_fixture,
+    _build_docassist_fixture,
 )
 
 try:
@@ -62,8 +67,8 @@ def setUpModule():
 DIST_NAME = "council-dist"
 
 # Spec constants (target-task §A/§C) — asserted against observable output.
+# ASIDE_PLUGIN_PATH is the RETIRED managed registration (legacy pre-0′ hosts).
 ASIDE_PLUGIN_PATH = "./.council/vendor/opencode-aside/plugin/aside"
-DEFAULT_KEYBIND = "ctrl+alt+s"
 FOREIGN_ENTRY = "./plugins/mine"
 SKILLS_ENTRY = "./.council/skills"
 
@@ -163,7 +168,6 @@ class UninstallSectionsMixin(unittest.TestCase):
     def setUpClass(cls):
         cls._fx_tmp = tempfile.mkdtemp(prefix="us-fixtures.")
         cls.docassist_repo, _, _ = _build_docassist_fixture(cls._fx_tmp)
-        cls.aside_repo = _build_aside_fixture(cls._fx_tmp)
 
     @classmethod
     def tearDownClass(cls):
@@ -180,7 +184,6 @@ class UninstallSectionsMixin(unittest.TestCase):
         env = os.environ.copy()
         env.pop("COUNCIL_ALLOW_DIRTY", None)
         env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
-        env["COUNCIL_ASIDE_REPO"] = self.aside_repo
 
         r = _run([BASH, "dist/build.sh", "--relock"], cwd=repo, env=env)
         self.assertEqual(r.returncode, 0,
@@ -267,7 +270,7 @@ class UninstallSectionsMixin(unittest.TestCase):
         """Bundle → extract → default-flag install into a fresh host.
 
         seed_config=True writes a foreign opencode.jsonc BEFORE install so
-        the merge/warn-not-overwrite path is exercised (T3/T4/T5).
+        the merge/warn-not-overwrite path is exercised.
         Returns (dist_dir, target).
         """
         dist_dir = self.extract_archive()
@@ -282,30 +285,51 @@ class UninstallSectionsMixin(unittest.TestCase):
                          % (result.stdout[-3000:], result.stderr[-1000:]))
         return dist_dir, target
 
+    def _council_only_install(self, seed_config=False):
+        """Bundle → extract → --components=council install into a fresh host
+        (no docassist venv dependence — runs on every platform)."""
+        dist_dir = self.extract_archive()
+        target = self.make_target()
+        if seed_config:
+            self.seed_foreign_config(target, plugins_entries=[FOREIGN_ENTRY])
+        result = self.run_install(
+            dist_dir=dist_dir, target=target,
+            extra_args=["--mode", "init", "--project-name", "sectest",
+                        "--skip-deps-check", "--components=council"])
+        self.assertEqual(result.returncode, 0,
+                         "council-only install failed:\n%s\n%s"
+                         % (result.stdout[-3000:], result.stderr[-1000:]))
+        return dist_dir, target
+
     # -- host config seeding / inspection ----------------------------------------
 
-    def seed_foreign_config(self, target, plugins_entries=None,
-                            preseed_managed=False):
+    def seed_foreign_config(self, target, plugins_entries=None):
         """Write an opencode.jsonc with host-owned entries BEFORE install.
 
         plugins_entries: list of raw plugin entries (strings/objects) placed
-        in data["plugins"].  preseed_managed=True additionally places the
-        MANAGED aside package with a DIFFERENT keybind (T4 occupancy probe).
-        Returns the config path.
+        in data["plugins"].  Returns the config path.
         """
         cfg = {"$schema": "https://opencode.ai/schema.json",
                "skills": ["./host/skill"]}
         if plugins_entries:
             cfg["plugins"] = list(plugins_entries)
-        if preseed_managed:
-            cfg.setdefault("plugins", []).append(
-                {"package": ASIDE_PLUGIN_PATH,
-                 "options": {"keybind": "ctrl+shift+a",
-                             "aside": {"language": "ru"}}})
         path = os.path.join(target, "opencode.jsonc")
         with open(path, "w", encoding="utf-8") as f:
             f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
         return path
+
+    def add_legacy_aside_entry(self, target):
+        """Inject the retired managed aside plugin entry into a host config
+        (simulates a pre-0′ host) and return the config path."""
+        cfg_path, data, err = self.read_config(target)
+        self.assertIsNone(err, "host config must parse: %s" % err)
+        data.setdefault("plugins", []).append(
+            {"package": ASIDE_PLUGIN_PATH,
+             "options": {"keybind": "ctrl+alt+s",
+                         "aside": {"language": "ru"}}})
+        with open(cfg_path, "w", encoding="utf-8") as f:
+            f.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+        return cfg_path
 
     def read_config(self, target):
         """Return (path, parsed-or-None, error-or-None) for host config."""
@@ -501,7 +525,7 @@ class TestFrameworkOnlySkip(UninstallSectionsMixin):
                          % (result.stdout[-3000:], result.stderr[-1000:]))
 
         out = result.stdout + result.stderr
-        for section in ("docassist", "aside"):
+        for section in ("docassist",):
             line = _first_line_containing(out, "[section %s]" % section)
             self.assertIsNotNone(
                 line,
@@ -509,6 +533,8 @@ class TestFrameworkOnlySkip(UninstallSectionsMixin):
             self.assertIn("SKIPPED — no bundle.lock", line,
                           "[section %s] must report the no-lock skip, got: %s"
                           % (section, line))
+        self.assertNotIn("[section aside]", out,
+                         "the retired aside section must not exist any more")
 
         self.assertFalse(os.path.exists(
             os.path.join(target, ".council", "venv")),
@@ -528,109 +554,112 @@ class TestFrameworkOnlySkip(UninstallSectionsMixin):
 
 
 # ---------------------------------------------------------------------------
-# T3 — aside registration (merge path, relative path, foreign entry kept)
+# T3 — retired aside removal on update (track 0′; pattern TRANSLATOR_REMOVED)
 # ---------------------------------------------------------------------------
-class TestAsideRegistration(UninstallSectionsMixin):
-    """After a full install the host config parses, carries the managed
-    aside entry with the default keybind as a RELATIVE package path, and
-    the operator's pre-existing foreign plugin entry survives untouched."""
+class TestRetiredAsideRemovalOnUpdate(UninstallSectionsMixin):
+    """A legacy host that still carries the retired opencode-aside section
+    (marker + vendored tree + managed plugin registration) is migrated in
+    place by update.sh: notice + managed cleanup, foreign config preserved,
+    exit 0 (never fail-stop)."""
 
-    def test_aside_registration(self):
-        require_posix_venv()
-        dist_dir, target = self._full_install(seed_config=True)
-        # seed wrote opencode.jsonc with the foreign entry BEFORE install.
+    def test_retired_aside_removed_on_update(self):
+        _dist_dir, target = self._council_only_install(seed_config=True)
+        # Simulate the pre-0′ legacy aside state on the installed host.
+        legacy_plugin_dir = os.path.join(
+            target, ".council", "vendor", "opencode-aside", "plugin", "aside")
+        os.makedirs(legacy_plugin_dir)
+        with open(os.path.join(legacy_plugin_dir, "index.ts"), "w") as f:
+            f.write("// legacy aside plugin\n")
+        marker = os.path.join(target, ".council", ".install",
+                              "aside.complete")
+        with open(marker, "w") as f:
+            f.write("aside=sectest\n")
+        self.add_legacy_aside_entry(target)
+
+        archive2 = self._build_sectest2()
+        upd = self._host_update(target, archive2)
+        self.assertEqual(upd.returncode, 0,
+                         "update with legacy aside state failed:\n%s\n%s"
+                         % (upd.stdout[-3000:], upd.stderr[-1000:]))
+        out = upd.stdout + upd.stderr
+        self.assertIn("retired opencode-aside", out,
+                      "update must print the retired-aside notice:\n%s"
+                      % out[-3000:])
+
+        cfg_path, data, err = self.read_config(target)
+        self.assertIsNone(err, "host config must parse after update: %s" % err)
+        plugins = data.get("plugins") or []
+        packages = [e.get("package") if isinstance(e, dict) else e
+                    for e in plugins]
+        self.assertNotIn(ASIDE_PLUGIN_PATH, packages,
+                         "legacy managed aside entry must be removed, got %r"
+                         % plugins)
+        self.assertIn(FOREIGN_ENTRY, plugins,
+                      "foreign plugin entry must survive aside removal, "
+                      "got %r" % plugins)
+        self.assertFalse(
+            os.path.exists(os.path.join(target, ".council", "vendor",
+                                        "opencode-aside")),
+            "legacy .council/vendor/opencode-aside must be removed")
+        self.assertFalse(os.path.exists(marker),
+                         "legacy aside.complete marker must be removed")
+
+    def test_removal_is_notice_only_on_corrupt_config(self):
+        _dist_dir, target = self._council_only_install()
+        marker = os.path.join(target, ".council", ".install",
+                              "aside.complete")
+        with open(marker, "w") as f:
+            f.write("aside=sectest\n")
+        cfg_path = os.path.join(target, "opencode.jsonc")
+        with open(cfg_path, "w", encoding="utf-8") as f:
+            f.write("{ not valid jsonc")
+        archive2 = self._build_sectest2()
+        upd = self._host_update(target, archive2)
+        self.assertEqual(upd.returncode, 0,
+                         "corrupt host config must not fail the update:\n%s\n%s"
+                         % (upd.stdout[-3000:], upd.stderr[-1000:]))
+        out = upd.stdout + upd.stderr
+        self.assertIn("retired opencode-aside", out,
+                      "notice must still print:\n%s" % out[-3000:])
+        self.assertFalse(os.path.exists(marker),
+                         "legacy aside.complete marker must be removed")
+        with open(cfg_path, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "{ not valid jsonc",
+                             "corrupt config must be left untouched")
+
+
+# ---------------------------------------------------------------------------
+# T4 — fresh full install carries no retired aside state
+# ---------------------------------------------------------------------------
+class TestFreshInstallNoAsideState(UninstallSectionsMixin):
+    """A fresh full install never creates aside artifacts: no marker, no
+    vendor tree, no managed plugin registration; the managed skills entry is
+    present and a foreign plugin entry survives untouched."""
+
+    def test_fresh_install_has_no_aside_state(self):
+        dist_dir, target = self._council_only_install(seed_config=True)
         cfg_path, data, err = self.read_config(target)
         self.assertIsNone(err, "host config must parse: %s" % err)
-
         plugins = data.get("plugins") or []
-        managed = None
-        for entry in plugins:
-            pkg = entry.get("package") if isinstance(entry, dict) else entry
-            if pkg == ASIDE_PLUGIN_PATH:
-                managed = entry
-                self.assertIsInstance(
-                    entry, dict,
-                    "managed entry must be an object, got %r" % (entry,))
-                break
-        self.assertIsNotNone(
-            managed,
-            "managed aside entry missing from %r (config at %s)"
-            % (plugins, cfg_path))
-        options = managed.get("options") or {}
-        self.assertEqual(options.get("keybind"), DEFAULT_KEYBIND,
-                         "default keybind must be %s, got %r"
-                         % (DEFAULT_KEYBIND, options.get("keybind")))
-
-        self.assert_no_absolute_home(target)
-
+        packages = [e.get("package") if isinstance(e, dict) else e
+                    for e in plugins]
+        self.assertNotIn(ASIDE_PLUGIN_PATH, packages,
+                         "fresh install must not register the retired aside "
+                         "plugin, got %r" % plugins)
         self.assertIn(FOREIGN_ENTRY, plugins,
                       "foreign plugin entry must survive the merge, got %r"
                       % plugins)
-
-
-# ---------------------------------------------------------------------------
-# T4 — occupied managed entry: warn-not-overwrite
-# ---------------------------------------------------------------------------
-class TestOccupiedEntryPreserved(UninstallSectionsMixin):
-    """Pre-seeding the SAME managed package with a different keybind makes
-    add-plugin leave the entry EXACTLY as-is ('MANAGEJC: occupied') —
-    the host's value wins, install stays green."""
-
-    def test_occupied_entry_preserved(self):
-        require_posix_venv()
-        self.extract_archive()
-        target = self.make_target()
-        self.seed_foreign_config(target, preseed_managed=True)
-        # Seed first so opencode.jsonc exists → council merge path + aside
-        # registration go through the merge/warn-not-overwrite machinery.
-        first = self.run_install(target=target)
-        self.assertEqual(first.returncode, 0,
-                         "first install failed:\n%s\n%s"
-                         % (first.stdout[-3000:], first.stderr[-1000:]))
-
-        cfg_path, data, err = self.read_config(target)
-        self.assertIsNone(err, "host config must parse: %s" % err)
-        plugins = data.get("plugins") or []
-        managed = [e for e in plugins
-                   if isinstance(e, dict)
-                   and e.get("package") == ASIDE_PLUGIN_PATH]
-        self.assertEqual(
-            len(managed), 1,
-            "exactly one managed entry expected after install, got %r" % plugins)
-        self.assertEqual((managed[0].get("options") or {}).get("keybind"),
-                         "ctrl+shift+a",
-                         "occupied managed entry must keep ctrl+shift+a, "
-                         "got %r" % (managed[0],))
-
-        # Second pass: marker present but verify fails (the host's keybind
-        # is not ours) ⇒ section re-runs ⇒ add-plugin reports occupancy.
-        # Force re-install: marker present + verify would pass (entry exists),
-        # so remove the marker (stale-marker semantics D3.2 = reinstall path).
-        os.remove(os.path.join(target, ".council", ".install",
-                               "aside.complete"))
-        second = self.run_install(target=target)
-        self.assertEqual(second.returncode, 0,
-                         "second install failed:\n%s\n%s"
-                         % (second.stdout[-3000:], second.stderr[-1000:]))
-        out = second.stdout + second.stderr
-        self.assertIn("MANAGEJC: occupied", out,
-                      "aside section must print 'MANAGEJC: occupied' when "
-                      "re-run over the host-owned entry:\n%s" % out[-3000:])
-
-        # Final state: still exactly one managed entry with the HOST value.
-        _, data2, err2 = self.read_config(target)
-        self.assertIsNone(err2, "host config must parse after re-run: %s" % err2)
-        plugins2 = (data2 or {}).get("plugins") or []
-        managed2 = [e for e in plugins2
-                    if isinstance(e, dict)
-                    and e.get("package") == ASIDE_PLUGIN_PATH]
-        self.assertEqual(len(managed2), 1,
-                         "no duplicate/overwritten entries tolerated: %r"
-                         % plugins2)
-        self.assertEqual((managed2[0].get("options") or {}).get("keybind"),
-                         "ctrl+shift+a",
-                         "keybind must survive BOTH passes untouched, got %r"
-                         % (managed2[0],))
+        self.assertIn(SKILLS_ENTRY, data.get("skills") or [],
+                      "managed skills entry must be registered")
+        self.assertFalse(
+            os.path.exists(os.path.join(target, ".council", "vendor",
+                                        "opencode-aside")),
+            "fresh install must not vendor the retired aside tree")
+        self.assertFalse(
+            os.path.exists(os.path.join(target, ".council", ".install",
+                                        "aside.complete")),
+            "fresh install must not write an aside completion marker")
+        self.assert_no_absolute_home(target)
 
 
 # ---------------------------------------------------------------------------
@@ -644,6 +673,7 @@ class TestUninstallThreeWorlds(UninstallSectionsMixin):
     def test_uninstall_three_worlds(self):
         require_posix_venv()
         dist_dir, target = self._full_install(seed_config=True)
+        self.add_legacy_aside_entry(target)  # legacy pre-0′ config cleanup
 
         # Sanity before uninstall: everything the contract removes exists.
         self.assertTrue(os.path.isdir(os.path.join(target, ".council")))

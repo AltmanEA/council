@@ -36,7 +36,7 @@ export COUNCIL_OUT_DIR="$WORK/out"
 mkdir -p "$COUNCIL_OUT_DIR"
 
 # ---------------------------------------------------------------------------
-echo "[1/13] build: archive + SHA256SUMS ($V1)"
+echo "[1/14] build: archive + SHA256SUMS ($V1)"
 # ---------------------------------------------------------------------------
 # Override dirty-tree guard so we can build with uncommitted dist/*.sh edits
 COUNCIL_ALLOW_DIRTY=1 bash "$SCRIPT_DIR/build.sh" "$V1" >/dev/null
@@ -51,7 +51,7 @@ ARCH1="$WORK/keep/$(basename "$ARCH1")"
 pass "archive built, SHA256SUMS generated and verifies"
 
 # ---------------------------------------------------------------------------
-echo "[2/13] init install into empty host"
+echo "[2/14] init install into empty host"
 # ---------------------------------------------------------------------------
 mkdir -p "$WORK/d1" "$WORK/host1"
 tar xzf "$ARCH1" -C "$WORK/d1"
@@ -110,7 +110,7 @@ fi
 pass "init install: variant-B composition correct, clean audit passes"
 
 # ---------------------------------------------------------------------------
-echo "[3/13] update to $V2 with checksum verification"
+echo "[3/14] update to $V2 with checksum verification"
 # ---------------------------------------------------------------------------
 COUNCIL_ALLOW_DIRTY=1 bash "$SCRIPT_DIR/build.sh" "$V2" >/dev/null
 mkdir -p "$WORK/upd"
@@ -124,7 +124,7 @@ echo "$OUT" | grep -q "Checksum OK" || fail "checksum verification did not run"
 pass "update: checksum OK, version.lock=$V2"
 
 # ---------------------------------------------------------------------------
-echo "[4/13] [removed] branch + backup restore"
+echo "[4/14] [removed] branch + backup restore"
 # ---------------------------------------------------------------------------
 # Part A — manifest-less archive (current path: update.sh falls back to old
 # manifest).  This tests the removal warning but not the UNION fix.
@@ -160,7 +160,7 @@ BACKUP2=$( ls -1d "$WORK/host1/.council/backup-"* | sort -t- -k2 -n | tail -1 )
 pass "removal works with manifest-present archive (UNION path, MF-3)"
 
 # ---------------------------------------------------------------------------
-echo "[5/13] tamper detection (corrupted archive refused)"
+echo "[5/14] tamper detection (corrupted archive refused)"
 # ---------------------------------------------------------------------------
 mkdir -p "$WORK/tamper"
 cp "$WORK/upd/council-dist-$V2.tar.gz" "$WORK/tamper/"
@@ -172,7 +172,7 @@ fi
 pass "corrupted archive refused (checksum failure)"
 
 # ---------------------------------------------------------------------------
-echo "[6/13] overlay install preserves host files + broken install precheck"
+echo "[6/14] overlay install preserves host files + broken install precheck"
 # ---------------------------------------------------------------------------
 mkdir -p "$WORK/host2"
 echo "HOST CUSTOM AGENTS CONTENT" > "$WORK/host2/AGENTS.md"
@@ -199,7 +199,7 @@ fi
 pass "broken install: core/ absent → exits non-zero, no success banner"
 
 # ---------------------------------------------------------------------------
-echo "[7/13] A1' vendored hashes vs bundle.lock fail-closed at install"
+echo "[7/14] A1' vendored hashes vs bundle.lock fail-closed at install"
 # ---------------------------------------------------------------------------
 # Test hook: COUNCIL_DRYRUN_INJECT_A1P_SKIP=1 skips the corruption (negative
 # anchor in tests/test_dist_dryrun_extensions.py: with a clean tree the
@@ -232,25 +232,32 @@ tar xzf "$ARCH1" -C "$WORK/d4b"
 pass "A1' vendor<->lock mismatch refused, clean tree installs"
 
 # ---------------------------------------------------------------------------
-echo "[8/13] A2' aside registered relative, /home/ forbidden"
+echo "[8/14] A2' opencode config: relative managed entry, foreign preserved"
 # ---------------------------------------------------------------------------
-# Full component install into a fresh host for the config invariants.
+# Full component install into a fresh host that already carries a foreign
+# opencode.jsonc; after install the managed skills entry is present, the
+# foreign plugin entry survives, no retired aside registration is written and
+# no absolute path leaks into the config.
 mkdir -p "$WORK/d4c" "$WORK/host4c"
-printf '{\n  "plugins": ["./plugins/mine"]\n}\n' > "$WORK/host4c/opencode.jsonc"
+printf '{\n  "skills": ["./host/skills"],\n  "plugins": ["./plugins/mine"]\n}\n' > "$WORK/host4c/opencode.jsonc"
 tar xzf "$ARCH1" -C "$WORK/d4c"
 ( cd "$WORK/d4c" && bash council-dist/install.sh --target "$WORK/host4c" \
     --mode init --project-name dryrun-a2 >/dev/null ) \
   || fail "A2' full install failed"
-grep -q '\./\.council/vendor/opencode-aside/plugin/aside' \
-  "$WORK/host4c/opencode.jsonc" || fail "A2' managed aside entry (relative) missing"
+grep -q '\./\.council/skills' \
+  "$WORK/host4c/opencode.jsonc" || fail "A2' managed skills entry (relative) missing"
+grep -q '\./plugins/mine' \
+  "$WORK/host4c/opencode.jsonc" || fail "A2' foreign plugin entry lost"
+grep -q 'opencode-aside' "$WORK/host4c/opencode.jsonc" \
+  && fail "A2' retired aside registration written by install"
 grep -q '/home/' "$WORK/host4c/opencode.jsonc" \
   && fail "A2' absolute /home/ path in host config"
-[[ -f "$WORK/host4c/.council/vendor/opencode-aside/plugin/aside/index.ts" ]] \
-  || fail "A2' vendored aside tree missing"
-pass "A2' relative managed registration, no /home/ in config"
+[[ ! -e "$WORK/host4c/.council/vendor/opencode-aside" ]] \
+  || fail "A2' retired vendored aside tree must not exist"
+pass "A2' relative managed skills entry, foreign plugins preserved, no aside/absolute paths"
 
 # ---------------------------------------------------------------------------
-echo "[9/13] A4 idempotent re-run (D3.2: re-run IS recovery)"
+echo "[9/14] A4 idempotent re-run (D3.2: re-run IS recovery)"
 # ---------------------------------------------------------------------------
 echo "SENTINEL" > "$WORK/host4c/.council/tools/DRYRUN-SENTINEL.txt"
 OUT_A4=$( cd "$WORK/d4c" && bash council-dist/install.sh --target "$WORK/host4c" \
@@ -261,7 +268,7 @@ echo "$OUT_A4" | grep -q "skipping" || fail "A4 re-run must skip completed secti
 pass "A4 idempotent re-run skips completed sections, host state survives"
 
 # ---------------------------------------------------------------------------
-echo "[10/13] A5' fail-closed abort + --components consistency"
+echo "[10/14] A5' fail-closed abort + --components consistency"
 # ---------------------------------------------------------------------------
 # (a) corrupted vendor + selected components => abort with NO partial state
 #     (orchestrator bundle gate fires before any section runs).
@@ -290,9 +297,35 @@ grep -q "opencode-aside" "$WORK/host6/opencode.jsonc" \
 [[ -e "$WORK/host6/.council/.install/aside.complete" ]] \
   && fail "A5' phantom aside marker"
 pass "A5' fail-closed abort + --components consistency (no phantom state)"
+# (c) retired opencode-aside section: a legacy host is migrated in place by
+#     update.sh (notice + managed removal; pattern TRANSLATOR_REMOVED).
+mkdir -p "$WORK/d5c" "$WORK/host7"
+tar xzf "$ARCH1" -C "$WORK/d5c"
+( cd "$WORK/d5c" && bash council-dist/install.sh --target "$WORK/host7" \
+    --mode init --project-name dryrun-a5c --components=council >/dev/null ) \
+  || fail "A5' host7 seed install failed"
+mkdir -p "$WORK/host7/.council/vendor/opencode-aside/plugin/aside" \
+         "$WORK/host7/.council/.install"
+echo "legacy" > "$WORK/host7/.council/vendor/opencode-aside/plugin/aside/index.ts"
+echo "aside=v0.4.0" > "$WORK/host7/.council/.install/aside.complete"
+printf '{\n  "skills": ["./.council/skills"],\n  "plugins": [{"package": "./.council/vendor/opencode-aside/plugin/aside"}, "./plugins/mine"]\n}\n' \
+  > "$WORK/host7/opencode.jsonc"
+OUT_MIG=$( cd "$WORK/host7" && bash .council/update.sh "$WORK/upd/council-dist-$V2.tar.gz" --force 2>&1 ) \
+  || fail "A5' retired aside migration update failed: $OUT_MIG"
+echo "$OUT_MIG" | grep -q "retired opencode-aside" \
+  || fail "A5' retired aside notice missing"
+grep -q 'opencode-aside' "$WORK/host7/opencode.jsonc" \
+  && fail "A5' legacy aside registration survived update"
+grep -q '\./plugins/mine' "$WORK/host7/opencode.jsonc" \
+  || fail "A5' foreign plugin entry lost during aside removal"
+[[ ! -e "$WORK/host7/.council/vendor/opencode-aside" ]] \
+  || fail "A5' legacy vendored aside tree survived update"
+[[ ! -e "$WORK/host7/.council/.install/aside.complete" ]] \
+  || fail "A5' legacy aside marker survived update"
+pass "A5' retired aside migrated on update (notice + managed cleanup, foreign preserved)"
 
 # ---------------------------------------------------------------------------
-echo "[11/13] A7 uninstall three worlds"
+echo "[11/14] A7 uninstall three worlds"
 # ---------------------------------------------------------------------------
 OUT_A7=$( cd "$WORK/d4c" && bash council-dist/install.sh --target "$WORK/host4c" \
   --uninstall 2>&1 ) || fail "A7 uninstall exited non-zero: $OUT_A7"
@@ -308,7 +341,7 @@ compgen -G "$WORK/host4c/.council-rollback*" >/dev/null \
 pass "A7 three-world uninstall (backup kept, foreign config untouched)"
 
 # ---------------------------------------------------------------------------
-echo "[12/13] A8 two-machines rule (configs machine-independent)"
+echo "[12/14] A8 two-machines rule (configs machine-independent)"
 # ---------------------------------------------------------------------------
 mkdir -p "$WORK/d8" "$WORK/m1" "$WORK/m2"
 tar xzf "$ARCH1" -C "$WORK/d8"
@@ -324,7 +357,7 @@ done
 pass "A8 configs contain only relative paths (two independent hosts)"
 
 # ---------------------------------------------------------------------------
-echo "[13/13] A9 rebuild determinism (bundle.lock + vendor bytes)"
+echo "[13/14] A9 rebuild determinism (bundle.lock + vendor bytes)"
 # ---------------------------------------------------------------------------
 COUNCIL_ALLOW_DIRTY=1 bash "$SCRIPT_DIR/build.sh" "smoke9-$TS" >/dev/null
 ARCH9="$COUNCIL_OUT_DIR/council-dist-smoke9-$TS.tar.gz"
@@ -377,7 +410,7 @@ grep -q '^host_rules: HOST-CODING-RULES.md$' "$WORK/host14/council.local.yaml" \
 if grep -Eq 'host-rules/|HOST-CODING-RULES' "$WORK/host14/.council/core-manifest.txt"; then
   fail "14/14: host-rules/ or HOST-CODING-RULES leaked into seeded host's core-manifest.txt"
 fi
-# Second layout (overlay host2, built in stage [6/13]) — same boundary check,
+# Second layout (overlay host2, built in stage [6/14]) — same boundary check,
 # reusing the existing archive extraction (no extra build).
 if grep -Eq 'host-rules/|HOST-CODING-RULES' "$WORK/host2/.council/core-manifest.txt"; then
   fail "14/14: host-rules/ or HOST-CODING-RULES leaked into overlay host's core-manifest.txt"

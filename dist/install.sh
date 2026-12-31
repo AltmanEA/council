@@ -175,7 +175,8 @@ if [[ "$UNINSTALL" == "1" ]]; then
   echo "Uninstalling Council from $TARGET_ABS (three worlds) ..."
   UN_OK=1
 
-  # -- World 1: host config (managed entries only) --------------------------
+  # -- World 1: host config (managed entries only; the retired aside plugin
+  #    registration is legacy cleanup — present only on pre-0′ hosts) ---------
   CFG=""
   [[ -f "$TARGET_ABS/opencode.jsonc" ]] && CFG="$TARGET_ABS/opencode.jsonc"
   [[ -z "$CFG" && -f "$TARGET_ABS/opencode.json" ]] && CFG="$TARGET_ABS/opencode.json"
@@ -236,13 +237,13 @@ PYEOF
   rm -f  "$TARGET_ABS/.council/.install/docassist.version" \
          "$TARGET_ABS/.council/.install/docassist-pip.log" \
          "$TARGET_ABS/.council/.install/docassist.complete" \
-         "$TARGET_ABS/.council/.install/aside.complete"
+         "$TARGET_ABS/.council/.install/aside.complete"  # legacy retired section
   echo "  [uninstall] python: .council/venv removed"
 
   # -- Section stashes (leftover rollback material) -------------------------
   rm -rf "$TARGET_ABS/.council-rollback" \
          "$TARGET_ABS/.council-rollback-docassist" \
-         "$TARGET_ABS/.council-rollback-aside"
+         "$TARGET_ABS/.council-rollback-aside"  # legacy retired section
 
   # -- World 3: .council → backup (renamed, NOT deleted — D3.3) -------------
   BACKUP="$TARGET_ABS/.council.uninstalled-$(date +%s)"
@@ -363,7 +364,7 @@ fi
 # HOST WIRING (AI-3 / managed_block.sh): after sections + bundle lock, sync
 # AGENTS.md managed block, README echo region, .gitignore managed block,
 # pins.log, engine prune (AI-5) and council.yaml.  Only when the council
-# section ran this pass (fresh OR marker-skip rerun) so docassist/aside-only
+# section ran this pass (fresh OR marker-skip rerun) so docassist-only
 # runs never touch host docs.  Every step is non-fatal: set -e must never
 # abort install on a wiring hiccup.  FORCE_MANAGED (default 0) governs
 # overwrite of manual edits.

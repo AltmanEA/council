@@ -11,12 +11,13 @@ time, and idempotent re-runs (marker + verify ⇒ skipping).
 
 The existing council behavior (core/templates/opencode/metadata/gitignore/
 hooks/telemetry/verify) must survive the move into fragment 10-council.sh
-unchanged except markers + idempotent skip.  Sections docassist/aside are
-plan ITEM 3 — NOT specified here beyond name validation and the bundle lock.
+unchanged except markers + idempotent skip.  The docassist section is
+plan ITEM 3 — NOT specified here beyond name validation and the bundle lock
+(the aside section was retired — track 0′, 2026-12-31).
 
 All git activity uses synthetic fixture repos (helpers imported from
-tests.test_dist_vendor_lock); COUNCIL_DOCASSIST_REPO / COUNCIL_ASIDE_REPO
-always point at fixtures — the build under test never touches any real repo.
+tests.test_dist_vendor_lock); COUNCIL_DOCASSIST_REPO always points at the
+fixture — the build under test never touches any real repo.
 
 Run from repo root:
     python3 -m unittest tests.test_dist_sections -v
@@ -33,7 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tests.test_dist_vendor_lock import (  # noqa: E402
     _run, _commit_all, _build_scratch_council_repo,
-    _build_docassist_fixture, _build_aside_fixture,
+    _build_docassist_fixture,
 )
 
 try:
@@ -77,7 +78,6 @@ class SectionInstallMixin(unittest.TestCase):
     def setUpClass(cls):
         cls._fx_tmp = tempfile.mkdtemp(prefix="ds-fixtures.")
         cls.docassist_repo, _, _ = _build_docassist_fixture(cls._fx_tmp)
-        cls.aside_repo = _build_aside_fixture(cls._fx_tmp)
 
     @classmethod
     def tearDownClass(cls):
@@ -94,7 +94,6 @@ class SectionInstallMixin(unittest.TestCase):
         env = os.environ.copy()
         env.pop("COUNCIL_ALLOW_DIRTY", None)
         env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
-        env["COUNCIL_ASIDE_REPO"] = self.aside_repo
 
         r = _run([BASH, "dist/build.sh", "--relock"], cwd=repo, env=env)
         self.assertEqual(r.returncode, 0,
@@ -328,18 +327,21 @@ class TestComponentsSelectionCouncilOnly(SectionInstallMixin):
 # ---------------------------------------------------------------------------
 class TestBundleLockMismatchFatal(SectionInstallMixin):
     """With the full archive (vendor/ + bundle.lock), corrupting ONE vendored
-    aside file makes the default install exit 1 with FATAL mismatch — before
+    wheel makes the default install exit 1 with FATAL mismatch — before
     any section runs."""
 
     def test_bundle_lock_mismatch_fatal(self):
         dist_dir = self.extract_archive()
         target = self.make_target()
-        victim = os.path.join(dist_dir, "vendor", "aside", "plugin",
-                              "aside", "index.ts")
+        wheels_dir = os.path.join(dist_dir, "vendor", "wheels")
+        wheels = [n for n in os.listdir(wheels_dir) if n.endswith(".whl")]
+        self.assertEqual(len(wheels), 1,
+                         "expected exactly one vendored wheel: %r" % wheels)
+        victim = os.path.join(wheels_dir, wheels[0])
         self.assertTrue(os.path.isfile(victim),
-                        "expected vendored aside file: %s" % victim)
-        with open(victim, "a") as f:
-            f.write("\n// corruption probe — digest must change\n")
+                        "expected vendored wheel file: %s" % victim)
+        with open(victim, "ab") as f:
+            f.write(b"\n# corruption probe - digest must change\n")
 
         result = self.run_install(dist_dir=dist_dir, target=target)
         self.assertEqual(result.returncode, 1,

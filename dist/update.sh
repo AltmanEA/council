@@ -238,7 +238,7 @@ if [[ -f "$NEW_DIR/bundle.lock" ]]; then
   fi
   verify_bundle_against_lock "$NEW_DIR/bundle.lock" "$NEW_DIR/vendor" || exit 1
   echo "  [bundle] new archive verified"
-elif ls .council/.install/docassist.complete .council/.install/aside.complete >/dev/null 2>&1; then
+elif ls .council/.install/docassist.complete .council/.install/aside.complete >/dev/null 2>&1; then  # aside.complete = legacy marker, retired below
   echo "ERROR: host has component sections installed but the new archive has no"
   echo "       bundle.lock/vendor — refusing to silently regress the bundle."
   exit 1
@@ -274,6 +274,32 @@ if [[ -f "$NEW_DIR/bundle.lock" ]]; then
   cp "$NEW_DIR/bundle.lock" .council/bundle.lock
   echo "  [bundle] host lock refreshed → .council/bundle.lock"
 fi
+
+# ---------------------------------------------------------------------------
+# Retired section removal — opencode-aside (track 0′, 2026-12-31; pattern
+# TRANSLATOR_REMOVED): a host that still carries the retired aside section
+# (completion marker, vendored tree, managed plugin registration in
+# opencode.jsonc) is migrated in place: notice + managed removal — never a
+# fail-stop.  Foreign config entries are never touched.
+# ---------------------------------------------------------------------------
+ASIDE_REMOVED=0
+if [[ -f ".council/.install/aside.complete" || -d ".council/vendor/opencode-aside" ]]; then
+  ASIDE_REMOVED=1
+fi
+ASIDE_CFG=""
+[[ -f "opencode.jsonc" ]] && ASIDE_CFG="opencode.jsonc"
+[[ -z "$ASIDE_CFG" && -f "opencode.json" ]] && ASIDE_CFG="opencode.json"
+if [[ -n "$ASIDE_CFG" && -f "$NEW_DIR/components/lib/managed_jsonc.py" ]]; then
+  ASIDE_MOUT=""
+  if ASIDE_MOUT=$(python3 "$NEW_DIR/components/lib/managed_jsonc.py" remove-plugin \
+        "$ASIDE_CFG" "./.council/vendor/opencode-aside/plugin/aside" 2>&1); then
+    [[ "$ASIDE_MOUT" == *"MANAGEJC: removed"* ]] && ASIDE_REMOVED=1
+  else
+    echo "  WARNING: [retired aside] could not update $ASIDE_CFG: $ASIDE_MOUT"
+  fi
+fi
+rm -rf ".council/vendor/opencode-aside"
+rm -f ".council/.install/aside.complete"
 
 # ---------------------------------------------------------------------------
 # Update metadata
@@ -315,6 +341,12 @@ if [[ -n "$OLD_EN_ORPHANS" ]]; then
     echo "  - $f"
   done <<< "$OLD_EN_ORPHANS"
   echo "This is a notice, not an error — the update itself completed normally."
+  echo ""
+fi
+if [[ "$ASIDE_REMOVED" == "1" ]]; then
+  echo "NOTE: the retired opencode-aside section was removed from this host:"
+  echo "      managed plugin registration (opencode.jsonc), .council/vendor/opencode-aside/"
+  echo "      and .council/.install/aside.complete (chat is the operator dialog channel)."
   echo ""
 fi
 echo "If anything breaks, restore with:"

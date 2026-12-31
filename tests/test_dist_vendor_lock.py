@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """test_dist_vendor_lock.py — unittests for dist/build.sh offline vendoring + bundle.lock.
 
-Spec: sess-v4-dist-channel consensus D1/D5/D6 (Action Item 1).  The council-dist
-archive must become a self-contained vendored bundle: the docassist wheel (built
-OFFLINE from the pinned tag checkout) and the opencode-aside plugin tree are
-vendored under vendor/, pins come from the committed dist/bundle.lock, every
-mismatch is FATAL (fail-closed), and --relock regenerates the lock in an
+Spec: sess-v4-dist-channel consensus D1/D5/D6 (Action Item 1); track (0′),
+2026-12-31: the opencode-aside plugin tree was retired, so the lock carries the
+four docassist keys only.  The council-dist archive is a self-contained vendored
+bundle: the docassist wheel (built OFFLINE from the pinned tag checkout) is
+vendored under vendor/wheels/, pins come from the committed dist/bundle.lock,
+every mismatch is FATAL (fail-closed), and --relock regenerates the lock in an
 explicit bump ritual without producing an archive.
 
 All git activity uses synthetic fixture repos with fixed identity/dates; the
-build under test never touches ~/projects/documenter or ~/projects/opencode-aside
-(COUNCIL_DOCASSIST_REPO / COUNCIL_ASIDE_REPO always point at fixtures).
+build under test never touches ~/projects/documenter (COUNCIL_DOCASSIST_REPO
+always points at the fixture).
 
 Run from repo root:
     python3 -m unittest tests.test_dist_vendor_lock -v
@@ -55,7 +56,6 @@ GIT_ENV_BASE = {
 }
 
 DOCASSIST_TAG = "v0.1.3"
-ASIDE_TAG = "v0.4.0"
 WHEEL_NAME = "docassist-0.1.3-py3-none-any.whl"
 
 LOCK_KEYS = (
@@ -63,8 +63,6 @@ LOCK_KEYS = (
     "docassist_commit",
     "docassist_wheel",
     "docassist_wheel_sha256",
-    "aside_tag",
-    "aside_tree_sha256",
 )
 
 
@@ -215,41 +213,14 @@ def _build_docassist_fixture(tmpdir):
     return repo, head_sha, older_sha
 
 
-def _build_aside_fixture(tmpdir):
-    """Synthetic opencode-aside git repo: tracked plugin/ tree tagged v0.4.0,
-    plus an UNTRACKED node_modules/ that must never be vendored."""
-    repo = os.path.join(tmpdir, "opencode-aside")
-    aside = os.path.join(repo, "plugin", "aside")
-    os.makedirs(aside)
-    nm = os.path.join(aside, "node_modules")
-    os.makedirs(nm)
-
-    with open(os.path.join(aside, "index.ts"), "w") as f:
-        f.write("// aside plugin entry\nexport const version = '%s';\n" % ASIDE_TAG)
-    with open(os.path.join(aside, "package.json"), "w") as f:
-        f.write('{"name": "opencode-aside", "version": "%s"}\n' % ASIDE_TAG[1:])
-    with open(os.path.join(nm, "junk.js"), "w") as f:
-        f.write("// untracked junk — must NEVER enter the vendor tree\n")
-
-    with open(os.path.join(repo, ".gitignore"), "w") as f:
-        f.write("node_modules/\n")
-
-    assert _git(repo, "init", "-q").returncode == 0
-    assert _git(repo, "add", ".").returncode == 0
-    assert _git(repo, "commit", "-q", "-m", "aside plugin").returncode == 0
-    assert _git(repo, "tag", ASIDE_TAG).returncode == 0
-    return repo
-
-
 class _FixtureMixin(unittest.TestCase):
-    """Shared fixture machinery: two component repos + a relock-derived lock."""
+    """Shared fixture machinery: the docassist component repo + a relock-derived lock."""
 
     @classmethod
     def setUpClass(cls):
         cls._fixture_tmp = tempfile.mkdtemp(prefix="dl-fixtures.")
         cls.docassist_repo, cls.da_head, cls.da_older = \
             _build_docassist_fixture(cls._fixture_tmp)
-        cls.aside_repo = _build_aside_fixture(cls._fixture_tmp)
 
     @classmethod
     def tearDownClass(cls):
@@ -263,7 +234,6 @@ class _FixtureMixin(unittest.TestCase):
         self.env = os.environ.copy()
         self.env.pop("COUNCIL_ALLOW_DIRTY", None)
         self.env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
-        self.env["COUNCIL_ASIDE_REPO"] = self.aside_repo
         self.lock_path = os.path.join(self.repo, "dist", "bundle.lock")
 
         if os.path.isfile(self.lock_path):
@@ -336,11 +306,11 @@ class _FixtureMixin(unittest.TestCase):
 # ---------------------------------------------------------------------------
 # Test 1: full vendoring build
 # ---------------------------------------------------------------------------
-class TestBuildVendorsWheelAndAside(_FixtureMixin):
-    """Archive contains the vendored wheel + aside tree + bundle.lock;
-    node_modules and core-manifest contamination are impossible."""
+class TestBuildVendorsWheel(_FixtureMixin):
+    """Archive contains the vendored wheel + bundle.lock, no retired aside
+    tree, and no core-manifest contamination."""
 
-    def test_build_vendors_wheel_and_aside(self):
+    def test_build_vendors_wheel(self):
         # Two-step pattern: relock first (derives correct pins from the
         # fixtures), then a normal build must succeed against that lock.
         lock = self.relock_lock()
@@ -359,14 +329,12 @@ class TestBuildVendorsWheelAndAside(_FixtureMixin):
             wheel_entry = ("council-dist/vendor/wheels/%s"
                            % lock["docassist_wheel"])
             self.assertIn(wheel_entry, names)
-            self.assertIn("council-dist/vendor/aside/plugin/aside/index.ts",
-                          names)
             self.assertIn("council-dist/bundle.lock", names)
-            # git archive ships tracked files only → node_modules can't enter
+            # Retired component: no aside tree may be shipped any more.
             self.assertFalse(
-                [n for n in names if "node_modules" in n],
-                "node_modules must NOT be vendored: %r"
-                % [n for n in names if "node_modules" in n])
+                [n for n in names if "vendor/aside" in n],
+                "retired vendor/aside must NOT be vendored: %r"
+                % [n for n in names if "vendor/aside" in n])
             # Vendored material lives OUTSIDE core/ and out of the manifest
             self.assertFalse(
                 any("/core/vendor/" in n for n in names),
@@ -406,18 +374,6 @@ class TestFailClosedGuards(_FixtureMixin):
         self.assertIn("FATAL", out)
         self.assertIn("mismatch", out.lower())
 
-    def test_tree_hash_mismatch_fatal(self):
-        lock = self.relock_lock()
-        bad = self._flip_last_hex(lock["aside_tree_sha256"])
-        assert bad != lock["aside_tree_sha256"]
-        self.edit_lock_value("aside_tree_sha256", bad)
-        result = self.run_build()
-        self.assertNotEqual(result.returncode, 0,
-                            "wrong aside tree sha must abort the build")
-        out = result.stdout + result.stderr
-        self.assertIn("FATAL", out)
-        self.assertIn("mismatch", out.lower())
-
     def test_missing_lock_fatal(self):
         # No dist/bundle.lock at all (scratch repo is committed clean)
         self.assertFalse(os.path.isfile(self.lock_path))
@@ -429,9 +385,9 @@ class TestFailClosedGuards(_FixtureMixin):
     def test_incomplete_lock_fatal(self):
         # Drop one key entirely; everything else valid
         lock = self.relock_lock()
-        self.drop_lock_key("aside_tag")
+        self.drop_lock_key("docassist_commit")
         with open(self.lock_path) as f:
-            self.assertNotIn("aside_tag=", f.read())
+            self.assertNotIn("docassist_commit=", f.read())
         result = self.run_build()
         self.assertNotEqual(result.returncode, 0,
                             "incomplete lock must abort the build")
@@ -475,12 +431,11 @@ class TestRelockGeneratesLock(_FixtureMixin):
         for key in LOCK_KEYS:
             self.assertIn(key, parsed, "lock missing key %s" % key)
             self.assertTrue(parsed[key], "lock key %s must be non-empty" % key)
-        # Exactly the six sanctioned keys — no extras
+        # Exactly the four sanctioned keys — no extras (aside retired, track 0′)
         self.assertEqual(set(parsed.keys()), set(LOCK_KEYS),
-                         "lock must carry exactly the six keys, got %r"
+                         "lock must carry exactly the four keys, got %r"
                          % sorted(parsed.keys()))
         self.assertEqual(parsed["docassist_tag"], DOCASSIST_TAG)
-        self.assertEqual(parsed["aside_tag"], ASIDE_TAG)
         self.assertEqual(parsed["docassist_commit"], self.da_head)
         # The hashes are DERIVED from this relock's own rebuild/export: a
         # second --relock over the same fixtures must reproduce them
@@ -509,12 +464,11 @@ class TestRelockGeneratesLock(_FixtureMixin):
 # ---------------------------------------------------------------------------
 # Test 8: deterministic tree digest across builds
 # ---------------------------------------------------------------------------
-class TestDeterministicTreeSha(_FixtureMixin):
+class TestDeterministicWheelRebuild(_FixtureMixin):
     """A single relock lock verifies against TWO independent builds: the
-    aside-export+hash routine is deterministic (SOURCE_DATE_EPOCH-pinned
-    wheel rebuild included)."""
+    offline wheel rebuild is deterministic (SOURCE_DATE_EPOCH-pinned)."""
 
-    def test_deterministic_tree_sha(self):
+    def test_deterministic_wheel_rebuild(self):
         lock = self.relock_lock()
         r1 = self.run_build("det-a")
         self.assertEqual(r1.returncode, 0,
@@ -553,14 +507,14 @@ class TestDeterministicTreeSha(_FixtureMixin):
 # Test 9: missing component repo
 # ---------------------------------------------------------------------------
 class TestRepoMissingFatal(_FixtureMixin):
-    """A nonexistent COUNCIL_ASIDE_REPO aborts the build before anything else."""
+    """A nonexistent COUNCIL_DOCASSIST_REPO aborts the build before anything else."""
 
     def test_repo_missing_fatal(self):
         self.relock_lock()
-        self.env["COUNCIL_ASIDE_REPO"] = "/nonexistent/repo/path"
+        self.env["COUNCIL_DOCASSIST_REPO"] = "/nonexistent/repo/path"
         result = self.run_build()
         self.assertNotEqual(result.returncode, 0,
-                            "missing aside repo must abort the build")
+                            "missing docassist repo must abort the build")
         out = result.stdout + result.stderr
         self.assertIn("FATAL", out)
         self.assertIn("/nonexistent/repo/path", out)

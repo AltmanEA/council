@@ -57,7 +57,7 @@
         "state": { "enum": ["pending", "delivered", "answered"], "description": "explicit escalation state (never derived); pending -> rebuild+deliver on recovery, delivered -> repeat-stop only, answered -> read outcome" },
         "raised_at": { "type": "string" },
         "delivered_at": { "type": ["string", "null"] },
-        "channel": { "enum": ["aside", "in-chat", null], "description": "null = never delivered yet" },
+        "channel": { "enum": ["in-chat", null], "description": "null = never delivered yet" },
         "payload_sha256": { "type": ["string", "null"] },
         "message_id": { "type": ["string", "null"] },
         "attempts": { "type": "integer", "minimum": 0, "description": "never a gate (never-gating)" },

@@ -66,12 +66,10 @@ Expected output checks:
 - `Locked version: <VERSION>` — this is the pinned version;
 - `Core manifest: N files` (entries carry the `.council/` prefix);
 - `Updater copied to .council/update.sh`;
-- `[section docassist]` / `[section aside]` lines when the bundle ships (the
-  docassist wheel installs into the dedicated `.council/venv`; the aside tree
-  lands in `.council/vendor/opencode-aside/` and registers with a RELATIVE
-  managed path); sections already complete print `skipping` (completion
-  markers under `.council/.install/` make a re-run idempotent — re-running
-  `install.sh` is the recovery path);
+- `[section docassist]` lines when the bundle ships (the docassist wheel
+  installs into the dedicated `.council/venv`); sections already complete
+  print `skipping` (completion markers under `.council/.install/` make a
+  re-run idempotent — re-running `install.sh` is the recovery path);
 - `generated .council/docs-manifest.yaml (core)` and `generated host
   docs-manifest.yaml` (or `already exists — kept host version` on overlay) —
   without them the Documentation Worker and `check_all.py` cannot run;
@@ -156,9 +154,21 @@ Behaviour:
   be broken after the update).
 - **Backup:** every core file is copied to `.council/backup-<timestamp>/`
   before being overwritten.
-- **Sections:** bundle sections (`docassist`, `aside`) are re-installed only
+- **Sections:** bundle sections (`docassist`) are re-installed only
   where their completion markers were present (idempotent per-section
   re-install); the host `.council/bundle.lock` is refreshed.
+- **Retired opencode-aside removal (track 0′, 2026-12-31 — pattern
+  `TRANSLATOR_REMOVED`):** a legacy host that still carries the retired aside
+  section (its managed plugin registration in `opencode.jsonc`, the vendored
+  `.council/vendor/opencode-aside/` tree, or `.council/.install/aside.complete`)
+  is migrated in place by the same update: the managed registration is
+  stripped (foreign config entries untouched), the vendor tree and marker are
+  removed, and a `NOTE: the retired opencode-aside section was removed from
+  this host` line prints.  This is a notice, never a fail-stop.  To migrate
+  without a new archive, do the same three steps by hand: delete the
+  `{"package": "./.council/vendor/opencode-aside/plugin/aside", …}` plugin
+  entry from `opencode.jsonc`, `rm -rf .council/vendor/opencode-aside`, and
+  `rm -f .council/.install/aside.complete`.
 - **Removals:** files that were core in the old release but are absent from
   the new one are deleted — each deletion prints the preserved backup path.
   Read the `[removed]` lines; they are not silent.  Manifest entries carry the
@@ -308,10 +318,11 @@ bash dist/test-dry-run.sh          # exit 0 = 14-stage acceptance gate (A1–A9)
 The 14-stage gate covers: build + sums (A1), init install into an empty host,
 update with checksum verification, `[removed]` branch + backup restore, tamper
 detection, overlay install + broken-install precheck, fail-closed vendor↔lock
-refusal (A1′), relative aside registration (A2′), idempotent re-run (A4),
-fail-closed abort + `--components` consistency (A5′), three-world uninstall
-(A7), two-machines rule (A8), rebuild determinism (A9), host-rules seed +
-byte-survival.  Run it after any change to `dist/*.sh`,
+refusal (A1′), relative managed config entry + foreign-plugins preserved + no
+retired aside written (A2′), idempotent re-run (A4), fail-closed abort +
+`--components` consistency + retired-aside removal on update (A5′),
+three-world uninstall (A7), two-machines rule (A8), rebuild determinism (A9),
+host-rules seed + byte-survival.  Run it after any change to `dist/*.sh`,
 before shipping an archive to a real host.  Smoke builds go to a private temp
 dir via `COUNCIL_OUT_DIR` — the run never touches release artifacts staged in
 `dist/out/` (BLG-sess-v3--18).
@@ -336,8 +347,9 @@ bash dist/build.sh dev-custom-version   # explicit VERSION — no tag required
 ```
 
 `bash dist/build.sh --relock` refreshes `bundle.lock` from the highest `v*`
-tags of the upstream component repos (docassist, opencode-aside); the lock is
-committed together with the release.  A dirty or incomplete lock is FATAL —
+tag of the upstream docassist repo (the opencode-aside component was retired,
+track 0′); the lock is committed together with the release.  A dirty or
+incomplete lock is FATAL —
 see `docs/spec/planned-architecture/council-distribution.md` §2.2 (spec
 `council-distribution`).
 
@@ -353,8 +365,9 @@ bash install.sh --target /path/to/host --uninstall
 The uninstall contract reverses exactly the three worlds the installer
 owns (spec `council-distribution` §4.6):
 
-1. **Config** — managed entries removed from `opencode.jsonc` (`plugins`
-   aside entry, legacy `./.council/skills` skills entry).  Foreign entries
+1. **Config** — managed entries removed from `opencode.jsonc` (legacy aside
+   `plugins` entry if still present on a pre-0′ host, legacy
+   `./.council/skills` skills entry).  Foreign entries
    are never touched; a foreign entry surviving uninstall is expected.
    Host-wiring managed blocks are also stripped here: the AGENTS.md
    `council:begin/end` router clause and the README `council:echo` region are
