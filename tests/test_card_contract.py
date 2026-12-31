@@ -4,8 +4,8 @@ Test groups:
   (a) Validator unit tests — one targeted failing test per rule ID +
       conformant 6-line and full 10-line cards + tolerance/robustness cases.
   (b) Scripted dry-run of the operating loop (mechanical bundle → [],
-      audit absent, U+00B7 in Translations, bare approve accepted;
-      semantic bundle → check_approve requires object).
+      audit absent, U+00B7 in Translations, "одобрено" accepted;
+      semantic bundle → check_approve requires "одобрено: <object>").
   (c) Prose-anchor tests against .agents/skills/documentation/SKILL.md
       §Step-(5) Approve section.
 
@@ -593,7 +593,7 @@ class TestScriptedDryRun(unittest.TestCase):
         audit is clean → Audit line absent.
         Translations line present (auto_sync).
         Card must be <= 10 lines.
-        check_approve(classification=mechanical, reply="approve") must return True.
+        check_approve(classification=mechanical, reply="одобрено") must return True.
         """
         bundle = {
             "files": [
@@ -629,10 +629,10 @@ class TestScriptedDryRun(unittest.TestCase):
         # Card must be <= 10 lines
         self.assertLessEqual(len(card), MAX_CARD_LINES)
 
-        # Bare "approve" accepted for mechanical
+        # Bare "одобрено" accepted for mechanical
         self.assertTrue(
-            check_approve("approve", "mechanical"),
-            "Bare approve must be accepted for mechanical",
+            check_approve("одобрено", "mechanical"),
+            "Bare одобрено must be accepted for mechanical",
         )
 
     def test_mechanical_dry_run_with_audit_finding(self):
@@ -650,7 +650,7 @@ class TestScriptedDryRun(unittest.TestCase):
         self.assertEqual(findings, [], f"Mechanical bundle with audit had findings: {findings}")
 
     def test_semantic_dry_run_requires_object(self):
-        """Semantic bundle → bare "approve" must be rejected by check_approve.
+        """Semantic bundle → bare "одобрено" must be rejected by check_approve.
 
         The operator must name the object of the semantic change.
         """
@@ -665,28 +665,33 @@ class TestScriptedDryRun(unittest.TestCase):
         findings = validate_card(card)
         self.assertEqual(findings, [], "Semantic card should validate")
 
-        # Bare approve must NOT be accepted for semantic
+        # Bare одобрено must NOT be accepted for semantic
         self.assertFalse(
-            check_approve("approve", "semantic"),
-            "Bare approve must be rejected for semantic",
+            check_approve("одобрено", "semantic"),
+            "Bare одобрено must be rejected for semantic",
         )
 
-        # approve: <noun phrase> must be accepted
+        # одобрено: <noun phrase> must be accepted
         self.assertTrue(
-            check_approve("approve: rewrite of the Safety section", "semantic"),
-            "approve: <noun phrase> must be accepted for semantic",
+            check_approve("одобрено: переписывание раздела Safety", "semantic"),
+            "одобрено: <noun phrase> must be accepted for semantic",
         )
 
     def test_semantic_dry_run_no_object_rejected(self):
-        """Semantic bundle → approve: (empty object) must be rejected."""
+        """Semantic bundle → одобрено: (empty object) must be rejected."""
         self.assertFalse(
-            check_approve("approve:", "semantic"),
-            "approve: with empty object must be rejected for semantic",
+            check_approve("одобрено:", "semantic"),
+            "одобрено: with empty object must be rejected for semantic",
         )
         self.assertFalse(
-            check_approve("approve:   ", "semantic"),
-            "approve: with whitespace-only object must be rejected for semantic",
+            check_approve("одобрено:   ", "semantic"),
+            "одобрено: with whitespace-only object must be rejected for semantic",
         )
+
+    def test_legacy_approve_reply_is_not_consent(self):
+        """Dual-lexicon transition: legacy approve / approve: <object> is re-asked, not consent."""
+        self.assertFalse(check_approve("approve", "mechanical"))
+        self.assertFalse(check_approve("approve: rewrite of the Safety section", "semantic"))
 
 
 # ---------------------------------------------------------------------------
@@ -793,12 +798,12 @@ class TestAnchorStep5Approve(unittest.TestCase):
             "SKILL.md Step-(5) must contain 'State:' card field label",
         )
 
-    def test_anchor_approve_mechanical_bare(self):
-        """The Step-(5) section must mention bare 'approve' for mechanical changes."""
+    def test_anchor_approve_mechanical_token(self):
+        """The Step-(5) section must state the closed-grammar token 'одобрено'."""
         self.assertIn(
-            "approve",
+            "одобрено",
             self.section.lower(),
-            "SKILL.md Step-(5) must reference 'approve' for mechanical changes",
+            "SKILL.md Step-(5) must reference 'одобрено' for mechanical changes",
         )
 
     def test_anchor_approve_semantic_object_required(self):
@@ -808,6 +813,32 @@ class TestAnchorStep5Approve(unittest.TestCase):
             self.section.lower(),
             "SKILL.md Step-(5) must reference 'semantic' changes",
         )
+        self.assertIn(
+            "одобрено: <noun phrase>",
+            self.section.lower(),
+            "SKILL.md Step-(5) must require 'одобрено: <noun phrase>' for semantic changes",
+        )
+
+    def test_anchor_closed_grammar_link_and_tokens(self):
+        """The Step-(5) section links the closed grammar owner (§6.1) and names its tokens."""
+        self.assertIn("docs/spec/documentation-rules/index.md", self.section)
+        self.assertIn("§6.1", self.section)
+        for token in ("вариант N", "defer", "непонятно"):
+            self.assertIn(
+                token,
+                self.section,
+                f"closed answer grammar token missing from SKILL.md Step-(5): {token!r}",
+            )
+        self.assertIn(
+            "dual-lexicon transition",
+            self.section.lower(),
+            "SKILL.md Step-(5) must document the dual-lexicon transition",
+        )
+
+    def test_anchor_no_old_normative_approve_wording(self):
+        """Old normative wording is gone; legacy 'approve' only appears as documented transition."""
+        self.assertNotIn("A bare `approve` approves", self.section)
+        self.assertNotIn("`approve: <noun phrase>` naming its object", self.section)
 
     def test_anchor_mechanical_keyword(self):
         """The Step-(5) section must mention 'mechanical' as a classification."""
@@ -872,8 +903,8 @@ class TestAnchorActiveContractVocabulary(unittest.TestCase):
     The v0.x `trust_level: safe | review` vocabulary is absent from the active
     contract; delegation carries `classification: mechanical | semantic`, which
     feeds the Approval Card `Classification` field and is advisory-only. Every
-    write still requires the in-chat step-(5) approve (OP-1); classification
-    only selects the approve form.
+    write still requires the in-chat step-(5) approval answer; classification
+    only selects the answer form.
     """
 
     FORBIDDEN = (

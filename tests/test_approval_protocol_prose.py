@@ -186,5 +186,51 @@ class TestApprovalProtocolProse(unittest.TestCase):
                 self.assertNotIn("A bare \"да\" is not a named approve", text)
 
 
+DOC_SKILL = REPO / ".agents" / "skills" / "documentation" / "SKILL.md"
+
+
+class TestDocumentationSkillClosedGrammar(unittest.TestCase):
+    """VA3: the documentation skill speaks the single closed answer grammar.
+
+    The grammar itself is owned by docs/spec/documentation-rules/index.md §6.1;
+    the documentation skill carries the documentation-path instance and links
+    the owner. The legacy approve wording may appear only as the documented
+    dual-lexicon transition note (it is removed from skill prose after the
+    pilot).
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        full = DOC_SKILL.read_text(encoding="utf-8")
+        start = full.find("### Step-(5) Approve")
+        assert start >= 0, "documentation SKILL.md must keep Step-(5) Approve"
+        after = full[start:]
+        nxt = after.find("\n### ", 1)
+        cls.section = " ".join((after[:nxt] if nxt >= 0 else after).split())
+
+    def test_links_closed_answer_grammar_owner(self):
+        self.assertIn(STD_LINK + "` §6.1", self.section)
+
+    def test_names_all_closed_grammar_tokens(self):
+        for token in ("`одобрено`", "`одобрено: <noun phrase>`", "`вариант N`",
+                      "`defer`", "`непонятно`"):
+            with self.subTest(token=token):
+                self.assertIn(token, self.section)
+
+    def test_no_hashes_or_paths_in_operator_answer(self):
+        self.assertIn("no hashes or paths in the operator", self.section)
+
+    def test_legacy_wording_marked_as_transition(self):
+        low = self.section.lower()
+        self.assertIn("dual-lexicon transition", low)
+        self.assertIn("re-asked in plain words", low)
+        self.assertIn("never interpreted as consent", low)
+
+    def test_old_normative_wording_removed(self):
+        self.assertNotIn("A bare `approve` approves", self.section)
+        self.assertNotIn("requires `approve: <noun phrase>`", self.section)
+        self.assertNotIn("without an `approve` reply", self.section)
+
+
 if __name__ == "__main__":
     unittest.main()

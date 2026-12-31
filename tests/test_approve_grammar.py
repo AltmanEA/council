@@ -1,15 +1,19 @@
-"""Table-driven unit tests for check_approve — approve grammar contract.
+"""Table-driven unit tests for check_approve — closed answer grammar contract.
 
-Table-driven unittest over check_approve cases from the target-task spec.
+Table-driven unittest over check_approve cases for the single closed answer
+grammar owned by docs/spec/documentation-rules/index.md §6.1 (VA3: the
+canonical approval answer token is "одобрено"; the legacy "approve" wording is
+re-asked during the dual-lexicon transition, never treated as consent).
+
 Tests each (reply, classification, expected) tuple independently.
 
 Grammar:
-  classification mechanical: bare "approve" → True; "approve: anything" → True.
-  classification semantic: bare "approve" → False;
-                           "approve: <non-empty noun phrase>" → True;
-                           "approve:" / "approve:   " (empty object) → False.
+  classification mechanical: bare "одобрено" → True; "одобрено: anything" → True.
+  classification semantic: bare "одобрено" → False;
+                           "одобрено: <non-empty noun phrase>" → True;
+                           "одобрено:" / "одобрено:   " (empty object) → False.
   case-insensitive token match; surrounding whitespace tolerated;
-  anything not starting with the token → False.
+  anything not starting with the token → False (including legacy "approve").
 """
 import unittest
 
@@ -19,61 +23,76 @@ from tests.card_contract import check_approve
 # Table of (reply, classification, expected_result) test cases
 APPROVE_CASES = [
     # --- mechanical classification ---
-    # Bare approve accepted for mechanical
-    ("approve", "mechanical", True),
-    ("  approve  ", "mechanical", True),  # surrounding whitespace tolerated
-    ("APPROVE", "mechanical", True),  # case-insensitive
-    ("Approve", "mechanical", True),  # mixed case
-    ("  APPROVE  ", "mechanical", True),  # case-insensitive + whitespace
+    # Bare одобрено accepted for mechanical
+    ("одобрено", "mechanical", True),
+    ("  одобрено  ", "mechanical", True),  # surrounding whitespace tolerated
+    ("ОДОБРЕНО", "mechanical", True),  # case-insensitive
+    ("Одобрено", "mechanical", True),  # mixed case
+    ("  ОДОБРЕНО  ", "mechanical", True),  # case-insensitive + whitespace
 
-    # approve: anything accepted for mechanical
-    ("approve: yes", "mechanical", True),
-    ("approve: confirmed", "mechanical", True),
-    ("approve: anything at all", "mechanical", True),
-    ("APPROVE: YES", "mechanical", True),  # case-insensitive
-    ("  approve:  details  ", "mechanical", True),  # whitespace around colon value
+    # одобрено: anything accepted for mechanical
+    ("одобрено: да", "mechanical", True),
+    ("одобрено: подтверждено", "mechanical", True),
+    ("одобрено: anything at all", "mechanical", True),
+    ("ОДОБРЕНО: ДА", "mechanical", True),  # case-insensitive
+    ("  одобрено:  details  ", "mechanical", True),  # whitespace around colon value
 
-    # approve: with empty object also accepted for mechanical
-    ("approve:", "mechanical", True),
-    ("approve:   ", "mechanical", True),
+    # одобрено: with empty object also accepted for mechanical
+    ("одобрено:", "mechanical", True),
+    ("одобрено:   ", "mechanical", True),
 
     # --- semantic classification ---
-    # Bare approve rejected for semantic
+    # Bare одобрено rejected for semantic
+    ("одобрено", "semantic", False),
+    ("  одобрено  ", "semantic", False),  # whitespace around token still bare
+    ("ОДОБРЕНО", "semantic", False),  # case-insensitive still bare
+
+    # одобрено: <non-empty noun phrase> accepted for semantic
+    ("одобрено: переписывание раздела Safety", "semantic", True),
+    ("одобрено: обновление спецификации", "semantic", True),
+    ("одобрено: добавить термин в глоссарий", "semantic", True),
+    ("одобрено: safety rewrite", "semantic", True),
+    ("  одобрено: rewrite  ", "semantic", True),  # whitespace around value
+
+    # одобрено: with empty object rejected for semantic
+    ("одобрено:", "semantic", False),
+    ("одобрено:   ", "semantic", False),
+    ("одобрено:  ", "semantic", False),
+
+    # --- legacy lexicon is NOT consent (dual-lexicon transition) ---
+    ("approve", "mechanical", False),
     ("approve", "semantic", False),
-    ("  approve  ", "semantic", False),  # whitespace around token still bare
-    ("APPROVE", "semantic", False),  # case-insensitive still bare
+    ("approve: rewrite of the Safety section", "semantic", False),
+    ("approve: yes", "mechanical", False),
+    ("APPROVE", "mechanical", False),
 
-    # approve: <non-empty noun phrase> accepted for semantic
-    ("approve: rewrite of the Safety section", "semantic", True),
-    ("approve: glossary update", "semantic", True),
-    ("approve: add term to glossary", "semantic", True),
-    ("approve: safety rewrite", "semantic", True),
-    ("  approve: rewrite  ", "semantic", True),  # whitespace around value
+    # --- other closed-list answers are not approvals ---
+    ("вариант 1", "mechanical", False),
+    ("вариант N", "semantic", False),
+    ("defer", "mechanical", False),
+    ("не знаю", "semantic", False),
+    ("непонятно", "mechanical", False),
+    ("одобряю", "mechanical", False),  # simple phrase: §6.1 condition, not token
+    ("да", "mechanical", False),
 
-    # approve: with empty object rejected for semantic
-    ("approve:", "semantic", False),
-    ("approve:   ", "semantic", False),
-    ("approve:  ", "semantic", False),
-
-    # --- case-insensitive matching ---
-    # Any non-approve token → False
-    ("approved", "mechanical", False),  # prefix match, not exact token
-    ("approving", "mechanical", False),
-    ("approve-me", "mechanical", False),
-    ("disapprove", "mechanical", False),
+    # --- case-insensitive matching / non-token replies ---
+    ("одобрен", "mechanical", False),  # prefix match, not exact token
+    ("одобрение", "mechanical", False),
+    ("одобрено-да", "mechanical", False),
+    ("неодобрено", "mechanical", False),
     ("yes", "mechanical", False),
-    ("approve", "unknown-classification", False),  # unknown classification → False
+    ("одобрено", "unknown-classification", False),  # unknown classification → False
 
-    # --- reply not starting with approve token ---
+    # --- reply not starting with the approval token ---
     ("no", "mechanical", False),
     ("ok", "mechanical", False),
-    ("approve: yes no", "mechanical", True),  # first token is approve → still True for mechanical
+    ("одобрено: да нет", "mechanical", True),  # first token is одобрено → mechanical True
     ("", "mechanical", False),  # empty string
     ("   ", "mechanical", False),  # whitespace only
 
     # --- semantic edge cases ---
-    ("approve: x", "semantic", True),  # single-char object accepted
-    ("approve: a very long noun phrase with many words", "semantic", True),
+    ("одобрено: x", "semantic", True),  # single-char object accepted
+    ("одобрено: a very long noun phrase with many words", "semantic", True),
 ]
 
 
@@ -94,59 +113,71 @@ class TestApproveGrammar(unittest.TestCase):
             )
 
     def test_mechanical_bare_approve_cases(self):
-        """All bare-approve cases for mechanical classification return True."""
+        """All bare-одобрено cases for mechanical classification return True."""
         for reply, _cls, expected in APPROVE_CASES:
-            if _cls == "mechanical" and reply.strip() == "approve":
+            if _cls == "mechanical" and reply.strip().lower() == "одобрено":
                 self.assertTrue(
                     check_approve(reply, "mechanical"),
-                    f"Bare approve should be accepted for mechanical: {reply!r}",
+                    f"Bare одобрено should be accepted for mechanical: {reply!r}",
                 )
 
     def test_mechanical_approve_with_colon_cases(self):
-        """All 'approve: ...' cases for mechanical classification return True."""
+        """All 'одобрено: ...' cases for mechanical classification return True."""
         for reply, _cls, expected in APPROVE_CASES:
-            if _cls == "mechanical" and reply.strip().lower().startswith("approve:"):
+            if (_cls == "mechanical"
+                    and reply.strip().lower().startswith("одобрено:")
+                    and expected):
                 self.assertTrue(
                     check_approve(reply, "mechanical"),
-                    f"approve: <anything> should be accepted for mechanical: {reply!r}",
+                    f"одобрено: <anything> should be accepted for mechanical: {reply!r}",
                 )
 
     def test_semantic_bare_approve_rejected(self):
-        """All bare-approve cases for semantic classification return False."""
+        """All bare-одобрено cases for semantic classification return False."""
         for reply, _cls, expected in APPROVE_CASES:
-            if _cls == "semantic" and reply.strip() == "approve":
+            if _cls == "semantic" and reply.strip().lower() == "одобрено":
                 self.assertFalse(
                     check_approve(reply, "semantic"),
-                    f"Bare approve should be rejected for semantic: {reply!r}",
+                    f"Bare одобрено should be rejected for semantic: {reply!r}",
                 )
 
     def test_semantic_approve_with_object_accepted(self):
-        """All 'approve: <non-empty>' cases for semantic classification return True."""
+        """All 'одобрено: <non-empty>' cases for semantic classification return True."""
         for reply, _cls, expected in APPROVE_CASES:
-            if _cls == "semantic" and reply.strip().lower().startswith("approve:"):
+            if _cls == "semantic" and reply.strip().lower().startswith("одобрено:"):
                 stripped_obj = reply.strip().split(":", 1)[1].strip()
                 if stripped_obj:
                     self.assertTrue(
                         check_approve(reply, "semantic"),
-                        f"approve: <object> should be accepted for semantic: {reply!r}",
+                        f"одобрено: <object> should be accepted for semantic: {reply!r}",
                     )
 
     def test_semantic_approve_empty_object_rejected(self):
-        """approve: with empty/whitespace-only object for semantic returns False."""
-        for empty_reply in ["approve:", "approve:  ", "approve:   "]:
+        """одобрено: with empty/whitespace-only object for semantic returns False."""
+        for empty_reply in ["одобрено:", "одобрено:  ", "одобрено:   "]:
             self.assertFalse(
                 check_approve(empty_reply, "semantic"),
                 f"Empty object should be rejected for semantic: {empty_reply!r}",
             )
 
+    def test_legacy_approve_is_not_consent(self):
+        """Dual-lexicon transition: a legacy 'approve' reply is re-asked, not consent."""
+        for legacy in ("approve", "approve: rewrite of the Safety section",
+                       "approve: yes", "APPROVE"):
+            for cls in ("mechanical", "semantic"):
+                self.assertFalse(
+                    check_approve(legacy, cls),
+                    f"Legacy reply must not be consent: {legacy!r} ({cls})",
+                )
+
     def test_non_approve_token_rejected(self):
-        """Anything not starting with 'approve' token returns False."""
+        """Anything not starting with the 'одобрено' token returns False."""
         for reply, _cls, expected in APPROVE_CASES:
             if expected is False and reply.strip():
-                if not reply.strip().lower().startswith("approve"):
+                if not reply.strip().lower().startswith("одобрено"):
                     self.assertFalse(
                         check_approve(reply, _cls),
-                        f"Non-approve token should be rejected: {reply!r} ({_cls})",
+                        f"Non-одобрено token should be rejected: {reply!r} ({_cls})",
                     )
 
 
