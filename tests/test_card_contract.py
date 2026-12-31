@@ -829,14 +829,14 @@ class TestAnchorStep5Approve(unittest.TestCase):
                 self.section,
                 f"closed answer grammar token missing from SKILL.md Step-(5): {token!r}",
             )
-        self.assertIn(
-            "dual-lexicon transition",
-            self.section.lower(),
-            "SKILL.md Step-(5) must document the dual-lexicon transition",
-        )
+    def test_anchor_legacy_approve_wording_removed(self):
+        """VA3 post-pilot: the legacy approve wording is removed from skill prose."""
+        self.assertNotIn("legacy `approve`", self.section)
+        self.assertNotIn("`approve: <object>`", self.section)
+        self.assertNotIn("dual-lexicon transition", self.section.lower())
 
     def test_anchor_no_old_normative_approve_wording(self):
-        """Old normative wording is gone; legacy 'approve' only appears as documented transition."""
+        """Old normative wording is gone from the skill prose."""
         self.assertNotIn("A bare `approve` approves", self.section)
         self.assertNotIn("`approve: <noun phrase>` naming its object", self.section)
 

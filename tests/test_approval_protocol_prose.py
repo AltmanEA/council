@@ -220,11 +220,12 @@ class TestDocumentationSkillClosedGrammar(unittest.TestCase):
     def test_no_hashes_or_paths_in_operator_answer(self):
         self.assertIn("no hashes or paths in the operator", self.section)
 
-    def test_legacy_wording_marked_as_transition(self):
+    def test_legacy_approve_wording_removed_after_pilot(self):
+        """VA3 post-pilot: the legacy approve wording is removed from skill prose."""
         low = self.section.lower()
-        self.assertIn("dual-lexicon transition", low)
-        self.assertIn("re-asked in plain words", low)
-        self.assertIn("never interpreted as consent", low)
+        self.assertNotIn("dual-lexicon transition", low)
+        self.assertNotIn("legacy `approve`", self.section)
+        self.assertNotIn("`approve: <object>`", self.section)
 
     def test_old_normative_wording_removed(self):
         self.assertNotIn("A bare `approve` approves", self.section)
