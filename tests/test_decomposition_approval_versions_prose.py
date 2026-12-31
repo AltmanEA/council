@@ -56,30 +56,49 @@ class TestApprovalVersionsProse(unittest.TestCase):
     # --- decomposition skill: approval and versions ---
 
     def test_decomposition_skill_version_bumped(self):  # (1)
-        self.assertIn('version: "1.5.0"', self.dtext)
+        self.assertIn('version: "1.6.0"', self.dtext)
 
     def test_approval_section_exists(self):  # (2)
         self.assertIn("## Approval and versions (D3, D7)", self.dtext)
 
-    def test_digest_card_cap_and_four_field_contract(self):  # (3) D7
+    def test_digest_card_cap_and_unified_decision_form(self):  # (3) D2/D5
         self.sec_has("**digest approval card** (дайджест-карточка одобрения) of **≤60 lines**")
-        self.sec_has("four-field contract of `implementation` §Operator Cards")
+        self.sec_has("unified decision card of `implementation` §Operator Cards")
+        self.sec_has("docs/spec/documentation-rules/index.md` §6.1")
         self.sec_has("ЧТО случилось → ПОЧЕМУ → ЧТО ОТ ВАС → чего мы НЕ делаем")
         self.sec_has("not a new Approval Card process or gate")
+        self.sec_has("stop-list of `implementation` §Operator Cards")
 
-    def test_digest_card_module_table_and_sha256_pointers(self):  # (4) D7
-        self.sec_has("`id · ответственность · владеемые пути · зависимости · точка входа`")
-        self.sec_has("`путь@sha256` pointers to the manifest and contracts files")
-        self.sec_has("appendix by reference")
-        self.sec_has("| id | Ответственность | Владеемые пути | Зависимости | Точка входа |")
+    def test_digest_card_plain_main_text_and_technical_block(self):  # (4) D2/D4
         self.sec_has("КАРТОЧКА ОДОБРЕНИЯ · карта модулей v<N>")
+        self.sec_has("Что решаем: одобрить карту модулей и контракты")
+        self.sec_has("Что изменится:")
+        self.sec_has("Что не изменится:")
+        self.sec_has("Обратимо: да — до старта реализации")
+        self.sec_has("Что от вас: «одобряю»")
+        self.sec_has("Чего мы НЕ делаем:")
+        self.sec_has("Если содержимое изменится после твоего ответа, одобрение недействительно — я покажу новую карточку.")
+        self.sec_has("Технические подробности (необязательно проверять):")
+        self.sec_has("| id | Ответственность | Владеемые пути | Зависимости | Точка входа |")
         self.sec_has("манифест: <manifest-path>@<sha256>")
         self.sec_has("контракты: <contracts-path>@<sha256>")
+        self.sec_has("отпечаток показанной карточки: <card-id> ⇒ <manifest-sha256> / <contracts-sha256>")
+        # main template body (before the technical block) carries no hashes/paths
+        tmpl = self.sec_flat.split("```")[1]
+        main, tech = tmpl.split("Технические подробности")
+        self.assertNotIn("sha256", main)
+        self.assertNotIn("@<", main)
 
-    def test_named_approve_names_version_and_hashes(self):  # (5) D7
-        self.sec_has("Named approve names the object, version, and hashes")
-        self.sec_has("«одобрить карту модулей v1: манифест <путь>@<sha256>, контракты <путь>@<sha256>»")
-        self.sec_has("A bare \"да\" is not a named approve")
+    def test_named_approve_no_hashes_in_answer(self):  # (5) D1/D3/D4
+        self.sec_has("hashes and paths are never requested in the operator's answer")
+        self.sec_has("The map approval is reversible until implementation starts")
+        self.sec_has("a simple phrase is enough")
+        self.sec_has("names the object in simple words exactly as the card shows")
+        self.sec_has("Silent re-pin is forbidden for every approval object")
+        self.sec_has("pair-link «card ⇒ pin»")
+        self.sec_has("fail-closed: the agent does not judge the materiality of the change")
+        self.sec_has("содержимое изменилось, прежнее одобрение недействительно")
+        self.assertNotIn("Named approve names the object, version, and hashes", self.sec)
 
     def test_one_approve_per_map_contracts_changeset(self):  # (6) D7
         self.sec_has("the map and contracts are approved by one named approve per changeset")
@@ -138,7 +157,7 @@ class TestApprovalVersionsProse(unittest.TestCase):
     # --- implementation skill: contract prompt surface ---
 
     def test_implementation_skill_version_bumped(self):  # (15)
-        self.assertIn('version: "1.9.0"', self.itext)
+        self.assertIn('version: "1.10.0"', self.itext)
 
     def test_prompt_contract_has_quoted_data_slot(self):  # (16) D3
         self.prompt_has("quoted data")

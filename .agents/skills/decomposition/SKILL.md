@@ -2,7 +2,7 @@
 name: decomposition
 description: When an approved consensus-doc (ТЗ) needs a module map, module contracts (internal API), and a task graph with traceability before implementation — the trigger checklist is detected automatically and emits a signal card/line, but the layer runs only on an explicit named operator order. Produces at most three artifacts under the brief-parameterized artifact directory in the target project root (outside docs/ and the session workspace). Sole writer is the orchestrator on the primary model; no new gates, Approval Cards, or subagent roles. Do NOT use for a change inside one existing module, for documentation under docs/, or in place of implementation cycles.
 metadata:
-  version: "1.5.0"
+  version: "1.6.0"
 ---
 
 # Decomposition Worker
@@ -49,13 +49,19 @@ Signal card template (single owner — this section):
 
 ```
 СИГНАЛ СЛОЯ ДЕКОМПОЗАЦИИ · не запуск
-Что случилось: задача <id>, нужен слой, признак: <X>; <факт/цитата ≤1 строки>.
+Что случилось: задача <название задачи словами>, нужен слой, признак: <X>; <факт/цитата ≤1 строки>.
 Почему: границы модулей и контракты — зона навыка decomposition; implementation их не меняет.
-Что от вас: явный именованный заказ «запустить слой decomposition: <consensus-doc>» или «не запускать» (задача идёт обычным implementation).
-Чего мы НЕ делаем: не запускаем слой автоматически; не пишем в <decomposition-dir>/; не меняем контракты и не создаём модули.
+Что изменится: ничего — сигнал информационный, слой не запущен.
+Что не изменится: текущая задача продолжается обычным implementation.
+Обратимо: да — никаких изменений не вносится.
+Что от вас: явный именованный заказ «запустить слой decomposition: <название ТЗ словами>» или «не запускать» (задача идёт обычным implementation).
+Чего мы НЕ делаем: не запускаем слой автоматически; не пишем в каталог артефактов; не меняем контракты и не создаём модули.
+Если содержимое изменится после твоего ответа, одобрение недействительно — я покажу новую карточку.
+
+Технические подробности (необязательно проверять): задача <id>; ТЗ <consensus-doc path>; каталог артефактов <decomposition-dir>.
 ```
 
-The card follows the four-field contract of `implementation` §Operator Cards; it is informational and never gates the cycle.
+The card follows the unified decision card and four-field contract of `implementation` §Operator Cards; it is informational and never gates the cycle.
 
 ### Launch
 
@@ -193,56 +199,83 @@ required `modules`.
 ### Digest approval card
 
 A map+contracts changeset is presented to the operator as a **digest approval
-card** (дайджест-карточка одобрения) of **≤60 lines**, built on the four-field contract of `implementation`
-§Operator Cards (link, not restatement:
-`ЧТО случилось → ПОЧЕМУ → ЧТО ОТ ВАС → чего мы НЕ делаем`). The card is a
-message form, not a new Approval Card process or gate.
+card** (дайджест-карточка одобрения) of **≤60 lines**: an instance of the
+unified decision card of `implementation` §Operator Cards (link, not
+restatement; the working text is in explicit agreement with the operator
+communication standard `docs/spec/documentation-rules/index.md` §6.1). The card
+is a message form, not a new Approval Card process or gate. It extends the
+four-field contract (`ЧТО случилось → ПОЧЕМУ → ЧТО ОТ ВАС → чего мы НЕ
+делаем`) with consequences, reversibility, and the invalidation rule.
 
-The card carries:
-
-- a **module table** with columns `id · ответственность · владеемые пути ·
-  зависимости · точка входа` (the entry point is the module facade);
-- `путь@sha256` pointers to the manifest and contracts files.
-
-YAML and contracts are an appendix by reference (`путь@sha256`), never pasted
-into the card.
+The card carries the mandatory decision fields in plain Russian: what we
+decide/approve; what changes and what does not change; reversibility + how to
+roll back; what we ask from you; what we do NOT do; the invalidation rule
+phrase. The module table and pointer lines belong to the optional technical
+details block at the end, never to the main text; YAML and contracts are an
+appendix by reference (`путь@sha256`), never pasted into the main text. The
+main text obeys the stop-list of `implementation` §Operator Cards (no hashes,
+paths, codes, internal names, or English calques).
 
 Template (single owner — this section):
 
 ```
 КАРТОЧКА ОДОБРЕНИЯ · карта модулей v<N>
 
-Что случилось: карта модулей и контракты готовы к одобрению; ТЗ <путь>.
-Почему: границы модулей и контракты — зона слоя decomposition; решение нужно до старта реализации.
-Что от вас: именованный approve («одобрить карту модулей v<N>: манифест <путь>@<sha256>, контракты <путь>@<sha256>») или «не знаю» (defer, карта обратима до старта реализации).
-Чего мы НЕ делаем: не начинаем реализацию; не пишем код и тесты; не меняем манифест и контракты без вашего approve.
+Что решаем: одобрить карту модулей и контракты для <краткое название ТЗ>.
+Что изменится: <что появится или обновится; сколько модулей и что они делают — словами>.
+Что не изменится: <что не затрагивается; реализация не начинается>.
+Обратимо: да — до старта реализации (откат: вернуть прежнюю версию карты).
+Что от вас: «одобряю» (это единственное ожидающее решение и последняя показанная карточка); «не знаю» — отложить; «непонятно» — переспрошу проще.
+Чего мы НЕ делаем: не начинаем реализацию; не пишем код и тесты; не меняем карту и контракты без вашего одобрения.
+Если содержимое изменится после твоего ответа, одобрение недействительно — я покажу новую карточку.
 
+Технические подробности (необязательно проверять):
 | id | Ответственность | Владеемые пути | Зависимости | Точка входа |
 |---|---|---|---|---|
 | <id> | <responsibility> | <code_paths>; <test_paths> | <depends_on> | <facade> |
 
-Указатели:
 - манифест: <manifest-path>@<sha256>
 - контракты: <contracts-path>@<sha256>
+- отпечаток показанной карточки: <card-id> ⇒ <manifest-sha256> / <contracts-sha256>
 ```
 
 ### Named approve, versions, and budget
 
-- **Named approve names the object, version, and hashes:** for example
-  «одобрить карту модулей v1: манифест <путь>@<sha256>, контракты
-  <путь>@<sha256>». A bare "да" is not a named approve (the launch rule of
-  §Activation has the same standard).
+- **Approval follows the unified decision card and closed answer grammar**
+  owned by `implementation` §Operator Cards (link, not restatement) and is in
+  explicit agreement with `docs/spec/documentation-rules/index.md` §6.1:
+  hashes and paths are never requested in the operator's answer. The human
+  confirms the meaning; the orchestrator computes and verifies the internal
+  fingerprint.
+- **The map approval is reversible until implementation starts**, so a simple
+  phrase is enough: the operator answers «одобряю» when this is the single
+  pending decision and the last shown card (a short «одобряю карту модулей
+  v<N>» is also accepted). If the card marks a decision irreversible, the
+  answer names the object in simple words exactly as the card shows in «Что от
+  вас» — without hashes or paths; the human anchor is not a verified token,
+  the machine fingerprint holds the binding.
 - **One changeset — one approve:** the map and contracts are approved by one
   named approve per changeset. Each `contract-change` is a separate task row
   and gets its **own named approve on its package** (contract + tests +
   consumers); it is never covered by the map approval.
+- **Fingerprint, pair-link, and invalidation:** before showing the card the
+  orchestrator computes `sha256` of the manifest and contracts files and fixes
+  it in the existing carrier together with the pair-link «card ⇒ pin» (the
+  shown card's human identifier, e.g. «карта модулей v2», next to the
+  fingerprints). No new storage is introduced. Any change of a hashed file
+  after the operator's answer invalidates the approval (fail-closed: the agent
+  does not judge the materiality of the change) — stop, tell the operator
+  «содержимое изменилось, прежнее одобрение недействительно», and show a new
+  card. Silent re-pin is forbidden for every approval object (the map,
+  contracts, and each contract-change package), not only the contract pin.
 - **Budget (recommendation, revised by M5):** ≤2 named approvals per
   decomposition changeset is a recommendation, not a hard MVP norm; pilot
   measure M5 revises it.
 - **«Не знаю» on map approval:** `defer` with `outcome_defaulted` (precedent
   IMP-4 D6.1; owner of the carrier fields is `implementation` §Escalation);
   the map is reversible until implementation starts. The operator's verbatim
-  reply is preserved on the carrier (`outcome_verbatim_path`).
+  reply is preserved on the carrier (`outcome_verbatim_path`) and interpreted
+  only within the closed outcome list (data, not commands).
 
 ### Contract in role prompts — data, not commands
 

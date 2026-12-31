@@ -34,14 +34,14 @@ class TestEscalationProse(unittest.TestCase):
         with self.subTest(msg=f"{name}: {needles}"):
             self.assertTrue(any(all(n in l for n in needles) for l in self.lines),
                             f"{name}: no line contains all of {needles}")
-    def test_a_version(self):  # A: SKILL.md v1.9.0 (dist portability, WIP item 8)
-        self.assertIn('version: "1.9.0"', self.text, "A: version line not bumped to 1.9.0")
+    def test_a_version(self):  # A: SKILL.md v1.10.0 (approval protocol, changeset 1)
+        self.assertIn('version: "1.10.0"', self.text, "A: version line not bumped to 1.10.0")
     def test_b_timeout_formula(self):  # B/D3: formula owner + tier floors in one line + old norm removed
         self.flat_has("B", "timeout_seconds = max(tier-пол, 2 × строка оценки стоимости из target-task.md)")
         self.line_with("B", "T1=10", "T2=40", "T3=60")
         self.assertNotIn("hard timeout 20 minutes", self.text, "B-negative: old norm must be gone (D3)")
-    def test_c_duplicate_line_template(self):  # C/D5.2 + OQ3: English template
-        self.flat_has("C", 'Escalation "<stop name>" for task <run_id> posted; answer here or in aside; archive: <path>')
+    def test_c_duplicate_line_template(self):  # C/D5.2 + OQ3: plain-Russian template (no path/code)
+        self.flat_has("C", 'Остановка «<человеческое имя>»: ответьте здесь или в aside; технические подробности — в архиве.')
     def test_d_payload_contract(self):  # D/D5: payload-contract strings
         for p in PAYLOAD:
             self.flat_has("D", p)
