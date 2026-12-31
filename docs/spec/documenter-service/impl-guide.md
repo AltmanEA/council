@@ -2,7 +2,7 @@
 <!-- @id: D-T1X2MK6RFS | @annotation: Documenter implementation guide: script-versus-prompt allocation, deterministic core, Approval Card template canon, approve grammar, phasing | @version: 2 | @status: active | @changelog: applied debt-a2-v2-D-T1X2MK6RFS -->
 
 id: documenter-service-impl-guide
-Version: 0.7.2
+Version: 0.8.0
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/documenter-service-impl-guide.changes.md
@@ -146,13 +146,23 @@ State: <final | intermediate>                          # staged work only
   (Council Layer 2, ADR-018).
 
 ## Approve grammar
-<!-- @id: E-7BGJJ5XDS0 | @annotation: Bare approve for mechanical, named approve for semantic, boundary rulings, labeled card field with operator override -->
+<!-- @id: E-7BGJJ5XDS0 | @annotation: Bare approve for mechanical, named approve for semantic, boundary rulings, labeled card field with operator override; no hashes or paths in the operator's answer; decision card and closed answer grammar owned by documentation-rules §6.1 -->
 
 (a) Bare `approve` approves a mechanical change. (b) A semantic change
-requires `approve: <noun phrase>` naming its object. (c) Boundary rulings:
-version bump + changelog = mechanical; glossary term addition = semantic.
-(d) The agent always renders classification as a labeled card field, never
-buried in prose; the operator may override.
+requires `approve: <noun phrase>` naming its object in simple words — no
+hashes or paths are requested in the operator's answer; the digest and
+preconditions are held by the write mechanics, never by the human reply.
+(c) Boundary rulings: version bump + changelog = mechanical; glossary term
+addition = semantic. (d) The agent always renders classification as a labeled
+card field, never buried in prose; the operator may override. (e) In the
+implementation loop (decomposition layer and implementation skill), approval
+requests use the unified decision card and the closed answer grammar owned by
+`docs/spec/documentation-rules/index.md` §6.1: a reversible decision accepts a
+simple phrase when it is the single pending decision and the last shown card;
+an irreversible decision requires the object named in simple words as the card
+shows it; ambiguous answers and silence are not approval; the machine
+fingerprint, pair-link, fail-closed invalidation, and the ban on silent re-pin
+are defined there and referenced here, never restated.
 
 ## Simplicity and displacement (guidance)
 <!-- @id: E-35BK1NQAVQ | @annotation: No numeric tooling ceiling; operator judges complexity at approval; displacement recommended, not required -->

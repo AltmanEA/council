@@ -1,3 +1,4 @@
+<!-- CHANGES v0.19.0: одобряю: карточка решения и грамматика ответа в правилах документации -->
 <!-- CHANGES v0.18.0: consensus sess-v5-operator-communication D5-D6: §6.1 adds language-check modes and acceptance barrier (observation, >=15, hard mode rewrite-only) and propagation class; operator approve 2026-12-28 -->
 <!-- CHANGES v0.17.0: consensus sess-v5-operator-communication D3-D5: extend §6.1 Operator Communication (human-first format, Short-for-the-Operator block, stop-list and exceptions, two-layer translation dictionary and sync rule; operator approve 2026-12-28) -->
 <!-- CHANGES v0.16.1: Card M3-1 (docassist write-path migration item 3): bind unbound §-refs to canonical files in 5.1 and 7.7 (operator approve: cross-reference binding in documentation-rules, 2026-12-19) -->

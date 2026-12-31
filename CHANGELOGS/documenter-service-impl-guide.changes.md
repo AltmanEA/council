@@ -1,3 +1,4 @@
+<!-- CHANGES v0.8.0: одобряю: карточка решения и грамматика ответа в правилах документации -->
 <!-- CHANGES v0.7.2: debt A-2: numeric documentation-rules section references normalized to file-bound path form (consensus sess-v3-debt-xref-a2, operator approve 2026-12-22) -->
 <!-- CHANGES v0.7.1: Approval Card canonical template aligned to CARD_FIELDS: Archive line + archive-awareness bullets added; skill dual-anchor delegation per consensus sess-fix-approval-card-canon (operator in-chat named approve 2026-11-28) -->
 <!-- CHANGES v0.7.0: Component matrix disclaimed as inventory + DoD fixture-path convention clarified per consensus sess-fix-tool-inventories -->
