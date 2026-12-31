@@ -18,9 +18,19 @@ subprocess as `bash <GATE> <worktree> <whitelist>` inside the temp repo ONLY.
 The real repository is never written to (git -C only on temp dirs).
 """
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
+
+try:
+    from tests.support import BASH, require_bash, symlink_or_skip, write_lf
+except ImportError:
+    from support import BASH, require_bash, symlink_or_skip, write_lf
+
+
+def setUpModule():
+    require_bash()
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GATE = os.path.join(REPO, ".agents", "skills", "implementation",
@@ -43,7 +53,7 @@ class GateFixture(unittest.TestCase):
         # Whitelist lives OUTSIDE the worktree so the gate never sees the
         # whitelist file itself as an untracked write.
         wl_dir = tempfile.mkdtemp()
-        self.addCleanup(lambda: subprocess.run(["rm", "-rf", wl_dir]))
+        self.addCleanup(shutil.rmtree, wl_dir, ignore_errors=True)
         self.wl = os.path.join(wl_dir, "gate-whitelist.txt")
         self._git("init", "-q")
         self._git("config", "user.email", "gate@test.invalid")
@@ -64,13 +74,11 @@ class GateFixture(unittest.TestCase):
         # point of the Host-B cases). `mkdir=False`: parent already exists.
         if mkdir and parent and not os.path.isdir(parent):
             os.makedirs(parent, exist_ok=True)
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(content)
+        write_lf(path, content)
 
     def run_gate(self, patterns):
-        with open(self.wl, "w", encoding="utf-8") as fh:
-            fh.write("\n".join(patterns) + "\n")
-        return subprocess.run(["bash", GATE, self.wt, self.wl],
+        write_lf(self.wl, "\n".join(patterns) + "\n")
+        return subprocess.run([BASH, GATE, self.wt, self.wl],
                               capture_output=True, text=True)
 
 
@@ -134,7 +142,7 @@ class TestCouncilWriteDenySlice2(GateFixture):
         # `.council/skills`. The changed path has no `.council` prefix — the
         # anchored-regex bypass R&S flagged. Only realpath can catch it.
         os.makedirs(os.path.join(self.wt, ".council", "skills"))
-        os.symlink(".council/skills", os.path.join(self.wt, "skills"))
+        symlink_or_skip(self, ".council/skills", os.path.join(self.wt, "skills"))
         self._git("add", "-A")
         self._git("commit", "-qm", "host layout")
         self._write("skills/evil.md", "x\n", mkdir=False)
@@ -146,8 +154,8 @@ class TestCouncilWriteDenySlice2(GateFixture):
         # Hardening: `tools/lnk -> ../.council/skills`; write via the link.
         os.makedirs(os.path.join(self.wt, ".council", "skills"))
         os.makedirs(os.path.join(self.wt, "tools"))
-        os.symlink("../.council/skills",
-                   os.path.join(self.wt, "tools", "lnk"))
+        symlink_or_skip(self, "../.council/skills",
+                        os.path.join(self.wt, "tools", "lnk"))
         self._git("add", "-A")
         self._git("commit", "-qm", "host layout")
         self._write("tools/lnk/pwn.md", "x\n", mkdir=False)

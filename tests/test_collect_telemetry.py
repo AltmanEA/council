@@ -20,6 +20,15 @@ import tarfile
 import tempfile
 import unittest
 
+try:
+    from tests.support import BASH, require_bash
+except ImportError:
+    from support import BASH, require_bash
+
+
+def setUpModule():
+    require_bash()
+
 # -- paths to implementation files (main repo, NOT the worktree) --------------
 _WORKTREE_TESTS = os.path.dirname(os.path.abspath(__file__))
 _WORKTREE_ROOT = os.path.dirname(_WORKTREE_TESTS)
@@ -89,7 +98,7 @@ def _run_collect(d, args=None, stdin_path=None):
     ``<d>/input.jsonl`` exists, pipe it automatically (the default input
     created by _make_project_root).  _run_collect_stdin is unaffected.
     """
-    cmd = ["bash", SRC_COLLECT] + (args or [])
+    cmd = [BASH, SRC_COLLECT] + (args or [])
     stdin_fh = None
     if stdin_path:
         stdin_fh = open(stdin_path, "r")
@@ -108,7 +117,7 @@ def _run_collect(d, args=None, stdin_path=None):
 
 
 def _run_collect_stdin(d, data, args=None):
-    cmd = ["bash", SRC_COLLECT] + (args or [])
+    cmd = [BASH, SRC_COLLECT] + (args or [])
     return subprocess.run(cmd, cwd=d, capture_output=True, text=True, input=data)
 
 
@@ -117,7 +126,7 @@ def _run_collect_bytes(d, args=None):
 
     Used for --bundle tests where the output is a gzip tarball (binary).
     """
-    cmd = ["bash", SRC_COLLECT] + (args or [])
+    cmd = [BASH, SRC_COLLECT] + (args or [])
     return subprocess.run(cmd, cwd=d, capture_output=True, stdin=None)
 
 
@@ -644,7 +653,7 @@ class InstallEnableTelemetry(unittest.TestCase):
 
     def _install_with_telemetry(self, mode="init", project_name="my-project"):
         return subprocess.run(
-            ["bash", os.path.join(self.dist_dir, "install.sh"),
+            [BASH, os.path.join(self.dist_dir, "install.sh"),
              "--target", self.target_dir, "--mode", mode,
              "--project-name", project_name,
              "--enable-telemetry", "--skip-deps-check"],
@@ -716,7 +725,7 @@ class InstallNoTelemetry(unittest.TestCase):
 
     def _install_no_telemetry(self, mode="init", project_name="my-project"):
         return subprocess.run(
-            ["bash", os.path.join(self.dist_dir, "install.sh"),
+            [BASH, os.path.join(self.dist_dir, "install.sh"),
              "--target", self.target_dir, "--mode", mode,
              "--project-name", project_name, "--skip-deps-check"],
             capture_output=True, text=True,
@@ -755,7 +764,7 @@ class DisclosureText(unittest.TestCase):
 
     def _install_with_telemetry(self):
         return subprocess.run(
-            ["bash", os.path.join(self.dist_dir, "install.sh"),
+            [BASH, os.path.join(self.dist_dir, "install.sh"),
              "--target", self.target_dir, "--mode", "init",
              "--project-name", "my-project",
              "--enable-telemetry", "--skip-deps-check"],

@@ -22,6 +22,15 @@ import subprocess
 import tempfile
 import unittest
 
+try:
+    from tests.support import BASH, require_bash
+except ImportError:
+    from support import BASH, require_bash
+
+
+def setUpModule():
+    require_bash()
+
 WORKTREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN_ENGINE = os.path.join(WORKTREE, "tools", "gen_engine.sh")
 
@@ -59,7 +68,7 @@ class TestGenEngineHappyPath(unittest.TestCase):
             _run(["git", "tag", "test-tag"], cwd=repo)
 
             engine_dir = os.path.join(repo, ".engine", "test-tag")
-            result = _run(["bash", GEN_ENGINE, "test-tag"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "test-tag"], cwd=repo)
             self.assertEqual(result.returncode, 0, f"exit 0 expected, got {result.returncode}: {result.stderr}")
 
             md_file = os.path.join(engine_dir, "index.md")
@@ -84,7 +93,7 @@ class TestGenEngineHappyPath(unittest.TestCase):
             _run(["git", "tag", "test-tag"], cwd=repo)
 
             engine_dir = os.path.join(repo, ".engine", "test-tag")
-            _run(["bash", GEN_ENGINE, "test-tag"], cwd=repo)
+            _run([BASH, GEN_ENGINE, "test-tag"], cwd=repo)
 
             ds = os.path.join(engine_dir, "DIST-SOURCE")
             self.assertTrue(os.path.isfile(ds), "DIST-SOURCE must be created")
@@ -120,7 +129,7 @@ class TestGenEngineHappyPath(unittest.TestCase):
             _run(["git", "tag", "multi"], cwd=repo)
 
             engine_dir = os.path.join(repo, ".engine", "multi")
-            result = _run(["bash", GEN_ENGINE, "multi"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "multi"], cwd=repo)
             self.assertEqual(result.returncode, 0)
 
             self.assertTrue(os.path.isfile(os.path.join(engine_dir, "a.md")))
@@ -138,13 +147,13 @@ class TestGenEngineIdempotency(unittest.TestCase):
             engine_dir = os.path.join(repo, ".engine", "test-tag")
 
             # First run
-            _run(["bash", GEN_ENGINE, "test-tag"], cwd=repo)
+            _run([BASH, GEN_ENGINE, "test-tag"], cwd=repo)
             ds1 = self._read_file(os.path.join(engine_dir, "DIST-SOURCE"))
             md1 = self._read_file(os.path.join(engine_dir, "index.md"))
             files1 = set(os.listdir(engine_dir))
 
             # Second run (same tag)
-            _run(["bash", GEN_ENGINE, "test-tag"], cwd=repo)
+            _run([BASH, GEN_ENGINE, "test-tag"], cwd=repo)
             ds2 = self._read_file(os.path.join(engine_dir, "DIST-SOURCE"))
             md2 = self._read_file(os.path.join(engine_dir, "index.md"))
             files2 = set(os.listdir(engine_dir))
@@ -173,14 +182,14 @@ class TestGenEngineErrors(unittest.TestCase):
 
     def test_missing_argument(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            result = _run(["bash", GEN_ENGINE])
+            result = _run([BASH, GEN_ENGINE])
             self.assertEqual(result.returncode, 2, f"exit 2 for missing arg, got {result.returncode}")
             self.assertIn("gen_engine:", result.stderr, "Error prefix on stderr")
 
     def test_unknown_ref(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             repo = _setup_repo(tmpdir, "index.md")
-            result = _run(["bash", GEN_ENGINE, "nonexistent-ref"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "nonexistent-ref"], cwd=repo)
             self.assertEqual(result.returncode, 2, f"exit 2 for unknown ref, got {result.returncode}")
             self.assertIn("gen_engine:", result.stderr, "Error prefix on stderr")
 
@@ -212,7 +221,7 @@ class TestGenEngineErrors(unittest.TestCase):
             _run(["git", "commit", "-m", "remove fallback"], cwd=repo)
             _run(["git", "tag", "no-fb"], cwd=repo)
 
-            result = _run(["bash", GEN_ENGINE, "no-fb"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "no-fb"], cwd=repo)
             self.assertEqual(result.returncode, 2, f"exit 2 for ref without fallback/, got {result.returncode}")
             self.assertIn("gen_engine:", result.stderr, "Error prefix on stderr")
 
@@ -225,7 +234,7 @@ class TestGenEngineVersionNaming(unittest.TestCase):
             repo = _setup_repo(tmpdir, "index.md")
             _run(["git", "tag", "v1.0.0"], cwd=repo)
 
-            _run(["bash", GEN_ENGINE, "v1.0.0"], cwd=repo)
+            _run([BASH, GEN_ENGINE, "v1.0.0"], cwd=repo)
 
             engine_dir = os.path.join(repo, ".engine", "v1.0.0")
             self.assertTrue(
@@ -242,7 +251,7 @@ class TestGenEngineVersionNaming(unittest.TestCase):
             ).stdout.strip()
             short_sha = head_sha[:7]
 
-            _run(["bash", GEN_ENGINE, "HEAD"], cwd=repo)
+            _run([BASH, GEN_ENGINE, "HEAD"], cwd=repo)
 
             engine_dir = os.path.join(repo, ".engine", short_sha)
             self.assertTrue(
@@ -270,7 +279,7 @@ class TestGenEngineAnnotatedTag(unittest.TestCase):
             commit_sha = _run(["git", "rev-parse", "v1.0.2^{commit}"], cwd=repo).stdout.strip()
             tag_obj_sha = _run(["git", "rev-parse", "v1.0.2"], cwd=repo).stdout.strip()
 
-            result = _run(["bash", GEN_ENGINE, "v1.0.2"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "v1.0.2"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
 
             engine_dir = os.path.join(repo, ".engine", "v1.0.2")
@@ -293,7 +302,7 @@ class TestGenEngineAnnotatedTag(unittest.TestCase):
             _run(["git", "tag", "-a", "v1.0.2", "-m", "release"], cwd=repo)
             tree_sha = _run(["git", "rev-parse", "v1.0.2^{tree}"], cwd=repo).stdout.strip()
 
-            result = _run(["bash", GEN_ENGINE, "v1.0.2"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "v1.0.2"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
 
             engine_dir = os.path.join(repo, ".engine", "v1.0.2")
@@ -311,7 +320,7 @@ class TestGenEngineAnnotatedTag(unittest.TestCase):
             _run(["git", "tag", "v0.6.1"], cwd=repo)
             tree_sha = _run(["git", "rev-parse", "v0.6.1^{tree}"], cwd=repo).stdout.strip()
 
-            result = _run(["bash", GEN_ENGINE, "v0.6.1"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "v0.6.1"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
             keys = self._keys(os.path.join(repo, ".engine", "v0.6.1", "DIST-SOURCE"))
             self.assertEqual(keys["tree"], tree_sha)
@@ -329,7 +338,7 @@ class TestGenEngineAliasDirNaming(unittest.TestCase):
             _run(["git", "tag", "-a", "v1-latest", "-m", "alias"], cwd=repo)
             short_sha = _run(["git", "rev-parse", "--short=7", "v1-latest^{commit}"], cwd=repo).stdout.strip()
 
-            result = _run(["bash", GEN_ENGINE, "v1-latest"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "v1-latest"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
 
             self.assertFalse(
@@ -355,7 +364,7 @@ class TestGenEngineAliasDirNaming(unittest.TestCase):
             repo = _setup_repo(tmpdir, "index.md")
             _run(["git", "tag", "-a", "v1.0.3", "-m", "release"], cwd=repo)
 
-            result = _run(["bash", GEN_ENGINE, "v1.0.3"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "v1.0.3"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue(os.path.isdir(os.path.join(repo, ".engine", "v1.0.3")))
 
@@ -375,7 +384,7 @@ class TestGenEngineAliasDirNaming(unittest.TestCase):
             short_sha = _run(["git", "rev-parse", "--short=7",
                               "v9-latest^{commit}"], cwd=repo).stdout.strip()
 
-            result = _run(["bash", GEN_ENGINE, "v9-latest"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "v9-latest"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertFalse(os.path.isdir(os.path.join(repo, ".engine", "v9-latest")))
             self.assertTrue(os.path.isdir(os.path.join(repo, ".engine", short_sha)))
@@ -389,7 +398,7 @@ class TestGenEngineAliasDirNaming(unittest.TestCase):
             short_sha = _run(["git", "rev-parse", "--short=7",
                               "v4-stable^{commit}"], cwd=repo).stdout.strip()
 
-            result = ["bash", GEN_ENGINE, "v4-stable"]
+            result = [BASH, GEN_ENGINE, "v4-stable"]
             r = _run(result, cwd=repo)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertFalse(os.path.isdir(os.path.join(repo, ".engine", "v4-stable")))
@@ -408,7 +417,7 @@ class TestGenEngineAliasDirNaming(unittest.TestCase):
             short_sha = _run(["git", "rev-parse", "--short=7",
                               "v4-stable^{commit}"], cwd=repo).stdout.strip()
 
-            result = _run(["bash", GEN_ENGINE, "v4-stable"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "v4-stable"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertFalse(
                 os.path.isdir(os.path.join(repo, ".engine", "v4-stable")),
@@ -432,7 +441,7 @@ class TestGenEngineAliasDirNaming(unittest.TestCase):
             _run(["git", "tag", "-a", "v4.0.1", "-m", "release"], cwd=repo)
             _run(["git", "tag", "-a", "v4-stable", "-m", "anchor"], cwd=repo)
 
-            result = _run(["bash", GEN_ENGINE, "v4.0.1"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "v4.0.1"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue(os.path.isdir(os.path.join(repo, ".engine", "v4.0.1")),
                             "got %s" % os.listdir(os.path.join(repo, ".engine")))
@@ -463,7 +472,7 @@ class TestGenEnginePathFlag(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             repo = self._setup_draft_repo(tmpdir)
             result = _run(
-                ["bash", GEN_ENGINE, "draft-pin", "--path", "draft/"], cwd=repo,
+                [BASH, GEN_ENGINE, "draft-pin", "--path", "draft/"], cwd=repo,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -485,7 +494,7 @@ class TestGenEnginePathFlag(unittest.TestCase):
         """Without --path, extraction targets fallback/ (regression guard)."""
         with tempfile.TemporaryDirectory() as tmpdir:
             repo = self._setup_draft_repo(tmpdir)  # has draft/ and other/, no fallback/
-            result = _run(["bash", GEN_ENGINE, "draft-pin"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "draft-pin"], cwd=repo)
             self.assertEqual(
                 result.returncode, 2,
                 "no fallback/ at ref → exit 2 when --path omitted",
@@ -496,7 +505,7 @@ class TestGenEnginePathFlag(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             repo = self._setup_draft_repo(tmpdir)
             result = _run(
-                ["bash", GEN_ENGINE, "draft-pin", "--path", "missing/"], cwd=repo,
+                [BASH, GEN_ENGINE, "draft-pin", "--path", "missing/"], cwd=repo,
             )
             self.assertEqual(result.returncode, 2)
             self.assertIn("gen_engine:", result.stderr)
@@ -524,7 +533,7 @@ class TestGenEngineMarkerContract(unittest.TestCase):
             _run(["git", "tag", "mix-tag"], cwd=repo)
 
             outdir = os.path.join(repo, ".engine", "mix-tag")
-            result = _run(["bash", GEN_ENGINE, "mix-tag"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "mix-tag"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(sorted(os.listdir(outdir)),
                              ["DIST-SOURCE", "a.txt", "index.md"])
@@ -557,7 +566,7 @@ class TestGenEngineMarkerContract(unittest.TestCase):
             _run(["git", "add", "."], cwd=repo)
             _run(["git", "commit", "-m", "init"], cwd=repo)
             _run(["git", "tag", "hdr-pin"], cwd=repo)
-            result = _run(["bash", GEN_ENGINE, "hdr-pin"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "hdr-pin"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
             path = os.path.join(repo, ".engine", "hdr-pin", "index.md")
             with open(path) as f:

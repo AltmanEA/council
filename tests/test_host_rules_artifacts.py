@@ -6,6 +6,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
+try:
+    from tests.support import BASH, require_bash
+except ImportError:
+    from support import BASH, require_bash
+
+
+def setUpModule():
+    require_bash()
+
 REPO = Path(__file__).resolve().parents[1]
 UNIVERSAL = REPO / "dist" / "host-rules" / "universal.md"
 DOCASSIST = REPO / "dist" / "host-rules" / "hosts" / "docassist.md"
@@ -190,7 +199,7 @@ class TestInstallerSeeding(unittest.TestCase):
 
     def _install(self, project="foo"):
         return subprocess.run(
-            ["bash", "install.sh", "--target", str(self.host), "--mode", "init",
+            [BASH, "install.sh", "--target", str(self.host), "--mode", "init",
              "--project-name", project, "--skip-deps-check"],
             cwd=self.arch, capture_output=True, text=True)
 

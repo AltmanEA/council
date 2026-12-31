@@ -90,11 +90,13 @@ class TestCleanCorpus(unittest.TestCase):
 
     def test_fixture_manifest_is_in_parity(self):
         # Guard: the checked-in fixture manifest must equal generated output.
-        with open(os.path.join(CORPUS, "docs-manifest.yaml"), "rb") as fh:
+        # Text mode normalizes CRLF to LF so a Windows checkout with
+        # core.autocrlf=true stays in parity with the generated LF output.
+        with open(os.path.join(CORPUS, "docs-manifest.yaml"), encoding="utf-8") as fh:
             on_disk = fh.read()
         text, errors = gen_manifest.generate(CORPUS)
         self.assertEqual(errors, [])
-        self.assertEqual(text.encode("utf-8"), on_disk)
+        self.assertEqual(text, on_disk)
 
 
 class TestContractRenderExitCodes(unittest.TestCase):

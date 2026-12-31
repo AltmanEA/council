@@ -18,6 +18,15 @@ import sys
 import tempfile
 import unittest
 
+try:
+    from tests.support import BASH, require_bash
+except ImportError:
+    from support import BASH, require_bash
+
+
+def setUpModule():
+    require_bash()
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC_INSTALL = os.path.join(REPO, "tools", "install-hooks.sh")
 SRC_HOOK = os.path.join(REPO, "tools", "hooks", "pre-commit")
@@ -69,7 +78,7 @@ def _make_repo():
 
 def _install(repo):
     return subprocess.run(
-        ["bash", "tools/install-hooks.sh"], cwd=repo,
+        [BASH, "tools/install-hooks.sh"], cwd=repo,
         capture_output=True, text=True,
     )
 
@@ -84,7 +93,7 @@ def _run_hook(repo, env):
     full_env = dict(os.environ)
     full_env.update(env)
     return subprocess.run(
-        ["bash", "tools/hooks/pre-commit"], cwd=repo,
+        [BASH, "tools/hooks/pre-commit"], cwd=repo,
         capture_output=True, text=True, env=full_env,
     )
 
@@ -146,7 +155,7 @@ class InstallHooks(unittest.TestCase):
         outside = tempfile.mkdtemp()
         try:
             proc = subprocess.run(
-                ["bash", SRC_INSTALL], cwd=outside,
+                [BASH, SRC_INSTALL], cwd=outside,
                 capture_output=True, text=True,
             )
             self.assertEqual(proc.returncode, 1)

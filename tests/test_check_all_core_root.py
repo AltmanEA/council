@@ -24,6 +24,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import check_all
 import gen_manifest
 
+try:
+    from tests.support import symlink_or_skip
+except ImportError:
+    from support import symlink_or_skip
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURES = os.path.join(HERE, "fixtures", "check_all")
 CORPUS = os.path.join(FIXTURES, "corpus")
@@ -351,7 +356,7 @@ class TestAC5InvalidCoreRoot(unittest.TestCase):
         host = _clean_root()
         core_tmp = tempfile.mkdtemp()
         broken_link = os.path.join(core_tmp, "broken_link")
-        os.symlink("/nonexistent/path", broken_link)
+        symlink_or_skip(self, "/nonexistent/path", broken_link)
 
         rc, out, err = _run(host, "--core-root", broken_link)
 

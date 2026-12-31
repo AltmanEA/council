@@ -18,6 +18,15 @@ import subprocess
 import tempfile
 import unittest
 
+try:
+    from tests.support import BASH, require_bash
+except ImportError:
+    from support import BASH, require_bash
+
+
+def setUpModule():
+    require_bash()
+
 WORKTREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD_SH_SRC = os.path.join(WORKTREE, "dist", "build.sh")
 DIST_SRC = os.path.join(WORKTREE, "dist")
@@ -80,7 +89,7 @@ def _setup_build_repo(tmpdir):
     vendor_env = os.environ.copy()
     vendor_env["COUNCIL_DOCASSIST_REPO"] = os.path.join(fixtures, "docassist")
     vendor_env["COUNCIL_ASIDE_REPO"] = os.path.join(fixtures, "aside")
-    relock = _run(["bash", os.path.join(dist_dir, "build.sh"), "--relock"],
+    relock = _run([BASH, os.path.join(dist_dir, "build.sh"), "--relock"],
                   cwd=repo, env=vendor_env)
     assert relock.returncode == 0, f"relock failed: {relock.stderr[:500]}"
 
@@ -96,7 +105,9 @@ def _setup_build_repo(tmpdir):
     _top_result = _run(["git", "rev-parse", "--show-toplevel"], cwd=repo)
     assert (
         _tags_result.returncode == 0 and _tags_result.stdout.strip() == "" and
-        _top_result.returncode == 0 and _top_result.stdout.strip() == repo
+        _top_result.returncode == 0 and
+        os.path.normcase(os.path.realpath(_top_result.stdout.strip()))
+        == os.path.normcase(os.path.realpath(repo))
     ), (
         f"Repo isolation check failed: tags={_tags_result.stdout.strip()!r}, "
         f"toplevel={_top_result.stdout.strip()!r}"
@@ -149,7 +160,7 @@ class TestBuildExactMatchUntagged(unittest.TestCase):
             repo, build_sh, vendor_env = _setup_build_repo(tmpdir)
             # No tags → untagged
 
-            result = _run(["bash", build_sh], cwd=repo)
+            result = _run([BASH, build_sh], cwd=repo)
             self.assertEqual(
                 result.returncode, 1,
                 f"Untagged commit must exit 1, got {result.returncode}: {result.stderr[:500]}",
@@ -168,7 +179,7 @@ class TestBuildExactMatchUntagged(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             repo, build_sh, vendor_env = _setup_build_repo(tmpdir)
 
-            result = _run(["bash", build_sh], cwd=repo)
+            result = _run([BASH, build_sh], cwd=repo)
             self.assertIn(
                 "VERSION", result.stderr,
                 "FATAL message must mention VERSION argument",
@@ -184,7 +195,7 @@ class TestBuildExactMatchWithTagged(unittest.TestCase):
             repo, build_sh, vendor_env = _setup_build_repo(tmpdir)
             _run(["git", "tag", "v1.0.0"], cwd=repo)
 
-            result = _run(["bash", build_sh], cwd=repo, env=vendor_env)
+            result = _run([BASH, build_sh], cwd=repo, env=vendor_env)
             self.assertEqual(
                 result.returncode, 0,
                 f"Tagged commit must exit 0, got {result.returncode}: {result.stderr[:500]}",
@@ -200,7 +211,7 @@ class TestBuildExactMatchExplicitVersion(unittest.TestCase):
             repo, build_sh, vendor_env = _setup_build_repo(tmpdir)
             # No tags — explicit VERSION should still work
 
-            result = _run(["bash", build_sh, "custom-version"], cwd=repo, env=vendor_env)
+            result = _run([BASH, build_sh, "custom-version"], cwd=repo, env=vendor_env)
             self.assertEqual(
                 result.returncode, 0,
                 f"Explicit VERSION must succeed even without tags, got {result.returncode}: {result.stderr[:500]}",

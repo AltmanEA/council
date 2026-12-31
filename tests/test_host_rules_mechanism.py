@@ -9,6 +9,11 @@ import hashlib, importlib.util, io, json, shutil, sys, tempfile, unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+try:
+    from tests.support import write_lf
+except ImportError:
+    from support import write_lf
+
 sys.dont_write_bytecode = True  # keep skill dir free of __pycache__ (purity grep reads every file as text)
 
 REPO = Path(__file__).resolve().parents[1]
@@ -34,9 +39,9 @@ class MechanismCase(unittest.TestCase):
 
     def host(self, yaml=None, rules_text=None, rules_path="HOST-CODING-RULES.md"):
         if yaml is not None:
-            (self.root / "council.local.yaml").write_text(yaml, encoding="utf-8")
+            write_lf(self.root / "council.local.yaml", yaml)
         if rules_text is not None:
-            (self.root / rules_path).write_text(rules_text, encoding="utf-8")
+            write_lf(self.root / rules_path, rules_text)
 
 
 class TestPointerBranches(MechanismCase):
@@ -79,7 +84,7 @@ class TestPointerBranches(MechanismCase):
         for label, y in (("indented", "  host_rules: R.md\n"), ("commented", "# host_rules: R.md\n")):
             self.host(yaml=y)
             self.assertEqual(self.mod.parse_host_rules(self.root)["status"], "setup_question", label)
-        (self.root / "X.md").write_text(valid_rules(1), encoding="utf-8")
+        write_lf(self.root / "X.md", valid_rules(1))
         self.host(yaml="host_rules: sub/../X.md\n")
         self.assertEqual(self.mod.parse_host_rules(self.root)["status"], "ok")
 

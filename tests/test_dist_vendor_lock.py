@@ -24,6 +24,15 @@ import tarfile
 import tempfile
 import unittest
 
+try:
+    from tests.support import BASH, require_bash
+except ImportError:
+    from support import BASH, require_bash
+
+
+def setUpModule():
+    require_bash()
+
 WORKTREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST_SRC = os.path.join(WORKTREE, "dist")
 BUILD_SH_SRC = os.path.join(DIST_SRC, "build.sh")
@@ -269,11 +278,11 @@ class _FixtureMixin(unittest.TestCase):
     # -- scenario helpers --------------------------------------------------
 
     def run_relock(self):
-        return _run(["bash", "dist/build.sh", "--relock"],
+        return _run([BASH, "dist/build.sh", "--relock"],
                     cwd=self.repo, env=self.env)
 
     def run_build(self, version="vtest"):
-        return _run(["bash", "dist/build.sh", version],
+        return _run([BASH, "dist/build.sh", version],
                     cwd=self.repo, env=self.env)
 
     def relock_lock(self):

@@ -20,6 +20,17 @@ import tarfile
 import tempfile
 import unittest
 
+try:
+    from tests.support import (BASH, require_bash, require_posix_venv,
+                               symlink_or_skip, bash_path)
+except ImportError:
+    from support import (BASH, require_bash, require_posix_venv,
+                         symlink_or_skip, bash_path)
+
+
+def setUpModule():
+    require_bash()
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(REPO, "dist")
 BUILD_SH = os.path.join(DIST, "build.sh")
@@ -68,9 +79,10 @@ class BaseIsolatedLayout(unittest.TestCase):
         if missing:
             raise unittest.SkipTest(
                 "dev workspace: no fallback/ (missing: %s)" % ", ".join(missing))
+        require_posix_venv()
         env = os.environ.copy()
         env["COUNCIL_ALLOW_DIRTY"] = "1"
-        result = _run(["bash", BUILD_SH, "isolated-layout-test"], env=env)
+        result = _run([BASH, BUILD_SH, "isolated-layout-test"], env=env)
         cls.archive_path = os.path.join(
             DIST, "out", "council-dist-isolated-layout-test.tar.gz"
         )
@@ -166,7 +178,7 @@ class TestAC2InstallLayout(BaseIsolatedLayout):
 
     def test_framework_files_under_council(self):
         result = _run(
-            ["bash", "install.sh", "--target", self.host, "--mode", "init",
+            [BASH, "install.sh", "--target", self.host, "--mode", "init",
              "--project-name", "testhost", "--skip-deps-check"],
             cwd=self.dist_dir,
         )
@@ -214,7 +226,7 @@ class TestAC2InstallLayout(BaseIsolatedLayout):
 
     def test_host_root_framing_files(self):
         _run(
-            ["bash", "install.sh", "--target", self.host, "--mode", "init",
+            [BASH, "install.sh", "--target", self.host, "--mode", "init",
              "--project-name", "testhost", "--skip-deps-check"],
             cwd=self.dist_dir,
         )
@@ -244,7 +256,7 @@ class TestAC3OpencodeWiring(BaseIsolatedLayout):
 
     def test_new_opencode_json(self):
         _run(
-            ["bash", "install.sh", "--target", self.host, "--mode", "init",
+            [BASH, "install.sh", "--target", self.host, "--mode", "init",
              "--project-name", "testhost", "--skip-deps-check"],
             cwd=self.dist_dir,
         )
@@ -268,7 +280,7 @@ class TestAC3OpencodeWiring(BaseIsolatedLayout):
             f.write('{"$schema": "other", "existing": true}\n')
 
         result = _run(
-            ["bash", "install.sh", "--target", self.host, "--mode", "init",
+            [BASH, "install.sh", "--target", self.host, "--mode", "init",
              "--project-name", "testhost", "--skip-deps-check"],
             cwd=self.dist_dir,
         )
@@ -289,7 +301,7 @@ class TestAC4CoreManifest(BaseIsolatedLayout):
 
     def test_council_manifest_generated(self):
         _run(
-            ["bash", "install.sh", "--target", self.host, "--mode", "init",
+            [BASH, "install.sh", "--target", self.host, "--mode", "init",
              "--project-name", "testhost", "--skip-deps-check"],
             cwd=self.dist_dir,
         )
@@ -309,7 +321,7 @@ class TestAC5Verification(BaseIsolatedLayout):
     def test_install_verification_passes(self):
         """Install succeeds, meaning all verified paths exist under .council/."""
         result = _run(
-            ["bash", "install.sh", "--target", self.host, "--mode", "init",
+            [BASH, "install.sh", "--target", self.host, "--mode", "init",
              "--project-name", "testhost", "--skip-deps-check"],
             cwd=self.dist_dir,
         )
@@ -329,7 +341,7 @@ class TestAC5WhereIsCouncil(BaseIsolatedLayout):
 
     def test_where_is_council_banner(self):
         result = _run(
-            ["bash", "install.sh", "--target", self.host, "--mode", "init",
+            [BASH, "install.sh", "--target", self.host, "--mode", "init",
              "--project-name", "testhost", "--skip-deps-check"],
             cwd=self.dist_dir,
         )
@@ -366,7 +378,7 @@ class TestAC6UpdateFlow(BaseIsolatedLayout):
 
             # 1. Fresh install with V1
             _run(
-                ["bash", "install.sh", "--target", host, "--mode", "init",
+                [BASH, "install.sh", "--target", host, "--mode", "init",
                  "--project-name", "testhost", "--skip-deps-check"],
                 cwd=self.dist_dir,
             )
@@ -395,7 +407,7 @@ class TestAC6UpdateFlow(BaseIsolatedLayout):
 
                 # 4. Run update
                 result = _run(
-                    ["bash", ".council/update.sh", archive_path, "--force"],
+                    [BASH, ".council/update.sh", bash_path(archive_path), "--force"],
                     cwd=host,
                 )
                 self.assertEqual(result.returncode, 0,
@@ -460,7 +472,7 @@ class TestAC7Gitignore(BaseIsolatedLayout):
 
     def test_gitignore_created(self):
         _run(
-            ["bash", "install.sh", "--target", self.host, "--mode", "init",
+            [BASH, "install.sh", "--target", self.host, "--mode", "init",
              "--project-name", "testhost", "--skip-deps-check"],
             cwd=self.dist_dir,
         )
@@ -502,12 +514,12 @@ class TestAC7Gitignore(BaseIsolatedLayout):
             os.makedirs(host)
 
             _run(
-                ["bash", "install.sh", "--target", host, "--mode", "init",
+                [BASH, "install.sh", "--target", host, "--mode", "init",
                  "--project-name", "testhost", "--skip-deps-check"],
                 cwd=self.dist_dir,
             )
             _run(
-                ["bash", "install.sh", "--target", host, "--mode", "init",
+                [BASH, "install.sh", "--target", host, "--mode", "init",
                  "--project-name", "testhost", "--skip-deps-check"],
                 cwd=self.dist_dir,
             )
@@ -543,7 +555,8 @@ class TestAC8PreflightMissing(BaseIsolatedLayout):
                 f.write("")  # dummy archive
 
             result = _run(
-                ["bash", update_script, os.path.join(tmpdir, "fake.tar.gz")],
+                [BASH, update_script,
+                 bash_path(os.path.join(tmpdir, "fake.tar.gz"))],
                 cwd=host,
             )
             self.assertNotEqual(
@@ -581,7 +594,7 @@ class TestAC8PreflightSymlink(BaseIsolatedLayout):
                 f.write("tools/test.txt\n")
 
             # Make .council a symlink
-            os.symlink(real_dir, os.path.join(host, ".council"))
+            symlink_or_skip(self, real_dir, os.path.join(host, ".council"))
 
             update_script = os.path.join(self.dist_dir, "update.sh")
 
@@ -598,7 +611,7 @@ class TestAC8PreflightSymlink(BaseIsolatedLayout):
                 tf.add(arch_content_dir, arcname="arch")
 
             result = _run(
-                ["bash", update_script, fake_archive],
+                [BASH, update_script, bash_path(fake_archive)],
                 cwd=host,
             )
             # After AC-8 fix: should exit non-zero and mention "symlink".
@@ -647,7 +660,7 @@ class TestAC9HooksArgument(BaseIsolatedLayout):
                          os.path.join(hooks_dir, "pre-commit"))
 
             result = _run(
-                ["bash", SRC_INSTALL],
+                [BASH, SRC_INSTALL],
                 cwd=repo,
             )
             self.assertEqual(result.returncode, 0, f"install-hooks.sh failed: {result.stderr}")
@@ -686,7 +699,7 @@ class TestAC9HooksArgument(BaseIsolatedLayout):
 
             # Run with .council/tools/hooks as argument
             result = _run(
-                ["bash", SRC_INSTALL, ".council/tools/hooks"],
+                [BASH, SRC_INSTALL, ".council/tools/hooks"],
                 cwd=repo,
             )
             self.assertEqual(result.returncode, 0, f"install-hooks.sh failed: {result.stderr}")
@@ -723,7 +736,7 @@ class TestAC9HooksArgument(BaseIsolatedLayout):
 
             # Install hooks to .council/tools/hooks
             _run(
-                ["bash", "tools/install-hooks.sh", ".council/tools/hooks"],
+                [BASH, "tools/install-hooks.sh", ".council/tools/hooks"],
                 cwd=repo,
             )
 
@@ -734,7 +747,7 @@ class TestAC9HooksArgument(BaseIsolatedLayout):
 
             # Run the hook
             result = _run(
-                ["bash", ".council/tools/hooks/pre-commit"],
+                [BASH, ".council/tools/hooks/pre-commit"],
                 cwd=repo,
             )
             self.assertEqual(

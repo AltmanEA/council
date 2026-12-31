@@ -50,6 +50,15 @@ from tests.test_dist_vendor_lock import (  # noqa: E402
     _build_docassist_fixture, _build_aside_fixture,
 )
 
+try:
+    from tests.support import BASH, require_bash, bash_path, require_posix_venv
+except ImportError:
+    from support import BASH, require_bash, bash_path, require_posix_venv
+
+
+def setUpModule():
+    require_bash()
+
 DIST_NAME = "council-dist"
 
 # Spec constants (target-task §A/§C) — asserted against observable output.
@@ -173,13 +182,13 @@ class UninstallSectionsMixin(unittest.TestCase):
         env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
         env["COUNCIL_ASIDE_REPO"] = self.aside_repo
 
-        r = _run(["bash", "dist/build.sh", "--relock"], cwd=repo, env=env)
+        r = _run([BASH, "dist/build.sh", "--relock"], cwd=repo, env=env)
         self.assertEqual(r.returncode, 0,
                          "--relock failed:\n%s\n%s" % (r.stdout[-3000:],
                                                        r.stderr[-1000:]))
         _commit_all(repo, "relock lock")
 
-        r = _run(["bash", "dist/build.sh", version], cwd=repo, env=env)
+        r = _run([BASH, "dist/build.sh", version], cwd=repo, env=env)
         self.assertEqual(r.returncode, 0,
                          "build %s failed:\n%s\n%s" % (version,
                                                        r.stdout[-3000:],
@@ -230,7 +239,7 @@ class UninstallSectionsMixin(unittest.TestCase):
         dist_dir = dist_dir or getattr(self, "dist_dir", None)
         if target is None:
             target = self.make_target()
-        cmd = ["bash", os.path.join(dist_dir, "install.sh"),
+        cmd = [BASH, os.path.join(dist_dir, "install.sh"),
                "--target", target]
         if extra_args is None:
             cmd += ["--mode", mode, "--project-name", "sectest",
@@ -251,7 +260,7 @@ class UninstallSectionsMixin(unittest.TestCase):
         dist_dir = dist_dir or getattr(self, "dist_dir", None)
         if target is None:
             target = self.make_target()
-        return _run(["bash", os.path.join(dist_dir, "install.sh"),
+        return _run([BASH, os.path.join(dist_dir, "install.sh"),
                      "--uninstall", "--target", target], cwd=dist_dir)
 
     def _full_install(self, seed_config=False):
@@ -403,7 +412,7 @@ class UninstallSectionsMixin(unittest.TestCase):
         repo = getattr(self, "_last_build_repo", None)
         self.assertTrue(repo, "no prior build recorded — cannot rebuild")
         env = getattr(self, "_last_build_env", None) or os.environ.copy()
-        r = _run(["bash", "dist/build.sh", "sectest2"], cwd=repo, env=env)
+        r = _run([BASH, "dist/build.sh", "sectest2"], cwd=repo, env=env)
         self.assertEqual(r.returncode, 0,
                          "second build failed:\n%s\n%s"
                          % (r.stdout[-3000:], r.stderr[-1000:]))
@@ -420,8 +429,8 @@ class UninstallSectionsMixin(unittest.TestCase):
         host_script = os.path.join(target, ".council", "update.sh")
         self.assertTrue(os.path.isfile(host_script),
                         "host updater missing: %s" % host_script)
-        return _run(["bash", ".council/update.sh", os.path.abspath(archive)],
-                    cwd=target)
+        return _run([BASH, ".council/update.sh",
+                     bash_path(os.path.abspath(archive))], cwd=target)
 
 
 # ---------------------------------------------------------------------------
@@ -433,6 +442,7 @@ class TestDocassistGreenPath(UninstallSectionsMixin):
     tag pinned in bundle.lock."""
 
     def test_docassist_green_path(self):
+        require_posix_venv()
         self.extract_archive()
         target = self.make_target()
         result = self.run_install(target=target)
@@ -526,6 +536,7 @@ class TestAsideRegistration(UninstallSectionsMixin):
     the operator's pre-existing foreign plugin entry survives untouched."""
 
     def test_aside_registration(self):
+        require_posix_venv()
         dist_dir, target = self._full_install(seed_config=True)
         # seed wrote opencode.jsonc with the foreign entry BEFORE install.
         cfg_path, data, err = self.read_config(target)
@@ -566,6 +577,7 @@ class TestOccupiedEntryPreserved(UninstallSectionsMixin):
     the host's value wins, install stays green."""
 
     def test_occupied_entry_preserved(self):
+        require_posix_venv()
         self.extract_archive()
         target = self.make_target()
         self.seed_foreign_config(target, preseed_managed=True)
@@ -630,6 +642,7 @@ class TestUninstallThreeWorlds(UninstallSectionsMixin):
     backup (world 3) — host foreign config survives, no stash leftovers."""
 
     def test_uninstall_three_worlds(self):
+        require_posix_venv()
         dist_dir, target = self._full_install(seed_config=True)
 
         # Sanity before uninstall: everything the contract removes exists.
@@ -778,6 +791,7 @@ class TestUpdateSectionPath(UninstallSectionsMixin):
     an immediate --force re-run with the SAME archive stays green."""
 
     def test_update_section_path(self):
+        require_posix_venv()
         # vA install (sectest) into a host.
         _dist_dir, target = self._full_install()
         host_lock = os.path.join(target, ".council", "bundle.lock")
@@ -815,8 +829,8 @@ class TestUpdateSectionPath(UninstallSectionsMixin):
                          % (imp.stdout[-1500:], imp.stderr[-1500:]))
 
         # Idempotent second pass: SAME archive + --force stays green.
-        upd2 = _run(["bash", ".council/update.sh",
-                     os.path.abspath(archive2), "--force"], cwd=target)
+        upd2 = _run([BASH, ".council/update.sh",
+                     bash_path(os.path.abspath(archive2)), "--force"], cwd=target)
         self.assertEqual(upd2.returncode, 0,
                          "forced re-update must stay green:\n%s\n%s"
                          % (upd2.stdout[-3000:], upd2.stderr[-1000:]))
@@ -836,6 +850,7 @@ class TestUpdateFailClosedVendor(UninstallSectionsMixin):
     value and the venv is untouched."""
 
     def test_update_fail_closed_vendor(self):
+        require_posix_venv()
         dist_dir, target = self._full_install()
         host_lock = os.path.join(target, ".council", "bundle.lock")
         self.assertTrue(os.path.isfile(host_lock),

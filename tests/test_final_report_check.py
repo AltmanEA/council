@@ -7,6 +7,11 @@ outcome_defaulted без ответа / операторский вопрос �
 import hashlib, json, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
+try:
+    from tests.support import write_lf
+except ImportError:
+    from support import write_lf
+
 sys.dont_write_bytecode = True
 SCRIPT = Path(__file__).resolve().parents[1] / ".agents/skills/implementation/helpers/final_report.py"
 AUTH = ("Отчёт финальный. История чата и контекст не изменялись. Единственный авторитетный "
@@ -31,7 +36,7 @@ class FinalReportCase(unittest.TestCase):
 
     def report(self, *lines):
         p = self.root / "report.md"
-        p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        write_lf(p, "\n".join(lines) + "\n")
         return p
 
     def zones_cli(self, raw_empty=False, **over):
@@ -39,17 +44,17 @@ class FinalReportCase(unittest.TestCase):
         shutil.rmtree(raw, ignore_errors=True)
         raw.mkdir()
         if not raw_empty:
-            (raw / "s1.txt").write_text("s1\n", encoding="utf-8")
+            write_lf(raw / "s1.txt", "s1\n")
         p = self.root / "state.json"
-        p.write_text(json.dumps({"escalation": None, "open_operator_question": False, **over}), encoding="utf-8")
+        write_lf(p, json.dumps({"escalation": None, "open_operator_question": False, **over}))
         return self.run_cli("zones", "--cycle-state", p)
 
     def test_index_two_files(self):  # (1) base пути не закреплён: сверяем basename+sha, детерминизм
         raw = self.root / "raw"
         raw.mkdir()
-        (raw / "a.txt").write_text("a\n", encoding="utf-8")
+        write_lf(raw / "a.txt", "a\n")
         (raw / "sub").mkdir()
-        (raw / "sub" / "b.txt").write_text("b\n", encoding="utf-8")
+        write_lf(raw / "sub" / "b.txt", "b\n")
         r1, d1 = self.run_cli("index", raw)
         r2, d2 = self.run_cli("index", raw)
         self.assertEqual((r1.returncode, d1["entries"]), (0, d2["entries"]))
@@ -61,7 +66,7 @@ class FinalReportCase(unittest.TestCase):
         self.assertEqual((r.returncode, d["entries"], "error" in d), (1, [], True))
 
     def test_verify_ok_and_violations(self):  # (3) M-2, (4), (5), (6)
-        (self.root / "t.txt").write_text("data\n", encoding="utf-8")
+        write_lf(self.root / "t.txt", "data\n")
         cases = (("ok", f"- t.txt@{sha('data\n')}", 0, True, "", ""),
                  ("sha-mismatch", f"- t.txt@{'0' * 64}", 1, False, "t.txt", ""),
                  ("missing", f"- ghost.txt@{'a' * 64}", 1, False, "", "ghost.txt"),
@@ -98,7 +103,7 @@ class FinalReportCase(unittest.TestCase):
 
     def test_verify_relative_root_ok(self):  # repro: pointer inside a RELATIVE --root ⇒ "path outside root"
         (self.root / "sub").mkdir()
-        (self.root / "sub" / "t.txt").write_text("data\n", encoding="utf-8")
+        write_lf(self.root / "sub" / "t.txt", "data\n")
         rep = self.report("Отчёт финальный. История чата и контекст не изменялись. Единственный авторитетный носитель состояния цикла — x. Оригиналы: y",
                           f"- t.txt@{sha('data\n')}")
         r = subprocess.run([sys.executable, str(SCRIPT), "verify", "--root", "sub", "--report", str(rep)],

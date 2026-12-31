@@ -36,6 +36,15 @@ from tests.test_dist_vendor_lock import (  # noqa: E402
     _build_docassist_fixture, _build_aside_fixture,
 )
 
+try:
+    from tests.support import BASH, require_bash, require_posix_venv
+except ImportError:
+    from support import BASH, require_bash, require_posix_venv
+
+
+def setUpModule():
+    require_bash()
+
 DIST_NAME = "council-dist"
 BUILD_VERSION = "sectest"
 
@@ -87,13 +96,13 @@ class SectionInstallMixin(unittest.TestCase):
         env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
         env["COUNCIL_ASIDE_REPO"] = self.aside_repo
 
-        r = _run(["bash", "dist/build.sh", "--relock"], cwd=repo, env=env)
+        r = _run([BASH, "dist/build.sh", "--relock"], cwd=repo, env=env)
         self.assertEqual(r.returncode, 0,
                          "--relock failed:\n%s\n%s" % (r.stdout[-3000:],
                                                        r.stderr[-1000:]))
         _commit_all(repo, "relock lock")
 
-        r = _run(["bash", "dist/build.sh", BUILD_VERSION],
+        r = _run([BASH, "dist/build.sh", BUILD_VERSION],
                  cwd=repo, env=env)
         self.assertEqual(r.returncode, 0,
                          "build failed:\n%s\n%s" % (r.stdout[-3000:],
@@ -143,7 +152,7 @@ class SectionInstallMixin(unittest.TestCase):
         dist_dir = dist_dir or self.dist_dir
         if target is None:
             target = self.make_target()
-        cmd = ["bash", os.path.join(dist_dir, "install.sh"),
+        cmd = [BASH, os.path.join(dist_dir, "install.sh"),
                "--target", target]
         if extra_args is None:
             cmd += ["--mode", mode, "--project-name", "sectest",
@@ -161,6 +170,7 @@ class TestSectionMarkers(SectionInstallMixin):
     .council/.install/council.complete containing "council=<DIST_VERSION>"."""
 
     def test_install_creates_sections_markers(self):
+        require_posix_venv()
         self.extract_archive()
         target = self.make_target()
         result = self.run_install(target=target)
@@ -191,6 +201,7 @@ class TestRerunIdempotent(SectionInstallMixin):
     leaves the installed tree intact (a sentinel survives)."""
 
     def test_rerun_idempotent(self):
+        require_posix_venv()
         self.extract_archive()
         target = self.make_target()
         r1 = self.run_install(target=target)
@@ -229,6 +240,7 @@ class TestMarkerVerifyFailureReinstalls(SectionInstallMixin):
     section reinstalls and the run still succeeds."""
 
     def test_marker_verify_failure_reinstalls(self):
+        require_posix_venv()
         self.extract_archive()
         target = self.make_target()
         # Bogus marker present before anything was ever installed.
@@ -352,6 +364,7 @@ class TestOldInstallPathsStillGreen(SectionInstallMixin):
     AC-5 file set present, opencode.jsonc wired to ./.council/skills."""
 
     def test_old_install_paths_still_green(self):
+        require_posix_venv()
         self.extract_archive()
         target = self.make_target()
         result = self.run_install(target=target)

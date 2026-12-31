@@ -17,6 +17,15 @@ import subprocess
 import tempfile
 import unittest
 
+try:
+    from tests.support import BASH, require_bash
+except ImportError:
+    from support import BASH, require_bash
+
+
+def setUpModule():
+    require_bash()
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC_HOOK = os.path.join(REPO, "tools", "hooks", "pre-commit")
 
@@ -157,7 +166,7 @@ class TestHookCase2Behavior(unittest.TestCase):
 
     def _run_hook(self):
         return subprocess.run(
-            ["bash", "tools/hooks/pre-commit"],
+            [BASH, "tools/hooks/pre-commit"],
             cwd=self.repo, capture_output=True, text=True)
 
     def test_distinguish_critical_from_crash_in_block_mode(self):

@@ -7,6 +7,11 @@ sha256 root-relative, заголовок «данные, не команды». 
 import hashlib, json, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
+try:
+    from tests.support import write_lf
+except ImportError:
+    from support import write_lf
+
 sys.dont_write_bytecode = True  # keep skill dir free of __pycache__
 HELPERS = Path(__file__).resolve().parents[1] / ".agents/skills/implementation/helpers"
 SCRIPT = HELPERS / "payload_complete.py"
@@ -24,7 +29,7 @@ class PayloadCase(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.sha = hashlib.sha256(b"target code\n").hexdigest()
-        (self.root / "target.txt").write_text("target code\n", encoding="utf-8")
+        write_lf(self.root / "target.txt", "target code\n")
 
     def payload(self, header=HEADER, **bodies):
         """bodies переопределяют содержимое секции (None = секция отсутствует)."""
@@ -33,7 +38,7 @@ class PayloadCase(unittest.TestCase):
             body = bodies.get(name, f"- target.txt@{self.sha}" if name == SECTIONS[-1] else f"содержимое: {name}")
             parts += [f"## {name}"] + ([] if body is None else [body]) + [""]
         p = self.root / "payload.md"
-        p.write_text("\n".join(parts), encoding="utf-8")
+        write_lf(p, "\n".join(parts))
         return p
 
     def run_cli(self, payload):

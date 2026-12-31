@@ -43,6 +43,15 @@ from tests.test_dist_vendor_lock import (  # noqa: E402
     _build_docassist_fixture, _build_aside_fixture,
 )
 
+try:
+    from tests.support import BASH, require_bash, write_lf
+except ImportError:
+    from support import BASH, require_bash, write_lf
+
+
+def setUpModule():
+    require_bash()
+
 DIST_NAME = "council-dist"
 BUILD_VERSION = "hwtest"
 
@@ -65,7 +74,7 @@ def _install(target, *extra_args):
     them (flags do not need to be first).
     """
     dist_dir = os.path.join(TestHostWiring.extract_root, DIST_NAME)
-    cmd = ["bash", os.path.join(dist_dir, "install.sh"),
+    cmd = [BASH, os.path.join(dist_dir, "install.sh"),
            "--target", target,
            "--mode", "init", "--project-name", "hwtest",
            "--skip-deps-check", "--components=council"]
@@ -114,11 +123,11 @@ def _build_archive_workspace():
     env["COUNCIL_DOCASSIST_REPO"] = docassist_repo
     env["COUNCIL_ASIDE_REPO"] = aside_repo
 
-    r = _run(["bash", "dist/build.sh", "--relock"], cwd=repo, env=env)
+    r = _run([BASH, "dist/build.sh", "--relock"], cwd=repo, env=env)
     assert r.returncode == 0, \
         "--relock failed:\n%s\n%s" % (r.stdout[-3000:], r.stderr[-1000:])
     _commit_all(repo, "relock lock")
-    r = _run(["bash", "dist/build.sh", BUILD_VERSION], cwd=repo, env=env)
+    r = _run([BASH, "dist/build.sh", BUILD_VERSION], cwd=repo, env=env)
     assert r.returncode == 0, \
         "build failed:\n%s\n%s" % (r.stdout[-3000:], r.stderr[-1000:])
     archive = os.path.join(repo, "dist", "out",
@@ -405,7 +414,7 @@ def _run_uninstall(target):
     """--uninstall invocation EXACTLY per tests/test_dist_uninstall_sections.py
     (flag set §D: --uninstall + --target only; no --mode/--project-name)."""
     dist_dir = os.path.join(TestHostWiring.extract_root, DIST_NAME)
-    return _run(["bash", os.path.join(dist_dir, "install.sh"),
+    return _run([BASH, os.path.join(dist_dir, "install.sh"),
                  "--uninstall", "--target", target], cwd=dist_dir)
 
 
@@ -606,7 +615,7 @@ class PruneEngineHostTests(unittest.TestCase):
         env = os.environ.copy()
         env["TARGET_ABS"] = self.target
         env["DIST_VERSION"] = PRUNE_DIST_VERSION
-        return _run(["bash", "-c",
+        return _run([BASH, "-c",
                      "set -euo pipefail; source '%s'; council_engine_prune" % lib],
                     env=env)
 
@@ -622,8 +631,7 @@ class PruneEngineHostTests(unittest.TestCase):
         path = os.path.join(self.target, ".council", "pins.log")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         prior = "2026-12-23T00:00:00Z %s\n" % PRUNE_DIST_VERSION
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(prior)
+        write_lf(path, prior)
         return prior.encode("utf-8")
 
     def test_stale_pruned_live_kept(self):

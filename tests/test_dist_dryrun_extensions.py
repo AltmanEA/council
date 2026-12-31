@@ -46,6 +46,15 @@ from tests.test_dist_vendor_lock import (  # noqa: E402
     _build_docassist_fixture, _build_aside_fixture,
 )
 
+try:
+    from tests.support import BASH, require_bash, require_posix_venv
+except ImportError:
+    from support import BASH, require_bash, require_posix_venv
+
+
+def setUpModule():
+    require_bash()
+
 WORKTREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DRY_RUN_SH_SRC = os.path.join(WORKTREE, "dist", "test-dry-run.sh")
 
@@ -219,6 +228,7 @@ class _LiveRunMixin(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        require_posix_venv()
         cls._fx_tmp = tempfile.mkdtemp(prefix="dd-fixtures.")
         cls.docassist_repo, _, _ = _build_docassist_fixture(cls._fx_tmp)
         cls.aside_repo = _build_aside_fixture(cls._fx_tmp)
@@ -231,7 +241,7 @@ class _LiveRunMixin(unittest.TestCase):
         env.pop("COUNCIL_ALLOW_DIRTY", None)
         env["COUNCIL_DOCASSIST_REPO"] = cls.docassist_repo
         env["COUNCIL_ASIDE_REPO"] = cls.aside_repo
-        r = subprocess.run(["bash", "dist/build.sh", "--relock"],
+        r = subprocess.run([BASH, "dist/build.sh", "--relock"],
                            cwd=cls.repo, env=env,
                            capture_output=True, text=True, timeout=300)
         if r.returncode != 0:
@@ -259,7 +269,7 @@ class _LiveRunMixin(unittest.TestCase):
             env.update(extra_env)
         try:
             return subprocess.run(
-                ["bash", os.path.join("dist", "test-dry-run.sh")],
+                [BASH, os.path.join("dist", "test-dry-run.sh")],
                 cwd=self.repo, env=env,
                 capture_output=True, text=True, timeout=500,
             )

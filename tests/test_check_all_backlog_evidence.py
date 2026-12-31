@@ -1,7 +1,6 @@
 """Tests for advisory predicate ``backlog-evidence-exists`` (T6 Tools-track,
 consensus sess-v5-d5-backlog-archaeology D5). unittest + tmpdir fixtures."""
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,12 +8,17 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 import check_all  # noqa: E402
 
+try:
+    from tests.support import rmtree_force
+except ImportError:
+    from support import rmtree_force
+
 
 class BacklogEvidenceTest(unittest.TestCase):
 
     def setUp(self):
         self.root = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.root)
+        self.addCleanup(rmtree_force, self.root)
         os.makedirs(os.path.join(self.root, "backlog"), exist_ok=True)
 
     def write_backlog(self, text):
@@ -85,7 +89,7 @@ class BacklogEvidenceTest(unittest.TestCase):
         self.assertEqual(self.findings(), [])
 
     def test_t5a_no_backlog_file(self):
-        shutil.rmtree(os.path.join(self.root, "backlog"))
+        rmtree_force(os.path.join(self.root, "backlog"))
         self.assertEqual(self.findings(), [])
 
     def test_t5b_no_repo_sha_part_silent(self):
