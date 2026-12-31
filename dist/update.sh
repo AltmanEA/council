@@ -238,7 +238,7 @@ if [[ -f "$NEW_DIR/bundle.lock" ]]; then
   fi
   verify_bundle_against_lock "$NEW_DIR/bundle.lock" "$NEW_DIR/vendor" || exit 1
   echo "  [bundle] new archive verified"
-elif ls .council/.install/docassist.complete .council/.install/aside.complete >/dev/null 2>&1; then  # aside.complete = legacy marker, retired below
+elif ls .council/.install/docassist.complete .council/.install/docshome.complete .council/.install/implhome.complete .council/.install/aside.complete >/dev/null 2>&1; then  # aside.complete = legacy marker, retired below
   echo "ERROR: host has component sections installed but the new archive has no"
   echo "       bundle.lock/vendor — refusing to silently regress the bundle."
   exit 1
@@ -297,6 +297,34 @@ if [[ -f ".council/.install/council.complete" \
   fi
   echo "docshome=$NEW_VERSION" > ".council/.install/docshome.complete"
   SECTION_RERUN="$SECTION_RERUN docshome"
+fi
+
+# VB migration (2026-12-31): hosts installed before the implementation-home
+# section existed carry the implementation/decomposition skills in the old
+# core .agents/skills tree; the new core no longer ships them.  Install the
+# 16-implhome section once for any host that has the council section but not
+# its marker (same interface, fail-closed; no-op for framework-only archives).
+if [[ -f ".council/.install/council.complete" \
+      && ! -f ".council/.install/implhome.complete" \
+      && -f "$NEW_DIR/bundle.lock" \
+      && -d "$NEW_DIR/vendor/council-impl" \
+      && -f "$NEW_DIR/components/install.d/16-implhome.sh" ]]; then
+  echo "Installing section: implhome (VB migration) ..."
+  SCRIPT_DIR="$NEW_DIR"
+  # shellcheck disable=SC1090
+  source "$NEW_DIR/components/install.d/16-implhome.sh"
+  if ! install_section_implhome; then
+    echo "ERROR: section implhome migration failed — rolling back" >&2
+    rollback_section_implhome
+    exit 1
+  fi
+  if ! verify_section_implhome; then
+    echo "ERROR: section implhome failed verification after update — rolling back" >&2
+    rollback_section_implhome
+    exit 1
+  fi
+  echo "implhome=$NEW_VERSION" > ".council/.install/implhome.complete"
+  SECTION_RERUN="$SECTION_RERUN implhome"
 fi
 if [[ -f "$NEW_DIR/bundle.lock" ]]; then
   cp "$NEW_DIR/bundle.lock" .council/bundle.lock

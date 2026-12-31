@@ -5,15 +5,20 @@ Spec: sess-v4-dist-channel consensus D1/D5/D6 (Action Item 1); track (0′),
 2026-12-31: the opencode-aside plugin tree was retired; VA1 (2026-12-31): the
 lock adds the document-home lock group (council_docs_tag / council_docs_commit
 / council_docs_tree_sha256) and the archive vendors the council-docs shipped
-subset under vendor/council-docs/.  The council-dist archive is a self-contained
-vendored bundle: the docassist wheel (built OFFLINE from the pinned tag
-checkout) is vendored under vendor/wheels/, pins come from the committed
-dist/bundle.lock, every mismatch is FATAL (fail-closed), and --relock
-regenerates the lock in an explicit bump ritual without producing an archive.
+subset under vendor/council-docs/; VB (2026-12-31): the lock adds the
+implementation-home lock group (council_impl_tag / council_impl_commit /
+council_impl_tree_sha256 / council_impl_skill_implementation /
+council_impl_skill_decomposition) and the archive vendors the council-impl
+shipped subset under vendor/council-impl/.  The council-dist archive is a
+self-contained vendored bundle: the docassist wheel (built OFFLINE from the
+pinned tag checkout) is vendored under vendor/wheels/, pins come from the
+committed dist/bundle.lock, every mismatch is FATAL (fail-closed), and
+--relock regenerates the lock in an explicit bump ritual without producing an
+archive.
 
 All git activity uses synthetic fixture repos with fixed identity/dates; the
-build under test never touches real sibling repos (COUNCIL_DOCASSIST_REPO and
-COUNCIL_DOCS_REPO always point at the fixtures).
+build under test never touches real sibling repos (COUNCIL_DOCASSIST_REPO,
+COUNCIL_DOCS_REPO and COUNCIL_IMPL_REPO always point at the fixtures).
 
 Run from repo root:
     python3 -m unittest tests.test_dist_vendor_lock -v
@@ -68,9 +73,17 @@ LOCK_KEYS = (
     "council_docs_tag",
     "council_docs_commit",
     "council_docs_tree_sha256",
+    "council_impl_tag",
+    "council_impl_commit",
+    "council_impl_tree_sha256",
+    "council_impl_skill_implementation",
+    "council_impl_skill_decomposition",
 )
 
 DOCS_HOME_TAG = "v0.1.0"
+IMPL_HOME_TAG = "v0.1.0"
+IMPL_SKILL_IMPL_VERSION = "1.13.0"
+IMPL_SKILL_DEC_VERSION = "1.8.0"
 
 # Shipped subset exported from the council-docs tag (VA1): documentation skill
 # + the four corpus writer modules with their private _lib packages.
@@ -277,6 +290,57 @@ def _build_council_docs_fixture(tmpdir, real_writers=False):
     return repo
 
 
+def _build_council_impl_fixture(tmpdir, real_skills=False):
+    """Synthetic council-impl git repo tagged v0.1.0 with the shipped subset
+    (implementation + decomposition skills, as-is).
+
+    real_skills=True copies the real skills from the worktree (materialized
+    pin).  Returns the repo path.
+    """
+    repo = os.path.join(tmpdir, "council-impl")
+    if real_skills:
+        for name in ("implementation", "decomposition"):
+            src = os.path.join(WORKTREE, ".agents", "skills", name)
+            dst = os.path.join(repo, ".agents", "skills", name)
+            shutil.copytree(src, dst,
+                            ignore=shutil.ignore_patterns("__pycache__"))
+    else:
+        imp_skill = os.path.join(repo, ".agents", "skills", "implementation",
+                                 "SKILL.md")
+        dec_skill = os.path.join(repo, ".agents", "skills", "decomposition",
+                                 "SKILL.md")
+        for path in (imp_skill, dec_skill,
+                     os.path.join(repo, ".agents", "skills", "implementation",
+                                  "helpers", "path-gate.sh"),
+                     os.path.join(repo, ".agents", "skills", "decomposition",
+                                  "helpers", "boundary_check.py")):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(imp_skill, "w", encoding="utf-8", newline="\n") as f:
+            f.write('---\nname: implementation\nmetadata:\n'
+                    '  version: "%s"\n---\n# synthetic impl\n'
+                    % IMPL_SKILL_IMPL_VERSION)
+        with open(dec_skill, "w", encoding="utf-8", newline="\n") as f:
+            f.write('---\nname: decomposition\nmetadata:\n'
+                    '  version: "%s"\n---\n# synthetic dec\n'
+                    % IMPL_SKILL_DEC_VERSION)
+        with open(os.path.join(repo, ".agents", "skills", "implementation",
+                               "helpers", "path-gate.sh"),
+                  "w", encoding="utf-8", newline="\n") as f:
+            f.write("#!/usr/bin/env bash\n")
+        with open(os.path.join(repo, ".agents", "skills", "decomposition",
+                               "helpers", "boundary_check.py"),
+                  "w", encoding="utf-8", newline="\n") as f:
+            f.write("# boundary\n")
+    assert _git(repo, "init", "-q").returncode == 0
+    # Byte-exact fixture: never let ambient git eol conversion rewrite
+    # archive bytes (Windows core.autocrlf would turn committed LF into CRLF).
+    assert _git(repo, "config", "core.autocrlf", "false").returncode == 0
+    assert _git(repo, "add", "-A").returncode == 0
+    assert _git(repo, "commit", "-q", "-m", "release v0.1.0").returncode == 0
+    assert _git(repo, "tag", IMPL_HOME_TAG).returncode == 0
+    return repo
+
+
 class _FixtureMixin(unittest.TestCase):
     """Shared fixture machinery: component repos + a relock-derived lock."""
 
@@ -286,6 +350,7 @@ class _FixtureMixin(unittest.TestCase):
         cls.docassist_repo, cls.da_head, cls.da_older = \
             _build_docassist_fixture(cls._fixture_tmp)
         cls.council_docs_repo = _build_council_docs_fixture(cls._fixture_tmp)
+        cls.council_impl_repo = _build_council_impl_fixture(cls._fixture_tmp)
 
     @classmethod
     def tearDownClass(cls):
@@ -300,6 +365,7 @@ class _FixtureMixin(unittest.TestCase):
         self.env.pop("COUNCIL_ALLOW_DIRTY", None)
         self.env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
         self.env["COUNCIL_DOCS_REPO"] = self.council_docs_repo
+        self.env["COUNCIL_IMPL_REPO"] = self.council_impl_repo
         self.lock_path = os.path.join(self.repo, "dist", "bundle.lock")
 
         if os.path.isfile(self.lock_path):
@@ -406,6 +472,14 @@ class TestBuildVendorsWheel(_FixtureMixin):
                 self.assertTrue(
                     entry in names or any(n.startswith(entry + "/") for n in names),
                     "missing vendored document-home entry: %s" % entry)
+            # VB: the implementation-home shipped subset rides under
+            # vendor/council-impl/ (both skills, as-is).
+            self.assertIn(
+                "council-dist/vendor/council-impl/.agents/skills/implementation/SKILL.md",
+                names)
+            self.assertIn(
+                "council-dist/vendor/council-impl/.agents/skills/decomposition/SKILL.md",
+                names)
             # Retired component: no aside tree may be shipped any more.
             self.assertFalse(
                 [n for n in names if "vendor/aside" in n],
@@ -433,6 +507,12 @@ class TestBuildVendorsWheel(_FixtureMixin):
                                      "core-manifest must not ship %s" % moved)
             self.assertNotIn("skills/documentation", manifest,
                              "core-manifest must not ship the documentation skill")
+            # VB: the implementation and decomposition skills are pin-delivered
+            # by the 16-implhome section, never core.
+            self.assertNotIn("skills/implementation", manifest,
+                             "core-manifest must not ship the implementation skill")
+            self.assertNotIn("skills/decomposition", manifest,
+                             "core-manifest must not ship the decomposition skill")
         finally:
             shutil.rmtree(extract, ignore_errors=True)
 
@@ -514,6 +594,38 @@ class TestFailClosedGuards(_FixtureMixin):
                             "missing document-home lock key must abort the build")
         self.assertIn("FATAL", result.stdout + result.stderr)
 
+    def test_implhome_tree_hash_mismatch_fatal(self):
+        # VB: a wrong council_impl_tree_sha256 aborts the build (fail-closed)
+        lock = self.relock_lock()
+        bad = self._flip_last_hex(lock["council_impl_tree_sha256"])
+        assert bad != lock["council_impl_tree_sha256"]
+        self.edit_lock_value("council_impl_tree_sha256", bad)
+        result = self.run_build()
+        self.assertNotEqual(result.returncode, 0,
+                            "wrong implementation-home tree sha must abort the build")
+        out = result.stdout + result.stderr
+        self.assertIn("FATAL", out)
+        self.assertIn("mismatch", out.lower())
+
+    def test_implhome_missing_key_fatal(self):
+        self.relock_lock()
+        self.drop_lock_key("council_impl_tag")
+        result = self.run_build()
+        self.assertNotEqual(result.returncode, 0,
+                            "missing implementation-home lock key must abort the build")
+        self.assertIn("FATAL", result.stdout + result.stderr)
+
+    def test_implhome_skill_version_mismatch_fatal(self):
+        # VB: the lock skill pins must agree with the staged metadata.version
+        self.relock_lock()
+        self.edit_lock_value("council_impl_skill_implementation", "9.9.9")
+        result = self.run_build()
+        self.assertNotEqual(result.returncode, 0,
+                            "skill-version pin mismatch must abort the build")
+        out = result.stdout + result.stderr
+        self.assertIn("FATAL", out)
+        self.assertIn("version", out.lower())
+
 
 # ---------------------------------------------------------------------------
 # Test 7: explicit re-lock ritual
@@ -539,10 +651,11 @@ class TestRelockGeneratesLock(_FixtureMixin):
         for key in LOCK_KEYS:
             self.assertIn(key, parsed, "lock missing key %s" % key)
             self.assertTrue(parsed[key], "lock key %s must be non-empty" % key)
-        # Exactly the seven sanctioned keys — no extras (aside retired, track
-        # 0′; VA1 adds the document-home lock group)
+        # Exactly the twelve sanctioned keys — no extras (aside retired, track
+        # 0′; VA1 adds the document-home lock group; VB adds the
+        # implementation-home lock group)
         self.assertEqual(set(parsed.keys()), set(LOCK_KEYS),
-                         "lock must carry exactly the seven keys, got %r"
+                         "lock must carry exactly the twelve keys, got %r"
                          % sorted(parsed.keys()))
         self.assertEqual(parsed["docassist_tag"], DOCASSIST_TAG)
         self.assertEqual(parsed["docassist_commit"], self.da_head)
@@ -551,6 +664,15 @@ class TestRelockGeneratesLock(_FixtureMixin):
                         "council_docs_commit must be non-empty")
         self.assertTrue(parsed["council_docs_tree_sha256"],
                         "council_docs_tree_sha256 must be non-empty")
+        self.assertEqual(parsed["council_impl_tag"], IMPL_HOME_TAG)
+        self.assertTrue(parsed["council_impl_commit"],
+                        "council_impl_commit must be non-empty")
+        self.assertTrue(parsed["council_impl_tree_sha256"],
+                        "council_impl_tree_sha256 must be non-empty")
+        self.assertEqual(parsed["council_impl_skill_implementation"],
+                         IMPL_SKILL_IMPL_VERSION)
+        self.assertEqual(parsed["council_impl_skill_decomposition"],
+                         IMPL_SKILL_DEC_VERSION)
         # The hashes are DERIVED from this relock's own rebuild/export: a
         # second --relock over the same fixtures must reproduce them
         # byte-identically (determinism of the lock-bump ritual).
@@ -642,6 +764,16 @@ class TestRepoMissingFatal(_FixtureMixin):
         out = result.stdout + result.stderr
         self.assertIn("FATAL", out)
         self.assertIn("/nonexistent/council-docs", out)
+
+    def test_implhome_repo_missing_fatal(self):
+        self.relock_lock()
+        self.env["COUNCIL_IMPL_REPO"] = "/nonexistent/council-impl"
+        result = self.run_build()
+        self.assertNotEqual(result.returncode, 0,
+                            "missing council-impl repo must abort the build")
+        out = result.stdout + result.stderr
+        self.assertIn("FATAL", out)
+        self.assertIn("/nonexistent/council-impl", out)
 
 
 if __name__ == "__main__":

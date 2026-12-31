@@ -36,7 +36,7 @@ export COUNCIL_OUT_DIR="$WORK/out"
 mkdir -p "$COUNCIL_OUT_DIR"
 
 # ---------------------------------------------------------------------------
-echo "[1/15] build: archive + SHA256SUMS ($V1)"
+echo "[1/16] build: archive + SHA256SUMS ($V1)"
 # ---------------------------------------------------------------------------
 # Override dirty-tree guard so we can build with uncommitted dist/*.sh edits
 COUNCIL_ALLOW_DIRTY=1 bash "$SCRIPT_DIR/build.sh" "$V1" >/dev/null
@@ -51,7 +51,7 @@ ARCH1="$WORK/keep/$(basename "$ARCH1")"
 pass "archive built, SHA256SUMS generated and verifies"
 
 # ---------------------------------------------------------------------------
-echo "[2/15] init install into empty host"
+echo "[2/16] init install into empty host"
 # ---------------------------------------------------------------------------
 mkdir -p "$WORK/d1" "$WORK/host1"
 tar xzf "$ARCH1" -C "$WORK/d1"
@@ -110,7 +110,7 @@ fi
 pass "init install: variant-B composition correct, clean audit passes"
 
 # ---------------------------------------------------------------------------
-echo "[3/15] update to $V2 with checksum verification"
+echo "[3/16] update to $V2 with checksum verification"
 # ---------------------------------------------------------------------------
 COUNCIL_ALLOW_DIRTY=1 bash "$SCRIPT_DIR/build.sh" "$V2" >/dev/null
 mkdir -p "$WORK/upd"
@@ -124,7 +124,7 @@ echo "$OUT" | grep -q "Checksum OK" || fail "checksum verification did not run"
 pass "update: checksum OK, version.lock=$V2"
 
 # ---------------------------------------------------------------------------
-echo "[4/15] [removed] branch + backup restore"
+echo "[4/16] [removed] branch + backup restore"
 # ---------------------------------------------------------------------------
 # Part A — manifest-less archive (current path: update.sh falls back to old
 # manifest).  This tests the removal warning but not the UNION fix.
@@ -160,7 +160,7 @@ BACKUP2=$( ls -1d "$WORK/host1/.council/backup-"* | sort -t- -k2 -n | tail -1 )
 pass "removal works with manifest-present archive (UNION path, MF-3)"
 
 # ---------------------------------------------------------------------------
-echo "[5/15] tamper detection (corrupted archive refused)"
+echo "[5/16] tamper detection (corrupted archive refused)"
 # ---------------------------------------------------------------------------
 mkdir -p "$WORK/tamper"
 cp "$WORK/upd/council-dist-$V2.tar.gz" "$WORK/tamper/"
@@ -172,7 +172,7 @@ fi
 pass "corrupted archive refused (checksum failure)"
 
 # ---------------------------------------------------------------------------
-echo "[6/15] overlay install preserves host files + broken install precheck"
+echo "[6/16] overlay install preserves host files + broken install precheck"
 # ---------------------------------------------------------------------------
 mkdir -p "$WORK/host2"
 echo "HOST CUSTOM AGENTS CONTENT" > "$WORK/host2/AGENTS.md"
@@ -199,7 +199,7 @@ fi
 pass "broken install: core/ absent → exits non-zero, no success banner"
 
 # ---------------------------------------------------------------------------
-echo "[7/15] A1' vendored hashes vs bundle.lock fail-closed at install"
+echo "[7/16] A1' vendored hashes vs bundle.lock fail-closed at install"
 # ---------------------------------------------------------------------------
 # Test hook: COUNCIL_DRYRUN_INJECT_A1P_SKIP=1 skips the corruption (negative
 # anchor in tests/test_dist_dryrun_extensions.py: with a clean tree the
@@ -232,7 +232,7 @@ tar xzf "$ARCH1" -C "$WORK/d4b"
 pass "A1' vendor<->lock mismatch refused, clean tree installs"
 
 # ---------------------------------------------------------------------------
-echo "[8/15] A2' opencode config: relative managed entry, foreign preserved"
+echo "[8/16] A2' opencode config: relative managed entry, foreign preserved"
 # ---------------------------------------------------------------------------
 # Full component install into a fresh host that already carries a foreign
 # opencode.jsonc; after install the managed skills entry is present, the
@@ -257,7 +257,7 @@ grep -q '/home/' "$WORK/host4c/opencode.jsonc" \
 pass "A2' relative managed skills entry, foreign plugins preserved, no aside/absolute paths"
 
 # ---------------------------------------------------------------------------
-echo "[9/15] A4 idempotent re-run (D3.2: re-run IS recovery)"
+echo "[9/16] A4 idempotent re-run (D3.2: re-run IS recovery)"
 # ---------------------------------------------------------------------------
 echo "SENTINEL" > "$WORK/host4c/.council/tools/DRYRUN-SENTINEL.txt"
 OUT_A4=$( cd "$WORK/d4c" && bash council-dist/install.sh --target "$WORK/host4c" \
@@ -268,7 +268,7 @@ echo "$OUT_A4" | grep -q "skipping" || fail "A4 re-run must skip completed secti
 pass "A4 idempotent re-run skips completed sections, host state survives"
 
 # ---------------------------------------------------------------------------
-echo "[10/15] A5' fail-closed abort + --components consistency"
+echo "[10/16] A5' fail-closed abort + --components consistency"
 # ---------------------------------------------------------------------------
 # (a) corrupted vendor + selected components => abort with NO partial state
 #     (orchestrator bundle gate fires before any section runs).
@@ -325,7 +325,7 @@ grep -q '\./plugins/mine' "$WORK/host7/opencode.jsonc" \
 pass "A5' retired aside migrated on update (notice + managed cleanup, foreign preserved)"
 
 # ---------------------------------------------------------------------------
-echo "[11/15] A7 uninstall three worlds"
+echo "[11/16] A7 uninstall three worlds"
 # ---------------------------------------------------------------------------
 OUT_A7=$( cd "$WORK/d4c" && bash council-dist/install.sh --target "$WORK/host4c" \
   --uninstall 2>&1 ) || fail "A7 uninstall exited non-zero: $OUT_A7"
@@ -341,7 +341,7 @@ compgen -G "$WORK/host4c/.council-rollback*" >/dev/null \
 pass "A7 three-world uninstall (backup kept, foreign config untouched)"
 
 # ---------------------------------------------------------------------------
-echo "[12/15] A8 two-machines rule (configs machine-independent)"
+echo "[12/16] A8 two-machines rule (configs machine-independent)"
 # ---------------------------------------------------------------------------
 mkdir -p "$WORK/d8" "$WORK/m1" "$WORK/m2"
 tar xzf "$ARCH1" -C "$WORK/d8"
@@ -357,7 +357,7 @@ done
 pass "A8 configs contain only relative paths (two independent hosts)"
 
 # ---------------------------------------------------------------------------
-echo "[13/15] A9 rebuild determinism (bundle.lock + vendor bytes)"
+echo "[13/16] A9 rebuild determinism (bundle.lock + vendor bytes)"
 # ---------------------------------------------------------------------------
 COUNCIL_ALLOW_DIRTY=1 bash "$SCRIPT_DIR/build.sh" "smoke9-$TS" >/dev/null
 ARCH9="$COUNCIL_OUT_DIR/council-dist-smoke9-$TS.tar.gz"
@@ -375,7 +375,7 @@ diff -r "$WORK/x1/council-dist/vendor" "$WORK/x9/council-dist/vendor" >/dev/null
 pass "A9 rebuild determinism: lock + vendor byte-identical across builds"
 
 # ---------------------------------------------------------------------------
-echo "[14/15] host-rules seed & byte-survival"
+echo "[14/16] host-rules seed & byte-survival"
 # ---------------------------------------------------------------------------
 # TA-3 / consensus sess-imp6-host-coding-rules D5: the seeded rules file is
 # host-owned root material — install seeds it copy-once, update.sh never
@@ -410,7 +410,7 @@ grep -q '^host_rules: HOST-CODING-RULES.md$' "$WORK/host14/council.local.yaml" \
 if grep -Eq 'host-rules/|HOST-CODING-RULES' "$WORK/host14/.council/core-manifest.txt"; then
   fail "14/14: host-rules/ or HOST-CODING-RULES leaked into seeded host's core-manifest.txt"
 fi
-# Second layout (overlay host2, built in stage [6/15]) — same boundary check,
+# Second layout (overlay host2, built in stage [6/16]) — same boundary check,
 # reusing the existing archive extraction (no extra build).
 if grep -Eq 'host-rules/|HOST-CODING-RULES' "$WORK/host2/.council/core-manifest.txt"; then
   fail "14/14: host-rules/ or HOST-CODING-RULES leaked into overlay host's core-manifest.txt"
@@ -418,7 +418,7 @@ fi
 pass "host-rules: seeded at root w/ exact marker, pointer set, no .council leak, bytes survive update"
 
 # ---------------------------------------------------------------------------
-echo "[15/15] A10 VA1 document-home pin: section delivery + core exclusion + fail-closed tree digest"
+echo "[15/16] A10 VA1 document-home pin: section delivery + core exclusion + fail-closed tree digest"
 # ---------------------------------------------------------------------------
 # (a) Fresh install delivers the documentation skill and the four writer
 #     modules (+ _lib) from vendor/council-docs/ via the 15-docshome section;
@@ -465,6 +465,69 @@ fi
 [[ ! -e "$WORK/host15b/.council" ]] \
   || fail "15/15: fail-closed violated — section state present after refused install"
 pass "A10 doc-home pin: section delivers skill + writers, core excludes them, tampered tree refused"
+
+# ---------------------------------------------------------------------------
+echo "[16/16] A11 VB implementation-home pin: section delivery + core exclusion + fail-closed tree/version pins"
+# ---------------------------------------------------------------------------
+# (a) Fresh install delivers the implementation and decomposition skills
+#     as-is from vendor/council-impl/ via the 16-implhome section; core must
+#     NOT ship them and the core manifest must not list them.
+mkdir -p "$WORK/host16"
+( cd "$WORK/d1" && bash council-dist/install.sh --target "$WORK/host16" \
+    --mode init --project-name dryrun-implhome --skip-deps-check >/dev/null ) \
+  || fail "16/16: impl-home install failed"
+[[ -f "$WORK/host16/.council/skills/implementation/SKILL.md" ]] \
+  || fail "16/16: implementation skill not installed by the implhome section"
+[[ -f "$WORK/host16/.council/skills/implementation/helpers/path-gate.sh" ]] \
+  || fail "16/16: implementation path-gate.sh missing after install"
+[[ -f "$WORK/host16/.council/skills/decomposition/SKILL.md" ]] \
+  || fail "16/16: decomposition skill not installed by the implhome section"
+[[ -f "$WORK/host16/.council/skills/decomposition/helpers/boundary_check.py" ]] \
+  || fail "16/16: decomposition boundary_check.py missing after install"
+[[ -f "$WORK/host16/.council/.install/implhome.complete" ]] \
+  || fail "16/16: implhome completion marker missing"
+[[ ! -e "$WORK/host16/.council/.agents/skills/implementation" ]] \
+  || fail "16/16: implementation skill must NOT ship in core .agents/skills"
+[[ ! -e "$WORK/host16/.council/.agents/skills/decomposition" ]] \
+  || fail "16/16: decomposition skill must NOT ship in core .agents/skills"
+grep -q '^council_impl_tag=' "$WORK/host16/.council/bundle.lock" \
+  || fail "16/16: council_impl pin keys missing from host bundle.lock"
+grep -q '^council_impl_skill_implementation=1.13.0$' "$WORK/host16/.council/bundle.lock" \
+  || fail "16/16: council_impl_skill_implementation pin wrong in host bundle.lock"
+grep -q '^council_impl_skill_decomposition=1.8.0$' "$WORK/host16/.council/bundle.lock" \
+  || fail "16/16: council_impl_skill_decomposition pin wrong in host bundle.lock"
+grep -q '^  version: "1.13.0"$' "$WORK/host16/.council/skills/implementation/SKILL.md" \
+  || fail "16/16: installed implementation SKILL.md version is not 1.13.0"
+grep -q '^  version: "1.8.0"$' "$WORK/host16/.council/skills/decomposition/SKILL.md" \
+  || fail "16/16: installed decomposition SKILL.md version is not 1.8.0"
+grep -q '\[<deny-file>\]' "$WORK/host16/.council/skills/implementation/helpers/path-gate.sh" \
+  || fail "16/16: installed path-gate.sh lacks the host deny-file parameter"
+if grep -Eq 'skills/(implementation|decomposition)' \
+     "$WORK/host16/.council/core-manifest.txt"; then
+  fail "16/16: implementation/decomposition skill leaked into core-manifest.txt"
+fi
+# (b) Fail-closed: a tampered vendor/council-impl tree is refused before any
+#     section runs.
+mkdir -p "$WORK/d16" "$WORK/host16b"
+tar xzf "$ARCH1" -C "$WORK/d16"
+printf '\n# tamper probe\n' >> "$WORK/d16/council-dist/vendor/council-impl/.agents/skills/implementation/helpers/path-gate.sh"
+if ( cd "$WORK/d16" && bash council-dist/install.sh --target "$WORK/host16b" \
+       --mode init --project-name dryrun-implhome-bad --skip-deps-check ) >/dev/null 2>&1; then
+  fail "16/16: tampered council-impl tree accepted by install"
+fi
+[[ ! -e "$WORK/host16b/.council" ]] \
+  || fail "16/16: fail-closed violated — section state present after refused install"
+# (c) Fail-closed: a lock skill pin that disagrees with the staged
+#     metadata.version aborts the implhome section (no silent install).
+mkdir -p "$WORK/d16c" "$WORK/host16c"
+tar xzf "$ARCH1" -C "$WORK/d16c"
+sed -i 's/^council_impl_skill_implementation=.*/council_impl_skill_implementation=9.9.9/' \
+  "$WORK/d16c/council-dist/bundle.lock"
+if ( cd "$WORK/d16c" && bash council-dist/install.sh --target "$WORK/host16c" \
+       --mode init --project-name dryrun-implhome-ver --skip-deps-check ) >/dev/null 2>&1; then
+  fail "16/16: skill-version pin mismatch accepted by install"
+fi
+pass "A11 impl-home pin: section delivers skills as-is, core excludes them, tampered tree/version pins refused"
 
 echo ""
 echo "DRY-RUN PASSED"

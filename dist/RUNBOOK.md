@@ -62,16 +62,22 @@ bash .council/tools/install-hooks.sh .council/tools/hooks
 Expected output checks:
 - `Verifying vendored bundle against bundle.lock ...` + `[bundle] vendor
   hashes verified` — fail-closed gate BEFORE any section runs; it verifies
-  both the docassist wheel hash and the `vendor/council-docs/` tree digest; a
-  `mismatch` error aborts the install with nothing written (re-copy the archive);
+  the docassist wheel hash and the `vendor/council-docs/` and
+  `vendor/council-impl/` tree digests; a `mismatch` error aborts the install
+  with nothing written (re-copy the archive);
 - `Locked version: <VERSION>` — this is the pinned version;
 - `Core manifest: N files` (entries carry the `.council/` prefix);
 - `Updater copied to .council/update.sh`;
 - `[section docshome]` lines when the bundle ships (the documentation skill +
   four-module writer cluster install from `vendor/council-docs/` into
   `.council/skills/documentation/` and `.council/tools/`, then both manifests
-  are generated); `[section docassist]` lines when the bundle ships (the
-  docassist wheel installs into the dedicated `.council/venv`); sections
+  are generated); `[section implhome]` lines when the bundle ships (the
+  implementation and decomposition skills install as-is from
+  `vendor/council-impl/` into `.council/skills/implementation/` and
+  `.council/skills/decomposition/` after the `metadata.version` cross-check
+  against the lock skill pins); `[section docassist]` lines when the bundle
+  ships (the docassist wheel installs into the dedicated `.council/venv`);
+  sections
   already complete print `skipping` (completion markers under
   `.council/.install/` make a re-run idempotent — re-running `install.sh` is
   the recovery path);
@@ -159,15 +165,22 @@ Behaviour:
   be broken after the update).
 - **Backup:** every core file is copied to `.council/backup-<timestamp>/`
   before being overwritten.
-- **Sections:** bundle sections (`docshome`, `docassist`) are re-installed only
-  where their completion markers were present (idempotent per-section
-  re-install); the host `.council/bundle.lock` is refreshed.
+- **Sections:** bundle sections (`docshome`, `implhome`, `docassist`) are
+  re-installed only where their completion markers were present (idempotent
+  per-section re-install); the host `.council/bundle.lock` is refreshed.
 - **VA1 document-home migration (2026-12-31):** a host installed before the
   `docshome` section existed (pre-VA1: documentation skill and writer cluster
   shipped in core) loses those old core paths through the manifest-union
   `[removed]` cycle and gets the `15-docshome` section installed once by the
   same update from `vendor/council-docs/` — the pin-delivered copies land in
   `.council/skills/documentation/` and `.council/tools/`; no manual step.
+- **VB implementation-home migration (2026-12-31):** a host installed before
+  the `implhome` section existed (pre-VB: implementation and decomposition
+  skills shipped in core) loses those old core paths through the
+  manifest-union `[removed]` cycle and gets the `16-implhome` section
+  installed once by the same update from `vendor/council-impl/` — the
+  pin-delivered copies land in `.council/skills/implementation/` and
+  `.council/skills/decomposition/`; no manual step.
 - **Retired opencode-aside removal (track 0′, 2026-12-31 — pattern
   `TRANSLATOR_REMOVED`):** a legacy host that still carries the retired aside
   section (its managed plugin registration in `opencode.jsonc`, the vendored
@@ -323,10 +336,10 @@ core framework files.
 From the source repo:
 
 ```bash
-bash dist/test-dry-run.sh          # exit 0 = 15-stage acceptance gate (A1–A10) passed
+bash dist/test-dry-run.sh          # exit 0 = 16-stage acceptance gate (A1–A11) passed
 ```
 
-The 15-stage gate covers: build + sums (A1), init install into an empty host,
+The 16-stage gate covers: build + sums (A1), init install into an empty host,
 update with checksum verification, `[removed]` branch + backup restore, tamper
 detection, overlay install + broken-install precheck, fail-closed vendor↔lock
 refusal (A1′), relative managed config entry + foreign-plugins preserved + no
@@ -334,7 +347,8 @@ retired aside written (A2′), idempotent re-run (A4), fail-closed abort +
 `--components` consistency + retired-aside removal on update (A5′),
 three-world uninstall (A7), two-machines rule (A8), rebuild determinism (A9),
 host-rules seed + byte-survival, document-home pin delivery + core exclusion +
-tampered tree refusal (A10).  Run it after any change to `dist/*.sh`,
+tampered tree refusal (A10), implementation-home pin delivery + core exclusion
++ tampered tree/version-pin refusal (A11).  Run it after any change to `dist/*.sh`,
 before shipping an archive to a real host.  Smoke builds go to a private temp
 dir via `COUNCIL_OUT_DIR` — the run never touches release artifacts staged in
 `dist/out/` (BLG-sess-v3--18).
@@ -359,12 +373,16 @@ bash dist/build.sh dev-custom-version   # explicit VERSION — no tag required
 ```
 
 `bash dist/build.sh --relock` refreshes `bundle.lock` from the highest `v*`
-tags of the two upstream repos — docassist (`COUNCIL_DOCASSIST_REPO`, default
-`../docassist`) and council-docs (`COUNCIL_DOCS_REPO`, default
-`../council-docs`; the opencode-aside component was retired, track 0′).  The
-lock carries seven keys: the four docassist keys plus `council_docs_tag`,
-`council_docs_commit`, `council_docs_tree_sha256`; it is committed together
-with the release.  A dirty or incomplete lock is FATAL —
+tags of the three upstream repos — docassist (`COUNCIL_DOCASSIST_REPO`,
+default `../docassist`), council-docs (`COUNCIL_DOCS_REPO`, default
+`../council-docs`) and council-impl (`COUNCIL_IMPL_REPO`, default
+`../council-impl`; the opencode-aside component was retired, track 0′).  The
+lock carries twelve keys: the four docassist keys, `council_docs_tag`,
+`council_docs_commit`, `council_docs_tree_sha256`, and `council_impl_tag`,
+`council_impl_commit`, `council_impl_tree_sha256`,
+`council_impl_skill_implementation`, `council_impl_skill_decomposition`; it
+is committed together with the release.  A dirty or incomplete lock is
+FATAL —
 see `docs/spec/planned-architecture/council-distribution.md` §2.2 (spec
 `council-distribution`).
 

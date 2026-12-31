@@ -5,9 +5,10 @@
 # match, 1 on any mismatch/absence problem, printing a FATAL line.  With no
 # bundle.lock present the caller must not call this (framework-only path).
 # The retired opencode-aside tree is no longer vendored (track 0′, 2026-12-31).
-# The document-home tree (council-docs shipped subset, VA1 2026-12-31) is
+# The document-home tree (council-docs shipped subset, VA1 2026-12-31) and the
+# implementation-home tree (council-impl shipped subset, VB 2026-12-31) are
 # verified by the tree digest sealed in bundle.lock (same routine as build.sh
-# docs_home_tree_digest).
+# vendor_tree_digest).
 _docs_home_tree_digest() {
   ( cd "$1" && find . -type f -print0 | sort -z | while IFS= read -r -d '' f; do
       printf '%s  %s\n' "$(sha256sum < "$f" | cut -d' ' -f1)" "${f#./}"
@@ -47,6 +48,22 @@ verify_bundle_against_lock() {
   ACT_TREE=$(_docs_home_tree_digest "$VENDOR/council-docs")
   if [[ "$ACT_TREE" != "$B_DOCS_TREE" ]]; then
     echo "FATAL: vendor council-docs tree sha256 mismatch for $B_DOCS_TAG (lock $B_DOCS_TREE, found $ACT_TREE)" >&2
+    return 1
+  fi
+  local B_IMPL_TAG B_IMPL_TREE ACT_IMPL_TREE
+  B_IMPL_TAG=$(lock_get "$LOCK" council_impl_tag)
+  B_IMPL_TREE=$(lock_get "$LOCK" council_impl_tree_sha256)
+  if [[ -z "$B_IMPL_TAG" || -z "$B_IMPL_TREE" ]]; then
+    echo "FATAL: bundle.lock incomplete (council_impl tag/tree sha missing)" >&2
+    return 1
+  fi
+  if [[ ! -d "$VENDOR/council-impl" ]]; then
+    echo "FATAL: bundle.lock present but vendor/council-impl/ missing" >&2
+    return 1
+  fi
+  ACT_IMPL_TREE=$(_docs_home_tree_digest "$VENDOR/council-impl")
+  if [[ "$ACT_IMPL_TREE" != "$B_IMPL_TREE" ]]; then
+    echo "FATAL: vendor council-impl tree sha256 mismatch for $B_IMPL_TAG (lock $B_IMPL_TREE, found $ACT_IMPL_TREE)" >&2
     return 1
   fi
   return 0

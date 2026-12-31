@@ -40,6 +40,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tests.test_dist_vendor_lock import (  # noqa: E402
     _run, _commit_all, _build_scratch_council_repo,
     _build_docassist_fixture, _build_council_docs_fixture,
+    _build_council_impl_fixture,
 )
 
 try:
@@ -114,6 +115,7 @@ def _build_archive_workspace():
     fx_tmp = tempfile.mkdtemp(prefix="hw-fixtures.")
     docassist_repo, _, _ = _build_docassist_fixture(fx_tmp)
     council_docs_repo = _build_council_docs_fixture(fx_tmp)
+    council_impl_repo = _build_council_impl_fixture(fx_tmp)
 
     ws = tempfile.mkdtemp(prefix="hw-ws.")
     repo = _build_scratch_council_repo(ws)
@@ -121,6 +123,7 @@ def _build_archive_workspace():
     env.pop("COUNCIL_ALLOW_DIRTY", None)
     env["COUNCIL_DOCASSIST_REPO"] = docassist_repo
     env["COUNCIL_DOCS_REPO"] = council_docs_repo
+    env["COUNCIL_IMPL_REPO"] = council_impl_repo
 
     r = _run([BASH, "dist/build.sh", "--relock"], cwd=repo, env=env)
     assert r.returncode == 0, \

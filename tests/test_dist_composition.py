@@ -1098,8 +1098,26 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                 os.makedirs(os.path.dirname(p), exist_ok=True)
                 with open(p, "w") as f:
                     f.write("# placeholder\n")
+            # Implementation-home fixture (VB): shipped subset paths + the
+            # SKILL.md metadata.version pins the lock records.
+            ci_repo = os.path.join(fixtures, "council-impl")
+            for rel, body in (
+                (".agents/skills/implementation/SKILL.md",
+                 '---\nname: implementation\nmetadata:\n  version: "1.13.0"\n---\n# placeholder\n'),
+                (".agents/skills/implementation/helpers/path-gate.sh",
+                 "#!/usr/bin/env bash\n"),
+                (".agents/skills/decomposition/SKILL.md",
+                 '---\nname: decomposition\nmetadata:\n  version: "1.8.0"\n---\n# placeholder\n'),
+                (".agents/skills/decomposition/helpers/boundary_check.py",
+                 "# placeholder\n"),
+            ):
+                p = os.path.join(ci_repo, *rel.split("/"))
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(body)
             git_id = ["-c", "user.name=Fix", "-c", "user.email=fix@example"]
-            for r_path, tag in ((da_repo, "v0.0.1"), (cd_repo, "v0.1.0")):
+            for r_path, tag in ((da_repo, "v0.0.1"), (cd_repo, "v0.1.0"),
+                                (ci_repo, "v0.1.0")):
                 subprocess.run(["git", "-C", r_path] + git_id + ["init", "-q"],
                                check=True)
                 subprocess.run(["git", "-C", r_path] + git_id + ["add", "-A"],
@@ -1111,6 +1129,7 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
             relock_env = os.environ.copy()
             relock_env["COUNCIL_DOCASSIST_REPO"] = da_repo
             relock_env["COUNCIL_DOCS_REPO"] = cd_repo
+            relock_env["COUNCIL_IMPL_REPO"] = ci_repo
             relock = _run([BASH, "dist/build.sh", "--relock"],
                           env=relock_env, cwd=repo)
             self.assertEqual(relock.returncode, 0,
@@ -1119,6 +1138,7 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
             env = os.environ.copy()
             env["COUNCIL_DOCASSIST_REPO"] = da_repo
             env["COUNCIL_DOCS_REPO"] = cd_repo
+            env["COUNCIL_IMPL_REPO"] = ci_repo
             env["COUNCIL_ALLOW_DIRTY"] = "1"
             result = _run([BASH, "dist/build.sh", "staging-test"],
                           env=env, cwd=repo)

@@ -89,6 +89,7 @@ def _setup_build_repo(tmpdir):
     vendor_env = os.environ.copy()
     vendor_env["COUNCIL_DOCASSIST_REPO"] = os.path.join(fixtures, "docassist")
     vendor_env["COUNCIL_DOCS_REPO"] = os.path.join(fixtures, "council-docs")
+    vendor_env["COUNCIL_IMPL_REPO"] = os.path.join(fixtures, "council-impl")
     relock = _run([BASH, os.path.join(dist_dir, "build.sh"), "--relock"],
                   cwd=repo, env=vendor_env)
     assert relock.returncode == 0, f"relock failed: {relock.stderr[:500]}"
@@ -155,8 +156,25 @@ def _make_component_fixtures(tmpdir):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w") as f:
             f.write("# placeholder\n")
+    # Implementation-home fixture (VB): shipped subset paths + metadata.version
+    # pins the lock records.
+    ci = os.path.join(fixtures, "council-impl")
+    for rel, body in (
+        (".agents/skills/implementation/SKILL.md",
+         '---\nname: implementation\nmetadata:\n  version: "1.13.0"\n---\n# placeholder\n'),
+        (".agents/skills/implementation/helpers/path-gate.sh",
+         "#!/usr/bin/env bash\n"),
+        (".agents/skills/decomposition/SKILL.md",
+         '---\nname: decomposition\nmetadata:\n  version: "1.8.0"\n---\n# placeholder\n'),
+        (".agents/skills/decomposition/helpers/boundary_check.py",
+         "# placeholder\n"),
+    ):
+        p = os.path.join(ci, *rel.split("/"))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8", newline="\n") as f:
+            f.write(body)
     gid = ["-c", "user.name=Fix", "-c", "user.email=fix@example"]
-    for r in (da, cd):
+    for r in (da, cd, ci):
         subprocess.run(["git", "-C", r] + gid + ["init", "-q"], check=True)
         subprocess.run(["git", "-C", r] + gid + ["add", "-A"], check=True)
         subprocess.run(["git", "-C", r] + gid + ["commit", "-q", "-m", "f"], check=True)

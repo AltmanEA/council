@@ -35,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tests.test_dist_vendor_lock import (  # noqa: E402
     _run, _commit_all, _build_scratch_council_repo,
     _build_docassist_fixture, _build_council_docs_fixture,
+    _build_council_impl_fixture,
 )
 
 try:
@@ -79,6 +80,7 @@ class SectionInstallMixin(unittest.TestCase):
         cls._fx_tmp = tempfile.mkdtemp(prefix="ds-fixtures.")
         cls.docassist_repo, _, _ = _build_docassist_fixture(cls._fx_tmp)
         cls.council_docs_repo = _build_council_docs_fixture(cls._fx_tmp)
+        cls.council_impl_repo = _build_council_impl_fixture(cls._fx_tmp)
 
     @classmethod
     def tearDownClass(cls):
@@ -96,6 +98,7 @@ class SectionInstallMixin(unittest.TestCase):
         env.pop("COUNCIL_ALLOW_DIRTY", None)
         env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
         env["COUNCIL_DOCS_REPO"] = self.council_docs_repo
+        env["COUNCIL_IMPL_REPO"] = self.council_impl_repo
 
         r = _run([BASH, "dist/build.sh", "--relock"], cwd=repo, env=env)
         self.assertEqual(r.returncode, 0,
@@ -389,12 +392,13 @@ class TestOldInstallPathsStillGreen(SectionInstallMixin):
 # ---------------------------------------------------------------------------
 class TestArchiveContainsComponents(SectionInstallMixin):
     """The built archive carries the section fragments — the orchestrator has
-    something to orchestrate (10-council, 15-docshome, 20-docassist)."""
+    something to orchestrate (10-council, 15-docshome, 16-implhome, 20-docassist)."""
 
     def test_archive_contains_components(self):
         expected = (
             "council-dist/components/install.d/10-council.sh",
             "council-dist/components/install.d/15-docshome.sh",
+            "council-dist/components/install.d/16-implhome.sh",
             "council-dist/components/install.d/20-docassist.sh",
         )
         with tarfile.open(self.archive, "r:gz") as tf:
@@ -454,6 +458,81 @@ class TestDocHomeSection(SectionInstallMixin):
             os.path.exists(os.path.join(target, ".council", "tools",
                                         "docmeta.py")),
             "doc-home writer must not appear when docshome was not selected")
+
+
+# ---------------------------------------------------------------------------
+# Test 10: VB implementation-home section (16-implhome)
+# ---------------------------------------------------------------------------
+class TestImplHomeSection(SectionInstallMixin):
+    """VB: the implementation and decomposition skills are delivered as-is by
+    the 16-implhome section from vendor/council-impl/, not from core; the two
+    SKILL.md metadata.version values are checked fail-closed against the lock
+    skill pins."""
+
+    def test_implhome_section_delivers_skills(self):
+        self.extract_archive()
+        target = self.make_target()
+        result = self.run_install(target=target)
+        self.assertEqual(result.returncode, 0,
+                         "install failed:\n%s\n%s" % (result.stdout[-3000:],
+                                                      result.stderr[-1000:]))
+        for rel in (".council/skills/implementation/SKILL.md",
+                    ".council/skills/implementation/helpers/path-gate.sh",
+                    ".council/skills/decomposition/SKILL.md",
+                    ".council/skills/decomposition/helpers/boundary_check.py",
+                    ".council/.install/implhome.complete"):
+            self.assertTrue(os.path.isfile(os.path.join(target, rel)),
+                            "missing after install: %s" % rel)
+        for name in ("implementation", "decomposition"):
+            self.assertFalse(
+                os.path.exists(os.path.join(
+                    target, ".council", ".agents", "skills", name)),
+                "%s skill must not be installed from core (.agents)" % name)
+        with open(os.path.join(target, ".council", "core-manifest.txt")) as f:
+            manifest = f.read()
+        self.assertNotIn("skills/implementation", manifest)
+        self.assertNotIn("skills/decomposition", manifest)
+        with open(os.path.join(target, ".council", "bundle.lock")) as f:
+            lock = f.read()
+        self.assertIn("council_impl_skill_implementation=1.13.0", lock)
+        self.assertIn("council_impl_skill_decomposition=1.8.0", lock)
+
+    def test_council_only_selection_has_no_implhome_state(self):
+        self.extract_archive()
+        target = self.make_target()
+        result = self.run_install(
+            target=target,
+            extra_args=["--mode", "init", "--project-name", "sectest",
+                        "--skip-deps-check", "--components=council"])
+        self.assertEqual(result.returncode, 0,
+                         "council-only install failed:\n%s\n%s"
+                         % (result.stdout[-3000:], result.stderr[-1000:]))
+        self.assertFalse(
+            os.path.exists(os.path.join(target, ".council", ".install",
+                                        "implhome.complete")),
+            "implhome marker must not exist when the section was not selected")
+        self.assertFalse(
+            os.path.exists(os.path.join(target, ".council", "skills",
+                                        "implementation")),
+            "implementation skill must not appear when implhome was not selected")
+
+    def test_skill_version_pin_mismatch_fails_closed(self):
+        dist_dir = self.extract_archive()
+        lock = os.path.join(dist_dir, "bundle.lock")
+        with open(lock, encoding="utf-8") as f:
+            text = f.read()
+        text = text.replace("council_impl_skill_implementation=1.13.0",
+                            "council_impl_skill_implementation=9.9.9")
+        with open(lock, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        target = self.make_target()
+        result = self.run_install(dist_dir=dist_dir, target=target)
+        self.assertEqual(result.returncode, 1,
+                         "skill-version pin mismatch must abort install:\n%s\n%s"
+                         % (result.stdout[-3000:], result.stderr[-1000:]))
+        out = result.stdout + result.stderr
+        self.assertIn("section implhome", out)
+        self.assertIn("version", out.lower())
 
 
 if __name__ == "__main__":

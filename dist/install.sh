@@ -238,6 +238,7 @@ PYEOF
          "$TARGET_ABS/.council/.install/docassist-pip.log" \
          "$TARGET_ABS/.council/.install/docassist.complete" \
          "$TARGET_ABS/.council/.install/docshome.complete" \
+         "$TARGET_ABS/.council/.install/implhome.complete" \
          "$TARGET_ABS/.council/.install/aside.complete"  # legacy retired section
   echo "  [uninstall] python: .council/venv removed"
 
@@ -245,6 +246,7 @@ PYEOF
   rm -rf "$TARGET_ABS/.council-rollback" \
          "$TARGET_ABS/.council-rollback-docassist" \
          "$TARGET_ABS/.council-rollback-docshome" \
+         "$TARGET_ABS/.council-rollback-implhome" \
          "$TARGET_ABS/.council-rollback-aside"  # legacy retired section
 
   # -- World 3: .council → backup (renamed, NOT deleted — D3.3) -------------

@@ -53,6 +53,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tests.test_dist_vendor_lock import (  # noqa: E402
     _run, _commit_all, _build_scratch_council_repo,
     _build_docassist_fixture, _build_council_docs_fixture,
+    _build_council_impl_fixture,
 )
 
 try:
@@ -183,6 +184,7 @@ class UninstallSectionsMixin(unittest.TestCase):
         cls._fx_tmp = tempfile.mkdtemp(prefix="us-fixtures.")
         cls.docassist_repo, _, _ = _build_docassist_fixture(cls._fx_tmp)
         cls.council_docs_repo = _build_council_docs_fixture(cls._fx_tmp)
+        cls.council_impl_repo = _build_council_impl_fixture(cls._fx_tmp)
 
     @classmethod
     def tearDownClass(cls):
@@ -200,6 +202,7 @@ class UninstallSectionsMixin(unittest.TestCase):
         env.pop("COUNCIL_ALLOW_DIRTY", None)
         env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
         env["COUNCIL_DOCS_REPO"] = self.council_docs_repo
+        env["COUNCIL_IMPL_REPO"] = self.council_impl_repo
 
         r = _run([BASH, "dist/build.sh", "--relock"], cwd=repo, env=env)
         self.assertEqual(r.returncode, 0,

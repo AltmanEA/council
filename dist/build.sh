@@ -25,15 +25,18 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # ---------------------------------------------------------------------------
 # Vendored bundle (consensus sess-v4-dist-channel D1/D5/D6): the archive
-# embeds the docassist wheel (rebuilt offline from the pinned tag) and the
+# embeds the docassist wheel (rebuilt offline from the pinned tag), the
 # document-home shipped subset (documentation skill + the four corpus writer
-# modules, exported from the pinned council-docs tag — VA1, 2026-12-31).  Pins
+# modules, exported from the pinned council-docs tag — VA1, 2026-12-31) and
+# the implementation-home shipped subset (implementation + decomposition
+# skills, exported from the pinned council-impl tag — VB, 2026-12-31).  Pins
 # live in the committed dist/bundle.lock; every mismatch is FATAL (fail-closed).
 # (The opencode-aside plugin tree was retired — track (0′), 2026-12-31.)
 # The dirty-tree guard below already covers dist/bundle.lock: a dirty lock is a
 # dirty dist/ and refuses the build.
 DOCASSIST_REPO="${COUNCIL_DOCASSIST_REPO:-$ROOT_DIR/../docassist}"
 DOCS_HOME_REPO="${COUNCIL_DOCS_REPO:-$ROOT_DIR/../council-docs}"
+IMPL_HOME_REPO="${COUNCIL_IMPL_REPO:-$ROOT_DIR/../council-impl}"
 LOCK_FILE="$SCRIPT_DIR/bundle.lock"
 
 # Shipped subset of the document home (VA1): the documentation skill and the
@@ -45,6 +48,14 @@ DOCS_HOME_VENDOR_PATHS=(
   "tools/docmeta.py" "tools/docmeta_lib"
   "tools/gen_manifest.py" "tools/gen_manifest_lib"
   "tools/bump_version.py" "tools/bump_version_lib"
+)
+
+# Shipped subset of the implementation home (VB): the implementation and
+# decomposition skills, exported as-is (no host path remap — same bytes as the
+# home).  Council owns the distribution/audit tooling and the canon docs.
+IMPL_HOME_VENDOR_PATHS=(
+  ".agents/skills/implementation"
+  ".agents/skills/decomposition"
 )
 
 if [[ "${1:-}" == "--relock" ]]; then
@@ -76,7 +87,7 @@ sha256_of() { sha256sum < "$1" | cut -d' ' -f1; }
 # "<file-sha256>  <relpath>" (relpaths relative to $1).  Same routine on both
 # the --relock and the build side; a mismatch is FATAL.  Also mirrored in
 # components/lib/bundle_verify.sh (install/update-time check).
-docs_home_tree_digest() {
+vendor_tree_digest() {
   ( cd "$1" && find . -type f -print0 | sort -z | while IFS= read -r -d '' f; do
       printf '%s  %s\n' "$(sha256sum < "$f" | cut -d' ' -f1)" "${f#./}"
     done | sha256sum | cut -d' ' -f1 )
@@ -99,6 +110,38 @@ stage_docs_home() {
     echo "FATAL: host path remap failed for document-home SKILL.md" >&2
     exit 1
   fi
+}
+
+# stage_impl_home <tag> <dest_dir>: export the implementation-home shipped
+# subset from the pinned tag AS-IS (no remap: the skills carry no host paths
+# beyond the brief parameters they already declare).
+stage_impl_home() {
+  local tag="$1" dest="$2"
+  mkdir -p "$dest"
+  if ! git -C "$IMPL_HOME_REPO" archive "$tag" -- "${IMPL_HOME_VENDOR_PATHS[@]}" \
+       | tar -x -C "$dest"; then
+    echo "FATAL: cannot export implementation-home tree at tag '$tag' from $IMPL_HOME_REPO" >&2
+    exit 1
+  fi
+}
+
+# skill_skill_version <SKILL.md>: read metadata.version from the YAML
+# frontmatter (the line `  version: "<semver>"`).
+skill_skill_version() {
+  sed -n 's/^  version: "\([^"]*\)"$/\1/p' "$1" 2>/dev/null | head -n1
+}
+
+# impl_skill_versions <staged-root>: print "<implementation> <decomposition>"
+# from a staged implementation-home tree; fail-closed when either is missing.
+impl_skill_versions() {
+  local base="$1" vi vd
+  vi=$(skill_skill_version "$base/.agents/skills/implementation/SKILL.md")
+  vd=$(skill_skill_version "$base/.agents/skills/decomposition/SKILL.md")
+  if [[ -z "$vi" || -z "$vd" ]]; then
+    echo "FATAL: cannot read metadata.version from staged implementation-home SKILL.md (impl='$vi', dec='$vd')" >&2
+    exit 1
+  fi
+  echo "$vi $vd"
 }
 
 lock_get() { grep "^$2=" "$1" 2>/dev/null | head -n1 | cut -d= -f2-; }
@@ -136,13 +179,17 @@ require_git_repo() {
 }
 
 # Parse + validate bundle.lock inputs fail-fast (lock keys, component repos,
-# docassist commit pin, document-home commit pin).  Exports DA_* / CD_* globals.
+# docassist commit pin, document-home commit pin, implementation-home commit
+# pin).  Exports DA_* / CD_* / IH_* globals.
 LOCK_KEYS=(docassist_tag docassist_commit docassist_wheel
            docassist_wheel_sha256
-           council_docs_tag council_docs_commit council_docs_tree_sha256)
+           council_docs_tag council_docs_commit council_docs_tree_sha256
+           council_impl_tag council_impl_commit council_impl_tree_sha256
+           council_impl_skill_implementation council_impl_skill_decomposition)
 validate_bundle_inputs() {
   require_git_repo "$DOCASSIST_REPO" docassist
   require_git_repo "$DOCS_HOME_REPO" council-docs
+  require_git_repo "$IMPL_HOME_REPO" council-impl
   if [[ ! -f "$LOCK_FILE" ]]; then
     echo "FATAL: bundle.lock not found: $LOCK_FILE (run: bash dist/build.sh --relock)" >&2
     exit 1
@@ -161,6 +208,11 @@ validate_bundle_inputs() {
   CD_TAG=$(lock_get "$LOCK_FILE" council_docs_tag)
   CD_COMMIT=$(lock_get "$LOCK_FILE" council_docs_commit)
   CD_TREE_SHA=$(lock_get "$LOCK_FILE" council_docs_tree_sha256)
+  IH_TAG=$(lock_get "$LOCK_FILE" council_impl_tag)
+  IH_COMMIT=$(lock_get "$LOCK_FILE" council_impl_commit)
+  IH_TREE_SHA=$(lock_get "$LOCK_FILE" council_impl_tree_sha256)
+  IH_SKILL_IMPL=$(lock_get "$LOCK_FILE" council_impl_skill_implementation)
+  IH_SKILL_DEC=$(lock_get "$LOCK_FILE" council_impl_skill_decomposition)
   if ! git -C "$DOCASSIST_REPO" rev-parse -q --verify "refs/tags/$DA_TAG" >/dev/null; then
     echo "FATAL: docassist tag not found in $DOCASSIST_REPO: $DA_TAG" >&2
     exit 1
@@ -177,22 +229,34 @@ validate_bundle_inputs() {
     echo "FATAL: bundle.lock council_docs_commit mismatch for tag $CD_TAG" >&2
     exit 1
   fi
+  if ! git -C "$IMPL_HOME_REPO" rev-parse -q --verify "refs/tags/$IH_TAG" >/dev/null; then
+    echo "FATAL: council-impl tag not found in $IMPL_HOME_REPO: $IH_TAG" >&2
+    exit 1
+  fi
+  if [[ "$(git -C "$IMPL_HOME_REPO" rev-list -n1 "$IH_TAG")" != "$IH_COMMIT" ]]; then
+    echo "FATAL: bundle.lock council_impl_commit mismatch for tag $IH_TAG" >&2
+    exit 1
+  fi
 }
 
-# --relock: regenerate the lock from the highest v*-tags of the two component
-# repos (docassist wheel; council-docs document-home tree).
+# --relock: regenerate the lock from the highest v*-tags of the three
+# component repos (docassist wheel; council-docs document-home tree;
+# council-impl implementation-home tree).
 if [[ "$RELOCK_ONLY" -eq 1 ]]; then
   echo "Re-locking bundle from component repos ..."
   require_git_repo "$DOCASSIST_REPO" docassist
   require_git_repo "$DOCS_HOME_REPO" council-docs
+  require_git_repo "$IMPL_HOME_REPO" council-impl
   DA_TAG=$(git -C "$DOCASSIST_REPO" tag -l 'v*' | sort -V | tail -n1)
   CD_TAG=$(git -C "$DOCS_HOME_REPO" tag -l 'v*' | sort -V | tail -n1)
-  if [[ -z "$DA_TAG" || -z "$CD_TAG" ]]; then
-    echo "FATAL: no v*-tag found (docassist: '$DA_TAG', council-docs: '$CD_TAG')" >&2
+  IH_TAG=$(git -C "$IMPL_HOME_REPO" tag -l 'v*' | sort -V | tail -n1)
+  if [[ -z "$DA_TAG" || -z "$CD_TAG" || -z "$IH_TAG" ]]; then
+    echo "FATAL: no v*-tag found (docassist: '$DA_TAG', council-docs: '$CD_TAG', council-impl: '$IH_TAG')" >&2
     exit 1
   fi
   DA_COMMIT=$(git -C "$DOCASSIST_REPO" rev-list -n1 "$DA_TAG")
   CD_COMMIT=$(git -C "$DOCS_HOME_REPO" rev-list -n1 "$CD_TAG")
+  IH_COMMIT=$(git -C "$IMPL_HOME_REPO" rev-list -n1 "$IH_TAG")
   TMP_LOCK_DIR=$(mktemp -d)
   rebuild_wheel "$DOCASSIST_REPO" "$DA_TAG" "$TMP_LOCK_DIR"
   TMP_WHEEL=$(find "$TMP_LOCK_DIR" -maxdepth 1 -name '*.whl' | head -n1)
@@ -201,8 +265,19 @@ if [[ "$RELOCK_ONLY" -eq 1 ]]; then
   rm -rf "$TMP_LOCK_DIR"
   TMP_DOCS_DIR=$(mktemp -d)
   stage_docs_home "$CD_TAG" "$TMP_DOCS_DIR/tree"
-  CD_TREE_SHA=$(docs_home_tree_digest "$TMP_DOCS_DIR/tree")
+  CD_TREE_SHA=$(vendor_tree_digest "$TMP_DOCS_DIR/tree")
   rm -rf "$TMP_DOCS_DIR"
+  TMP_IMPL_DIR=$(mktemp -d)
+  stage_impl_home "$IH_TAG" "$TMP_IMPL_DIR/tree"
+  IH_TREE_SHA=$(vendor_tree_digest "$TMP_IMPL_DIR/tree")
+  IH_VERSIONS=$(impl_skill_versions "$TMP_IMPL_DIR/tree")
+  IH_SKILL_IMPL=${IH_VERSIONS%% *}
+  IH_SKILL_DEC=${IH_VERSIONS#* }
+  if [[ -z "$IH_SKILL_IMPL" || -z "$IH_SKILL_DEC" ]]; then
+    echo "FATAL: cannot read implementation-home skill versions" >&2
+    exit 1
+  fi
+  rm -rf "$TMP_IMPL_DIR"
   {
     echo "docassist_tag=$DA_TAG"
     echo "docassist_commit=$DA_COMMIT"
@@ -211,6 +286,11 @@ if [[ "$RELOCK_ONLY" -eq 1 ]]; then
     echo "council_docs_tag=$CD_TAG"
     echo "council_docs_commit=$CD_COMMIT"
     echo "council_docs_tree_sha256=$CD_TREE_SHA"
+    echo "council_impl_tag=$IH_TAG"
+    echo "council_impl_commit=$IH_COMMIT"
+    echo "council_impl_tree_sha256=$IH_TREE_SHA"
+    echo "council_impl_skill_implementation=$IH_SKILL_IMPL"
+    echo "council_impl_skill_decomposition=$IH_SKILL_DEC"
   } > "$LOCK_FILE"
   echo "  [relock] wrote $LOCK_FILE:"
   cat "$LOCK_FILE"
@@ -295,11 +375,12 @@ for moved in header_geometry.py header_geometry_lib \
 done
 echo "  [core] excluded document-home writer cluster from core/tools/ (pin-delivered)"
 
-# Agent skill contract (OpenCode / Claude Code / etc.) — implementation and
-# decomposition stay in Council core; the documentation skill moved to the
-# document home (VA1) and ships via vendor/council-docs/.
-copy_core ".agents/skills/implementation"
-copy_core ".agents/skills/decomposition"
+# Agent skill contract (OpenCode / Claude Code / etc.) — the implementation
+# and decomposition skills moved to the implementation home (VB, 2026-12-31)
+# and ship via vendor/council-impl/ (section 16-implhome); the documentation
+# skill moved to the document home (VA1) and ships via vendor/council-docs/.
+# No skill ships in core .agents/skills/.
+echo "  [core] excluded agent skills from core/ (pin-delivered: documentation, implementation, decomposition)"
 
 # Model-neutral opencode agent definition.  The source repo's
 # .opencode/opencode.jsonc pins a local model and is deliberately NOT shipped:
@@ -555,12 +636,35 @@ echo "  [vendor] wheels/$DA_WHEEL (sha256 verified)"
 # subset: documentation skill + writer cluster); stage_docs_home applies the
 # host path remap, the digest seals exactly the shipped bytes.
 stage_docs_home "$CD_TAG" "$VENDOR_DIR/council-docs"
-DOCS_TREE_SHA=$(docs_home_tree_digest "$VENDOR_DIR/council-docs")
+DOCS_TREE_SHA=$(vendor_tree_digest "$VENDOR_DIR/council-docs")
 if [[ "$DOCS_TREE_SHA" != "$CD_TREE_SHA" ]]; then
   echo "FATAL: vendored council-docs tree sha256 mismatch for tag $CD_TAG (lock $CD_TREE_SHA, vendored $DOCS_TREE_SHA)" >&2
   exit 1
 fi
 echo "  [vendor] council-docs @ $CD_TAG (tree sha verified)"
+
+# Implementation-home tree: exported as-is from the pinned council-impl tag
+# (shipped subset: implementation + decomposition skills); the tree digest
+# seals the shipped bytes and the SKILL.md metadata.version values are
+# checked fail-closed against the lock skill pins.
+stage_impl_home "$IH_TAG" "$VENDOR_DIR/council-impl"
+IMPL_TREE_SHA=$(vendor_tree_digest "$VENDOR_DIR/council-impl")
+if [[ "$IMPL_TREE_SHA" != "$IH_TREE_SHA" ]]; then
+  echo "FATAL: vendored council-impl tree sha256 mismatch for tag $IH_TAG (lock $IH_TREE_SHA, vendored $IMPL_TREE_SHA)" >&2
+  exit 1
+fi
+IMPL_VERSIONS=$(impl_skill_versions "$VENDOR_DIR/council-impl")
+ACT_IMPL_VERSION=${IMPL_VERSIONS%% *}
+ACT_DEC_VERSION=${IMPL_VERSIONS#* }
+if [[ "$ACT_IMPL_VERSION" != "$IH_SKILL_IMPL" ]]; then
+  echo "FATAL: vendored implementation SKILL.md version '$ACT_IMPL_VERSION' != lock '$IH_SKILL_IMPL'" >&2
+  exit 1
+fi
+if [[ "$ACT_DEC_VERSION" != "$IH_SKILL_DEC" ]]; then
+  echo "FATAL: vendored decomposition SKILL.md version '$ACT_DEC_VERSION' != lock '$IH_SKILL_DEC'" >&2
+  exit 1
+fi
+echo "  [vendor] council-impl @ $IH_TAG (tree sha + skill versions verified)"
 
 # bundle.lock rides at archive root (next to install.sh) for host-side verify
 cp "$LOCK_FILE" "$OUT_DIR/$DIST_NAME/bundle.lock"
@@ -609,4 +713,4 @@ echo "  bash install.sh --target ../my-project --mode init --project-name my-pro
 echo ""
 echo "Overlay (existing project):"
 echo "  bash install.sh --target /path/to/existing --mode overlay --project-name existing"
-echo "Bundle: dist/bundle.lock pins docassist + council-docs (bump: bash dist/build.sh --relock)"
+echo "Bundle: dist/bundle.lock pins docassist + council-docs + council-impl (bump: bash dist/build.sh --relock)"
