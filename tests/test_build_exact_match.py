@@ -146,6 +146,14 @@ def _make_component_fixtures(tmpdir):
         "tools/gen_manifest_lib/__init__.py",
         "tools/bump_version.py",
         "tools/bump_version_lib/__init__.py",
+        # documentation canon exported by build.sh from the pinned home tag
+        # into the host core docs corpus (step 1).
+        "docs/spec/documentation-rules/index.md",
+        "docs/spec/documenter-service/index.md",
+        "docs/spec/documenter-service/impl-guide.md",
+        "CHANGELOGS/documentation-rules.changes.md",
+        "CHANGELOGS/documenter-service.changes.md",
+        "CHANGELOGS/documenter-service-impl-guide.changes.md",
     ):
         p = os.path.join(cd, *rel.split("/"))
         os.makedirs(os.path.dirname(p), exist_ok=True)

@@ -496,14 +496,14 @@ mkdir -p "$WORK/host16"
   || fail "16/16: decomposition skill must NOT ship in core .agents/skills"
 grep -q '^council_impl_tag=' "$WORK/host16/.council/bundle.lock" \
   || fail "16/16: council_impl pin keys missing from host bundle.lock"
-grep -q '^council_impl_skill_implementation=1.13.0$' "$WORK/host16/.council/bundle.lock" \
+grep -q '^council_impl_skill_implementation=1.13.1$' "$WORK/host16/.council/bundle.lock" \
   || fail "16/16: council_impl_skill_implementation pin wrong in host bundle.lock"
-grep -q '^council_impl_skill_decomposition=1.8.0$' "$WORK/host16/.council/bundle.lock" \
+grep -q '^council_impl_skill_decomposition=1.8.1$' "$WORK/host16/.council/bundle.lock" \
   || fail "16/16: council_impl_skill_decomposition pin wrong in host bundle.lock"
-grep -q '^  version: "1.13.0"$' "$WORK/host16/.council/skills/implementation/SKILL.md" \
-  || fail "16/16: installed implementation SKILL.md version is not 1.13.0"
-grep -q '^  version: "1.8.0"$' "$WORK/host16/.council/skills/decomposition/SKILL.md" \
-  || fail "16/16: installed decomposition SKILL.md version is not 1.8.0"
+grep -q '^  version: "1.13.1"$' "$WORK/host16/.council/skills/implementation/SKILL.md" \
+  || fail "16/16: installed implementation SKILL.md version is not 1.13.1"
+grep -q '^  version: "1.8.1"$' "$WORK/host16/.council/skills/decomposition/SKILL.md" \
+  || fail "16/16: installed decomposition SKILL.md version is not 1.8.1"
 grep -q '\[<deny-file>\]' "$WORK/host16/.council/skills/implementation/helpers/path-gate.sh" \
   || fail "16/16: installed path-gate.sh lacks the host deny-file parameter"
 if grep -Eq 'skills/(implementation|decomposition)' \
