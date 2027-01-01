@@ -2,7 +2,7 @@
 """Tests for the engine-links advisory rule (fix #3, dogfood findings).
 
 Consensus sess-fix-engine-links (2026-11-28): forbidden engine-source link
-forms (`../docs/…md`, `draft/…md` per documentation-rules §7.9) surface in
+forms (`../docs/…md`, `draft/…md` per council-workspace §Engine Artifact Link Conventions) surface in
 draft/ sources and draft-pinned .engine/ trees as `warning` findings. Warning
 ceiling held: the block-mode hook greps severity=high, so an advisory check
 must never emit high (never-gating, CA-3 Q2/Q5). The frozen v1 engine tree

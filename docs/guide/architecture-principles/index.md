@@ -2,7 +2,7 @@
 
 title: Architecture Principles
 id: architecture-principles
-Version: 0.1.1
+Version: 0.1.2
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/architecture-principles.changes.md
@@ -10,7 +10,7 @@ spec_refs:
   - {id: "planned-architecture", version: "0.6.1"}
   - {id: "planned-architecture-layer-0", version: "0.2.6"}
   - {id: "planned-architecture-layer-1", version: "0.2.6"}
-  - {id: "planned-architecture-layer-2", version: "0.5.1"}
+  - {id: "planned-architecture-layer-2", version: "0.5.2"}
   - {id: "project-concept", version: "0.4.0"}
 
 ---
@@ -20,7 +20,7 @@ spec_refs:
 Формальная архитектура описана в [`planned-architecture`](../../spec/planned-architecture/index.md)
 и документах слоёв layer-0/1/2. Здесь — человеческое объяснение: зачем нужны
 три слоя, какие инварианты защищают систему и как это выглядит с позиции
-оператора. При расхождении приоритет за spec (`docs/spec/documentation-rules/index.md` §2.7).
+оператора. При расхождении приоритет за spec (правила приоритета в `boundary:documentation-rules`).
 
 ## Зачем три слоя
 

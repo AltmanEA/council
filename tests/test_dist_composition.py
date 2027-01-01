@@ -39,10 +39,11 @@ UPDATE_SH = os.path.join(DIST, "update.sh")
 # (consensus sess-dist-spec-guide-migration C-4).
 REQUIRED_SOURCE_DIRS = (
     "fallback",
-    os.path.join("docs", "spec", "documentation-rules"),
-    os.path.join("docs", "spec", "documenter-service"),
     os.path.join("docs", "spec", "protocol-core"),
     os.path.join("docs", "spec", "glossary"),
+    os.path.join("docs", "spec", "operator-communication"),
+    os.path.join("docs", "spec", "project-boundaries"),
+    os.path.join("docs", "spec", "council-workspace"),
 )
 
 
@@ -1087,6 +1088,12 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                 "tools/gen_manifest_lib/__init__.py",
                 "tools/bump_version.py",
                 "tools/bump_version_lib/__init__.py",
+                "docs/spec/documentation-rules/index.md",
+                "docs/spec/documenter-service/index.md",
+                "docs/spec/documenter-service/impl-guide.md",
+                "CHANGELOGS/documentation-rules.changes.md",
+                "CHANGELOGS/documenter-service.changes.md",
+                "CHANGELOGS/documenter-service-impl-guide.changes.md",
             ):
                 p = os.path.join(cd_repo, *rel.split("/"))
                 os.makedirs(os.path.dirname(p), exist_ok=True)

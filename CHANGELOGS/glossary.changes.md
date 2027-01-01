@@ -1,3 +1,4 @@
+<!-- CHANGES v0.33.0: step 1 boundary refactor: documentation-domain terms moved to the document-home glossary (boundary:documentation-glossary); added Operator and Boundary handle; pointers to document canon use handles; guarantee marking owned by council-workspace -->
 <!-- CHANGES v0.32.0: step 0 refactor: operator principles definition pointer moved to operator-communication -->
 <!-- CHANGES v0.31.1: debt A-2: numeric documentation-rules section references normalized to file-bound path form (consensus sess-v3-debt-xref-a2, operator approve 2026-12-22) -->
 <!-- CHANGES v0.31.0: add controlled terms Consilium proposal (Предложение consilium) and Operator disposition (Диспозиция оператора) per operator disposition 2026-12-22, consensus sess-doc-taxonomy-adaptation -->

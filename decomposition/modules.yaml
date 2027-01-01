@@ -44,12 +44,11 @@
 #
 # Shared paths are readable by every module and owned by no module:
 # `tools/README.md` (canonical tool inventory; updated by each rewrite commit),
-# `tools/documenter_audit_contract_inventory.json` (read-only Documenter audit
-# inventory data validated by `check-documenter-audit-contract-inventory`).
+# `tools/documenter_audit_contract_inventory.json` moved with the documenter
+# audit-contract inventory validator to `council-docs` (step 1, 2027-01-01).
 
 shared_paths:
   - "tools/README.md"
-  - "tools/documenter_audit_contract_inventory.json"
 
 modules:
   - id: "header-geometry"
@@ -177,6 +176,7 @@ modules:
       - "tests/test_documenter_audit_contract_inventory.py"
     depends_on: []
     contract: "decomposition/contracts.md#check-documenter-audit-contract-inventory"
+    moved_to: "council-docs"
 
   - id: "check-engine-sync"
     responsibility: "Advisory engine-pin consistency check and two-pass engine-link advisory (never-gating, exit 0)"

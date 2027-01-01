@@ -2,12 +2,10 @@
 
 title: Version Development Workflow
 id: version-workflow
-Version: 0.1.1
+Version: 0.1.2
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/version-workflow.changes.md
-spec_refs:
-  - {id: "documentation-rules", version: "0.16.1"}
 
 ---
 
@@ -19,7 +17,7 @@ spec_refs:
 vN → vN+1; фактические тексты процедур принадлежат implementation-файлам
 (см. «Владельцы текста» ниже) — здесь они собраны в последовательность для
 чтения целиком. Guide не переопределяет ни spec, ни implementation-файлы
-(`docs/spec/documentation-rules/index.md` §2.7).
+(правила приоритета в `boundary:documentation-rules`).
 
 ## Обзор для новичка
 
@@ -71,7 +69,7 @@ Guide — производный обзор; canonical текст каждой �
 | Switch-over: pre-conditions, 7 шагов, rollback | `switch-over-procedure.md` |
 | Двухэтапный протокол репетиция→gate, пины окон, чек-листы | `rehearsal-plan.md` |
 | Детерминированные проверки (`gen_engine.sh`, `check_engine_sync.py`, `check_gate_preflight.py`, `check_forward_port.py`) | `tools/README.md` (каноническая таблица инструментов) |
-| Правила документации, manifest, версии | `docs/spec/documentation-rules/index.md` |
+| Правила документации, manifest, версии | `boundary:documentation-rules` |
 
 При расхождении этого guide с любым из них — верен владелец.
 
@@ -180,11 +178,11 @@ forward-port-аудит, сверка пинов, merge в магистраль 
 ## Где формальные правила
 
 Нормативные правила документации —
-[`documentation-rules`](../../spec/documentation-rules/index.md);
+`boundary:documentation-rules`;
 процедуры цикла — implementation-файлы из таблицы «Владельцы текста».
 Терминология сессий и ролей — `docs/spec/glossary/index.md`.
 
 ---
 
 *Производный guide: при расхождении с canonical-владельцами верны владельцы
-(`docs/spec/documentation-rules/index.md` §2.7).*
+(правила приоритета в `boundary:documentation-rules`).*

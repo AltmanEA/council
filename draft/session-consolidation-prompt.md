@@ -1,6 +1,6 @@
 # Session Consolidation Prompt
 
-> `MODE: dev-dogfood/v6@<pin>` — ЧЕРНОВИК v6, объект обсуждения, НЕ регламент. Операционная сводка — `fallback/session-consolidation-prompt.md` (ветка `main`). Ссылочная конвенция файлов движка: `documentation-rules` §7.9.
+> `MODE: dev-dogfood/v6@<pin>` — ЧЕРНОВИК v6, объект обсуждения, НЕ регламент. Операционная сводка — `fallback/session-consolidation-prompt.md` (ветка `main`). Ссылочная конвенция файлов движка: `docs/spec/council-workspace/index.md` §Engine Artifact Link Conventions.
 
 ---
 
@@ -168,10 +168,10 @@ prohibitions and irreversible effects, and the cost of an error — everything t
 change the operator's decision. A decision summary, not a condensed copy of the
 document; the full document remains available for checking. Distinct from
 `## Session Terms`: terms are a vocabulary of words, the block is a decision summary.
-Norm: `docs/spec/documentation-rules/index.md` §6.1. Mandatory opening block.]
+Norm: `docs/spec/operator-communication/index.md` §Operator Communication. Mandatory opening block.]
 
 Example «было / стало» (replenish from real cases):
-- **Было:** «CA-3 skipped: enable_clarification_pass=false; `§6.1` not applied.»
+- **Было:** «CA-3 skipped: enable_clarification_pass=false; `§Operator Communication` not applied.»
 - **Стало:** «Перед стартом уточнение не требуется: задача служебная. Коротко: совет
   проверит один вопрос, ваших данных и прав это не затрагивает.»
 

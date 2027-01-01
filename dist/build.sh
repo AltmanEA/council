@@ -39,9 +39,10 @@ DOCS_HOME_REPO="${COUNCIL_DOCS_REPO:-$ROOT_DIR/../council-docs}"
 IMPL_HOME_REPO="${COUNCIL_IMPL_REPO:-$ROOT_DIR/../council-impl}"
 LOCK_FILE="$SCRIPT_DIR/bundle.lock"
 
-# Shipped subset of the document home (VA1): the documentation skill and the
-# four writer modules with their private _lib packages.  Council keeps the
-# canon docs/spec/documentation-rules in core; the home owns the writers.
+# Shipped subset of the document home (VA1 + step 1): the documentation skill
+# and the four writer modules with their private _lib packages; the home also
+# owns the documentation canon docs/spec/documentation-rules and
+# docs/spec/documenter-service, which build.sh exports into the core docs corpus.
 DOCS_HOME_VENDOR_PATHS=(
   ".agents/skills/documentation"
   "tools/header_geometry.py" "tools/header_geometry_lib"
@@ -381,10 +382,25 @@ copy_core ".opencode/agents"
 # Normative documentation (read-only reference for host projects).
 # Spec+Guide model (C-1, Option X): only the framework spec subset ships;
 # Russian guides under docs/guide/ are not shipped to hosts.
-copy_core "docs/spec/documentation-rules"
-copy_core "docs/spec/documenter-service"
+# The documentation canon (documentation-rules, documenter-service) is owned
+# by the document home and exported from the pinned council-docs tag into the
+# core docs corpus (step 1 boundary refactor); Council keeps its own canon docs.
 copy_core "docs/spec/protocol-core"
 copy_core "docs/spec/glossary"
+copy_core "docs/spec/operator-communication"
+copy_core "docs/spec/project-boundaries"
+copy_core "docs/spec/council-workspace"
+mkdir -p "$OUT_DIR/$DIST_NAME/core/CHANGELOGS"
+if ! git -C "$DOCS_HOME_REPO" archive "$CD_TAG" -- \
+     docs/spec/documentation-rules docs/spec/documenter-service \
+     CHANGELOGS/documentation-rules.changes.md \
+     CHANGELOGS/documenter-service.changes.md \
+     CHANGELOGS/documenter-service-impl-guide.changes.md \
+     | tar -x -C "$OUT_DIR/$DIST_NAME/core"; then
+  echo "FATAL: cannot export documentation canon at tag '$CD_TAG' from $DOCS_HOME_REPO" >&2
+  exit 1
+fi
+echo "  [core] documentation canon exported from council-docs @ $CD_TAG"
 
 # Archive: only docs/spec/archive/index.md (guard file), not the full subtree
 # Strip all other archived docs
@@ -410,7 +426,7 @@ copy_core "fallback"
 # ---------------------------------------------------------------------------
 mkdir -p "$OUT_DIR/$DIST_NAME/core/CHANGELOGS"
 SEED_CHANGES="<!-- CHANGES: seed --><!-- CHANGES: v0.0.0: framework seed --><!-- CHANGES: v0.0.1: initial seed -->"
-for cl in documentation-rules documenter-service glossary protocol-core; do
+for cl in glossary protocol-core operator-communication project-boundaries council-workspace; do
   if [[ -f "$ROOT_DIR/CHANGELOGS/${cl}.changes.md" ]]; then
     cp "$ROOT_DIR/CHANGELOGS/${cl}.changes.md" "$OUT_DIR/$DIST_NAME/core/CHANGELOGS/"
     echo "  [core] CHANGELOGS/${cl}.changes.md (seed)"

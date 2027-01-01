@@ -96,6 +96,16 @@ DOCS_HOME_FILES = (
     "tools/bump_version.py",
     "tools/bump_version_lib/__init__.py",
 )
+# Documentation canon exported by build.sh from the same pinned home tag into
+# the host core docs corpus (step 1).
+DOCS_HOME_CANON_FILES = (
+    "docs/spec/documentation-rules/index.md",
+    "docs/spec/documenter-service/index.md",
+    "docs/spec/documenter-service/impl-guide.md",
+    "CHANGELOGS/documentation-rules.changes.md",
+    "CHANGELOGS/documenter-service.changes.md",
+    "CHANGELOGS/documenter-service-impl-guide.changes.md",
+)
 DOCS_HOME_WRITERS = (
     "header_geometry.py", "header_geometry_lib",
     "docmeta.py", "docmeta_lib",
@@ -238,6 +248,34 @@ def _build_council_docs_fixture(tmpdir, real_writers=False):
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8") as f:
                 f.write("# synthetic council-docs fixture\n")
+    # Documentation canon files are needed in both fixture variants (build.sh
+    # exports them into the host core docs corpus from the pinned home tag).
+    canon_stubs = {
+        "docs/spec/documentation-rules/index.md": (
+            "documentation-rules", "Documentation Rules",
+            "CHANGELOGS/documentation-rules.changes.md", ""),
+        "docs/spec/documenter-service/index.md": (
+            "documenter-service", "Documenter",
+            "CHANGELOGS/documenter-service.changes.md",
+            "allow_non_index_paths: true\n"),
+        "docs/spec/documenter-service/impl-guide.md": (
+            "documenter-service-impl-guide", "Documenter Implementation Guide",
+            "CHANGELOGS/documenter-service-impl-guide.changes.md",
+            "allow_non_index_paths: true\n"),
+    }
+    for rel in DOCS_HOME_CANON_FILES:
+        path = os.path.join(repo, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            if rel.startswith("docs/"):
+                did, title, cl, extra = canon_stubs[rel]
+                stub = ("# %s\n\nid: %s\nVersion: 0.0.1\nStatus: active\n"
+                        "Abstraction: reference\n%s"
+                        "changelog-path: %s\n\n---\n\nStub document.\n"
+                        % (title, did, extra, cl))
+            else:
+                stub = "<!-- CHANGES: seed -->\n"
+            f.write(stub)
     # DR-AC8: minimal docassist setuptools package inside council-docs; the
     # wheel is built offline from the tag below.  Explicit package list so
     # auto-discovery never trips over tools/.  LF bytes everywhere: the git

@@ -1,7 +1,7 @@
 """Table-driven unit tests for check_approve — closed answer grammar contract.
 
 Table-driven unittest over check_approve cases for the single closed answer
-grammar owned by docs/spec/documentation-rules/index.md §6.1 (VA3: the
+grammar owned by boundary:operator-communication §Operator Communication (VA3: the
 canonical approval answer token is "одобрено"; the legacy "approve" wording is
 re-asked during the dual-lexicon transition, never treated as consent).
 

@@ -4,7 +4,7 @@ The implementation/decomposition part of this contract lives in the
 implementation home (`council-impl`, `tests/test_approval_protocol_prose.py`):
 the skills and their prose tests live in one home (VB, 2026-12-31).  This
 file keeps only the Council-side documentation-skill check after the norm
-moved to docs/spec/documentation-rules/index.md §6.1: the documentation skill
+moved to boundary:operator-communication §Operator Communication: the documentation skill
 keeps one-line links to §6.1 and the message instances of the documentation
 path, without restating the norm (link-not-restatement).
 Stdlib-only; phrase checks run on whitespace-flattened text.
@@ -13,7 +13,8 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-STD_LINK = "docs/spec/documentation-rules/index.md"
+STD_LINK = "boundary:operator-communication"
+STD_ANCHOR = "§Operator Communication"
 DOC_SKILL = REPO / ".agents" / "skills" / "documentation" / "SKILL.md"
 
 
@@ -29,7 +30,7 @@ def section(lines, prefix):
 class TestDocumentationSkillClosedGrammar(unittest.TestCase):
     """VA3: the documentation skill speaks the single closed answer grammar.
 
-    The grammar itself is owned by docs/spec/documentation-rules/index.md §6.1;
+    The grammar itself is owned by boundary:operator-communication §Operator Communication;
     the documentation skill carries the documentation-path instance and links
     the owner. The legacy approve wording may appear only as the documented
     dual-lexicon transition note (it is removed from skill prose after the
@@ -46,7 +47,7 @@ class TestDocumentationSkillClosedGrammar(unittest.TestCase):
         cls.section = " ".join((after[:nxt] if nxt >= 0 else after).split())
 
     def test_links_closed_answer_grammar_owner(self):
-        self.assertIn(STD_LINK + "` §6.1", self.section)
+        self.assertIn(STD_LINK + "` " + STD_ANCHOR, self.section)
 
     def test_names_all_closed_grammar_tokens(self):
         for token in ("`одобрено`", "`одобрено: <noun phrase>`", "`вариант N`",

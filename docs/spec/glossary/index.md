@@ -1,14 +1,17 @@
 # Glossary
 <!-- @id: D-8NH98WNVRY | @annotation: Canonical bilingual glossary: term definitions with mandated RU renderings; terminology source for all guides | @version: 1 | @status: active | @changelog: applied p1-card3-NVRY -->
 id: glossary
-Version: 0.32.0
+Version: 0.33.0
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/glossary.changes.md
 
 Terms and definitions for the AI-Agent Collaborative Design Framework core protocol.
 **Operator-facing terms** are protocol concepts used day-to-day.
-**Tooling & services terms** are developer-facing (Documenter internals, translation pipeline).
+**Tooling & services terms** are developer-facing (Selector, audit tooling, boundary handles).
+Documentation-domain terms (Documenter, Documentation Worker, Spec/Guide/Manifest/Changelog/Archive,
+the writer cluster and retired Documenter internals) live in the document-home glossary
+(`boundary:documentation-glossary`).
 
 ---
 
@@ -22,6 +25,8 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 **Auxiliary Agent** (Вспомогательный агент) A non-role LLM-backed worker invoked by the Execution Runtime for supporting tasks. Auxiliary Agents never participate in consensus, never vote, and never advance a phase. See also: **Subagent**.
 
 **Primary agent** (Основной агент) The orchestrating entity responsible for strategic decisions, ambiguity resolution, scope approval, and change-plan confirmation. Distinct from the human operator (who approves changes) and from subagents (which execute delegated protocol tasks). In fallback mode before the code-based Moderator exists, named subagents serve as the primary agent's operational substitute.
+
+**Operator** (Оператор) The human principal who exercises governance authority over the Council and its documentation workflow: approves changes in-chat, resolves escalations, and is the sole authority for writes to governed documents. Distinct from the Primary agent (orchestrates) and from Subagents (execute).
 
 **Subagent** (Подагент) A named LLM-backed agent that executes delegated tasks within a session or workflow. Subagents operate under the direction of a primary agent or moderator, each assigned a specific role (e.g., Role Agent, Auxiliary Agent). They are distinct from auxiliary agents: subagents participate in structured multi-agent protocols with explicit task delegation and output aggregation.
 
@@ -167,7 +172,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 
 **Council** (Консилиум) The AI-agent collaborative design framework as a whole: its protocol, roles, sessions, artifacts, and governance. Translated consistently as «Консилиум» in Russian documents; never «Совет» and never left untranslated in Russian text. Formerly a redundant term removed in v0.17.0 — restored in v0.21.0 because it is the project's own domain term and must be translation-controlled.
 
-**Consilium proposal** (Предложение consilium) The status of a Consensus Document body: the outcome of role deliberation characterizes the ORIGIN of the text (deliberated by the council), never its binding force. A consilium proposal is advisory background and data, not a decision; it never establishes a norm for governed documents on its own — a norm for `docs/` requires the full approval loop of `docs/spec/documentation-rules/index.md` §5 through the Documentation Worker. Carrier word fixed by operator disposition (2026-12-22, consensus `sess-doc-taxonomy-adaptation`); the word «рекомендация» is reserved elsewhere (deferred backlog items; analyzer recommendations) and must not be used for this status. See also: **Operator disposition**, **Consensus Document**.
+**Consilium proposal** (Предложение consilium) The status of a Consensus Document body: the outcome of role deliberation characterizes the ORIGIN of the text (deliberated by the council), never its binding force. A consilium proposal is advisory background and data, not a decision; it never establishes a norm for governed documents on its own — a norm for `docs/` requires the full approval loop of `boundary:documentation-rules` through the Documentation Worker. Carrier word fixed by operator disposition (2026-12-22, consensus `sess-doc-taxonomy-adaptation`); the word «рекомендация» is reserved elsewhere (deferred backlog items; analyzer recommendations) and must not be used for this status. See also: **Operator disposition**, **Consensus Document**.
 
 **Operator disposition** (Диспозиция оператора) The operator's act of will recorded in an artifact (in-chat act transcribed verbatim into a `WIP.md` plan line or an additive annotation in the Consensus Document, with date and named object). It is the sole carrier of binding force: a consilium proposal becomes actionable only through an operator disposition. Distinct from **Consilium proposal** (origin, not force) and from **Resolution** (task outcome). Normative context: consensus `sess-doc-taxonomy-adaptation` (2026-12-22), act-vs-body model.
 
@@ -186,7 +191,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 ### Framework Principles
 <!-- @id: E-VVZRFVBTWC | @annotation: Glossary form of the design principles (multi-perspective, consensus-before-commitment, code-over-instruction, …) -->
 
-Canonical citation forms for the named principles of `project-concept` and `operator-communication`; the citation rule is `docs/spec/documentation-rules/index.md` §7.7 (bold name form only — acronyms and positional references prohibited).
+Canonical citation forms for the named principles of `project-concept` and `operator-communication`; the citation rule is in `boundary:documentation-rules` (bold name form only — acronyms and positional references prohibited).
 
 **Multi-perspective evaluation** (Многоперспективная оценка) Core Principle: each design artifact is analyzed independently by different roles before agreement is reached, preventing single-perspective blind spots. Defined in: `project-concept` §Core Principles.
 
@@ -209,63 +214,10 @@ Canonical citation forms for the named principles of `project-concept` and `oper
 ---
 
 ## Tooling & Services
-<!-- @id: E-67NGT7HRR8 | @annotation: Post-v1.5.0 tooling terms — Documenter, Documentation Worker, docassist — and what each does NOT denote -->
+<!-- @id: E-67NGT7HRR8 | @annotation: Post-v1.5.0 tooling terms — Selector, boundary handles, guarantee classes — and what each does NOT denote -->
 
-**Documenter** (Документатор) The project's documentation quality concept and thin operational process, reconstructed in v1.5.0. It is not a Council participant and not a runtime service. The current system consists of: the Documentation Worker skill as the sole writer of `docs/`, `docs-manifest.yaml`, and `CHANGELOGS/`; deterministic tools under `tools/` (including `check_all.py` as the read-only advisory audit engine); in-chat operator approval (**Instant operator approval**); single-commit bundling; and git revert as the primary recovery path (**Commit audit as primary error control**). Audit findings are informational and never gating. Specification: `documenter-service/index.md`.
-
-**Documentation Worker** A reusable skill providing mechanical and structural operations on project documentation artifacts. NOT part of the Council framework itself — it is an operational instrument invoked via the skill tool by the primary agent.
+**Boundary handle** (Граница-хэндл) The stable cross-project citation token `boundary:<handle>`, resolved through the cross-project reference registry of `docs/spec/project-boundaries/index.md` §4.6; an optional section anchor follows the handle. Governed documents cite other projects' artifacts only by handle, never by repository-relative path.
 
 **Selector** (Селектор) A read-only information-retrieval utility invoked by other agents when they need relevant information from project documentation and/or the codebase. It is not a Council participant. Layer 2 is the current default: it returns facts with traceable references (additive v2 contract, EN authoritative, code opt-in via `reveal_code=True`). Layer 1 is available by explicit opt-out (`mode=layer1`) for index-only manifest relevance judgement. Specification: `selector/index.md`.
 
-**Guarantee Enforceability Class** (Класс обеспеченности гарантии) One of three markers stating how a guarantee claim is enforced: `[MACHINE ENFORCED]` (token `(ME)`) — a deterministic component rejects or clamps a violation; `[PROSE POLICY]` (token `(PP)`) — stated in a spec/skill/role but not machine-checked; `[LLM SELF-MONITORED]` (token `(LS)`) — relies on role behavior. Operator-facing output surfaces carry the parenthesized token plus an honest-limitation clause. Canonical rule and marker vocabulary: `docs/spec/documentation-rules/index.md` §7.10; per-guarantee assignments: `selector/index.md` §Guarantees matrix. Token form fixed by operator decision (consensus `sess-v3-sel-2-markers`).
-
-**Operational** (Операционный) Documentation-status term: the described capability exists in code and is available to the operator in the current configuration. Does not imply registered or invoked autonomously.
-
-**Write-Gate** (Гейт записи) A mandatory verification gate blocking automatic writing of a derived artifact until all checks pass. Used in RU translation synchronization.
-
-**Post-Approve Auto-Dispatch** (Автозапуск после утверждения) A mechanical follow-up action runs automatically only after the human operator's approval of the parent changeset.
-
-**Translation Opt-Out Flag** (Флаг отказа от перевода) A document frontmatter field (`no_auto_translation: true`) excluding a document from automatic Russian synchronization.
-
-### Historical Documenter Terms (superseded by Documenter v1.5.0)
-<!-- @id: E-DDADKN5GF4 | @annotation: Retired v0.x terms kept only for reading archives and old ADRs; never cite as current mechanisms -->
-
-The terms below describe the superseded v0.x Documenter design (trust tiers, policy engine, dual interlock, approval surface, consent terminal, readiness sentinel, activation overlay, `documenter_service/` package). They are retained for reading archived documents and historical ADR/changelog context only; they are **not** current Documenter mechanisms.
-
-**Dormant (v0.x, historical)** (Реализовано, не активировано) Documentation-status term used in the v0.x Documenter model: a capability existed in code but was unreachable at runtime because a normative interlock blocked activation. Distinct from *structurally absent* and from *Operational*.
-
-**Activation Overlay (v0.x, historical)** (Активационный оверлей) A v0.x external YAML configuration file (`~/.council/documenter_activation.yml` or via `DOCUMENTER_ACTIVATION_PATH`) loaded by the former Documenter policy loader and merged into an effective policy at read-time. It provided an alternative activation path to direct policy-file editing (Authorization Workflow step 5, ADR-020) under the superseded dual-interlock model. The base `documenter_policy.yml` stayed at Tier 1 baseline and was never rewritten. Fail-closed on invalid overlay. Not part of the current Documenter.
-
-**Commit Order (v0.x, historical)** (Порядок коммита) The fixed rename sequence in a v0.x Documenter multi-file commit: document content → `index-RU.md` → changelog → `docs-manifest.yaml` → hash store. Chosen so a crash before the manifest step left orphaned but readable files.
-
-**Hash Store (v0.x, historical)** (Хранилище хэшей) The v0.x Documenter-managed persistence structure storing content-hash tokens used for optimistic concurrency control on delegate-mode writes. A rebuildable cache (ADR-010), not authoritative state.
-
-**Rebuildable Cache** (Восстанавливаемый кэш) A derived state artifact that the owning service may discard and recompute from authoritative sources; a cache miss triggers rebuild-and-continue. Distinct from authoritative state.
-
-**Intent Record (v0.x, historical)** (Журнал намерения) A v0.x crash-recovery journal written before the first rename in a multi-file commit. Recorded intended file transitions to enable roll-forward reconciliation at cold-start.
-
-**Roll-forward (v0.x, historical)** (Прямая докатка) A v0.x reconciliation procedure re-applying staged renames from leftover `.tmp` files when no external modification occurred since the crash.
-
-**Trust Floor (v0.x, historical)** (Базовый уровень доверия) The v0.x minimum trust level permitted for an operation. Two forms: *static floor* (computed at policy load from `change_type`) and *derived floor* (computed at invocation from the actual diff).
-
-**Mechanical Edit** (Механическое изменение) A deterministic, reversible change not altering semantic content. Seven enumerated categories: (1) patch-level version bump in YAML headers; (2) append-only changelog entry; (3) metadata corrections; (4) typographical corrections; (5) cross-reference anchor stabilization; (6) whitespace normalization; (7) format conversions within same document structure.
-
-**Effective Trust Level (v0.x, historical)** (Фактический уровень доверия) The v0.x trust level applied to a `delegate()` invocation. Equal to the caller's requested level when at or above the derived floor; never a silently upgraded value.
-
-**Trust Tier (v0.x, historical)** (Ступень доверия) One of four progressively broader v0.x Documenter write-capability levels: Tier 0 (audit only), Tier 1 (diff preview), Tier 2 (confirm-per-change), Tier 3 (pattern-based batch approve). Each advancement required an explicit operator command under the superseded policy/interlock model.
-
-**Scope Preset (v0.x, historical)** (Шаблон области) A deterministic v0.x mapping from a short identifier to a predefined set of `allowed_operations` entries (change type, trust level, target manifest IDs). Four scope presets existed in that implementation: `pilot-safe-v1`, `docs-maint-safe`, `docs-content-review`, and `ru-sync-review`. Selected via the `scope` field in the activation overlay; expanded at policy load time with `scope_targets` available for narrowing.
-
-**Drift Checker** (Инструмент проверки расхождений) A deterministic tool comparing English source and Russian candidate on structural invariants only (headings, tables, code fences, list markers, inline-code spans, separators, metadata fingerprint).
-
-**Structural Fingerprint** (Структурный отпечаток) The set of invariant structural properties used by the drift checker to verify translation candidates without semantic comparison.
-
-**Mock Regression** (Мок-регрессия) A deterministic offline test layer where the translation model is replaced by canned responses, verifying structural invariants of the pipeline.
-
-**Translation Project** (Проект перевода) The standalone external software project (techdoc-translator) generating EN→RU candidate translations via a CLI contract. Holds no knowledge of Council artifacts.
-
-**Translation Project Artifact** (Артефакт проекта перевода) An operational output consumed by Council from a translation run (RU candidate, run report, provenance records). Never a project document, never listed in the manifest.
-
-**Status Index** (Индекс статусов) A generated operational table mapping each translated document to a verification status (`verified` / `unverified` / `drift` / `error-<code>`); rebuilt from stored run reports.
-
-**Translation Contract** (Контракт перевода) The versioned CLI interface (flags, report schema, exit codes 0–6) between Council's adapter and the Translation Project. Mismatch fails closed (ADR-014).
+**Guarantee Enforceability Class** (Класс обеспеченности гарантии) One of three markers stating how a guarantee claim is enforced: `[MACHINE ENFORCED]` (token `(ME)`) — a deterministic component rejects or clamps a violation; `[PROSE POLICY]` (token `(PP)`) — stated in a spec/skill/role but not machine-checked; `[LLM SELF-MONITORED]` (token `(LS)`) — relies on role behavior. Operator-facing output surfaces carry the parenthesized token plus an honest-limitation clause. Canonical rule and marker vocabulary: `docs/spec/council-workspace/index.md` §Guarantee Enforceability Marking; per-guarantee assignments: `selector/index.md` §Guarantees matrix. Token form fixed by operator decision (consensus `sess-v3-sel-2-markers`).

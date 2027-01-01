@@ -1,7 +1,7 @@
 # Council Distribution System
 <!-- @id: D-V67WCNF1FH | @annotation: Zero-registry bundle channel: vendored archive layout, sectional installer with fail-closed verification, three-world uninstall, bundle.lock pinning, authenticity scope, acceptance matrix | @version: 3 | @status: active | @changelog: applied oq2-archive-over-the-wall-2026-12-21 -->
 id: council-distribution
-Version: 0.9.0
+Version: 0.10.0
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/council-distribution.changes.md
@@ -52,7 +52,7 @@ council-dist-<VERSION>.tar.gz
 
 | Category | Examples | Ownership | Updated by `update.sh` |
 |----------|----------|-----------|------------------------|
-| **Core** | `tools/` (Council-owned), `.opencode/agents/`, `docs/spec/documentation-rules/`, `docs/spec/documenter-service/`, `docs/spec/protocol-core/`, `docs/spec/glossary/`, `CHANGELOGS/` (seeds), `fallback/` | Council upstream | **Yes** |
+| **Core** | `tools/` (Council-owned), `.opencode/agents/`, `docs/spec/protocol-core/`, `docs/spec/glossary/`, `docs/spec/operator-communication/`, `docs/spec/project-boundaries/`, `docs/spec/council-workspace/`, the documentation canon (exported at build time from the pinned document-home tag), `CHANGELOGS/` (seeds), `fallback/` | Council upstream (documentation canon: document home, pinned) | **Yes** |
 | **Templates** | `AGENTS.md`, `docs/spec/project-concept/` | Host project | **No** |
 | **Vendored** | `vendor/wheels/`, `vendor/council-docs/`, `vendor/council-impl/`, `bundle.lock` | Build-time copies pinned in `bundle.lock` | **No** — outside `core/` and absent from `core-manifest.txt` |
 
@@ -78,7 +78,7 @@ bash dist/build.sh [VERSION]      # also: --relock (pin refresh, no archive)
 ```
 
 Produces `dist/out/council-dist-<VERSION>.tar.gz`. The builder:
-1. Copies core paths verbatim (Council-owned tools, canon corpus; no skill ships in core) and template paths (neutral stubs), generates `core-manifest.txt` (sole authority for what `update.sh` may overwrite), applies the host path remap, embeds the installers.
+1. Copies core paths verbatim (Council-owned tools, canon corpus; no skill ships in core), exports the documentation canon (`documentation-rules` and `documenter-service` of the document home, with their changelogs) from the pinned document-home tag into the core documentation corpus, copies template paths (neutral stubs), generates `core-manifest.txt` (sole authority for what `update.sh` may overwrite), applies the host path remap, embeds the installers.
 2. Vendors the bundle: rebuilds the docassist wheel offline from the pinned council-docs tag (`SOURCE_DATE_EPOCH` from the tag commit), exports the document-home shipped subset from the same pinned tag, remapping the skill, and exports the implementation-home shipped subset from its pinned tag as-is (subsets: `project-boundaries` §4.1).
 3. Generates or validates `bundle.lock` (§2.2). Rebuilding one checkout yields byte-identical lock and vendor bytes (acceptance A9).
 

@@ -1,6 +1,6 @@
 # Session Task Brief Template
 
-> `MODE: dev-dogfood/v6@<pin>` — ЧЕРНОВИК v6, объект обсуждения, НЕ регламент. Операционный шаблон — `fallback/session-task-brief-template.md` (ветка `main`). Ссылочная конвенция файлов движка: `documentation-rules` §7.9.
+> `MODE: dev-dogfood/v6@<pin>` — ЧЕРНОВИК v6, объект обсуждения, НЕ регламент. Операционный шаблон — `fallback/session-task-brief-template.md` (ветка `main`). Ссылочная конвенция файлов движка: `docs/spec/council-workspace/index.md` §Engine Artifact Link Conventions.
 
 ---
 
@@ -22,7 +22,7 @@ required, all constraints, prohibitions and irreversible effects, and the cost o
 error. It is a decision summary, not a condensed copy of the brief; the full brief
 remains available for checking. It is distinct from `## Session Terms` (terms are a
 vocabulary of words; the block is a decision summary). Norm:
-`docs/spec/documentation-rules/index.md` §6.1 — reference, not a copy of the norm.
+`docs/spec/operator-communication/index.md` §Operator Communication — reference, not a copy of the norm.
 
 ```markdown
 Коротко для оператора:
@@ -69,7 +69,7 @@ purpose: rehearsal — not a switch-over gate   (только репетицио
 - **arbiter:** [semver@sha for gate windows | n/a (reason) otherwise] <!-- required field; value and criteria owned by arbiter-gate-rules.md L9–10 (gate sessions: two pins, engine + arbiter) -->
 - **backlog_id:** [set ONLY when this brief is raised from a backlog entry, e.g. `BLG-abc12345-2`; omit the line entirely otherwise; cross-reference per `index.md` §Phase 5 Extension — Project-Wide Promotion Gate]
 - **pin:** [draft-freeze-<N> tag — required for dogfood gate windows; omit otherwise] <!-- gate-window notation per arbiter-gate-rules.md; operator decision Q1, sess-fix-brief-provenance -->
-- **operator-language-rule:** норма — `docs/spec/documentation-rules/index.md` §6.1 (Operator Communication); текст нормы не копируется — ссылка по пути. <!-- обязательная строка брифа: оркестратор передаёт её каждой роли при dispatch (Phase 2/3); блок «Термины, впервые упомянутые в этом отзыве» и агрегация в «Термины сессии» — по §6.1 и `index.md` §Output Structure (consensus sess-v5-operator-communication D3) -->
+- **operator-language-rule:** норма — `docs/spec/operator-communication/index.md` §Operator Communication; текст нормы не копируется — ссылка по пути. <!-- обязательная строка брифа: оркестратор передаёт её каждой роли при dispatch (Phase 2/3); блок «Термины, впервые упомянутые в этом отзыве» и агрегация в «Термины сессии» — по §6.1 и `index.md` §Output Structure (consensus sess-v5-operator-communication D3) -->
 
 ### Session Goal
 [One sentence: what decision or outcome do we want by the end of this session?]

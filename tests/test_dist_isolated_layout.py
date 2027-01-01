@@ -46,10 +46,11 @@ SRC_INSTALL = os.path.join(REPO, "tools", "install-hooks.sh")
 # (TestStagingRepresentativeBuild below).
 _REQUIRED_SOURCE_DIRS = (
     "fallback",
-    os.path.join("docs", "spec", "documentation-rules"),
-    os.path.join("docs", "spec", "documenter-service"),
     os.path.join("docs", "spec", "protocol-core"),
     os.path.join("docs", "spec", "glossary"),
+    os.path.join("docs", "spec", "operator-communication"),
+    os.path.join("docs", "spec", "project-boundaries"),
+    os.path.join("docs", "spec", "council-workspace"),
 )
 
 

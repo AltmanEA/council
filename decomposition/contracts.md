@@ -1409,6 +1409,10 @@ move under `tools/classify_bump_lib/` behind this facade.
 
 **Facade:** `tools/check_documenter_audit_contract_inventory.py`
 
+> Moved to `council-docs` on step 1 (2027-01-01) together with the Documenter
+> specification: the inventory validator and its data live in the document home
+> under `tools/`; this section is kept as the historical Council contract.
+
 Backfill section (map v2, 2026-12-29). Written from fact: the validator CLI and
 its `validate_inventory` function are preserved; internals move under
 `tools/check_documenter_audit_contract_inventory_lib/` behind this facade.

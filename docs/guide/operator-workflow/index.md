@@ -2,15 +2,13 @@
 
 title: Operator Workflow
 id: operator-workflow
-Version: 0.3.5
+Version: 0.3.6
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/operator-workflow.changes.md
 spec_refs:
   - {id: "protocol-core", version: "0.14.0"}
-  - {id: "documentation-rules", version: "0.21.0"}
-  - {id: "documenter-service", version: "2.4.0"}
-  - {id: "operator-communication", version: "0.1.0"}
+  - {id: "operator-communication", version: "0.2.0"}
 
 ---
 
@@ -20,7 +18,7 @@ spec_refs:
 консенсуса — и параллельный цикл работы с документацией (право записи — только
 за оператором). Формально шаги задают
 [`protocol-core`](../../spec/protocol-core/index.md) (§Interaction Protocol) и
-[`documentation-rules`](../../spec/documentation-rules/index.md) (§5); здесь они
+`boundary:documentation-rules` (рабочий цикл документации); здесь они
 собранный в последовательность, которую можно держать перед глазами.
 
 ## До старта сессии
@@ -86,7 +84,7 @@ approval**): вы просматриваете превью и одобряет�
 Любая правка артефактов документации — файлы под `docs/`, манифест
 `docs-manifest.yaml` и `CHANGELOGS/` — идёт **только** через Documentation
 Worker и только после вашего шага (5) **Approve** в этом же чате
-(`docs/spec/documentation-rules/index.md` §5, `documenter-service`; принцип **Instant operator
+(`boundary:documentation-rules`, `boundary:documenter-service`; принцип **Instant operator
 approval**). Порядок:
 
 1. Агент готовит изменения и прогоняет advisory-аудит `tools/check_all.py`

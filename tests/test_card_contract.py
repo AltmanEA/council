@@ -821,8 +821,8 @@ class TestAnchorStep5Approve(unittest.TestCase):
 
     def test_anchor_closed_grammar_link_and_tokens(self):
         """The Step-(5) section links the closed grammar owner (§6.1) and names its tokens."""
-        self.assertIn("docs/spec/documentation-rules/index.md", self.section)
-        self.assertIn("§6.1", self.section)
+        self.assertIn("boundary:operator-communication", self.section)
+        self.assertIn("§Operator Communication", self.section)
         for token in ("вариант N", "defer", "непонятно"):
             self.assertIn(
                 token,

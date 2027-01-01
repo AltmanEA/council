@@ -29,7 +29,7 @@ Parser tolerance (negative/robustness):
   - Leading/trailing blank lines are stripped before counting.
 
 Approved Grammar (check_approve):
-  - Single closed answer grammar owned by docs/spec/documentation-rules/index.md
+  - Single closed answer grammar owned by boundary:operator-communication
     §6.1; the canonical approval answer token is "одобрено".
   - classification mechanical: bare "одобрено" → True; "одобрено: anything" → True.
   - classification semantic: bare "одобрено" → False; "одобрено: <non-empty noun phrase>" → True.
@@ -277,7 +277,7 @@ def check_approve(reply, classification):
     bool
         True if the reply is a valid approval answer for the given classification.
 
-    Grammar (single closed answer grammar owned by docs/spec/documentation-rules/index.md
+    Grammar (single closed answer grammar owned by boundary:operator-communication
     §6.1; the canonical approval token is "одобрено"):
       mechanical — bare "одобрено" → True; "одобрено: anything" → True.
       semantic   — bare "одобрено" → False; "одобрено: <non-empty noun phrase>" → True.

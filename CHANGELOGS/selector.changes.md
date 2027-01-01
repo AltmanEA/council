@@ -1,3 +1,4 @@
+<!-- CHANGES v0.11.0: step 1 boundary refactor: guarantee requirement pointer moved to council-workspace; document-format-library and documenter-service cited via boundary handles -->
 <!-- CHANGES v0.10.0: Guarantees matrix: pointer to documentation-rules §7.10 canonical requirement (consensus sess-v3-sel-1-closure) -->
 <!-- CHANGES v0.9.0: Add cross-reference to document-format-library (A5 read-side interface spec) -->
 <!-- CHANGES v0.8.0: A3: add Guarantees matrix section and [MACHINE ENFORCED]/[PROSE POLICY]/[LLM SELF-MONITORED] guarantee markers (consensus sess-selector-documenter-implementation-strategy) -->

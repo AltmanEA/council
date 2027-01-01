@@ -2,7 +2,7 @@
 <!-- @id: D-5Z2KKGSVZV | @annotation: Selector contract: read-only retrieval utility, Layer 1/2 forms, input/output contracts, observability, guarantees matrix | @version: 1 | @status: draft | @changelog: applied c1-d-5z2kkgsvzv -->
 
 id: selector
-Version: 0.10.0
+Version: 0.11.0
 Status: draft
 Abstraction: conceptual
 changelog-path: CHANGELOGS/selector.changes.md
@@ -111,7 +111,7 @@ or `[LLM SELF-MONITORED]` guarantee was `[MACHINE ENFORCED]` in a call that did 
 dispatch through the adapter. (Motivated by the prose-guarantee false-enforcement finding,
 consensus `sess-selector-documenter-implementation-strategy`, BLG-sess-sel-1.) The
 project-wide requirement and marker vocabulary are canonically owned by
-`docs/spec/documentation-rules/index.md` §7.10 (consensus `sess-v3-sel-1-closure`); this
+`docs/spec/council-workspace/index.md` §Guarantee Enforceability Marking (consensus `sess-v3-sel-1-closure`); this
 matrix is the Selector-specific detailed carrier and the sole owner of the per-guarantee
 class assignments below — it links there for the requirement, never restates it.
 
@@ -131,8 +131,8 @@ class assignments below — it links there for the requirement, never restates i
 ## Cross-References
 <!-- @id: E-44H4PARJW5 | @annotation: Pointers to format library, documenter service, AGENTS routing, manifest, fallback, runtime and glossary -->
 
-- `docs/spec/document-format-library/index.md` — read-side format primitives (manifest parsing, frontmatter access, source reading) the future shared format layer would provide to Selector
-- `docs/spec/documenter-service/index.md` — analogous non-participant utility/service pattern and thin-concept principles
+- `boundary:document-format-library` — read-side format primitives (manifest parsing, frontmatter access, source reading) the future shared format layer would provide to Selector
+- `boundary:documenter-service` — analogous non-participant utility/service pattern and thin-concept principles
 - `AGENTS.md` — context routing and documentation read rules
 - `docs-manifest.yaml` — authoritative index for project documentation paths/IDs
 - `fallback/index.md` — fallback-mode session procedure and artifact conventions

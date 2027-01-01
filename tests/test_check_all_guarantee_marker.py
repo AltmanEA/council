@@ -4,7 +4,7 @@ Consensus sess-v3-sel-1-closure / BLG-sess-sel-1 registered the rule-id as a
 stub; consensus sess-v3-sel-2-markers (operator approve of packet B;
 consumer-event = first live-marker dogfood, operator Q2=C) activated it as a
 presence-only scanner (precedent ca3-skipguard). Canon:
-docs/spec/documentation-rules/index.md §7.10. The predicate certifies token
+docs/spec/council-workspace/index.md §Guarantee Enforceability Marking. The predicate certifies token
 PRESENCE on the §7.10 surfaces and guards against (ME) tokens under fallback
 (operator Q2=A); it does NOT validate class correctness — that stays gated on
 the BLG-sess-sel-2 deterministic code consumer. These tests lock the

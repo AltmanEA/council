@@ -11,7 +11,7 @@ changelog-path: CHANGELOGS/fallback-mode.changes.md
 > (см. `tools/gen_engine.sh`), а не этим черновиком.
 > `MODE: dev-dogfood/v6@<pin>` (заполняется в task-brief)
 > Ссылочная конвенция файлов движка (sibling-имена + `docs/spec/…` от корня репо):
-> `documentation-rules` §7.9.
+> `docs/spec/council-workspace/index.md` §Engine Artifact Link Conventions.
 
 ---
 
@@ -76,12 +76,12 @@ each on one line with a one-sentence Russian plain-language explanation
 (`WAL — журнал предварительной записи`). Known-vs-new is decided by the model from
 context (operator decision, consensus `sess-v3-moddogfood-oplang` Q1). Max 8 lines.
 `— None —` if the review introduces no new terms. Operator-communication norm:
-`docs/spec/documentation-rules/index.md` §6.1 (reference by path, no doctrine copy).]
+`docs/spec/operator-communication/index.md` §Operator Communication (reference by path, no doctrine copy).]
 ```
 
 Critical findings must include a justification naming a concrete failure mode or attack scenario plus affected subject identifier(s). Missing or invalid justification causes automatic downgrade to high severity for protocol purposes.
 
-**Operator-facing opening block.** Every operator-facing artifact — the Consensus Document, a CA-3 clarification message, a problem report, and the task statement — opens with the 5–8 line plain-Russian block «Коротко для оператора» carrying everything that can change the operator's decision: what happened, what is required, all constraints, prohibitions and irreversible effects, and the cost of an error. It is a decision summary, not a condensed copy; the full document remains available for checking. It is not `## Session Terms`: terms are a vocabulary of words, the block is a decision summary. Norm: `docs/spec/documentation-rules/index.md` §6.1. The task-brief template carries the single statement of the block's mandatory form and size for a brief.
+**Operator-facing opening block.** Every operator-facing artifact — the Consensus Document, a CA-3 clarification message, a problem report, and the task statement — opens with the 5–8 line plain-Russian block «Коротко для оператора» carrying everything that can change the operator's decision: what happened, what is required, all constraints, prohibitions and irreversible effects, and the cost of an error. It is a decision summary, not a condensed copy; the full document remains available for checking. It is not `## Session Terms`: terms are a vocabulary of words, the block is a decision summary. Norm: `docs/spec/operator-communication/index.md` §Operator Communication. The task-brief template carries the single statement of the block's mandatory form and size for a brief.
 
 ---
 
@@ -172,7 +172,7 @@ opened.
    `synthesized_question` records **before** presenting; on resume re-present the
    persisted set verbatim.
 3. **Delivery — one pre-start message.** One batched block to the operator, in this order:
-   - the opening block «Коротко для оператора» (5–8 lines, per §6.1);
+   - the opening block «Коротко для оператора» (5–8 lines, per §Operator Communication);
    - the reverse restatement and the explicit assumptions («считаю, что X; скажи, если
      неверно»);
    - up to 3 questions (hard ceiling 5) in Phase 5 Extension checklist format with full role names:
@@ -531,7 +531,7 @@ Inventory and this subsection are edited in ONE commit).
   to the working output.
 - **Actionability line (one line, operator-facing, after any crash).** Format:
   `Resume <session-id> · transition <label> · <pre-only|pre+post|unmatched-artifact|wal-missing> · <complete-write|skip|escalate|await-approve> (PP) — no independent machine verifier — class states the call path in scope`
-  The `(PP)` token is the §7.10 enforceability class (documentation-rules §7.10); the WAL
+  The `(PP)` token is the enforceability class (`docs/spec/council-workspace/index.md` §Guarantee Enforceability Marking); the WAL
   contract is prose-enforced — no `(ME)` token while no code executor exists.
 - **Alignment (no duplication).** CA-3 (`ca3-clarify.jsonl` persist-before-present),
   brief-archive (copy → fsync → atomic overwrite = one `pre/post` pair for the whole
@@ -578,8 +578,8 @@ artifact is written.
   `PRE-FLIGHT · <session-id> · <guard>:ok|fail:<cause>(<details>) · [...] · <fix-command> · halt (PP) — no independent machine verifier — class states the call path in scope`
   — e.g. `PRE-FLIGHT · sess-x · pin:ok · purpose:ok · coherence:fail:pin-mismatch(resolvable,.engine/<alt>.found) · run gen_engine.sh <pin> · halt (PP) — no independent machine verifier — class states the call path in scope`;
   resolvable/unresolvable mismatch is carried in details: `(resolvable,.engine/<alt>.found)` vs
-  `(unresolvable,.engine/<pin>.absent)`. The `(PP)` token is the §7.10 enforceability class
-  (documentation-rules §7.10): the ritual is prose-enforced — no `(ME)` token is permitted on
+  `(unresolvable,.engine/<pin>.absent)`. The `(PP)` token is the enforceability class
+  (`docs/spec/council-workspace/index.md` §Guarantee Enforceability Marking): the ritual is prose-enforced — no `(ME)` token is permitted on
   these lines while no code executor exists (BLG-sess-sel-1 class).
 - **Honesty framing.** `ok` means "no anomaly detected by <guard>", not "verified". There is no
   code enforcement here (fallback, AGENTS.md §1.5); an advisory `check_all.py` wal-vs-guard rule
@@ -587,11 +587,11 @@ artifact is written.
 - **Operator-facing language check (pre-output reflex; observation mode).** Before ANY
    operator-facing output — the `PRE-FLIGHT` line, questionnaires, option lists, status reports,
    gate/clarification blocks, CA-3 messages — the orchestrator checks it against the Operator
-   Communication standard (`docs/spec/documentation-rules/index.md` §6.1) and rewrites it before
+   Communication standard (`docs/spec/operator-communication/index.md` §Operator Communication) and rewrites it before
    the operator sees it. The check runs in observation mode: its remarks are visible only to the
    orchestrator, nothing about the check is printed to the operator, and it is never-gating.
    Class: `[PROSE POLICY]` / `[LLM SELF-MONITORED]`; hard mode, the acceptance barrier and
-   deterministic predicates are defined in §6.1 (consensus `sess-v3-sel-1-closure`,
+   deterministic predicates are defined in §Operator Communication (consensus `sess-v3-sel-1-closure`,
    `sess-v5-operator-communication` D5).
 
 ## Host Deployment: Document Separation

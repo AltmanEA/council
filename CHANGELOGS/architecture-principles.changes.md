@@ -1,3 +1,4 @@
+<!-- CHANGES v0.1.2: step 1 boundary refactor: references to the documentation canon switched to the boundary handle; spec_refs entries for moved document canon specs removed -->
 <!-- CHANGES v0.1.1: debt A-2: numeric documentation-rules section references normalized to file-bound path form (consensus sess-v3-debt-xref-a2, operator approve 2026-12-22) -->
 # Changelog — architecture-principles
 

@@ -2,10 +2,9 @@
 <!-- @id: D-VTXDCEYHC3 | @annotation: Layer 2 external-interface contract: MCP stdio transport, input validation, error localization, adapter placement | @version: 1 | @status: draft | @changelog: applied b-b-1-d-vtxdceyhc3 -->
 
 id: planned-architecture-layer-2
-Version: 0.5.1
+Version: 0.5.2
 Status: draft
 Abstraction: protocol
-references: [documenter-service]
 allow_non_index_paths: true
 changelog-path: CHANGELOGS/planned-architecture.changes.md
 
@@ -86,7 +85,7 @@ The following are control-plane concerns and belong to Layer 1, not Layer 2:
 ## Supporting Services
 <!-- @id: E-QF62RR4DMX | @annotation: Documenter as a supporting service (skill + tools/, no MCP interface); pointer to operator-ingress spec -->
 
-Documenter is not a Layer 2 component. It is a Supporting service: the Documentation Worker skill plus deterministic tools under `tools/`. It is invoked by the primary agent through the skill; there is no MCP interface and no Layer 1 execution port. Full specification: `../documenter-service/index.md`; placement: `../index.md`. See: `../archive/operator-ingress/index.md` (SUPERSEDED, archived).
+Documenter is not a Layer 2 component. It is a Supporting service: the Documentation Worker skill plus deterministic tools under `tools/`. It is invoked by the primary agent through the skill; there is no MCP interface and no Layer 1 execution port. Full specification: `boundary:documenter-service`; placement: `../index.md`. See: `../archive/operator-ingress/index.md` (SUPERSEDED, archived).
 
 ## Cross-References
 <!-- @id: E-20R8H26FZJ | @annotation: Pointers to the layer model, Layer 0/1 contracts, and the Documenter spec -->
@@ -94,4 +93,4 @@ Documenter is not a Layer 2 component. It is a Supporting service: the Documenta
 - `../index.md` — layer model and dependency rules
 - `layer-0.md` — protocol enforcement interface
 - `layer-1.md` — execution runtime and Layer 1 execution ports
-- `../documenter-service/index.md` — Documenter specification
+- `boundary:documenter-service` — Documenter specification (document home)
