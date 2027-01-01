@@ -31,8 +31,8 @@ Covers the §Tests T1–T10 anchors of the target task:
        install.sh and update.sh (grep-level regression guard)
 
 All git activity uses synthetic fixture repos (helpers imported from
-tests.test_dist_vendor_lock); COUNCIL_DOCASSIST_REPO always points at the
-fixture — the build under test never touches any real repo.
+tests.test_dist_vendor_lock); COUNCIL_DOCS_REPO and COUNCIL_IMPL_REPO always
+point at the fixtures — the build under test never touches any real repo.
 
 Run from repo root:
     python3 -m unittest tests.test_dist_uninstall_sections -v
@@ -52,7 +52,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tests.test_dist_vendor_lock import (  # noqa: E402
     _run, _commit_all, _build_scratch_council_repo,
-    _build_docassist_fixture, _build_council_docs_fixture,
+    _build_council_docs_fixture,
     _build_council_impl_fixture,
 )
 
@@ -182,7 +182,6 @@ class UninstallSectionsMixin(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls._fx_tmp = tempfile.mkdtemp(prefix="us-fixtures.")
-        cls.docassist_repo, _, _ = _build_docassist_fixture(cls._fx_tmp)
         cls.council_docs_repo = _build_council_docs_fixture(cls._fx_tmp)
         cls.council_impl_repo = _build_council_impl_fixture(cls._fx_tmp)
 
@@ -200,7 +199,6 @@ class UninstallSectionsMixin(unittest.TestCase):
         repo = _build_scratch_council_repo(ws)
         env = os.environ.copy()
         env.pop("COUNCIL_ALLOW_DIRTY", None)
-        env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
         env["COUNCIL_DOCS_REPO"] = self.council_docs_repo
         env["COUNCIL_IMPL_REPO"] = self.council_impl_repo
 
@@ -495,8 +493,8 @@ class TestDocassistGreenPath(UninstallSectionsMixin):
                                                       result.stderr[-1000:]))
 
         lock = _read_lock_file(os.path.join(self.dist_dir, "bundle.lock"))
-        tag = lock.get("docassist_tag")
-        self.assertTrue(tag, "bundle.lock must pin docassist_tag")
+        tag = lock.get("council_docs_tag")
+        self.assertTrue(tag, "bundle.lock must pin council_docs_tag")
 
         venv_py = _venv_python(target)
         self.assertTrue(os.path.exists(venv_py),
@@ -938,8 +936,8 @@ class TestUpdateFailClosedVendor(UninstallSectionsMixin):
                          "venv must survive a refused update:\n%s\n%s"
                          % (imp.stdout[-1500:], imp.stderr[-1500:]))
         # Sanity: the corruption really changed the wheel vs the lock pin.
-        self.assertTrue(old_lock.get("docassist_wheel_sha256"),
-                        "lock must pin docassist_wheel_sha256")
+        self.assertTrue(old_lock.get("council_docs_docassist_wheel_sha256"),
+                        "lock must pin council_docs_docassist_wheel_sha256")
 
 
 # ---------------------------------------------------------------------------

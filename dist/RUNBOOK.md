@@ -373,16 +373,16 @@ bash dist/build.sh dev-custom-version   # explicit VERSION — no tag required
 ```
 
 `bash dist/build.sh --relock` refreshes `bundle.lock` from the highest `v*`
-tags of the three upstream repos — docassist (`COUNCIL_DOCASSIST_REPO`,
-default `../docassist`), council-docs (`COUNCIL_DOCS_REPO`, default
-`../council-docs`) and council-impl (`COUNCIL_IMPL_REPO`, default
+tags of the two upstream repos — council-docs (`COUNCIL_DOCS_REPO`, default
+`../council-docs`; also the source of the DocAssist wheel, rebuilt offline
+from the same tag) and council-impl (`COUNCIL_IMPL_REPO`, default
 `../council-impl`; the opencode-aside component was retired, track 0′).  The
-lock carries twelve keys: the four docassist keys, `council_docs_tag`,
-`council_docs_commit`, `council_docs_tree_sha256`, and `council_impl_tag`,
+lock carries ten keys: `council_docs_tag`, `council_docs_commit`,
+`council_docs_tree_sha256`, `council_docs_docassist_wheel`,
+`council_docs_docassist_wheel_sha256`, `council_impl_tag`,
 `council_impl_commit`, `council_impl_tree_sha256`,
 `council_impl_skill_implementation`, `council_impl_skill_decomposition`; it
-is committed together with the release.  A dirty or incomplete lock is
-FATAL —
+is committed together with the release.  A dirty or incomplete lock is FATAL —
 see `docs/spec/planned-architecture/council-distribution.md` §2.2 (spec
 `council-distribution`).
 

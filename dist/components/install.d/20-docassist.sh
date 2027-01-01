@@ -28,8 +28,8 @@ install_section_docassist() {
   fi
   local lock_get WHEEL WHEEL_SHA STASH="$TARGET_ABS/.council-rollback-docassist"
   lock_get() { grep "^$2=" "$1" 2>/dev/null | head -n1 | cut -d= -f2-; }
-  WHEEL=$(lock_get "$SCRIPT_DIR/bundle.lock" docassist_wheel)
-  WHEEL_SHA=$(lock_get "$SCRIPT_DIR/bundle.lock" docassist_wheel_sha256)
+  WHEEL=$(lock_get "$SCRIPT_DIR/bundle.lock" council_docs_docassist_wheel)
+  WHEEL_SHA=$(lock_get "$SCRIPT_DIR/bundle.lock" council_docs_docassist_wheel_sha256)
   if [[ -z "$WHEEL" || ! -f "$SCRIPT_DIR/vendor/wheels/$WHEEL" ]]; then
     echo "  [section docassist] FATAL: lock wheel $WHEEL not in vendor/wheels/" >&2
     return 1
@@ -70,7 +70,7 @@ install_section_docassist() {
     "$SCRIPT_DIR/vendor/wheels/$WHEEL" \
     >"$TARGET_ABS/.council/.install/docassist-pip.log" 2>&1 \
     || { echo "  [section docassist] FATAL: pip install failed (see .council/.install/docassist-pip.log)" >&2; return 1; }
-  lock_get "$SCRIPT_DIR/bundle.lock" docassist_tag \
+  lock_get "$SCRIPT_DIR/bundle.lock" council_docs_tag \
     > "$TARGET_ABS/.council/.install/docassist.version"
   echo "  [section docassist] wheel $WHEEL installed into .council/venv (offline)"
   return 0

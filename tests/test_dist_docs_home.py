@@ -25,7 +25,7 @@ sys.path.insert(0, REPO)
 
 from tests.test_dist_vendor_lock import (  # noqa: E402
     _run, _commit_all, _build_scratch_council_repo,
-    _build_docassist_fixture, _build_council_docs_fixture,
+    _build_council_docs_fixture,
     _build_council_impl_fixture,
 )
 from tests.support import BASH, require_bash, bash_path  # noqa: E402
@@ -114,7 +114,6 @@ class TestUpdateDocHomeMigration(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls._fx = tempfile.mkdtemp(prefix="dm-fx.")
-        cls.da_repo, _, _ = _build_docassist_fixture(cls._fx)
         cls.cd_repo = _build_council_docs_fixture(cls._fx, real_writers=True)
         cls.ci_repo = _build_council_impl_fixture(cls._fx)
 
@@ -128,7 +127,6 @@ class TestUpdateDocHomeMigration(unittest.TestCase):
         repo = _build_scratch_council_repo(ws)
         env = os.environ.copy()
         env.pop("COUNCIL_ALLOW_DIRTY", None)
-        env["COUNCIL_DOCASSIST_REPO"] = self.da_repo
         env["COUNCIL_DOCS_REPO"] = self.cd_repo
         env["COUNCIL_IMPL_REPO"] = self.ci_repo
         r = _run([BASH, "dist/build.sh", "--relock"], cwd=repo, env=env)

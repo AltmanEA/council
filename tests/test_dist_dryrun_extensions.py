@@ -27,8 +27,9 @@ proving the stage has real bite instead of being a vacuous echo).
 
 Hermeticity: T2/T3 run in a scratch council repo materialized from fixture
 helpers of tests.test_dist_vendor_lock; build.sh under test reads ONLY the
-repo it lives in, and the component repo comes from COUNCIL_DOCASSIST_REPO
-pointing at a synthetic fixture — no real ~/projects/* repo is ever touched.
+repo it lives in, and the component repos come from COUNCIL_DOCS_REPO /
+COUNCIL_IMPL_REPO pointing at synthetic fixtures — no real ~/projects/* repo
+is ever touched.
 
 COST WARNING: T2 and T3 each execute the FULL dry-run (three builds with
 offline wheel rebuilds + many installs); together they take roughly 4–8 min.
@@ -49,7 +50,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tests.test_dist_vendor_lock import (  # noqa: E402
     _commit_all, _build_scratch_council_repo,
-    _build_docassist_fixture, _build_council_docs_fixture,
+    _build_council_docs_fixture,
     _build_council_impl_fixture,
 )
 
@@ -218,7 +219,8 @@ def _seed_host_manifest_corpus(repo):
 
 class _LiveRunMixin(unittest.TestCase):
     """Scratch council repo (fixture dist/ content) with a relock-derived
-    bundle.lock, plus COUNCIL_DOCASSIST_REPO fixture env.  Built ONCE per test
+    bundle.lock, plus COUNCIL_DOCS_REPO / COUNCIL_IMPL_REPO fixture env.
+    Built ONCE per test
     class: the offline wheel rebuild dominates runtime and every scenario only
     READS this tree (each dry-run execution creates its own mktemp $WORK that
     the script's EXIT trap removes; dist/out/ churn is contained inside it)."""
@@ -251,7 +253,6 @@ class _LiveRunMixin(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls._fx_tmp = tempfile.mkdtemp(prefix="dd-fixtures.")
-        cls.docassist_repo, _, _ = _build_docassist_fixture(cls._fx_tmp)
         cls.council_docs_repo = _build_council_docs_fixture(
             cls._fx_tmp, real_writers=True)
         cls.council_impl_repo = _build_council_impl_fixture(
@@ -263,7 +264,6 @@ class _LiveRunMixin(unittest.TestCase):
         _seed_host_manifest_corpus(cls.repo)  # commits seed + closure together
         env = os.environ.copy()
         env.pop("COUNCIL_ALLOW_DIRTY", None)
-        env["COUNCIL_DOCASSIST_REPO"] = cls.docassist_repo
         env["COUNCIL_DOCS_REPO"] = cls.council_docs_repo
         env["COUNCIL_IMPL_REPO"] = cls.council_impl_repo
         r = subprocess.run([BASH, "dist/build.sh", "--relock"],
@@ -287,7 +287,6 @@ class _LiveRunMixin(unittest.TestCase):
         tmp_open = tempfile.mkdtemp(prefix="dd-tmp.", dir=self._ws_tmp)
         env = os.environ.copy()
         env.pop("COUNCIL_ALLOW_DIRTY", None)
-        env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
         env["COUNCIL_DOCS_REPO"] = self.council_docs_repo
         env["COUNCIL_IMPL_REPO"] = self.council_impl_repo
         # POSIX spelling: bash-side mktemp/tar reject Windows drive paths

@@ -87,7 +87,6 @@ def _setup_build_repo(tmpdir):
     # build.sh, so the untracked lock does not trip the dirty guard.
     fixtures = _make_component_fixtures(tmpdir)
     vendor_env = os.environ.copy()
-    vendor_env["COUNCIL_DOCASSIST_REPO"] = os.path.join(fixtures, "docassist")
     vendor_env["COUNCIL_DOCS_REPO"] = os.path.join(fixtures, "council-docs")
     vendor_env["COUNCIL_IMPL_REPO"] = os.path.join(fixtures, "council-impl")
     relock = _run([BASH, os.path.join(dist_dir, "build.sh"), "--relock"],
@@ -129,16 +128,12 @@ def _copy_item(src, dst):
 
 
 def _make_component_fixtures(tmpdir):
-    """Synthetic docassist + council-docs git repos for vendoring."""
+    """Synthetic council-docs + council-impl git repos for vendoring.
+
+    DR-AC8: the docassist package ships inside the council-docs fixture —
+    build.sh rebuilds the wheel from the cd tag offline, no separate repo.
+    """
     fixtures = os.path.join(tmpdir, "components")
-    da = os.path.join(fixtures, "docassist")
-    os.makedirs(os.path.join(da, "docassist"))
-    with open(os.path.join(da, "pyproject.toml"), "w") as f:
-        f.write('[build-system]\nrequires = ["setuptools>=61"]\n'
-                'build-backend = "setuptools.build_meta"\n\n'
-                '[project]\nname = "docassist"\nversion = "0.0.1"\n')
-    with open(os.path.join(da, "docassist", "__init__.py"), "w") as f:
-        f.write('__version__ = "0.0.1"\n')
     # Document-home fixture (VA1): shipped subset paths must exist in the tag.
     cd = os.path.join(fixtures, "council-docs")
     for rel in (
@@ -156,6 +151,17 @@ def _make_component_fixtures(tmpdir):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w") as f:
             f.write("# placeholder\n")
+    # DR-AC8: the docassist package ships inside the council-docs fixture.
+    with open(os.path.join(cd, "pyproject.toml"), "w",
+              encoding="utf-8", newline="\n") as f:
+        f.write('[build-system]\nrequires = ["setuptools>=61"]\n'
+                'build-backend = "setuptools.build_meta"\n\n'
+                '[project]\nname = "docassist"\nversion = "0.0.1"\n\n'
+                '[tool.setuptools]\npackages = ["docassist"]\n')
+    os.makedirs(os.path.join(cd, "docassist"), exist_ok=True)
+    with open(os.path.join(cd, "docassist", "__init__.py"), "w",
+              encoding="utf-8", newline="\n") as f:
+        f.write('__version__ = "0.0.1"\n')
     # Implementation-home fixture (VB): shipped subset paths + metadata.version
     # pins the lock records.
     ci = os.path.join(fixtures, "council-impl")
@@ -174,7 +180,7 @@ def _make_component_fixtures(tmpdir):
         with open(p, "w", encoding="utf-8", newline="\n") as f:
             f.write(body)
     gid = ["-c", "user.name=Fix", "-c", "user.email=fix@example"]
-    for r in (da, cd, ci):
+    for r in (cd, ci):
         subprocess.run(["git", "-C", r] + gid + ["init", "-q"], check=True)
         subprocess.run(["git", "-C", r] + gid + ["add", "-A"], check=True)
         subprocess.run(["git", "-C", r] + gid + ["commit", "-q", "-m", "f"], check=True)

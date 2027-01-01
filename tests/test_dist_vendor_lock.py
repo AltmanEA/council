@@ -9,16 +9,17 @@ subset under vendor/council-docs/; VB (2026-12-31): the lock adds the
 implementation-home lock group (council_impl_tag / council_impl_commit /
 council_impl_tree_sha256 / council_impl_skill_implementation /
 council_impl_skill_decomposition) and the archive vendors the council-impl
-shipped subset under vendor/council-impl/.  The council-dist archive is a
-self-contained vendored bundle: the docassist wheel (built OFFLINE from the
-pinned tag checkout) is vendored under vendor/wheels/, pins come from the
-committed dist/bundle.lock, every mismatch is FATAL (fail-closed), and
---relock regenerates the lock in an explicit bump ritual without producing an
-archive.
+shipped subset under vendor/council-impl/.  DR-AC8: DocAssist now lives in
+council-docs as a docassist/ package; its wheel is built OFFLINE from the
+pinned council-docs tag checkout (council_docs_tag / council_docs_commit),
+and the lock carries ten keys (five council_docs_* + five council_impl_*).
+The old standalone docassist repo and COUNCIL_DOCASSIST_REPO are no longer
+used.  Every mismatch is FATAL (fail-closed), and --relock regenerates the
+lock in an explicit bump ritual without producing an archive.
 
 All git activity uses synthetic fixture repos with fixed identity/dates; the
-build under test never touches real sibling repos (COUNCIL_DOCASSIST_REPO,
-COUNCIL_DOCS_REPO and COUNCIL_IMPL_REPO always point at the fixtures).
+build under test never touches real sibling repos (COUNCIL_DOCS_REPO and
+COUNCIL_IMPL_REPO always point at the fixtures).
 
 Run from repo root:
     python3 -m unittest tests.test_dist_vendor_lock -v
@@ -62,17 +63,14 @@ GIT_ENV_BASE = {
     "GIT_COMMITTER_DATE": FIX_DATE,
 }
 
-DOCASSIST_TAG = "v0.1.3"
 WHEEL_NAME = "docassist-0.1.3-py3-none-any.whl"
 
 LOCK_KEYS = (
-    "docassist_tag",
-    "docassist_commit",
-    "docassist_wheel",
-    "docassist_wheel_sha256",
     "council_docs_tag",
     "council_docs_commit",
     "council_docs_tree_sha256",
+    "council_docs_docassist_wheel",
+    "council_docs_docassist_wheel_sha256",
     "council_impl_tag",
     "council_impl_commit",
     "council_impl_tree_sha256",
@@ -208,53 +206,10 @@ def _commit_all(repo, msg="lock"):
     assert r.returncode == 0, r.stderr
 
 
-def _build_docassist_fixture(tmpdir):
-    """Synthetic docassist git repo: setuptools package tagged v0.1.3.
-
-    Two commits; the tag points at HEAD.  The FIRST commit sha doubles as the
-    'wrong' older commit for the pin-mismatch scenario.
-    Returns (repo_path, head_sha, older_sha).
-    """
-    repo = os.path.join(tmpdir, "docassist")
-    pkg = os.path.join(repo, "docassist")
-    os.makedirs(pkg)
-
-    pyproject = "\n".join([
-        "[build-system]",
-        'requires = ["setuptools>=61"]',
-        'build-backend = "setuptools.build_meta"',
-        "",
-        "[project]",
-        'name = "docassist"',
-        'version = "0.1.3"',
-        'requires-python = ">=3.9"',
-        "description = \"synthetic fixture\"",
-        "",
-        "[tool.setuptools.packages.find]",
-        "include = [\"docassist*\"]",
-        "",
-    ])
-    with open(os.path.join(repo, "pyproject.toml"), "w") as f:
-        f.write(pyproject)
-    with open(os.path.join(pkg, "__init__.py"), "w") as f:
-        f.write('__version__ = "0.1.3"\n')
-
-    assert _git(repo, "init", "-q").returncode == 0
-    assert _git(repo, "add", ".").returncode == 0
-    assert _git(repo, "commit", "-q", "-m", "older seed").returncode == 0
-    older_sha = _git(repo, "rev-list", "-n", "1", "HEAD").stdout.strip()
-
-    with open(os.path.join(repo, "CHANGELOG.md"), "w") as f:
-        f.write("# changelog\n")
-    assert _git(repo, "add", "-A").returncode == 0
-    assert _git(repo, "commit", "-q", "-m", "release v0.1.3").returncode == 0
-    assert _git(repo, "tag", DOCASSIST_TAG).returncode == 0
-    head_sha = _git(repo, "rev-list", "-n", "1", DOCASSIST_TAG).stdout.strip()
-    return repo, head_sha, older_sha
-
-
 def _build_council_docs_fixture(tmpdir, real_writers=False):
-    """Synthetic council-docs git repo tagged v0.1.0 with the shipped subset.
+    """Synthetic council-docs git repo tagged v0.1.0 with the shipped subset
+    + the docassist setuptools package (DR-AC8: the wheel is built offline
+    from this very tag; version 0.1.3).
 
     real_writers=True copies the real writer modules (worktree tools/, identical
     to the home copies) and the real documentation SKILL.md so installed
@@ -283,6 +238,33 @@ def _build_council_docs_fixture(tmpdir, real_writers=False):
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "w", encoding="utf-8") as f:
                 f.write("# synthetic council-docs fixture\n")
+    # DR-AC8: minimal docassist setuptools package inside council-docs; the
+    # wheel is built offline from the tag below.  Explicit package list so
+    # auto-discovery never trips over tools/.  LF bytes everywhere: the git
+    # archive and the wheel must stay deterministic.
+    pyproject = "\n".join([
+        "[build-system]",
+        'requires = ["setuptools>=61"]',
+        'build-backend = "setuptools.build_meta"',
+        "",
+        "[project]",
+        'name = "docassist"',
+        'version = "0.1.3"',
+        'requires-python = ">=3.9"',
+        "description = \"synthetic fixture\"",
+        "",
+        "[tool.setuptools]",
+        'packages = ["docassist"]',
+        "",
+    ])
+    with open(os.path.join(repo, "pyproject.toml"), "w",
+              encoding="utf-8", newline="\n") as f:
+        f.write(pyproject)
+    pkg_dir = os.path.join(repo, "docassist")
+    os.makedirs(pkg_dir, exist_ok=True)
+    with open(os.path.join(pkg_dir, "__init__.py"), "w",
+              encoding="utf-8", newline="\n") as f:
+        f.write('__version__ = "0.1.3"\n')
     assert _git(repo, "init", "-q").returncode == 0
     assert _git(repo, "add", "-A").returncode == 0
     assert _git(repo, "commit", "-q", "-m", "release v0.1.0").returncode == 0
@@ -347,8 +329,6 @@ class _FixtureMixin(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls._fixture_tmp = tempfile.mkdtemp(prefix="dl-fixtures.")
-        cls.docassist_repo, cls.da_head, cls.da_older = \
-            _build_docassist_fixture(cls._fixture_tmp)
         cls.council_docs_repo = _build_council_docs_fixture(cls._fixture_tmp)
         cls.council_impl_repo = _build_council_impl_fixture(cls._fixture_tmp)
 
@@ -363,7 +343,6 @@ class _FixtureMixin(unittest.TestCase):
         self.repo = _build_scratch_council_repo(self.ws)
         self.env = os.environ.copy()
         self.env.pop("COUNCIL_ALLOW_DIRTY", None)
-        self.env["COUNCIL_DOCASSIST_REPO"] = self.docassist_repo
         self.env["COUNCIL_DOCS_REPO"] = self.council_docs_repo
         self.env["COUNCIL_IMPL_REPO"] = self.council_impl_repo
         self.lock_path = os.path.join(self.repo, "dist", "bundle.lock")
@@ -459,7 +438,7 @@ class TestBuildVendorsWheel(_FixtureMixin):
                 names = tf.getnames()
                 tf.extractall(extract)
             wheel_entry = ("council-dist/vendor/wheels/%s"
-                           % lock["docassist_wheel"])
+                           % lock["council_docs_docassist_wheel"])
             self.assertIn(wheel_entry, names)
             self.assertIn("council-dist/bundle.lock", names)
             # VA1: the document-home shipped subset rides under
@@ -531,9 +510,9 @@ class TestFailClosedGuards(_FixtureMixin):
     def test_wheel_hash_mismatch_fatal(self):
         lock = self.relock_lock()
         # Corrupt the wheel sha by flipping its last hex char
-        bad = self._flip_last_hex(lock["docassist_wheel_sha256"])
-        assert bad != lock["docassist_wheel_sha256"]
-        self.edit_lock_value("docassist_wheel_sha256", bad)
+        bad = self._flip_last_hex(lock["council_docs_docassist_wheel_sha256"])
+        assert bad != lock["council_docs_docassist_wheel_sha256"]
+        self.edit_lock_value("council_docs_docassist_wheel_sha256", bad)
         result = self.run_build()
         self.assertNotEqual(result.returncode, 0,
                             "wrong wheel sha must abort the build")
@@ -552,9 +531,9 @@ class TestFailClosedGuards(_FixtureMixin):
     def test_incomplete_lock_fatal(self):
         # Drop one key entirely; everything else valid
         lock = self.relock_lock()
-        self.drop_lock_key("docassist_commit")
+        self.drop_lock_key("council_docs_docassist_wheel")
         with open(self.lock_path) as f:
-            self.assertNotIn("docassist_commit=", f.read())
+            self.assertNotIn("council_docs_docassist_wheel=", f.read())
         result = self.run_build()
         self.assertNotEqual(result.returncode, 0,
                             "incomplete lock must abort the build")
@@ -562,11 +541,12 @@ class TestFailClosedGuards(_FixtureMixin):
         self.assertIn("FATAL", out)
 
     def test_commit_pin_mismatch_fatal(self):
-        # Lock claims the OLDER commit while the tag points at HEAD
+        # Lock claims a wrong commit while the tag points at its real commit
         lock = self.relock_lock()
-        self.assertEqual(lock["docassist_commit"], self.da_head)
-        self.assertNotEqual(self.da_head, self.da_older)
-        self.edit_lock_value("docassist_commit", self.da_older)
+        head = _git(self.council_docs_repo, "rev-list", "-n", "1",
+                    DOCS_HOME_TAG).stdout.strip()
+        self.assertEqual(lock["council_docs_commit"], head)
+        self.edit_lock_value("council_docs_commit", "0" * 40)
         result = self.run_build()
         self.assertNotEqual(result.returncode, 0,
                             "commit pin mismatch must abort the build")
@@ -651,19 +631,23 @@ class TestRelockGeneratesLock(_FixtureMixin):
         for key in LOCK_KEYS:
             self.assertIn(key, parsed, "lock missing key %s" % key)
             self.assertTrue(parsed[key], "lock key %s must be non-empty" % key)
-        # Exactly the twelve sanctioned keys — no extras (aside retired, track
-        # 0′; VA1 adds the document-home lock group; VB adds the
-        # implementation-home lock group)
+        # Exactly the ten sanctioned keys — no extras (DR-AC8: five
+        # council_docs_* + five council_impl_*; the old docassist_* group is
+        # gone, its absence covered by this set equality)
         self.assertEqual(set(parsed.keys()), set(LOCK_KEYS),
-                         "lock must carry exactly the twelve keys, got %r"
+                         "lock must carry exactly the ten keys, got %r"
                          % sorted(parsed.keys()))
-        self.assertEqual(parsed["docassist_tag"], DOCASSIST_TAG)
-        self.assertEqual(parsed["docassist_commit"], self.da_head)
         self.assertEqual(parsed["council_docs_tag"], DOCS_HOME_TAG)
-        self.assertTrue(parsed["council_docs_commit"],
-                        "council_docs_commit must be non-empty")
+        head = _git(self.council_docs_repo, "rev-list", "-n", "1",
+                    DOCS_HOME_TAG).stdout.strip()
+        self.assertEqual(parsed["council_docs_commit"], head)
         self.assertTrue(parsed["council_docs_tree_sha256"],
                         "council_docs_tree_sha256 must be non-empty")
+        self.assertEqual(parsed["council_docs_docassist_wheel"], WHEEL_NAME)
+        wheel_sha = parsed["council_docs_docassist_wheel_sha256"]
+        self.assertRegex(wheel_sha, r"^[0-9a-f]{64}$",
+                         "council_docs_docassist_wheel_sha256 must be "
+                         "64 lowercase hex chars, got %r" % wheel_sha)
         self.assertEqual(parsed["council_impl_tag"], IMPL_HOME_TAG)
         self.assertTrue(parsed["council_impl_commit"],
                         "council_impl_commit must be non-empty")
@@ -687,10 +671,8 @@ class TestRelockGeneratesLock(_FixtureMixin):
             self.assertEqual(f.read(), first_bytes,
                              "--relock over identical fixture tags must "
                              "produce a byte-identical lock")
-        self.assertEqual(first["docassist_wheel_sha256"],
-                         parsed["docassist_wheel_sha256"])
-        # The wheel name must be the pip-canonical artifact of version 0.1.3
-        self.assertEqual(parsed["docassist_wheel"], WHEEL_NAME)
+        self.assertEqual(first["council_docs_docassist_wheel_sha256"],
+                         parsed["council_docs_docassist_wheel_sha256"])
         # NO archive produced by re-lock
         self.assertFalse(
             os.path.isdir(os.path.join(self.repo, "dist", "out")),
@@ -722,7 +704,7 @@ class TestDeterministicWheelRebuild(_FixtureMixin):
                 vendored = os.path.join(extract, "council-dist", "vendor",
                                         "wheels")
                 names = sorted(os.listdir(vendored))
-                self.assertEqual(names, [lock["docassist_wheel"]])
+                self.assertEqual(names, [lock["council_docs_docassist_wheel"]])
                 return _sha256_file(os.path.join(vendored, names[0]))
             finally:
                 shutil.rmtree(extract, ignore_errors=True)
@@ -744,16 +726,6 @@ class TestDeterministicWheelRebuild(_FixtureMixin):
 # ---------------------------------------------------------------------------
 class TestRepoMissingFatal(_FixtureMixin):
     """A nonexistent component repo aborts the build before anything else."""
-
-    def test_repo_missing_fatal(self):
-        self.relock_lock()
-        self.env["COUNCIL_DOCASSIST_REPO"] = "/nonexistent/repo/path"
-        result = self.run_build()
-        self.assertNotEqual(result.returncode, 0,
-                            "missing docassist repo must abort the build")
-        out = result.stdout + result.stderr
-        self.assertIn("FATAL", out)
-        self.assertIn("/nonexistent/repo/path", out)
 
     def test_docshome_repo_missing_fatal(self):
         self.relock_lock()

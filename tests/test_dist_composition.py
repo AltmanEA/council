@@ -1069,18 +1069,12 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
             shutil.copytree(DIST, os.path.join(repo, "dist"),
                             ignore=shutil.ignore_patterns("out", "__pycache__"))
 
-            # Vendoring prerequisites (sess-v4-dist-channel): synthetic
-            # docassist fixture repo + a relock-generated bundle.lock
-            # (uncommitted — COUNCIL_ALLOW_DIRTY below already covers it).
+            # Vendoring prerequisites (sess-v4-dist-channel; DR-AC8): the
+            # docassist wheel is built offline from the council-docs fixture
+            # tag — no separate docassist repo.  A relock-generated
+            # bundle.lock is created below (uncommitted — COUNCIL_ALLOW_DIRTY
+            # below already covers it).
             fixtures = tempfile.mkdtemp()
-            da_repo = os.path.join(fixtures, "docassist")
-            os.makedirs(os.path.join(da_repo, "docassist"))
-            with open(os.path.join(da_repo, "pyproject.toml"), "w") as f:
-                f.write('[build-system]\nrequires = ["setuptools>=61"]\n'
-                        'build-backend = "setuptools.build_meta"\n\n'
-                        '[project]\nname = "docassist"\nversion = "0.0.1"\n')
-            with open(os.path.join(da_repo, "docassist", "__init__.py"), "w") as f:
-                f.write('__version__ = "0.0.1"\n')
             # Document-home fixture (VA1): shipped subset paths must exist.
             cd_repo = os.path.join(fixtures, "council-docs")
             for rel in (
@@ -1098,6 +1092,18 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                 os.makedirs(os.path.dirname(p), exist_ok=True)
                 with open(p, "w") as f:
                     f.write("# placeholder\n")
+            # DR-AC8: the docassist package ships inside the council-docs
+            # fixture — build.sh rebuilds the wheel from the cd tag offline.
+            with open(os.path.join(cd_repo, "pyproject.toml"), "w",
+                      encoding="utf-8", newline="\n") as f:
+                f.write('[build-system]\nrequires = ["setuptools>=61"]\n'
+                        'build-backend = "setuptools.build_meta"\n\n'
+                        '[project]\nname = "docassist"\nversion = "0.0.1"\n\n'
+                        '[tool.setuptools]\npackages = ["docassist"]\n')
+            os.makedirs(os.path.join(cd_repo, "docassist"), exist_ok=True)
+            with open(os.path.join(cd_repo, "docassist", "__init__.py"), "w",
+                      encoding="utf-8", newline="\n") as f:
+                f.write('__version__ = "0.0.1"\n')
             # Implementation-home fixture (VB): shipped subset paths + the
             # SKILL.md metadata.version pins the lock records.
             ci_repo = os.path.join(fixtures, "council-impl")
@@ -1116,8 +1122,7 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                 with open(p, "w", encoding="utf-8", newline="\n") as f:
                     f.write(body)
             git_id = ["-c", "user.name=Fix", "-c", "user.email=fix@example"]
-            for r_path, tag in ((da_repo, "v0.0.1"), (cd_repo, "v0.1.0"),
-                                (ci_repo, "v0.1.0")):
+            for r_path, tag in ((cd_repo, "v0.1.0"), (ci_repo, "v0.1.0")):
                 subprocess.run(["git", "-C", r_path] + git_id + ["init", "-q"],
                                check=True)
                 subprocess.run(["git", "-C", r_path] + git_id + ["add", "-A"],
@@ -1127,7 +1132,6 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                 subprocess.run(["git", "-C", r_path] + git_id +
                                ["tag", tag], check=True)
             relock_env = os.environ.copy()
-            relock_env["COUNCIL_DOCASSIST_REPO"] = da_repo
             relock_env["COUNCIL_DOCS_REPO"] = cd_repo
             relock_env["COUNCIL_IMPL_REPO"] = ci_repo
             relock = _run([BASH, "dist/build.sh", "--relock"],
@@ -1136,7 +1140,6 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                              f"relock failed: {relock.stderr[:1000]}")
 
             env = os.environ.copy()
-            env["COUNCIL_DOCASSIST_REPO"] = da_repo
             env["COUNCIL_DOCS_REPO"] = cd_repo
             env["COUNCIL_IMPL_REPO"] = ci_repo
             env["COUNCIL_ALLOW_DIRTY"] = "1"

@@ -20,8 +20,8 @@ verify_bundle_against_lock() {
   local B_DA_WHEEL B_DA_SHA ACT_SHA
   local B_DOCS_TAG B_DOCS_TREE ACT_TREE
   lock_get() { grep "^$2=" "$1" 2>/dev/null | head -n1 | cut -d= -f2-; }
-  B_DA_WHEEL=$(lock_get "$LOCK" docassist_wheel)
-  B_DA_SHA=$(lock_get "$LOCK" docassist_wheel_sha256)
+  B_DA_WHEEL=$(lock_get "$LOCK" council_docs_docassist_wheel)
+  B_DA_SHA=$(lock_get "$LOCK" council_docs_docassist_wheel_sha256)
   if [[ -z "$B_DA_WHEEL" || -z "$B_DA_SHA" ]]; then
     echo "FATAL: bundle.lock incomplete (wheel name/sha missing)" >&2
     return 1

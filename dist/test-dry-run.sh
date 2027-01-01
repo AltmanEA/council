@@ -439,6 +439,10 @@ done
   || fail "15/15: documentation skill must NOT ship in core .agents/skills"
 grep -q '^council_docs_tag=' "$WORK/host15/.council/bundle.lock" \
   || fail "15/15: council_docs pin keys missing from host bundle.lock"
+grep -q '^council_docs_docassist_wheel=' "$WORK/host15/.council/bundle.lock" \
+  || fail "15/15: council_docs_docassist_wheel pin key missing from host bundle.lock"
+grep -q '^council_docs_docassist_wheel_sha256=' "$WORK/host15/.council/bundle.lock" \
+  || fail "15/15: council_docs_docassist_wheel_sha256 pin key missing from host bundle.lock"
 if grep -Eq '\.council/tools/(docmeta|gen_manifest|bump_version|header_geometry)\.py' \
      "$WORK/host15/.council/core-manifest.txt"; then
   fail "15/15: document-home writer cluster leaked into core-manifest.txt"

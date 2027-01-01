@@ -91,7 +91,7 @@ council-dist/
 ├── bundle.lock         # upstream pins + sha256 of every vendored artifact (build --relock)
 ├── host-rules/         # host-owned coding rules (universal.md + hosts/<project>.md) — staged unmodified, outside core-manifest.txt; copied ONCE at install to the host root file named by the host_rules: pointer in council.local.yaml; never touched by update.sh
 ├── vendor/
-│   ├── wheels/         # docassist wheel, rebuilt offline from the tagged checkout
+│   ├── wheels/         # docassist wheel, rebuilt offline from the pinned council-docs tag
 │   ├── council-docs/   # document-home shipped subset (documentation skill + writer cluster), exported from the pinned council-docs tag and host-remapped
 │   └── council-impl/   # implementation-home shipped subset (implementation + decomposition skills), exported as-is from the pinned council-impl tag
 ├── RUNBOOK.md          # host-operator procedure (install/update/rollback/emergency)
@@ -118,17 +118,18 @@ council-dist/
 > 2026-12-31): `vendor/` and `bundle.lock` sit at the archive root, OUTSIDE
 > `core/` and `core-manifest.txt` — `update.sh` never treats them as core.
 > `build.sh --relock` refreshes the pins from the highest `v*` tags of the
-> three component repos: docassist (wheel; env override
-> `COUNCIL_DOCASSIST_REPO`), council-docs (document-home tree; env override
-> `COUNCIL_DOCS_REPO`, default `../council-docs`) and council-impl
-> (implementation-home tree; env override `COUNCIL_IMPL_REPO`, default
-> `../council-impl`).  The lock carries twelve keys: four docassist keys,
-> the lock group `council_docs_tag`, `council_docs_commit`,
-> `council_docs_tree_sha256`, and the lock group `council_impl_tag`,
+> two component repos: council-docs (document-home tree + DocAssist wheel
+> built offline from the same tag; env override `COUNCIL_DOCS_REPO`, default
+> `../council-docs`) and council-impl (implementation-home tree; env override
+> `COUNCIL_IMPL_REPO`, default `../council-impl`).  The lock carries ten
+> keys: the lock group `council_docs_tag`, `council_docs_commit`,
+> `council_docs_tree_sha256`, `council_docs_docassist_wheel`,
+> `council_docs_docassist_wheel_sha256`, and the lock group `council_impl_tag`,
 > `council_impl_commit`, `council_impl_tree_sha256`,
 > `council_impl_skill_implementation`, `council_impl_skill_decomposition`
-> (the opencode-aside component was retired — track (0′, 2026-12-31)).  Each
-> tree digest seals the shipped bytes (the document skill is host-remapped at
+> (the former separate docassist repo and the opencode-aside component were
+> retired — track (0′, 2026-12-31); DR-AC8).  Each tree digest seals the
+> shipped bytes (the document skill is host-remapped at
 > staging time; the implementation skills ship as-is); the two
 > `council_impl_skill_*` keys are the `metadata.version` pins verified
 > fail-closed against the staged/installed SKILL.md files.  A missing,

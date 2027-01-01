@@ -19,8 +19,8 @@ HOST wiring on install AND on rerun/update:
 
 PART A of the test suite — part B (.gitignore / uninstall contract) comes
 later.  All git activity uses synthetic fixture repos (helpers imported
-from tests.test_dist_vendor_lock); COUNCIL_DOCASSIST_REPO always points at
-the fixture — the build under test never touches any real repo.
+from tests.test_dist_vendor_lock): council-docs and council-impl fixtures —
+the build under test never touches any real repo.
 
 Run from repo root:
     python3 -m unittest tests.test_dist_host_wiring -v
@@ -39,7 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tests.test_dist_vendor_lock import (  # noqa: E402
     _run, _commit_all, _build_scratch_council_repo,
-    _build_docassist_fixture, _build_council_docs_fixture,
+    _build_council_docs_fixture,
     _build_council_impl_fixture,
 )
 
@@ -113,7 +113,6 @@ def _build_archive_workspace():
     TestHostWiring.extract_root).
     """
     fx_tmp = tempfile.mkdtemp(prefix="hw-fixtures.")
-    docassist_repo, _, _ = _build_docassist_fixture(fx_tmp)
     council_docs_repo = _build_council_docs_fixture(fx_tmp)
     council_impl_repo = _build_council_impl_fixture(fx_tmp)
 
@@ -121,7 +120,6 @@ def _build_archive_workspace():
     repo = _build_scratch_council_repo(ws)
     env = os.environ.copy()
     env.pop("COUNCIL_ALLOW_DIRTY", None)
-    env["COUNCIL_DOCASSIST_REPO"] = docassist_repo
     env["COUNCIL_DOCS_REPO"] = council_docs_repo
     env["COUNCIL_IMPL_REPO"] = council_impl_repo
 

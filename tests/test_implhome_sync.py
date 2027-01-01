@@ -106,7 +106,6 @@ def _make_council_ws(base, home_repo, commit, digest, tag="v0.1.0",
     shutil.copyfile(SYNC_SH, os.path.join(ws, "tools", "sync_implhome.sh"))
     with open(os.path.join(ws, "dist", "bundle.lock"), "w",
               encoding="utf-8", newline="\n") as fh:
-        fh.write("docassist_tag=v0.1.3\n")
         fh.write("council_impl_tag=%s\n" % tag)
         fh.write("council_impl_commit=%s\n" % commit)
         fh.write("council_impl_tree_sha256=%s\n" % digest)

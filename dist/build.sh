@@ -25,16 +25,16 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # ---------------------------------------------------------------------------
 # Vendored bundle (consensus sess-v4-dist-channel D1/D5/D6): the archive
-# embeds the docassist wheel (rebuilt offline from the pinned tag), the
-# document-home shipped subset (documentation skill + the four corpus writer
-# modules, exported from the pinned council-docs tag — VA1, 2026-12-31) and
-# the implementation-home shipped subset (implementation + decomposition
-# skills, exported from the pinned council-impl tag — VB, 2026-12-31).  Pins
-# live in the committed dist/bundle.lock; every mismatch is FATAL (fail-closed).
+# embeds the docassist wheel (rebuilt offline from the pinned council-docs
+# tag), the document-home shipped subset (documentation skill + the four
+# corpus writer modules, exported from the same pinned council-docs tag —
+# VA1, 2026-12-31) and the implementation-home shipped subset (implementation
+# + decomposition skills, exported from the pinned council-impl tag — VB,
+# 2026-12-31).  Pins live in the committed dist/bundle.lock; every mismatch
+# is FATAL (fail-closed).
 # (The opencode-aside plugin tree was retired — track (0′), 2026-12-31.)
 # The dirty-tree guard below already covers dist/bundle.lock: a dirty lock is a
 # dirty dist/ and refuses the build.
-DOCASSIST_REPO="${COUNCIL_DOCASSIST_REPO:-$ROOT_DIR/../docassist}"
 DOCS_HOME_REPO="${COUNCIL_DOCS_REPO:-$ROOT_DIR/../council-docs}"
 IMPL_HOME_REPO="${COUNCIL_IMPL_REPO:-$ROOT_DIR/../council-impl}"
 LOCK_FILE="$SCRIPT_DIR/bundle.lock"
@@ -179,15 +179,13 @@ require_git_repo() {
 }
 
 # Parse + validate bundle.lock inputs fail-fast (lock keys, component repos,
-# docassist commit pin, document-home commit pin, implementation-home commit
-# pin).  Exports DA_* / CD_* / IH_* globals.
-LOCK_KEYS=(docassist_tag docassist_commit docassist_wheel
-           docassist_wheel_sha256
-           council_docs_tag council_docs_commit council_docs_tree_sha256
+# document-home commit pin, implementation-home commit pin).  Exports CD_* /
+# IH_* globals.
+LOCK_KEYS=(council_docs_tag council_docs_commit council_docs_tree_sha256
+           council_docs_docassist_wheel council_docs_docassist_wheel_sha256
            council_impl_tag council_impl_commit council_impl_tree_sha256
            council_impl_skill_implementation council_impl_skill_decomposition)
 validate_bundle_inputs() {
-  require_git_repo "$DOCASSIST_REPO" docassist
   require_git_repo "$DOCS_HOME_REPO" council-docs
   require_git_repo "$IMPL_HOME_REPO" council-impl
   if [[ ! -f "$LOCK_FILE" ]]; then
@@ -201,26 +199,16 @@ validate_bundle_inputs() {
       exit 1
     fi
   done
-  DA_TAG=$(lock_get "$LOCK_FILE" docassist_tag)
-  DA_COMMIT=$(lock_get "$LOCK_FILE" docassist_commit)
-  DA_WHEEL=$(lock_get "$LOCK_FILE" docassist_wheel)
-  DA_WHEEL_SHA=$(lock_get "$LOCK_FILE" docassist_wheel_sha256)
   CD_TAG=$(lock_get "$LOCK_FILE" council_docs_tag)
   CD_COMMIT=$(lock_get "$LOCK_FILE" council_docs_commit)
   CD_TREE_SHA=$(lock_get "$LOCK_FILE" council_docs_tree_sha256)
+  CD_DA_WHEEL=$(lock_get "$LOCK_FILE" council_docs_docassist_wheel)
+  CD_DA_WHEEL_SHA=$(lock_get "$LOCK_FILE" council_docs_docassist_wheel_sha256)
   IH_TAG=$(lock_get "$LOCK_FILE" council_impl_tag)
   IH_COMMIT=$(lock_get "$LOCK_FILE" council_impl_commit)
   IH_TREE_SHA=$(lock_get "$LOCK_FILE" council_impl_tree_sha256)
   IH_SKILL_IMPL=$(lock_get "$LOCK_FILE" council_impl_skill_implementation)
   IH_SKILL_DEC=$(lock_get "$LOCK_FILE" council_impl_skill_decomposition)
-  if ! git -C "$DOCASSIST_REPO" rev-parse -q --verify "refs/tags/$DA_TAG" >/dev/null; then
-    echo "FATAL: docassist tag not found in $DOCASSIST_REPO: $DA_TAG" >&2
-    exit 1
-  fi
-  if [[ "$(git -C "$DOCASSIST_REPO" rev-list -n1 "$DA_TAG")" != "$DA_COMMIT" ]]; then
-    echo "FATAL: bundle.lock docassist_commit mismatch for tag $DA_TAG" >&2
-    exit 1
-  fi
   if ! git -C "$DOCS_HOME_REPO" rev-parse -q --verify "refs/tags/$CD_TAG" >/dev/null; then
     echo "FATAL: council-docs tag not found in $DOCS_HOME_REPO: $CD_TAG" >&2
     exit 1
@@ -239,29 +227,30 @@ validate_bundle_inputs() {
   fi
 }
 
-# --relock: regenerate the lock from the highest v*-tags of the three
-# component repos (docassist wheel; council-docs document-home tree;
+# --relock: regenerate the lock from the highest v*-tags of the two
+# component repos (council-docs document-home tree + docassist wheel;
 # council-impl implementation-home tree).
 if [[ "$RELOCK_ONLY" -eq 1 ]]; then
   echo "Re-locking bundle from component repos ..."
-  require_git_repo "$DOCASSIST_REPO" docassist
   require_git_repo "$DOCS_HOME_REPO" council-docs
   require_git_repo "$IMPL_HOME_REPO" council-impl
-  DA_TAG=$(git -C "$DOCASSIST_REPO" tag -l 'v*' | sort -V | tail -n1)
   CD_TAG=$(git -C "$DOCS_HOME_REPO" tag -l 'v*' | sort -V | tail -n1)
   IH_TAG=$(git -C "$IMPL_HOME_REPO" tag -l 'v*' | sort -V | tail -n1)
-  if [[ -z "$DA_TAG" || -z "$CD_TAG" || -z "$IH_TAG" ]]; then
-    echo "FATAL: no v*-tag found (docassist: '$DA_TAG', council-docs: '$CD_TAG', council-impl: '$IH_TAG')" >&2
+  if [[ -z "$CD_TAG" || -z "$IH_TAG" ]]; then
+    echo "FATAL: no v*-tag found (council-docs: '$CD_TAG', council-impl: '$IH_TAG')" >&2
     exit 1
   fi
-  DA_COMMIT=$(git -C "$DOCASSIST_REPO" rev-list -n1 "$DA_TAG")
   CD_COMMIT=$(git -C "$DOCS_HOME_REPO" rev-list -n1 "$CD_TAG")
   IH_COMMIT=$(git -C "$IMPL_HOME_REPO" rev-list -n1 "$IH_TAG")
   TMP_LOCK_DIR=$(mktemp -d)
-  rebuild_wheel "$DOCASSIST_REPO" "$DA_TAG" "$TMP_LOCK_DIR"
+  rebuild_wheel "$DOCS_HOME_REPO" "$CD_TAG" "$TMP_LOCK_DIR"
   TMP_WHEEL=$(find "$TMP_LOCK_DIR" -maxdepth 1 -name '*.whl' | head -n1)
-  DA_WHEEL=$(basename "$TMP_WHEEL")
-  DA_WHEEL_SHA=$(sha256_of "$TMP_WHEEL")
+  if [[ -z "$TMP_WHEEL" ]]; then
+    echo "FATAL: wheel rebuild produced no wheel for tag $CD_TAG" >&2
+    rm -rf "$TMP_LOCK_DIR"; exit 1
+  fi
+  CD_DA_WHEEL=$(basename "$TMP_WHEEL")
+  CD_DA_WHEEL_SHA=$(sha256_of "$TMP_WHEEL")
   rm -rf "$TMP_LOCK_DIR"
   TMP_DOCS_DIR=$(mktemp -d)
   stage_docs_home "$CD_TAG" "$TMP_DOCS_DIR/tree"
@@ -279,13 +268,11 @@ if [[ "$RELOCK_ONLY" -eq 1 ]]; then
   fi
   rm -rf "$TMP_IMPL_DIR"
   {
-    echo "docassist_tag=$DA_TAG"
-    echo "docassist_commit=$DA_COMMIT"
-    echo "docassist_wheel=$DA_WHEEL"
-    echo "docassist_wheel_sha256=$DA_WHEEL_SHA"
     echo "council_docs_tag=$CD_TAG"
     echo "council_docs_commit=$CD_COMMIT"
     echo "council_docs_tree_sha256=$CD_TREE_SHA"
+    echo "council_docs_docassist_wheel=$CD_DA_WHEEL"
+    echo "council_docs_docassist_wheel_sha256=$CD_DA_WHEEL_SHA"
     echo "council_impl_tag=$IH_TAG"
     echo "council_impl_commit=$IH_COMMIT"
     echo "council_impl_tree_sha256=$IH_TREE_SHA"
@@ -618,19 +605,20 @@ echo "Vendoring bundle components ..."
 VENDOR_DIR="$OUT_DIR/$DIST_NAME/vendor"
 mkdir -p "$VENDOR_DIR/wheels"
 
-# docassist wheel: rebuilt offline from the pinned tag; name+sha fail-closed
-rebuild_wheel "$DOCASSIST_REPO" "$DA_TAG" "$VENDOR_DIR/wheels"
-VENDORED_WHEEL="$VENDOR_DIR/wheels/$DA_WHEEL"
+# docassist wheel: rebuilt offline from the pinned council-docs tag; name+sha
+# fail-closed.
+rebuild_wheel "$DOCS_HOME_REPO" "$CD_TAG" "$VENDOR_DIR/wheels"
+VENDORED_WHEEL="$VENDOR_DIR/wheels/$CD_DA_WHEEL"
 if [[ ! -f "$VENDORED_WHEEL" ]]; then
-  echo "FATAL: expected wheel not produced: $DA_WHEEL" >&2
+  echo "FATAL: expected wheel not produced: $CD_DA_WHEEL" >&2
   exit 1
 fi
 WHEEL_SHA=$(sha256_of "$VENDORED_WHEEL")
-if [[ "$WHEEL_SHA" != "$DA_WHEEL_SHA" ]]; then
-  echo "FATAL: vendored wheel sha256 mismatch for $DA_WHEEL (lock $DA_WHEEL_SHA, built $WHEEL_SHA)" >&2
+if [[ "$WHEEL_SHA" != "$CD_DA_WHEEL_SHA" ]]; then
+  echo "FATAL: vendored wheel sha256 mismatch for $CD_DA_WHEEL (lock $CD_DA_WHEEL_SHA, built $WHEEL_SHA)" >&2
   exit 1
 fi
-echo "  [vendor] wheels/$DA_WHEEL (sha256 verified)"
+echo "  [vendor] wheels/$CD_DA_WHEEL (sha256 verified)"
 
 # Document-home tree: exported from the pinned council-docs tag (shipped
 # subset: documentation skill + writer cluster); stage_docs_home applies the
@@ -713,4 +701,4 @@ echo "  bash install.sh --target ../my-project --mode init --project-name my-pro
 echo ""
 echo "Overlay (existing project):"
 echo "  bash install.sh --target /path/to/existing --mode overlay --project-name existing"
-echo "Bundle: dist/bundle.lock pins docassist + council-docs + council-impl (bump: bash dist/build.sh --relock)"
+echo "Bundle: dist/bundle.lock pins council-docs (tree + docassist wheel) + council-impl (bump: bash dist/build.sh --relock)"
