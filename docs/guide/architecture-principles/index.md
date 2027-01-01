@@ -2,12 +2,12 @@
 
 title: Architecture Principles
 id: architecture-principles
-Version: 0.1.2
+Version: 0.1.3
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/architecture-principles.changes.md
 spec_refs:
-  - {id: "planned-architecture", version: "0.6.1"}
+  - {id: "planned-architecture", version: "0.6.2"}
   - {id: "planned-architecture-layer-0", version: "0.2.6"}
   - {id: "planned-architecture-layer-1", version: "0.2.6"}
   - {id: "planned-architecture-layer-2", version: "0.5.2"}
@@ -56,7 +56,7 @@ Layer 0; обратных импортов нет. Layer 2 не вызывает
 
 Вне цепочки слоёв — поддерживающие сервисы: **Documenter** (аудит документации
 и делегированные записи через навык Documentation Worker; аудитор
-`tools/check_all.py` read-only и advisory) и JSON-хранилище сессий
+`tools/check_docs.py` и `tools/check_protocol.py` read-only и advisory) и JSON-хранилище сессий
 (`sessions/<id>/`).
 
 ## Модератор: код, а не модель

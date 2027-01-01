@@ -19,30 +19,31 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 
-import check_all  # noqa: E402
+import check_protocol  # noqa: E402
 
 _RULE = "guarantee-marker"
 
 
 class TestRegistration(unittest.TestCase):
     def test_rule_group_registered(self):
-        self.assertIn(_RULE, check_all.RULE_GROUPS)
-        self.assertEqual(check_all.RULE_GROUPS[_RULE], {_RULE})
+        self.assertIn(_RULE, check_protocol.RULE_GROUPS)
+        self.assertEqual(check_protocol.RULE_GROUPS[_RULE], {_RULE})
 
     def test_dispatch_special_cased_no_corpus(self):
         # Activated predicate takes root (like ca3-skipguard), not a corpus.
-        self.assertIn((_RULE, None), check_all.RULE_DISPATCH)
+        self.assertIn((_RULE, check_protocol.check_guarantee_marker),
+                      check_protocol.RULE_DISPATCH)
 
     def test_predicate_callable_with_root(self):
         root = os.path.join(os.path.dirname(__file__), "..")
-        findings = check_all.check_guarantee_marker(root)
+        findings = check_protocol.check_guarantee_marker(root)
         self.assertIsInstance(findings, list)
 
     def test_repo_run_clean(self):
         # The live repo satisfies the presence contract: marked protocol
         # carriers + marked live audit + pre-defer-annotated historical audits.
         root = os.path.join(os.path.dirname(__file__), "..")
-        findings = [f for f in check_all.scan(root, rules=[_RULE])
+        findings = [f for f in check_protocol.scan(root, rules=[_RULE])
                     if f["rule"] == _RULE]
         self.assertEqual(findings, [])
 
@@ -67,7 +68,7 @@ class TestPresenceFindings(unittest.TestCase):
     def test_audit_missing_token_low(self):
         self._write("sessions/sess-x/selector-SEL-001.md",
                     "# Selector audit\ncall_id: SEL-001\n")
-        findings = check_all.check_guarantee_marker(self.root)
+        findings = check_protocol.check_guarantee_marker(self.root)
         gm = [f for f in findings if f["rule"] == _RULE]
         self.assertEqual(len(gm), 1)
         self.assertEqual(gm[0]["severity"], "low")
@@ -75,14 +76,14 @@ class TestPresenceFindings(unittest.TestCase):
     def test_pre_defer_audit_exempt(self):
         self._write("sessions/sess-x/selector-SEL-001.md",
                     "# Selector audit\n> guarantee_class: pre-defer\n")
-        findings = [f for f in check_all.check_guarantee_marker(self.root)
+        findings = [f for f in check_protocol.check_guarantee_marker(self.root)
                     if f["rule"] == _RULE]
         self.assertEqual(findings, [])
 
     def test_me_token_under_fallback_warns(self):
         self._write("sessions/sess-x/selector-SEL-001.md",
                     "# Selector audit\nguarantee_class: (ME) verified by runtime\n")
-        findings = [f for f in check_all.check_guarantee_marker(self.root)
+        findings = [f for f in check_protocol.check_guarantee_marker(self.root)
                     if f["rule"] == _RULE]
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0]["severity"], "warning")
@@ -91,13 +92,13 @@ class TestPresenceFindings(unittest.TestCase):
         self._write("sessions/sess-x/selector-SEL-001.md",
                     "# Selector audit\nguarantee_class: (PP) — no independent"
                     " machine verifier — class states the call path in scope\n")
-        findings = [f for f in check_all.check_guarantee_marker(self.root)
+        findings = [f for f in check_protocol.check_guarantee_marker(self.root)
                     if f["rule"] == _RULE]
         self.assertEqual(findings, [])
 
     def test_preflight_missing_token_low(self):
         self._write("draft/index.md", self._preflight())
-        findings = [f for f in check_all.check_guarantee_marker(self.root)
+        findings = [f for f in check_protocol.check_guarantee_marker(self.root)
                     if f["rule"] == _RULE]
         self.assertTrue(any(f["severity"] == "low" for f in findings))
 
@@ -105,7 +106,7 @@ class TestPresenceFindings(unittest.TestCase):
         self._write("draft/index.md",
                     self._preflight(" (PP) — no independent machine verifier"
                                     " — class states the call path in scope"))
-        findings = [f for f in check_all.check_guarantee_marker(self.root)
+        findings = [f for f in check_protocol.check_guarantee_marker(self.root)
                     if f["rule"] == _RULE]
         self.assertEqual(findings, [])
 

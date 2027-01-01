@@ -137,7 +137,7 @@ Per `index.md` §Pre-Phase 0 — Role Analyzer: fixed Core roles are always acti
   - Before Phase 1 the orchestrator checks the line is populated (presence, not
     correctness); a pass that neither ran nor carries a documented skip is a
     silent-skip defect, flagged by the `ca3-skipguard` advisory
-    (`tools/check_all.py --rule ca3-skipguard`, medium, never-gating).
+    (`tools/check_protocol.py --rule ca3-skipguard`, medium, never-gating).
 
 - **ca3_skip_reason:** `[simple | meta | operator]` (required when `ca3_skipped: true`)
   - `simple` = classified Simple per `session-complexity-threshold.md`
@@ -159,7 +159,7 @@ When analyzer is enabled, the session workspace must contain:
 - **review-analyzer.json** — machine-readable output with schema `{core_locked, self_assessed_complexity, extended_roles[], timestamp, session_id}`.
 - **review-analyzer.md** — human-readable justification for each recommended extended role (one block per role, max 5–7 lines per role).
 
-Schema validation via `tools/check_all.py` (subcommand TBD per sess-council-role-selection action item №3).
+Schema validation via `tools/check_protocol.py` (subcommand TBD per sess-council-role-selection action item №3).
 
 ### Meta-task Exemption
 

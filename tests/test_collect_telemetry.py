@@ -147,13 +147,13 @@ def _make_minimal_dist():
     with open(os.path.join(d, "update.sh"), "w") as fh:
         fh.write("#!/bin/bash\necho update\n")
     # Mirror the real dist composition for install.sh AC-5 verify: the
-    # required files (.council/tools/check_all.py, .council/update.sh,
+    # required files (.council/tools/check_protocol.py, .council/update.sh,
     # AGENTS.md, .council/docs/spec/documentation-rules/index.md) must be
     # installable from core/ + templates/ exactly as the built dist ships
     # them (fallback/ retired at Spec+Guide migration; no longer required).
     tools_dir = os.path.join(d, "core", "tools")
     os.makedirs(tools_dir, exist_ok=True)
-    for name in ("check_all.py", "gen_manifest.py", "docmeta.py"):
+    for name in ("check_protocol.py", "gen_manifest.py", "docmeta.py"):
         with open(os.path.join(tools_dir, name), "w") as fh:
             fh.write("#!/usr/bin/env python3\n# stub for install verify\n")
     rules_dir = os.path.join(d, "core", "docs", "spec", "documentation-rules")

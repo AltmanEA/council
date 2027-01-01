@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
-import check_all  # noqa: E402
+import check_protocol  # noqa: E402
 
 try:
     from tests.support import rmtree_force
@@ -32,7 +32,7 @@ class BacklogEvidenceTest(unittest.TestCase):
                               capture_output=True, text=True).stdout.strip()
 
     def findings(self):
-        return check_all.check_backlog_evidence_exists(self.root)
+        return check_protocol.check_backlog_evidence_exists(self.root)
 
     def _bad_sha_case(self, prefix):  # T1 helper: annotation/closed citing sha 0000000
         self.init_git()
@@ -97,14 +97,14 @@ class BacklogEvidenceTest(unittest.TestCase):
         self.assertEqual(self.findings(), [])
 
     def test_t6_registered_in_groups_and_dispatch(self):
-        self.assertIn("backlog-evidence-exists", check_all.RULE_GROUPS)
-        self.assertIn("backlog-evidence-exists", [n for n, _ in check_all.RULE_DISPATCH])
+        self.assertIn("backlog-evidence-exists", check_protocol.RULE_GROUPS)
+        self.assertIn("backlog-evidence-exists", [n for n, _ in check_protocol.RULE_DISPATCH])
 
     def test_t6_scan_runs_without_corpus(self):
         """scan(root, rules=[...]) works on tmp root without docs/ corpus."""
         self.init_git()
         self.write_backlog("# Backlog\n\n- BLG-k - annotation: bogus ref 0000000 here\n")
-        fs = check_all.scan(self.root, rules=["backlog-evidence-exists"])
+        fs = check_protocol.scan(self.root, rules=["backlog-evidence-exists"])
         self.assertTrue(any(f["rule"] == "backlog-evidence-exists" for f in fs))
 
 

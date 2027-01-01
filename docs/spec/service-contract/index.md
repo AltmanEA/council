@@ -2,7 +2,7 @@
 <!-- @id: D-NE7MC66854 | @annotation: Cross-service artifact and event contract: field-level schemas, canonical envelope, frozen enums, error-code registry pointers | @version: 1 | @status: draft | @changelog: applied d-d-1-d-ne7mc66854 -->
 
 id: service-contract
-Version: 0.12.0
+Version: 0.12.1
 Status: draft
 Abstraction: format
 references: [service-contract-error-management]
@@ -147,7 +147,7 @@ Answers are recorded in a hash-chained supplement artifact (`answers.md` in fall
 ### Ca3ClarifyRecord
 <!-- @id: E-NF9KDMPG4A | @annotation: Typed records of the single CA-3 jsonl artifact: sequence_id monotonicity, per-type required fields, brief_snapshot_hash chain -->
 
-Typed records appended to the single CA-3 artifact `sessions/<session-id>/service-agents/ca3-clarify.jsonl` (`protocol-core` §Service Agents). Write-once append semantics; `sequence_id` is a monotonically increasing per-session integer starting at `1`; monotonicity is manually auditable in fallback mode, gap-validation deferred to the code-Moderator (advisory — `check_all.py` performs no `sequence_id` checks). One artifact per CA-3 run; role signals and synthesized questions share it.
+Typed records appended to the single CA-3 artifact `sessions/<session-id>/service-agents/ca3-clarify.jsonl` (`protocol-core` §Service Agents). Write-once append semantics; `sequence_id` is a monotonically increasing per-session integer starting at `1`; monotonicity is manually auditable in fallback mode, gap-validation deferred to the code-Moderator (advisory — `check_protocol.py` performs no `sequence_id` checks). One artifact per CA-3 run; role signals and synthesized questions share it.
 
 | Field | Type | Required | Rule |
 |-------|------|----------|------|

@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # components/install.d/15-docshome.sh — document-home section (VA1, 2026-12-31).
 # Delivers the shipped subset pinned from the council-docs tag
-# (vendor/council-docs/: the documentation skill + the four corpus writer
-# modules with their private _lib packages) into .council/skills/documentation/
-# and .council/tools/, then generates both documentation manifests with the
+# (vendor/council-docs/: the documentation skill, the four corpus writer
+# modules, the document audit engine check_docs.py + lib and the shared text
+# helpers tests_helpers.py + lib, with their private _lib packages) into
+# .council/skills/documentation/ and .council/tools/, then generates both documentation manifests with the
 # delivered gen_manifest.py (moved here from the council section: the writer is
 # no longer part of core).  Section interface: install_section_docshome /
 # verify_section_docshome / rollback_section_docshome.
 
-DOCSHOME_TOOLS="header_geometry.py header_geometry_lib docmeta.py docmeta_lib gen_manifest.py gen_manifest_lib bump_version.py bump_version_lib"
+DOCSHOME_TOOLS="header_geometry.py header_geometry_lib docmeta.py docmeta_lib gen_manifest.py gen_manifest_lib bump_version.py bump_version_lib check_docs.py check_docs_lib tests_helpers.py tests_helpers_lib"
 DOCSHOME_STASH="$TARGET_ABS/.council-rollback-docshome"
 DOCSHOME_SRC="$SCRIPT_DIR/vendor/council-docs"
 
@@ -80,7 +81,9 @@ verify_section_docshome() {
            .council/tools/header_geometry.py \
            .council/tools/docmeta.py \
            .council/tools/gen_manifest.py \
-           .council/tools/bump_version.py; do
+           .council/tools/bump_version.py \
+           .council/tools/check_docs.py \
+           .council/tools/tests_helpers.py; do
     [[ -f "$TARGET_ABS/$f" ]] || missing+=("$f")
   done
   if [[ ${#missing[@]} -gt 0 ]]; then

@@ -76,8 +76,10 @@ FRAMEWORK_DOC_PATHS = {
 # is the parent of the script (= .council/ on a host), which would audit or
 # rewrite the CORE corpus instead of the host corpus.
 COMMAND_REWRITES = [
-    (re.compile(r"python3 tools/check_all\.py\b"),
-     "python3 .council/tools/check_all.py --root . --core-root .council"),
+    (re.compile(r"python3 tools/check_docs\.py\b"),
+     "python3 .council/tools/check_docs.py --root . --core-root .council"),
+    (re.compile(r"python3 tools/check_protocol\.py\b"),
+     "python3 .council/tools/check_protocol.py --root ."),
     (re.compile(r"python3 tools/gen_manifest\.py (?=--write|--check)"),
      "python3 .council/tools/gen_manifest.py --root . "),
     (re.compile(r"python3 tools/bump_version\.py\b"),
@@ -109,13 +111,14 @@ HOST_NOTE = """
 The Council framework is isolated under `.council/` (consensus
 `sess-dist-isolated-install-2026-11-22`): every `tools/`, framework
 `docs/spec/<framework-id>/`, `.agents/skills/` and `fallback/` path in this
-file resolves under `.council/` (e.g. `.council/tools/check_all.py`,
+file resolves under `.council/` (e.g. `.council/tools/check_protocol.py`,
 `.council/docs/spec/documentation-rules/index.md`). Host-owned paths stay at
 the host root: your own `docs/spec/<your-id>/` documents, the root
 `docs-manifest.yaml`, and `CHANGELOGS/`. Because the tools' default `--root`
 is the parent of their own location (`.council/`), always pass explicit roots
 for host work:
-`python3 .council/tools/check_all.py --root . --core-root .council` and
+`python3 .council/tools/check_docs.py --root . --core-root .council`
+(plus `python3 .council/tools/check_protocol.py --root .`) and
 `python3 .council/tools/gen_manifest.py --root . --write`.
 
 Next steps: start with the framework glossary at

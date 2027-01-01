@@ -1,3 +1,4 @@
+<!-- CHANGES v0.3.7: step 2: guide references follow the dual-engine split; protocol-core spec_refs 0.14.1 -->
 <!-- CHANGES v0.3.6: step 1 boundary refactor: references to the documentation canon switched to the boundary handle; spec_refs entries for moved document canon specs removed -->
 <!-- CHANGES v0.3.5: step 0 refactor: spec_refs refreshed to current documentation-rules and documenter-service versions -->
 <!-- CHANGES v0.3.4: step 0 refactor: closed answer grammar reference moved to operator-communication; spec_refs refreshed -->

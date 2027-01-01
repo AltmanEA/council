@@ -1,7 +1,7 @@
 # Project Boundaries and Inter-Home Contract
 
 id: project-boundaries
-Version: 0.3.0
+Version: 0.4.0
 Status: active
 Abstraction: protocol
 references: [council-distribution, operator-communication, council-workspace]
@@ -26,12 +26,12 @@ and their semantics, never their values.
 ## 2. Parties and Terminology
 
 - **Council** — owner of the framework specifications and canon corpus, the
-  distribution (`dist/`), the audit engine and the classifiers.
+  distribution (`dist/`), the protocol audit engine and the classifiers.
 - **Document home (`council-docs`)** — independent repository; owner of the
   documentation skill, the documentation canon (documentation rules, Documenter
   specification and implementation guide, format library, document-domain
-  glossary), the corpus writer cluster, the DocAssist package, and its own
-  corpus and decomposition.
+  glossary), the corpus writer cluster, the document audit engine, the shared
+  text helpers, the DocAssist package, and its own corpus and decomposition.
 - **Implementation home (`council-impl`)** — independent repository; owner of
   the implementation and decomposition skills, their prose tests and helpers,
   and its own corpus and decomposition.
@@ -47,12 +47,12 @@ and their semantics, never their values.
 | Documentation skill (`documentation`) | `council-docs` | `.agents/skills/documentation/` | `15-docshome` → `.council/skills/documentation/` |
 | Documentation rules, Documenter specification and implementation guide | `council-docs` | `council-docs/docs/spec/documentation-rules/`, `council-docs/docs/spec/documenter-service/` | exported from the pinned home tag into host core docs; by reference via boundary handles |
 | Document-format library and document-domain glossary | `council-docs` | `council-docs/docs/spec/document-format-library/`, `council-docs/docs/spec/glossary/` | home corpus; by reference via boundary handles |
-| Documentation writers (`header_geometry`, `docmeta`, `gen_manifest`, `bump_version` + `*_lib`) and audit-contract inventory validator | `council-docs` | `tools/` | writer subset via `15-docshome` → `.council/tools/` and reverse delivery; inventory validator stays in the home |
+| Documentation writers (`header_geometry`, `docmeta`, `gen_manifest`, `bump_version` + `*_lib`), document audit engine (`check_docs.py` + `check_docs_lib`), shared text helpers (`tests_helpers.py` + `tests_helpers_lib`) and audit-contract inventory validator | `council-docs` | `tools/` | writer/engine/helper subset via `15-docshome` → `.council/tools/` and reverse delivery; inventory validator stays in the home |
 | DocAssist package (`docassist/`, `tests/docassist/`, `pyproject.toml`) | `council-docs` | repository root | wheel rebuilt offline from the home tag; `20-docassist` → `.council/venv` |
 | Implementation and decomposition skills | `council-impl` | `.agents/skills/{implementation,decomposition}/` | `16-implhome` → `.council/skills/`; reverse delivery to Council dev workspace |
 | Shared operator standard: operator principles, ambiguity handling, operator communication, Approval Card, approve grammar | Council | `docs/spec/operator-communication/` | core docs shipment; by reference only |
 | Council workspace and regulation conventions (fallback scope, migration protocol, engine links, guarantee marking) | Council | `docs/spec/council-workspace/` | core docs shipment; by reference only |
-| Audit engine and classifiers (`check_all.py`, `classify_bump.py`, `tests_helpers.py`, pre-commit hook) | Council | `tools/` | core shipment (audit engine, hook); classifiers Council tooling |
+| Protocol audit engine and classifiers (`check_protocol.py`, `classify_bump.py`, pre-commit hook) | Council | `tools/` | core shipment (protocol engine, hook); classifiers Council tooling |
 | Framework canon corpus (`docs/spec/*`), distribution (`dist/`) | Council | repository | core shipment per `council-distribution`; host core docs also include the documentation canon exported from the document-home pin |
 | Council decomposition data | Council | `decomposition/` | input to the decomposition skill; data of Council, not home code |
 | Home corpus, manifest, changelog, home decomposition | each home | `docs/`, `docs-manifest.yaml`, `CHANGELOGS/`, `decomposition/` | home-local |
@@ -66,7 +66,9 @@ and their semantics, never their values.
   `tools/header_geometry.py` + `tools/header_geometry_lib`,
   `tools/docmeta.py` + `tools/docmeta_lib`,
   `tools/gen_manifest.py` + `tools/gen_manifest_lib`,
-  `tools/bump_version.py` + `tools/bump_version_lib` (the `SKILL.md` is
+  `tools/bump_version.py` + `tools/bump_version_lib`,
+  `tools/check_docs.py` + `tools/check_docs_lib`,
+  `tools/tests_helpers.py` + `tools/tests_helpers_lib` (the `SKILL.md` is
   host-remapped at build time). Separately, the documentation canon (the
   `documentation-rules` and `documenter-service` directories of the document
   home, with their changelogs) is exported at build time from the same pinned
@@ -108,14 +110,16 @@ fail-closed against `bundle.lock`.
 
 Council consumes the same pins in its development workspace.
 `tools/sync_docshome.sh` materializes the unremapped document-home subset
+(writers, document audit engine, shared text helpers, documentation skill)
 into gitignored `tools/` and `.agents/skills/documentation/`;
 `tools/sync_implhome.sh` materializes the implementation-home subset into
 gitignored `.agents/skills/implementation/` and
 `.agents/skills/decomposition/`. Both verify the tag commit, the shipped-tree
 digest and (for the implementation home) the two skill versions fail-closed;
-`--check` verifies without writing. `check_all.py`, `classify_bump.py` and the
-pre-commit hook import the delivered writer path; a missing materialization
-fails closed with a remediation hint. Council holds no tracked local copies
+`--check` verifies without writing. `check_protocol.py`, `check_docs.py`,
+`classify_bump.py` and the pre-commit hook import the delivered document-home
+path; a missing materialization fails closed with a remediation hint. The
+pre-commit hook runs both engines: the document engine and the protocol engine. Council holds no tracked local copies
 of home-owned skills or writers.
 
 ### 4.5 Canon by Reference
@@ -125,10 +129,14 @@ operator communication, the Approval Card template and the approve grammar) is
 owned by Council in `operator-communication`. The documentation rules, the
 Documenter specification and implementation guide, the document-format library
 and the document-domain glossary are owned by the document home `council-docs`.
-The audit engine, the bump classifier and the Council workspace conventions
+The document audit engine (`check_docs.py`), the documentation writers and the
+shared text helpers are document-home-owned; the protocol audit engine
+(`check_protocol.py`), the bump classifier and the Council workspace conventions
 (`council-workspace`) are Council-owned. Homes and hosts link to these artifacts
 only through the handles of §4.6 and never restate, fork or replace their
-bodies; no home builds its own approval channel, card form or audit engine.
+bodies; no home builds its own approval channel, card form or duplicate engine;
+the document home owns the document engine, Council owns the protocol engine,
+and the Council pre-commit hook runs both.
 
 ### 4.6 Cross-Project Reference Registry
 
@@ -148,7 +156,9 @@ forbidden in governed documents; this specification itself may be cited as
 | `council-glossary` | Council | `docs/spec/glossary/index.md` | core docs shipment |
 | `project-concept` | Council | `docs/spec/project-concept/index.md` | core docs/templates |
 | `selector` | Council | `docs/spec/selector/index.md` | Council corpus; by reference |
-| `audit-engine` | Council | `tools/check_all.py` (+ `tools/check_all_lib/`) | core shipment |
+| `audit-engine` | Council | `tools/check_protocol.py` (+ `tools/check_protocol_lib/`) | core shipment (protocol engine) |
+| `document-audit-engine` | `council-docs` | `council-docs/tools/check_docs.py` (+ `tools/check_docs_lib/`) | `15-docshome`; reverse delivery; `council_docs_*` |
+| `documentation-helpers` | `council-docs` | `council-docs/tools/tests_helpers.py` (+ `tools/tests_helpers_lib/`) | `15-docshome`; reverse delivery; `council_docs_*` |
 | `bump-classifier` | Council | `tools/classify_bump.py` (+ `tools/classify_bump_lib/`) | Council tooling |
 | `pre-commit-hook` | Council | `tools/hooks/pre-commit` | core shipment |
 | `documenter-service-archive` | Council | `docs/spec/archive/documenter-service/` | history reference only |
@@ -175,10 +185,10 @@ owner's manifest version or the pin key named in the registry or lock group.
 
 - The three projects are independent repositories, not submodules; the
   ownership boundary is the lock entry, not file placement.
-- Homes ship no Council protocol specifications and no audit engine; the
-  document home owns the documentation canon; Council holds no tracked copies
-  of home-owned artifacts (the canon is exported to host core docs from the
-  pinned home tag at build time).
+- Homes ship no Council protocol specifications and no protocol audit engine;
+  the document home owns the documentation canon and the document audit engine;
+  Council holds no tracked copies of home-owned artifacts (the canon is exported
+  to host core docs from the pinned home tag at build time).
 - Duplicating a home-owned artifact in Council (or the reverse) is prohibited.
 - Host-specific paths never enter skill bodies or templates; they come from
   the brief, the manifest, CLI arguments or host-owned files.
@@ -209,10 +219,13 @@ owner's manifest version or the pin key named in the registry or lock group.
   `tests/test_implhome_sync.py`, `tests/test_build_exact_match.py`.
 - Reverse delivery: `bash tools/sync_docshome.sh --check` and
   `bash tools/sync_implhome.sh --check`.
-- Advisory audit: `python tools/gen_manifest.py --check` and
-  `python tools/check_all.py` (never gating).
-- Homes verify their own artifacts with their own tests; they do not run a
-  second Council audit engine.
+- Advisory audit: `python tools/gen_manifest.py --check`,
+  `python tools/check_docs.py` (document engine, pin-delivered in Council) and
+  `python tools/check_protocol.py` (protocol engine) (never gating); the
+  pre-commit hook runs both engines.
+- Homes verify their own artifacts with their own tests; the document home owns
+  the document audit engine, Council owns the protocol engine, and no duplicate
+  engine is built.
 
 ## 8. Out of Scope and Retired
 

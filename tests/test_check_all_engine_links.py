@@ -16,7 +16,7 @@ import unittest
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 
-import check_all  # noqa: E402
+import check_protocol  # noqa: E402
 
 _RULE = "engine-link-forbidden-form"
 
@@ -40,7 +40,7 @@ class _EngineFixture:
                    "generated=2026-11-28T00:00:00Z\n")
 
     def findings(self):
-        return check_all.check_engine_links(self.root)
+        return check_protocol.check_engine_links(self.root)
 
 
 GOOD = """\
@@ -120,7 +120,7 @@ class TestEngineTreeScoping(unittest.TestCase):
     def test_isolated_via_rule_group(self):
         f = _EngineFixture()
         f.write("draft/index.md", BAD_DOTDOT)
-        got = check_all.scan(f.root, rules=["engine-links"])
+        got = check_protocol.scan(f.root, rules=["engine-links"])
         self.assertTrue(all(x["rule"] == _RULE for x in got))
         self.assertEqual(len(got), 2)
 

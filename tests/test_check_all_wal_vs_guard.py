@@ -17,7 +17,7 @@ import unittest
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 
-import check_all  # noqa: E402
+import check_protocol  # noqa: E402
 
 _RULE = "wal-vs-guard"
 
@@ -78,7 +78,7 @@ class _Fixture:
                 fh.write(wal)
 
     def findings(self):
-        return check_all.check_wal_vs_guard(self.root)
+        return check_protocol.check_wal_vs_guard(self.root)
 
 
 class TestWalVsGuardAdvisory(unittest.TestCase):
@@ -186,9 +186,9 @@ class TestWalVsGuardAdvisory(unittest.TestCase):
     # ── 8. Registration ───────────────────────────────────────────────
 
     def test_registered_in_rule_groups(self):
-        """Test case 8: check_all.RULE_GROUPS['wal-vs-guard'] == {'wal-vs-guard'}."""
-        self.assertIn(_RULE, check_all.RULE_GROUPS)
-        self.assertEqual(check_all.RULE_GROUPS[_RULE], {_RULE})
+        """Test case 8: check_protocol.RULE_GROUPS['wal-vs-guard'] == {'wal-vs-guard'}."""
+        self.assertIn(_RULE, check_protocol.RULE_GROUPS)
+        self.assertEqual(check_protocol.RULE_GROUPS[_RULE], {_RULE})
 
     # ── 9. Filtered scan returns only wal-vs-guard findings ───────────
 
@@ -198,7 +198,7 @@ class TestWalVsGuardAdvisory(unittest.TestCase):
             brief=_SESSION_ACTIVE_PROVENANCE_HEADING,
             wal=_wal_lines([{"transition": "foo", "status": "bar"}])
         )
-        findings = check_all.scan(fx.root, rules=[_RULE])
+        findings = check_protocol.scan(fx.root, rules=[_RULE])
         # We should get exactly 1 finding from this fixture
         self.assertTrue(len(findings) >= 1)
         # All returned findings must be our rule
@@ -236,7 +236,7 @@ class TestWalVsGuardAdvisory(unittest.TestCase):
     def test_no_sessions_dir(self):
         root = os.path.join(tempfile.mkdtemp(), "repo")
         os.makedirs(root, exist_ok=True)
-        self.assertEqual(check_all.check_wal_vs_guard(root), [])
+        self.assertEqual(check_protocol.check_wal_vs_guard(root), [])
 
     # ── Unreadable brief skipped ─────────────────────────────────────
 
@@ -258,7 +258,7 @@ class TestWalVsGuardAdvisory(unittest.TestCase):
             os.makedirs(d)
             with open(os.path.join(d, "task-brief.md"), "w") as fh:
                 fh.write(_SESSION_ACTIVE_PROVENANCE_HEADING)
-        fs = check_all.check_wal_vs_guard(root)
+        fs = check_protocol.check_wal_vs_guard(root)
         self.assertEqual(len(fs), 2)
         self.assertTrue(all(f["severity"] == "medium" for f in fs))
 
@@ -269,7 +269,7 @@ class TestWalVsGuardAdvisory(unittest.TestCase):
             brief=_SESSION_ACTIVE_PROVENANCE_HEADING,
             wal=None
         )
-        findings = check_all.scan(fx.root, rules=["wal_vs_guard"])
+        findings = check_protocol.scan(fx.root, rules=["wal_vs_guard"])
         self.assertTrue(any(f["rule"] == _RULE for f in findings))
 
 
@@ -355,7 +355,7 @@ class _GitFixture:
             ["git", *args], cwd=self.root, capture_output=True, check=True)
 
     def findings(self):
-        return check_all.check_wal_vs_guard(self.root)
+        return check_protocol.check_wal_vs_guard(self.root)
 
 
 def fh_consensus_text(text):
@@ -508,7 +508,7 @@ class TestKickoffHashPresence(unittest.TestCase):
     def presence_findings(self):
         """Keep only [A15]-marked findings — the contract puts the distinction
         from hash-anchor siblings in the description."""
-        return [f for f in check_all.check_wal_vs_guard(self.root)
+        return [f for f in check_protocol.check_wal_vs_guard(self.root)
                 if "[a15]" in f.get("description", "").lower()]
 
     def test_scope_kickoff_missing_fires(self):
@@ -524,7 +524,7 @@ class TestKickoffHashPresence(unittest.TestCase):
     def test_scope_kickoff_present_silent(self):
         """16-hex kickoff hash + complete wal pair → all predicates silent."""
         self.build(_presence_brief(pin="draft-freeze-test", kickoff="a" * 16))
-        self.assertEqual(check_all.check_wal_vs_guard(self.root), [])
+        self.assertEqual(check_protocol.check_wal_vs_guard(self.root), [])
 
     def test_scope_finish_missing_fires(self):
         """Kickoff present, consensus-doc exists but lacks `guard-finish:` →

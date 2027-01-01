@@ -1,7 +1,7 @@
 # Council Distribution System
 <!-- @id: D-V67WCNF1FH | @annotation: Zero-registry bundle channel: vendored archive layout, sectional installer with fail-closed verification, three-world uninstall, bundle.lock pinning, authenticity scope, acceptance matrix | @version: 3 | @status: active | @changelog: applied oq2-archive-over-the-wall-2026-12-21 -->
 id: council-distribution
-Version: 0.10.0
+Version: 0.11.0
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/council-distribution.changes.md
@@ -14,8 +14,9 @@ changelog-path: CHANGELOGS/council-distribution.changes.md
 Define a zero-registry mechanism for propagating the Council framework
 (documenter pipeline, consensus protocol, fallback orchestration) and its
 bundle components (DocAssistent wheel, built from the document-home tag;
-council-docs skill + writer cluster; council-impl implementation +
-decomposition skills) into downstream projects, self-configuring without
+council-docs skill + writer cluster + document audit engine + shared text
+helpers; council-impl implementation + decomposition skills) into downstream
+projects, self-configuring without
 manual host configuration.
 
 Design constraints:
@@ -38,7 +39,7 @@ template repository, public registries, git subtree — rejected there).
 council-dist-<VERSION>.tar.gz
 ├── core/              → framework files (centrally owned, updated: Council tools, canon corpus; no skill ships in core)
 ├── templates/         → project scaffolding (installed once, never overwritten)
-├── vendor/            → wheels/ (docassist wheel, rebuilt offline from the pinned council-docs tag) + council-docs/ (document-home skill + writer cluster, host-remapped) + council-impl/ (implementation + decomposition skills, as-is)
+├── vendor/            → wheels/ (docassist wheel, rebuilt offline from the pinned council-docs tag) + council-docs/ (document-home skill + writer cluster + document audit engine + shared text helpers, host-remapped) + council-impl/ (implementation + decomposition skills, as-is)
 ├── bundle.lock        → upstream pins + sha256 of every vendored artifact
 ├── components/        → installer sections (install.d/) and shared libs (lib/)
 ├── install.sh         → single entry: init / overlay / --uninstall

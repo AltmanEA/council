@@ -31,7 +31,7 @@ GIT_ENV = {
 
 SHIPPED_FILES = {
     ".agents/skills/documentation/SKILL.md":
-        "# Documentation Worker\nRun `python3 tools/check_all.py` on the bundle.\n",
+        "# Documentation Worker\nRun `python3 tools/check_docs.py` on the bundle.\n",
     "tools/header_geometry.py": "# hg\n",
     "tools/header_geometry_lib/__init__.py": "#\n",
     "tools/docmeta.py": "# dm\n",
@@ -40,6 +40,10 @@ SHIPPED_FILES = {
     "tools/gen_manifest_lib/__init__.py": "#\n",
     "tools/bump_version.py": "# bv\n",
     "tools/bump_version_lib/__init__.py": "#\n",
+    "tools/check_docs.py": "# cd\n",
+    "tools/check_docs_lib/__init__.py": "#\n",
+    "tools/tests_helpers.py": "# th\n",
+    "tools/tests_helpers_lib/__init__.py": "#\n",
 }
 
 
@@ -142,7 +146,7 @@ class TestSyncDocshome(unittest.TestCase):
         # materialized skill is the RAW home copy (not host-remapped)
         with open(os.path.join(ws, ".agents", "skills", "documentation",
                                "SKILL.md"), encoding="utf-8") as fh:
-            self.assertIn("python3 tools/check_all.py", fh.read())
+            self.assertIn("python3 tools/check_docs.py", fh.read())
         r = self._sync(ws, env, "--check")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("check ok", r.stdout)
@@ -211,17 +215,30 @@ class TestSyncDocshome(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("missing key: council_docs_tree_sha256", r.stderr)
 
-    def test_check_all_fails_closed_without_materialized_writers(self):
-        """check_all.py without the delivered writer cluster exits 2 with a
-        remediation hint naming tools/sync_docshome.sh."""
+    def test_check_protocol_fails_closed_without_materialized_helpers(self):
+        """check_protocol.py without the delivered document-home helpers exits 2
+        with a remediation hint naming tools/sync_docshome.sh."""
         isolated = os.path.join(self.tmp, "isolated-tools")
         os.makedirs(isolated)
-        shutil.copyfile(os.path.join(WORKTREE, "tools", "check_all.py"),
-                        os.path.join(isolated, "check_all.py"))
-        r = _run(["python3", os.path.join(isolated, "check_all.py"),
+        shutil.copyfile(os.path.join(WORKTREE, "tools", "check_protocol.py"),
+                        os.path.join(isolated, "check_protocol.py"))
+        r = _run(["python3", os.path.join(isolated, "check_protocol.py"),
                   "--root", isolated], cwd=self.tmp)
         self.assertEqual(r.returncode, 2)
-        self.assertIn("check_all: INTERNAL ERROR", r.stderr)
+        self.assertIn("check_protocol: INTERNAL ERROR", r.stderr)
+        self.assertIn("sync_docshome.sh", r.stderr)
+
+    def test_check_docs_fails_closed_without_materialized_support(self):
+        """check_docs.py without the delivered document-home support modules
+        exits 2 with a remediation hint naming tools/sync_docshome.sh."""
+        isolated = os.path.join(self.tmp, "isolated-tools-docs")
+        os.makedirs(isolated)
+        shutil.copyfile(os.path.join(WORKTREE, "tools", "check_docs.py"),
+                        os.path.join(isolated, "check_docs.py"))
+        r = _run(["python3", os.path.join(isolated, "check_docs.py"),
+                  "--root", isolated], cwd=self.tmp)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("check_docs: INTERNAL ERROR", r.stderr)
         self.assertIn("sync_docshome.sh", r.stderr)
 
     def test_classify_bump_fails_closed_without_materialized_writers(self):

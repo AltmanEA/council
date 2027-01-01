@@ -17,13 +17,13 @@ documents:
   - id: architecture-principles
     path: docs/guide/architecture-principles/index.md
     title: Architecture Principles
-    version: 0.1.2
+    version: 0.1.3
     status: active
     abstraction: reference
     type: guide
     spec_refs:
       - id: planned-architecture
-        version: 0.6.1
+        version: 0.6.2
       - id: planned-architecture-layer-0
         version: 0.2.6
       - id: planned-architecture-layer-1
@@ -47,7 +47,7 @@ documents:
   - id: council-distribution
     path: docs/spec/planned-architecture/council-distribution.md
     title: Council Distribution System
-    version: 0.10.0
+    version: 0.11.0
     status: active
     abstraction: protocol
     type: spec
@@ -56,7 +56,7 @@ documents:
   - id: council-workspace
     path: docs/spec/council-workspace/index.md
     title: Council Workspace and Regulation Conventions
-    version: 0.1.0
+    version: 0.2.0
     status: active
     abstraction: protocol
     type: spec
@@ -182,13 +182,13 @@ documents:
   - id: getting-started
     path: docs/guide/getting-started/index.md
     title: Начало работы с Консилиумом
-    version: 0.2.2
+    version: 0.2.3
     status: active
     abstraction: reference
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.14.0
+        version: 0.14.1
       - id: project-concept
         version: 0.4.0
     changelog-path: CHANGELOGS/getting-started.changes.md
@@ -235,13 +235,13 @@ documents:
   - id: operator-workflow
     path: docs/guide/operator-workflow/index.md
     title: Operator Workflow
-    version: 0.3.6
+    version: 0.3.7
     status: active
     abstraction: reference
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.14.0
+        version: 0.14.1
       - id: operator-communication
         version: 0.2.0
     changelog-path: CHANGELOGS/operator-workflow.changes.md
@@ -249,7 +249,7 @@ documents:
   - id: planned-architecture
     path: docs/spec/planned-architecture/index.md
     title: Planned Architecture
-    version: 0.6.1
+    version: 0.6.2
     status: draft
     abstraction: conceptual
     type: spec
@@ -265,7 +265,7 @@ documents:
   - id: planned-architecture-decisions
     path: docs/spec/planned-architecture/decisions/index.md
     title: Decisions Index
-    version: 0.18.2
+    version: 0.18.3
     status: draft
     abstraction: reference
     type: spec
@@ -304,7 +304,7 @@ documents:
   - id: project-boundaries
     path: docs/spec/project-boundaries/index.md
     title: Project Boundaries and Inter-Home Contract
-    version: 0.3.0
+    version: 0.4.0
     status: active
     abstraction: protocol
     type: spec
@@ -335,7 +335,7 @@ documents:
   - id: protocol-core
     path: docs/spec/protocol-core/index.md
     title: Protocol Core
-    version: 0.14.0
+    version: 0.14.1
     status: active
     abstraction: protocol
     type: spec
@@ -362,7 +362,7 @@ documents:
   - id: service-contract
     path: docs/spec/service-contract/index.md
     title: Cross-Service Artifact & Event Contract
-    version: 0.12.0
+    version: 0.12.1
     status: draft
     abstraction: format
     type: spec
@@ -384,13 +384,13 @@ documents:
   - id: session-scenarios
     path: docs/guide/session-scenarios/index.md
     title: Session Scenarios
-    version: 0.1.3
+    version: 0.1.4
     status: active
     abstraction: reference
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.14.0
+        version: 0.14.1
       - id: scenario
         version: 0.6.0
       - id: project-concept
@@ -426,13 +426,13 @@ documents:
   - id: troubleshooting
     path: docs/guide/troubleshooting/index.md
     title: Troubleshooting
-    version: 0.1.1
+    version: 0.1.2
     status: active
     abstraction: reference
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.14.0
+        version: 0.14.1
       - id: planned-architecture-layer-0
         version: 0.2.6
     changelog-path: CHANGELOGS/troubleshooting.changes.md

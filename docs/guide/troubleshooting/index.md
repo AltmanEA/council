@@ -2,12 +2,12 @@
 
 title: Troubleshooting
 id: troubleshooting
-Version: 0.1.1
+Version: 0.1.2
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/troubleshooting.changes.md
 spec_refs:
-  - {id: "protocol-core", version: "0.14.0"}
+  - {id: "protocol-core", version: "0.14.1"}
   - {id: "planned-architecture-layer-0", version: "0.2.6"}
 
 ---
@@ -72,7 +72,7 @@ conflict`, `risk threshold breach`, `invalid scenario preview`.
 ## guide-stale (руководство отстаёт)
 
 **Что видно.** Advisory-находка `guide-stale` (severity low) в отчёте
-`tools/check_all.py`: гайд закрепил в `spec_refs` версию спеки старше текущей.
+`tools/check_docs.py`: гайд закрепил в `spec_refs` версию спеки старше текущей.
 
 **Причина.** Спецификация продвинулась, а привязанный `spec_refs[].version`
 гайда не обновлён. Это сигнал, а не блокировка.
@@ -85,7 +85,7 @@ Guide сознательно выбрала advisory-сигнал вместо �
 
 ## audit findings (находки аудита)
 
-**Что видно.** `tools/check_all.py` печатает находки; `exit 1` — есть находки
+**Что видно.** Движки аудита (`tools/check_docs.py`, `tools/check_protocol.py`) печатают находки; `exit 1` — есть находки
 без `high`; `exit 2` — есть `high` (critical) или внутренняя ошибка.
 
 **Как читать.** Коды выхода информационные, никогда не блокируют запись
@@ -119,7 +119,7 @@ Guide сознательно выбрала advisory-сигнал вместо �
 
 Перед тем как звать оператора на approve, убедитесь, что:
 
-- `check_all.py` не даёт `high`-находок (молча при чистом прогоне);
+- `check_docs.py` и `check_protocol.py` не дают `high`-находок (молча при чистом прогоне);
 - `gen_manifest.py --check` — паритет OK;
 - `check_engine_sync.py` — пин движка синхронен (для dev-сессий).
 

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
-import check_all  # noqa: E402
+import check_protocol  # noqa: E402
 
 YAML_OK = "container: .council\nindex:\n- name: roles\n  class: role\n- name: knowledge\n  class: facet\n"
 
@@ -20,7 +20,7 @@ class _HB:
             f.write(text)
 
 def run_scan(root):
-    return check_all.scan(root, rules=["host-boundary"])
+    return check_protocol.scan(root, rules=["host-boundary"])
 def p3(f):  # manifest-disk findings only
     return [x for x in run_scan(f.root) if "[manifest-disk]" in x["description"]]
 
@@ -34,11 +34,11 @@ def council(yaml_text=None, *dirs):
 class TestHostBoundarySilence(unittest.TestCase):
     def test_token_known_and_silent_without_council_dir(self):
         f = _HB()
-        self.assertIn("host-boundary", check_all.RULE_GROUPS)  # RED pre-impl
+        self.assertIn("host-boundary", check_protocol.RULE_GROUPS)  # RED pre-impl
         self.assertEqual(run_scan(f.root), [])
 
     def test_unknown_rule_token_still_rejected(self):
-        self.assertRaises(ValueError, check_all.scan, _HB().root, ["no-such-group-xyz"])
+        self.assertRaises(ValueError, check_protocol.scan, _HB().root, ["no-such-group-xyz"])
 
 class TestMarkerPath(unittest.TestCase):
     def test_engine_md_missing_marker_flagged_medium(self):
@@ -194,11 +194,11 @@ class TestNeverHigh(unittest.TestCase):
 
 class TestGroupSelection(unittest.TestCase):
     def test_bare_tempdir_silent_no_corpus(self):
-        self.assertEqual(check_all.scan(tempfile.mkdtemp(), rules=["host-boundary"]), [])
+        self.assertEqual(check_protocol.scan(tempfile.mkdtemp(), rules=["host-boundary"]), [])
 
     def test_unknown_group_raises_value_error(self):
         with self.assertRaises(ValueError):
-            check_all.scan(tempfile.mkdtemp(), rules=["no-such-group"])
+            check_protocol.scan(tempfile.mkdtemp(), rules=["no-such-group"])
 
 
 if __name__ == "__main__":

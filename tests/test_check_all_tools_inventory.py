@@ -18,7 +18,7 @@ import unittest
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 
-import check_all  # noqa: E402
+import check_protocol  # noqa: E402
 
 _RULE = "tools-inventory-drift"
 
@@ -56,7 +56,7 @@ class _Fixture:
                 fh.write(readme)
 
     def findings(self):
-        return check_all.check_tools_inventory(self.root)
+        return check_protocol.check_tools_inventory(self.root)
 
 
 def _rules(findings):
@@ -137,14 +137,14 @@ class TestToolsInventoryAdvisory(unittest.TestCase):
         self.assertTrue(all(f["severity"] == "medium" for f in fs))
 
     def test_registered_in_rule_groups(self):
-        self.assertIn("tools-inventory", check_all.RULE_GROUPS)
+        self.assertIn("tools-inventory", check_protocol.RULE_GROUPS)
         self.assertEqual(
-            check_all.RULE_GROUPS["tools-inventory"], {_RULE})
+            check_protocol.RULE_GROUPS["tools-inventory"], {_RULE})
 
     def test_scan_dispatches_group(self):
         # group token is accepted by scan() and reaches the check
         fx = _Fixture(files=("alpha.py", "beta.sh", "orphan.py"))
-        findings = check_all.scan(fx.root, rules=["tools-inventory"])
+        findings = check_protocol.scan(fx.root, rules=["tools-inventory"])
         self.assertTrue(any(f["rule"] == _RULE for f in findings))
 
 

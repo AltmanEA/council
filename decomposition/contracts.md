@@ -198,7 +198,7 @@
   private implementation and may change without a `contract-change` (internal
   module names and layout under `tools/*_lib/` — pilot dirs `docmeta_lib/`,
   `gen_manifest_lib/`, `header_geometry_lib/` and backfill dirs `tests_helpers_lib/`,
-  `bump_version_lib/`, `check_all_lib/`, `classify_bump_lib/`,
+  `bump_version_lib/`, `check_protocol_lib/`, `classify_bump_lib/`,
   `check_documenter_audit_contract_inventory_lib/`, `check_engine_sync_lib/`,
   `check_forward_port_lib/`, `check_gate_preflight_lib/`,
   `extract_project_findings_lib/`, `prune_engines_lib/`; helper names, internal
@@ -540,7 +540,7 @@ implementation and may change without a `contract-change`.
   own its code or tests.
 - Shared paths readable by this module but owned by no module:
   `tools/README.md`, `tools/documenter_audit_contract_inventory.json`.
-- Consumer tools (`tools/check_all.py`, `tools/bump_version.py`,
+- Consumer tools (`tools/check_protocol.py`, `tools/bump_version.py`,
   `tools/classify_bump.py`) are separate modules in this manifest (backfilled
   2026-12-29: `check-all`, `bump-version`, `classify-bump`); they consume
   `docmeta` only through this facade `tools/docmeta.py`. Since contract-change
@@ -822,14 +822,14 @@ implementation and may change without a `contract-change`.
   between calls (only per-call entries/errors).
 - Shared paths readable by this module but owned by no module:
   `tools/README.md`, `tools/documenter_audit_contract_inventory.json`.
-- Consumer tools (`tools/check_all.py`, `tools/bump_version.py`,
+- Consumer tools (`tools/check_protocol.py`, `tools/bump_version.py`,
   `tools/classify_bump.py`) are separate modules in this manifest (backfilled
   2026-12-29: `check-all`, `bump-version`, `classify-bump`); they consume
   `manifest` only through this facade `tools/gen_manifest.py`.
 
 ## tests-helpers
 
-**Facade:** `tools/tests_helpers.py`
+**Facade:** `tools/tests_helpers.py` (moved to `council-docs` in the step 2 boundary refactor, 2027-01-01; delivered back to Council by pin via `tools/sync_docshome.sh`)
 
 Backfill section (map v2, 2026-12-29). Written from fact: the module existed as
 a shared helper file; the pilot had it in `shared_paths`; this map makes it a
@@ -1060,14 +1060,14 @@ internals under `tools/bump_version_lib/` behind this facade.
 - Holds no persistent module state; originals exist only in memory during one
   execution. Shared path readable: `tools/README.md`.
 
-## check-all
+## check-protocol
 
-**Facade:** `tools/check_all.py`
+**Facade:** `tools/check_protocol.py`
 
 Backfill section (map v2, 2026-12-29). Written from fact: the deterministic
 documentation compliance audit engine (rules 1, 2, 4, 6 + naming/schema +
 advisory rule groups), its CLI and findings contract are preserved; the rewrite
-task moves internals under `tools/check_all_lib/` behind this facade.
+task moves internals under `tools/check_protocol_lib/` behind this facade.
 
 ### Exported symbols
 
@@ -1102,7 +1102,7 @@ task moves internals under `tools/check_all_lib/` behind this facade.
   `texts`, `headers`, `heading_and_bold_texts(rel)`, `_hit_tokens(text)`,
   `_section_name(text)`, `_name_hit(name, heading_texts)`,
   `_ensure_corpus_indexes()`), `_visible_lines(lines)`, `_SECTION_REF_RE`,
-  `_BOLD_LEAD_RE`. They must stay available through `tools/check_all.py` with
+  `_BOLD_LEAD_RE`. They must stay available through `tools/check_protocol.py` with
   the same semantics for `classify-bump`.
 - All other names starting with `_` are private implementation.
 
@@ -1115,7 +1115,7 @@ task moves internals under `tools/check_all_lib/` behind this facade.
   `check_knowledge_parity(root: str, today=None) -> list[dict]`;
   `check_link_integrity(corpus: _Corpus, strict_links: bool = False) -> list[dict]`.
 - `parse_glossary(path: str) -> dict[str, str]`
-- CLI: `python tools/check_all.py [--root DIR] [--core-root DIR] [--json] [--severity low|medium|high|warning] [--rule ID ...] [--strict] [--strict-links]`
+- CLI: `python tools/check_protocol.py [--root DIR] [--core-root DIR] [--json] [--severity low|medium|high|warning] [--rule ID ...] [--strict] [--strict-links]`
   (`--root` default = repository root, parent of `tools/`).
 
 ### Input/output types
@@ -1251,7 +1251,7 @@ task moves internals under `tools/check_all_lib/` behind this facade.
   attributes pinned for `classify-bump` (`_Corpus`, `_visible_lines`,
   `_SECTION_REF_RE`, `_BOLD_LEAD_RE`) stay exported on the facade.
 - `check_audit_invariants` reads fixed paths under root: `tools/hooks/pre-commit`
-  (must exist, reference `check_all.py`, contain `exit 0`), `tools/classify_bump.py`
+  (must exist, reference `check_protocol.py`, contain `exit 0`), `tools/classify_bump.py`
   (AST read-only discipline on writes to docs/, CHANGELOGS/,
   docs-manifest.yaml), and `.agents/skills/documentation/**/*.py` (no subprocess
   git); missing artifacts are silent. `check_tools_inventory` reads
@@ -1262,9 +1262,9 @@ task moves internals under `tools/check_all_lib/` behind this facade.
 
 ### Data and state ownership
 
-- Owns `tools/check_all.py` (facade) and private code under
-  `tools/check_all_lib/` (created by its rewrite task); owns the test paths
-  listed in `modules.yaml` (`tests/test_check_all.py`,
+- Owns `tools/check_protocol.py` (facade) and private code under
+  `tools/check_protocol_lib/` (created by its rewrite task); owns the test paths
+  listed in `modules.yaml` (`tests/test_check_protocol.py`,
   `tests/test_check_all_*.py` except `test_check_all_hook_contract.py` — hook
   contract test belongs to the pre-commit exception, unowned; plus
   `tests/test_archive_skip.py`, `tests/test_glossary_parser.py`,
@@ -1374,7 +1374,7 @@ move under `tools/classify_bump_lib/` behind this facade.
 - Prints classification output/stdout, warnings/errors to stderr. Never runs
   git, no network.
 - Import-time side effect (preserved): inserts `tools/` at front of `sys.path`
-  and imports `check_all`, `docmeta`, `gen_manifest`, `tests_helpers` facades.
+  and imports `check_protocol`, `docmeta`, `gen_manifest`, `tests_helpers` facades.
 
 ### Invariants
 

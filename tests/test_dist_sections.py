@@ -52,7 +52,7 @@ BUILD_VERSION = "sectest"
 
 # AC-5 required-file set preserved by the council section (spec §Tests 7).
 AC5_FILES = (
-    ".council/tools/check_all.py",
+    ".council/tools/check_protocol.py",
     ".council/update.sh",
     "AGENTS.md",
     ".council/docs/spec/documentation-rules/index.md",
@@ -262,7 +262,7 @@ class TestMarkerVerifyFailureReinstalls(SectionInstallMixin):
         # Sanity: the install actually happened (framework files present).
         self.assertTrue(os.path.isfile(
                             os.path.join(target, ".council", "tools",
-                                         "check_all.py")),
+                                         "check_protocol.py")),
                         "framework must be installed after recovery re-run")
 
 

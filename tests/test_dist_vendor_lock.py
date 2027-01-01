@@ -95,6 +95,10 @@ DOCS_HOME_FILES = (
     "tools/gen_manifest_lib/__init__.py",
     "tools/bump_version.py",
     "tools/bump_version_lib/__init__.py",
+    "tools/check_docs.py",
+    "tools/check_docs_lib/__init__.py",
+    "tools/tests_helpers.py",
+    "tools/tests_helpers_lib/__init__.py",
 )
 # Documentation canon exported by build.sh from the same pinned home tag into
 # the host core docs corpus (step 1).
@@ -111,6 +115,8 @@ DOCS_HOME_WRITERS = (
     "docmeta.py", "docmeta_lib",
     "gen_manifest.py", "gen_manifest_lib",
     "bump_version.py", "bump_version_lib",
+    "check_docs.py", "check_docs_lib",
+    "tests_helpers.py", "tests_helpers_lib",
 )
 
 
@@ -180,7 +186,7 @@ def _build_scratch_council_repo(tmpdir, build_sh_content=None):
         "docs/spec/protocol-core/index.md",
         "docs/spec/glossary/index.md",
         "docs/spec/archive/index.md",
-        "tools/check_all.py",
+        "tools/check_protocol.py",
         ".agents/skills/documentation/SKILL.md",
         "AGENTS.md",
     ]

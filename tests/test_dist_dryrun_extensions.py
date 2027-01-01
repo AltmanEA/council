@@ -226,7 +226,7 @@ class _LiveRunMixin(unittest.TestCase):
     the script's EXIT trap removes; dist/out/ churn is contained inside it)."""
 
     # build.sh stages `copy_core "tools"` wholesale; the shared builder fills
-    # tools/ with a single placeholder check_all.py, but install AC-4 generates
+    # tools/ with a single placeholder check_protocol.py, but install AC-4 generates
     # BOTH manifests via .council/tools/gen_manifest.py (which imports docmeta
     # + tests_helpers + gen_manifest from its own dir).  Without these real
     # copies EVERY live run dies at the [2/16] manifest stage — fixture gap in

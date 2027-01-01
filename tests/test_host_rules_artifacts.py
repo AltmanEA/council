@@ -185,7 +185,7 @@ class TestInstallerSeeding(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.arch = self.tmp / "dist"
-        for rel in ("core/tools/check_all.py", "core/update.sh", "version.txt",
+        for rel in ("core/tools/check_protocol.py", "core/update.sh", "version.txt",
                     "core/docs/spec/documentation-rules/index.md",
                     "templates/AGENTS.md"):
             p = self.arch / rel

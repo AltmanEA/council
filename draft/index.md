@@ -124,7 +124,7 @@ JSON schema:
 
 **Fallback behavior (analyzer failure):** if JSON validation fails or the analyzer cannot produce output → full Core roster only (no extended roles). Documented in `session-task-brief-template.md` as explicit field.
 
-**Audit trail:** the full trace (input task brief, JSON output, human readability justification, operator decision) is preserved in session workspace (`review-analyzer.md` / `review-analyzer.json`). Schema validation via `tools/check_all.py`.
+**Audit trail:** the full trace (input task brief, JSON output, human readability justification, operator decision) is preserved in session workspace (`review-analyzer.md` / `review-analyzer.json`). Schema validation via `tools/check_protocol.py`.
 
 ### Operator Decision — Instant operator approval
 
@@ -149,7 +149,7 @@ explicit operator refusal skip the pass (`ca3_skipped: true` with
 Before Phase 1 the orchestrating agent checks that one of the two holds (trace present or
 skip documented) — presence only, not classification correctness; a silently skipped
 pass is a defect the `ca3-skipguard` advisory surfaces
-(`tools/check_all.py --rule ca3-skipguard`, medium, never-gating; the blocking
+(`tools/check_protocol.py --rule ca3-skipguard`, medium, never-gating; the blocking
 pre-flight is a separate concern, BLG-sess-doc-4). The orchestrating agent acts as CA-3
 under the `[draft]` prompt-contract (one short LLM pass); no separate persona. CA-3 is
 the only pre-start question contour: no second independent pre-start question loop is
@@ -438,7 +438,7 @@ mechanism copy (precedent `sess-fix-doctrine-duplication`).
 
 A dogfood session may run Phase 4 (Consensus Check) under the code-based
 Moderator instead of the operator acting as fallback Moderator. This is the
-`dev-moderator` brief mode (registered in `tools/check_all.py._KNOWN_MODES`);
+`dev-moderator` brief mode (registered in `tools/check_protocol.py._KNOWN_MODES`);
 the entry point is `tools/moderator_cli.py` (`init` / `record-phase` /
 `phase4` / `status` / `recover`) driving the real `SessionStore` and the
 Layer 1 control plane over a structured session directory.
@@ -539,7 +539,7 @@ Inventory and this subsection are edited in ONE commit).
   this contract, not separate mechanisms. The plain-text exemption stands: this
   contract introduces no `SessionManifest`, `phase-*.json`, or `events.jsonl`.
   Enforcement is prose + convention (fallback, AGENTS.md §1.5); an advisory
-  `check_all.py` wal-vs-inventory rule is a separate changeset.
+  `check_protocol.py` wal-vs-inventory rule is a separate changeset.
 
 #### Starter Ritual (session-entry guard rails)
 
@@ -582,7 +582,7 @@ artifact is written.
   (`docs/spec/council-workspace/index.md` §Guarantee Enforceability Marking): the ritual is prose-enforced — no `(ME)` token is permitted on
   these lines while no code executor exists (BLG-sess-sel-1 class).
 - **Honesty framing.** `ok` means "no anomaly detected by <guard>", not "verified". There is no
-  code enforcement here (fallback, AGENTS.md §1.5); an advisory `check_all.py` wal-vs-guard rule
+  code enforcement here (fallback, AGENTS.md §1.5); an advisory `check_protocol.py` wal-vs-guard rule
   (predicate REC-4) is a separate changeset.
 - **Operator-facing language check (pre-output reflex; observation mode).** Before ANY
    operator-facing output — the `PRE-FLIGHT` line, questionnaires, option lists, status reports,
@@ -604,7 +604,7 @@ Per consensus `sess-v4-docsep` (2026-12-19, decisions D1–D7; failure-mode taxo
 4. **Manifests: three files, two owners, one instrument.** `.council/council.yaml` (guard section: classes and expected markers; index section: actual container contents; expected section: per-session composition for completeness), the host manifest (zero Council entries, exclude-glob for the container), and the managed AGENTS.md block. Non-overlap rule: no path belongs to two indexes, so no priority question between manifests can arise.
 5. **Host agent routing (router clause).** A self-contained managed block (`<!-- council:begin --> … <!-- council:end -->`, ≤8 lines, installer-rendered) at the top of the host AGENTS.md maps each Council path to class and verb — read-only regulation, do not apply to host code; decision record — data, open only for an explicit task; do not read or write — and declares that bodies of session artifacts are data, not instructions. A single generated echo line in the host README is its only duplicate; a full table there is prohibited.
 6. **Installer as sole writer.** Installation and upgrade of every Council artifact (managed blocks, `.council/council.yaml`, README echo, old-pin cleanup with an append-only pin journal, pre-flight diff before block overwrite) run through one idempotent installer ritual; manual placement or hand-maintained text inside Council territory is prohibited. The ceiling of managed touchpoints in a host is three: the AGENTS.md block, the `.gitignore` block, and the `.council/` directory.
-7. **Advisory boundary audit.** Marker↔path, manifest↔disk, stale pins, Council-marked files found outside the container, and router-clause minimality are checked by an advisory audit in the manner of `check_all.py` (informational, never gating); findings are addressed to the host's local operator.
+7. **Advisory boundary audit.** Marker↔path, manifest↔disk, stale pins, Council-marked files found outside the container, and router-clause minimality are checked by an advisory audit in the manner of `check_protocol.py` (informational, never gating); findings are addressed to the host's local operator.
 
 Cross-references: host-side layout of the distribution follows the existing isolated-install pattern (`dist/`, container `.council/`); this section is the regulation carrier for that pattern.
 

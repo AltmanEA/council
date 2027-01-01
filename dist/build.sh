@@ -39,16 +39,20 @@ DOCS_HOME_REPO="${COUNCIL_DOCS_REPO:-$ROOT_DIR/../council-docs}"
 IMPL_HOME_REPO="${COUNCIL_IMPL_REPO:-$ROOT_DIR/../council-impl}"
 LOCK_FILE="$SCRIPT_DIR/bundle.lock"
 
-# Shipped subset of the document home (VA1 + step 1): the documentation skill
-# and the four writer modules with their private _lib packages; the home also
-# owns the documentation canon docs/spec/documentation-rules and
-# docs/spec/documenter-service, which build.sh exports into the core docs corpus.
+# Shipped subset of the document home (VA1 + step 1 + step 2): the
+# documentation skill, the four writer modules, the document audit engine
+# (check_docs.py + lib) and the shared text helpers (tests_helpers.py + lib),
+# with their private _lib packages; the home also owns the documentation canon
+# docs/spec/documentation-rules and docs/spec/documenter-service, which build.sh
+# exports into the core docs corpus.
 DOCS_HOME_VENDOR_PATHS=(
   ".agents/skills/documentation"
   "tools/header_geometry.py" "tools/header_geometry_lib"
   "tools/docmeta.py" "tools/docmeta_lib"
   "tools/gen_manifest.py" "tools/gen_manifest_lib"
   "tools/bump_version.py" "tools/bump_version_lib"
+  "tools/check_docs.py" "tools/check_docs_lib"
+  "tools/tests_helpers.py" "tools/tests_helpers_lib"
 )
 
 # Shipped subset of the implementation home (VB): the implementation and
@@ -350,18 +354,21 @@ copy_core() {
   fi
 }
 
-# Deterministic tools — Council-owned tools only.  The four corpus writer
-# modules (header_geometry, docmeta, gen_manifest, bump_version + _lib) moved
-# to the document home (VA1); they are vendored from vendor/council-docs/ and
-# installed by the 15-docshome section, never from core.
+# Deterministic tools — Council-owned tools only (check_protocol.py, the
+# classifiers, workspace/engine tools).  The document-home tools (the four
+# corpus writers, the document audit engine check_docs.py + lib and the shared
+# text helpers tests_helpers.py + lib) are vendored from vendor/council-docs/
+# and installed by the 15-docshome section, never from core.
 copy_core "tools"
 for moved in header_geometry.py header_geometry_lib \
              docmeta.py docmeta_lib \
              gen_manifest.py gen_manifest_lib \
-             bump_version.py bump_version_lib; do
+             bump_version.py bump_version_lib \
+             check_docs.py check_docs_lib \
+             tests_helpers.py tests_helpers_lib; do
   rm -rf "$OUT_DIR/$DIST_NAME/core/tools/$moved"
 done
-echo "  [core] excluded document-home writer cluster from core/tools/ (pin-delivered)"
+echo "  [core] excluded document-home tools from core/tools/ (pin-delivered)"
 
 # Agent skill contract (OpenCode / Claude Code / etc.) — the implementation
 # and decomposition skills moved to the implementation home (VB, 2026-12-31)
@@ -420,7 +427,7 @@ echo "  [core] excluded docs/guide/ (Option X: RU guides not shipped to hosts)"
 copy_core "fallback"
 
 # ---------------------------------------------------------------------------
-# Seed changelogs referenced by core doc frontmatter (required for check_all.py
+# Seed changelogs referenced by core doc frontmatter (required for check_docs.py
 # to pass on fresh host).  These are minimal seed files — the real changelog
 # content lives at the repository root (implementation file).
 # ---------------------------------------------------------------------------
@@ -551,7 +558,7 @@ fi
 # this block then.
 
 # (b) Sanitize body-text docs/ru/...md references to placeholder form
-#     Regex from tools/check_all.py: _LINK_DOC_PATH_RE
+#     Regex from tools/check_protocol.py: _LINK_DOC_PATH_RE
 #     Replace concrete docs/ru/<id>/...md with docs/ru/<id>/index-RU.md placeholder
 echo ""
 echo "Sanitizing docs/ru/ body-text references in all staged .md files ..."

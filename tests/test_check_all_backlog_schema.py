@@ -1,8 +1,8 @@
-"""Unit tests for tools/check_all.py backlog-schema rule group.
+"""Unit tests for tools/check_protocol.py backlog-schema rule group.
 
-Pattern follows test_check_all.py: temp root with backlog/project-backlog.md;
-calls check_all.main(["--root", tmp, "--rule", "backlog-schema"]) and/or
-check_all.scan(root, rules=["backlog-schema"]).
+Pattern follows test_check_protocol.py: temp root with backlog/project-backlog.md;
+calls check_protocol.main(["--root", tmp, "--rule", "backlog-schema"]) and/or
+check_protocol.scan(root, rules=["backlog-schema"]).
 
 All findings are severity=medium (informational/advisory).
 """
@@ -17,7 +17,7 @@ from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 
-import check_all  # noqa: E402
+import check_protocol  # noqa: E402
 
 
 def _make_backlog_text(tmpdir, entries=None):
@@ -37,7 +37,7 @@ def _run(root, *argv):
     """Run the CLI; returns (exit_code, stdout_text, stderr_text)."""
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err):
-        rc = check_all.main(["--root", root] + list(argv))
+        rc = check_protocol.main(["--root", root] + list(argv))
     return rc, out.getvalue(), err.getvalue()
 
 
@@ -572,11 +572,11 @@ class TestBacklogAnnotationDateFormat(unittest.TestCase):
     # ---- registration + activation posture -------------------------------
     def test_registered(self):
         self.assertIn("backlog-annotation-date-format",
-                      check_all.RULE_GROUPS["backlog-schema"])
+                      check_protocol.RULE_GROUPS["backlog-schema"])
 
     def test_activation_gate_on(self):
         """Gate flipped on — the follow-up changeset has landed."""
-        self.assertTrue(check_all._ANNOTATION_DATE_FORMAT_ACTIVATED)
+        self.assertTrue(check_protocol._ANNOTATION_DATE_FORMAT_ACTIVATED)
 
     # ---- hard precondition: RU long form accepted (NOT flagged) ----------
     def test_ru_long_form_accepted(self):
@@ -624,25 +624,25 @@ class TestBacklogAnnotationDateFormat(unittest.TestCase):
 
     # ---- validator building blocks exposed for unit checks --------------
     def test_ru_month_frozenset_shape(self):
-        self.assertEqual(len(check_all._RU_MONTH_NAMES), 12)
-        self.assertTrue(check_all._ISO_DATE_RE.match("2026-12-02"))
-        self.assertTrue(check_all._RU_DATE_RE.match("2 декабря 2026 г."))
-        self.assertFalse(check_all._RU_DATE_RE.match("2 лютого 2026 г."))
+        self.assertEqual(len(check_protocol._RU_MONTH_NAMES), 12)
+        self.assertTrue(check_protocol._ISO_DATE_RE.match("2026-12-02"))
+        self.assertTrue(check_protocol._RU_DATE_RE.match("2 декабря 2026 г."))
+        self.assertFalse(check_protocol._RU_DATE_RE.match("2 лютого 2026 г."))
 
     def test_bad_iso_date_tokens_unit(self):
         self.assertEqual(
-            check_all._bad_iso_date_tokens("ok 2026-12-02 and 2026-02-30 bad"),
+            check_protocol._bad_iso_date_tokens("ok 2026-12-02 and 2026-02-30 bad"),
             [("2026-02-30", "day 30 invalid for month 2 of 2026")])
         # noise ignored, valid ignored
-        self.assertEqual(check_all._bad_iso_date_tokens(
+        self.assertEqual(check_protocol._bad_iso_date_tokens(
             "SEL-V3-001 8K/40 6-vs-7 sha256:134b16 draft@1c797ed 2026-12-01"),
             [])
 
     def test_bad_ru_date_tokens_unit(self):
         self.assertEqual(
-            check_all._bad_ru_date_tokens("31 февраля 2026 г."),
+            check_protocol._bad_ru_date_tokens("31 февраля 2026 г."),
             [("31 февраля 2026 г.", "day 31 invalid for февраля 2026")])
-        self.assertEqual(check_all._bad_ru_date_tokens(
+        self.assertEqual(check_protocol._bad_ru_date_tokens(
             "2 декабря 2026 г. and 28 февраля 2024 г."), [])
 
 

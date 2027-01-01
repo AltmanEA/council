@@ -22,7 +22,7 @@ import unittest
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 
-import check_all  # noqa: E402
+import check_protocol  # noqa: E402
 
 _RULE = "ca3-skipguard"
 
@@ -68,7 +68,7 @@ class _Fixture:
                 fh.write('{"type":"signal_input"}\n')
 
     def findings(self):
-        return check_all.check_ca3_skipguard(self.root)
+        return check_protocol.check_ca3_skipguard(self.root)
 
 
 def _first(findings):
@@ -145,14 +145,14 @@ class TestCa3SkipguardAdvisory(unittest.TestCase):
             os.makedirs(d)
             with open(os.path.join(d, "task-brief.md"), "w") as fh:
                 fh.write(_INTENT)
-        fs = check_all.check_ca3_skipguard(root)
+        fs = check_protocol.check_ca3_skipguard(root)
         self.assertEqual(len(fs), 2)
         self.assertTrue(all(f["severity"] == "medium" for f in fs))
 
     def test_no_sessions_dir_no_findings(self):
         root = os.path.join(tempfile.mkdtemp(), "repo")
         os.makedirs(root, exist_ok=True)
-        self.assertEqual(check_all.check_ca3_skipguard(root), [])
+        self.assertEqual(check_protocol.check_ca3_skipguard(root), [])
 
     def test_unreadable_brief_skipped(self):
         # missing file mid-listing must not crash the scan (never-crash contract)
@@ -181,18 +181,18 @@ class TestCa3SkipguardAdvisory(unittest.TestCase):
         self.assertEqual(len(fx.findings()), 1)
 
     def test_registered_in_rule_groups(self):
-        self.assertIn("ca3-skipguard", check_all.RULE_GROUPS)
-        self.assertEqual(check_all.RULE_GROUPS["ca3-skipguard"], {_RULE})
+        self.assertIn("ca3-skipguard", check_protocol.RULE_GROUPS)
+        self.assertEqual(check_protocol.RULE_GROUPS["ca3-skipguard"], {_RULE})
 
     def test_scan_dispatches_group(self):
         fx = _Fixture(brief=_INTENT)
-        findings = check_all.scan(fx.root, rules=["ca3-skipguard"])
+        findings = check_protocol.scan(fx.root, rules=["ca3-skipguard"])
         self.assertTrue(any(f["rule"] == _RULE for f in findings))
 
     def test_scan_group_token_normalized(self):
         # underscores / case are normalized to the kebab token (scan contract)
         fx = _Fixture(brief=_INTENT)
-        findings = check_all.scan(fx.root, rules=["ca3_skipguard"])
+        findings = check_protocol.scan(fx.root, rules=["ca3_skipguard"])
         self.assertTrue(any(f["rule"] == _RULE for f in findings))
 
 

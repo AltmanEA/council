@@ -21,7 +21,7 @@ import unittest
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 
-import check_all  # noqa: E402
+import check_protocol  # noqa: E402
 
 _RULE_BASE = "brief-header"
 
@@ -98,7 +98,7 @@ class _Fixture:
                     fh.write(text)
 
     def findings(self):
-        return check_all.check_brief_header(self.root)
+        return check_protocol.check_brief_header(self.root)
 
 
 def _first(findings):
@@ -263,24 +263,24 @@ class TestBriefHeaderAdvisory(unittest.TestCase):
     # ---- Registration checks ---------------------------------------------
 
     def test_registered_in_rule_groups(self):
-        self.assertIn(_RULE_BASE, check_all.RULE_GROUPS)
+        self.assertIn(_RULE_BASE, check_protocol.RULE_GROUPS)
 
     def test_scan_dispatches_group(self):
         fx = _Fixture(body=_CANONICAL_ENGINE.replace("v2.0.0", "v2-latest"))
-        findings = check_all.scan(fx.root, rules=["brief-header"])
+        findings = check_protocol.scan(fx.root, rules=["brief-header"])
         self.assertTrue(any(
             f["rule"] == f"{_RULE_BASE}-alias" for f in findings))
 
     def test_scan_group_token_normalized(self):
         """underscores/case normalized to kebab token."""
         fx = _Fixture(body=_CANONICAL_ENGINE.replace("v2.0.0", "v2-latest"))
-        findings = check_all.scan(fx.root, rules=["brief_header"])
+        findings = check_protocol.scan(fx.root, rules=["brief_header"])
         self.assertTrue(any(
             f["rule"] == f"{_RULE_BASE}-alias" for f in findings))
 
     def test_no_sessions_dir_no_findings(self):
         root = os.path.join(tempfile.mkdtemp(), "repo")
-        self.assertEqual(check_all.check_brief_header(root), [])
+        self.assertEqual(check_protocol.check_brief_header(root), [])
 
     # ---- T11: pin: freeze-tag exempt --------------------------------------
 
@@ -340,8 +340,8 @@ class TestBriefHeaderAdvisory(unittest.TestCase):
     def test_t14_marker_constant_exact_tokens(self):
         """_REASON_MARKERS is single source of truth, exact-token semantics:
         no whitespace/paren substrings live in the marker word set."""
-        self.assertTrue(check_all._REASON_MARKERS)
-        for m in check_all._REASON_MARKERS:
+        self.assertTrue(check_protocol._REASON_MARKERS)
+        for m in check_protocol._REASON_MARKERS:
             self.assertTrue(m.isalnum(), f"marker {m!r} is not a word token")
 
     # ---- T13: prose fallback hack regression ------------------------------
@@ -376,7 +376,7 @@ class TestBriefHeaderAdvisory(unittest.TestCase):
                 "prose tail\n"
             )
 
-        self.assertEqual(check_all.check_brief_header(root), [])
+        self.assertEqual(check_protocol.check_brief_header(root), [])
 
 
 if __name__ == "__main__":

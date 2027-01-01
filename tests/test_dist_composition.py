@@ -136,7 +136,7 @@ class TestDirtyTreeGuard(BuildHelper):
             dist_dir = os.path.join(repo, "dist")
 
             os.makedirs(os.path.join(repo, "tools"))
-            with open(os.path.join(repo, "tools", "check_all.py"), "w") as f:
+            with open(os.path.join(repo, "tools", "check_protocol.py"), "w") as f:
                 f.write("# check_all\n")
             os.makedirs(os.path.join(repo, ".agents", "skills"))
             os.makedirs(os.path.join(repo, ".opencode", "agents"))
@@ -524,8 +524,8 @@ class TestHostInstall(BuildHelper):
 
             # Framework files under .council/
             self.assertTrue(
-                os.path.isfile(os.path.join(host, ".council", "tools", "check_all.py")),
-                ".council/tools/check_all.py must exist on host",
+                os.path.isfile(os.path.join(host, ".council", "tools", "check_protocol.py")),
+                ".council/tools/check_protocol.py must exist on host",
             )
             self.assertTrue(
                 os.path.isfile(os.path.join(host, ".council", "update.sh")),
@@ -796,7 +796,7 @@ class TestInstallVerification(BuildHelper):
 
             # Framework files under .council/
             required_files = [
-                ".council/tools/check_all.py",
+                ".council/tools/check_protocol.py",
                 ".council/update.sh",
                 ".council/fallback/index.md",
                 ".council/docs/spec/documentation-rules/index.md",
@@ -1060,7 +1060,7 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                           "docs/spec/protocol-core/index.md",
                           "docs/spec/glossary/index.md",
                           "docs/spec/archive/index.md",
-                          "tools/check_all.py",
+                          "tools/check_protocol.py",
                           ".agents/skills/documentation/SKILL.md"):
                 with open(os.path.join(repo, fpath), "w") as f:
                     f.write("# placeholder\n")
@@ -1088,6 +1088,10 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                 "tools/gen_manifest_lib/__init__.py",
                 "tools/bump_version.py",
                 "tools/bump_version_lib/__init__.py",
+                "tools/check_docs.py",
+                "tools/check_docs_lib/__init__.py",
+                "tools/tests_helpers.py",
+                "tools/tests_helpers_lib/__init__.py",
                 "docs/spec/documentation-rules/index.md",
                 "docs/spec/documenter-service/index.md",
                 "docs/spec/documenter-service/impl-guide.md",
@@ -1192,10 +1196,10 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# Test 11: check_all.py passes on fresh host (regression test)
+# Test 11: check_protocol.py passes on fresh host (regression test)
 # ---------------------------------------------------------------------------
 class TestCheckAllOnHost(unittest.TestCase):
-    """On a freshly installed host, check_all.py must exit 0 on the host corpus.
+    """On a freshly installed host, check_protocol.py must exit 0 on the host corpus.
 
     Per .council/ layout: invoke with --root . (host root) and --core-root .council
     so it audits only the host's project-concept (clean) instead of the core corpus
@@ -1252,13 +1256,13 @@ class TestCheckAllOnHost(unittest.TestCase):
 
             # Audit HOST corpus (not core) with --core-root resolving core docs
             result = _run(
-                ["python3", ".council/tools/check_all.py", "--root", ".",
+                ["python3", ".council/tools/check_protocol.py", "--root", ".",
                  "--core-root", ".council"],
                 cwd=host,
             )
             self.assertEqual(
                 result.returncode, 0,
-                f"check_all.py failed on host corpus (exit {result.returncode}):\n"
+                f"check_protocol.py failed on host corpus (exit {result.returncode}):\n"
                 f"{result.stderr[:2000]}",
             )
         finally:

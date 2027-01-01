@@ -1,3 +1,4 @@
+<!-- CHANGES v0.12.1: step 2: tool reference check_all.py renamed to check_protocol.py -->
 <!-- CHANGES v0.6.0: Marked archive and relocated to docs/spec/archive/service-contract/error-management.md per Tier-A H4 disposition (operator approve 2026-12-22, Documentation Worker card); version frozen at archive time per Archive convention (spec-v0 precedent 2026-11-19); live pointers in service-contract/index.md and documentation-rules/index.md retargeted to archive path; DEPTH_VIOLATION 6→0 -->
 <!-- CHANGES v0.12.0: BLG-sess-fix-5 (consensus sess-v3-win1-backlog): economy_skip added to skip_reason enum, reserved until code-Moderator economy-skip producer exists -->
 <!-- CHANGES v0.11.0: extend escalation_reason enum with infrastructure-error (system-raised class) per consensus sess-v3-d4-lock-contract -->

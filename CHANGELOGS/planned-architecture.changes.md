@@ -1,3 +1,5 @@
+<!-- CHANGES v0.18.3: step 2: backlog-schema rule group belongs to check_protocol.py -->
+<!-- CHANGES v0.6.2: step 2: audit engine reference split into document and protocol engines -->
 <!-- CHANGES v0.5.2 / v0.18.2: step 1 boundary refactor: layer-2 and decisions cite documenter-service via the boundary handle -->
 <!-- CHANGES v0.18.1: provenance paths for 3 relocated legacy sessions (sess-v3-debt-wal4 debt task #4): sessions/ -> archive/sessions/ in ADR-015/016/017 evidence columns -->
 <!-- CHANGES v0.18.0: Register ADR-021, ADR-022, ADR-023 (Pre-Council Task Clarifier, Post-Council Clarification Round, Out-of-Scope Findings Channel) -->

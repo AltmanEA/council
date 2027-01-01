@@ -6,13 +6,13 @@ Usage:
 
 MANDATORY pre-flight before opening a dogfood gate window (rehearsal-plan.md
 П.0/П.6; arbiter-gate-rules.md pre-flight rule; consensus sess-fix-gate-preflight-links,
-BLG-sess-doc-4). Unlike the never-gating audit (tools/check_all.py engine-links
+BLG-sess-doc-4). Unlike the never-gating audit (tools/check_protocol.py engine-links
 advisory) and the warn-only check_engine_sync.py, THIS tool is a gate instrument:
 it exits non-zero when the engine the arbiter will consume carries broken links.
 
 Scope (consensus sess-fix-gate-preflight-links, SUBJ-002): ONLY the materialized
 pin engine tree passed via --engine-dir (what the arbiter actually reads). The
-draft/ working copy is covered daily by the check_all.py engine-links advisory and
+draft/ working copy is covered daily by the check_protocol.py engine-links advisory and
 is intentionally NOT scanned here — the gate validates the frozen snapshot, not the
 living copy (avoids stale cross-space noise / pin drift).
 

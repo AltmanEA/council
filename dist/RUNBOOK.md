@@ -83,7 +83,7 @@ Expected output checks:
   the recovery path);
 - `generated .council/docs-manifest.yaml (core)` and `generated host
   docs-manifest.yaml` (or `already exists — kept host version` on overlay) —
-  without them the Documentation Worker and `check_all.py` cannot run;
+  without them the Documentation Worker and the audit engines (`check_docs.py`, `check_protocol.py`) cannot run;
 - `[opencode] created opencode.jsonc` (or `merged skills into …`) — registers
   `.council/skills` with OpenCode; an occupied key is never silently
   rewritten — the installer WARNINGs and asks you to add the entry manually;
@@ -104,7 +104,8 @@ Expected output checks:
 Run the host audit with both roots:
 
 ```bash
-python3 .council/tools/check_all.py --root . --core-root .council
+python3 .council/tools/check_docs.py --root . --core-root .council
+python3 .council/tools/check_protocol.py --root .
 ```
 
 The `host-boundary` rule group audits the `.council/` boundary itself
@@ -326,7 +327,7 @@ core framework files.
 ### No data leaves the host
 
 - The collector is local and manual; there is no daemon, no network, no TLS.
-- `check_all.py` does not initiate telemetry collection.
+- `check_docs.py` / `check_protocol.py` do not initiate telemetry collection.
 - The collector is not git-aware — it never touches `.git/` or registers hooks.
 - Sampling and scientific validity are the researcher's task, not the
   collector's.

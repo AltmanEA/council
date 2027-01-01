@@ -23,6 +23,6 @@ _SPEC_REF_RE = re.compile(r"`(docs/spec/[A-Za-z0-9._/-]+\.md)`")
 #: DIST-SOURCE tags whose engine tree is frozen operational history — the advisory
 #: engine-links pass skips scanning them so a v1-pinned run does not false-fail on
 #: known-good v1 content that legitimately carries ../docs refs (consensus
-#: sess-fix-gate-preflight-links REC-1; same exempt set as check_all.py
+#: sess-fix-gate-preflight-links REC-1; same exempt set as check_protocol.py
 #: _engine_link_source_spaces and check_gate_preflight.py).
 _V1_EXEMPT_TAGS = {"v1-latest", "v1-stable", "v2-pre-dev"}

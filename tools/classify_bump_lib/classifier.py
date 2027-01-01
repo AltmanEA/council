@@ -6,7 +6,7 @@ from __future__ import annotations
 import difflib
 import os
 
-import check_all
+import check_docs
 import docmeta
 import gen_manifest
 from docmeta import DocMetaError
@@ -92,10 +92,10 @@ def _sub_verdict(rules: list, major_headings: list, opcodes: list,
 
 
 def _load_corpus(root: str):
-    """check_all._Corpus for ``root`` (resolver reused as-is); parked quirk:
+    """check_docs._Corpus for ``root`` (resolver reused as-is); parked quirk:
     ``except OSError`` precedes the (shadowed) ``except FileNotFoundError``."""
     try:
-        return check_all._Corpus(root)
+        return check_docs._Corpus(root)
     except OSError as exc:
         raise ClassifyError(f"corpus read error under {root!r}: {exc}") from exc
     except FileNotFoundError as exc:  # pragma: no cover - shadowed by OSError

@@ -76,11 +76,11 @@ if [[ ! -f ".council/core-manifest.txt" ]]; then
 fi
 
 # PyYAML is required by the core tools shipped with the update
-# (gen_manifest.py, docmeta.py, check_all.py).  Failing here beats discovering
+# (gen_manifest.py, docmeta.py, check_docs.py).  Failing here beats discovering
 # it post-update when the first audit run crashes.
 if ! python3 -c "import yaml" 2>/dev/null; then
   echo "ERROR: PyYAML is not installed — Council core tools will not work."
-  echo "       Affected after update: tools/check_all.py, tools/gen_manifest.py, tools/docmeta.py"
+  echo "       Affected after update: tools/check_docs.py, tools/check_protocol.py, tools/gen_manifest.py, tools/docmeta.py"
   echo "       Install it first:  pip install pyyaml"
   exit 1
 fi

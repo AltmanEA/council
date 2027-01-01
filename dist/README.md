@@ -164,7 +164,7 @@ council-dist/
 > where the framework is isolated under `.council/`.  The remap prefixes every
 > framework path with `.council/`, maps `.agents/skills/` to the installer's
 > `.council/skills/` location, adds explicit `--root .` (`--core-root .council`
-> for `check_all`) to audit/manifest commands (the tools' default root is their
+> for `check_docs`) to audit/manifest commands (the tools' default root is their
 > own parent, i.e. `.council/`), normalises the document-home skill's
 > home-only wording (strips the Home adaptation note, maps AGENTS.md §2/§3
 > references back to the host template's §1.6/§1.7 guards), and appends a
@@ -305,8 +305,9 @@ managed entries.  Framework-internal ignores
 (`backup-*/`, `**/__pycache__/`, `telemetry/**/*.jsonl`) live in
 `.council/.gitignore`, written by the installer relative to `.council/`.  Git
 hooks are installed automatically: `core.hooksPath` points at
-`.council/tools/hooks`, and that hook resolves `check_all.py` relative to
-itself.
+`.council/tools/hooks`; that hook resolves both audit engines (`check_docs.py`
+and `check_protocol.py`) relative to itself and runs both on every commit
+(warn-only soak by default; block mode via `block-mode.flag`).
 
 ### Host wiring (managed blocks, per `sess-v4-docsep` D4/D5/D6)
 
@@ -355,8 +356,9 @@ by the installer — setup is manual per the `AGENTS.md` instructions.
 
 A fresh install generates BOTH manifests: the core manifest
 (`.council/docs-manifest.yaml`) and, if absent, the host manifest
-(`docs-manifest.yaml` at root), so `.council/tools/check_all.py --root .
---core-root .council` is clean and manifest-first doc reads work immediately.
+(`docs-manifest.yaml` at root), so `.council/tools/check_docs.py --root .
+--core-root .council` and `.council/tools/check_protocol.py --root .` are clean
+and manifest-first doc reads work immediately.
 On overlay, existing manifests are never overwritten.
 
 The retired translator's `.env` is no longer relevant: the translation engine

@@ -18,7 +18,7 @@ import unittest
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 
-import check_all  # noqa: E402
+import check_protocol  # noqa: E402
 
 _RULE = "review-language-compliance"
 
@@ -53,7 +53,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
         root = os.path.join(tempfile.mkdtemp(), "repo")
         os.makedirs(root, exist_ok=True)
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     # ── 2. Empty review file / no tokens → no finding ──────────────────
 
@@ -61,7 +61,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
         """Review file present but completely empty → 0 findings."""
         root = _make_review_root({"review-architect.md": ""})
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     def test_review_no_tokens_in_content(self):
         """Review file with prose but no tokens → no finding."""
@@ -69,7 +69,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "review-dev.md": "# Review\n\nПросто текст без технических терминов.\n"
         })
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     # ── 3. Unexplained sess-id → flagged (one finding per file) ────────
 
@@ -78,7 +78,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
         root = _make_review_root({
             "review-lead.md": "- Обсуждать задачу по **sess-abc123**.\n"
         })
-        fs = check_all.check_review_language_compliance(root)
+        fs = check_protocol.check_review_language_compliance(root)
         self.assertEqual(len(fs), 1)
         self.assertEqual(fs[0]["rule"], _RULE)
         self.assertEqual(fs[0]["severity"], "low")
@@ -91,7 +91,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
         root = _make_review_root({
             "review-arch.md": "- См. **BLG-sess-doc-redesign-spec-guide**.\n"
         })
-        fs = check_all.check_review_language_compliance(root)
+        fs = check_protocol.check_review_language_compliance(root)
         self.assertEqual(len(fs), 1)
         self.assertEqual(fs[0]["rule"], _RULE)
         self.assertIn("BLG-sess-doc-redesign-spec-guide", fs[0]["description"])
@@ -103,7 +103,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
         root = _make_review_root({
             "review-backend.md": "- Использовать HTTP протокол.\n"
         })
-        fs = check_all.check_review_language_compliance(root)
+        fs = check_protocol.check_review_language_compliance(root)
         self.assertEqual(len(fs), 1)
         self.assertEqual(fs[0]["rule"], _RULE)
         self.assertIn("HTTP", fs[0]["description"])
@@ -116,7 +116,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "review-db.md": "- WAL журнал записей.\n"
         })
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     def test_mvp_three_letters_not_flagged(self):
         """MVP (3 chars) → not flagged."""
@@ -124,7 +124,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "review-prod.md": "- MVP релиз готов.\n"
         })
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     # ── 7. Token glossed with Russian parenthetical → suppressed ──────
 
@@ -134,7 +134,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "review-infra.md": "Использовать WALG — журнал записи для бэкапов.\n"
         })
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     def test_russian_gloss_cyrillic_in_bracket_suppresses(self):
         """sess-foo (фича авторизации) → suppressed."""
@@ -142,7 +142,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "review-auth.md": "Рассмотреть sess-auth-fix (фича авторизации).\n"
         })
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     # ── 8. Token glossed with English-only explanation → FLAGGED ──────
 
@@ -151,7 +151,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
         root = _make_review_root({
             "review-storage.md": "Configure WALG (Write-Ahead Logging) for backup.\n"
         })
-        fs = check_all.check_review_language_compliance(root)
+        fs = check_protocol.check_review_language_compliance(root)
         self.assertEqual(len(fs), 1)
         self.assertEqual(fs[0]["rule"], _RULE)
         self.assertIn("WALG", fs[0]["description"])
@@ -164,7 +164,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "review-db.md": "WALG - журнал записи в S3.\n"
         })
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     def test_gloss_en_deli_with_russian(self):
         """WALG – журнал записи (en-dash) → suppressed."""
@@ -172,7 +172,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "review-db.md": "WALG – журнал записи в S3.\n"
         })
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     def test_gloss_colon_delimiter_with_russian(self):
         """HTTP: гипертекстовый протокол → suppressed."""
@@ -180,7 +180,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "review-net.md": "Используем HTTP: гипертекстовый протокол.\n"
         })
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     def test_gloss_bracket_delimiter_with_russian(self):
         """WALG [журнал записи] → suppressed (square bracket delimiter)."""
@@ -188,7 +188,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "review-db.md": "Настроить WALG [журнал записи] для бэкапов.\n"
         })
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     # ── 10. CJK full-width parenthesis with Russian → suppressed ─────
 
@@ -198,7 +198,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "review-net.md": "Использовать HTTP（гипертекстовый протокол）.\n"
         })
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     # ── 11. Non-review files under sessions/ are NOT scanned ─────────
 
@@ -208,7 +208,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "consensus-doc.md": "- Решить проблему с **sess-bug123**.\n"
         })
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     def test_task_brief_not_scanned(self):
         """task-brief.md under sessions/ → never scanned."""
@@ -216,7 +216,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "task-brief.md": "- Задача через **sess-newtask**.\n"
         })
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     # ── 12. Multiple flagged tokens in one file → ONE finding with count ─
 
@@ -228,7 +228,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
                 "- Также нужен GRPC.\n"
             )
         })
-        fs = check_all.check_review_language_compliance(root)
+        fs = check_protocol.check_review_language_compliance(root)
         self.assertEqual(len(fs), 1)
         self.assertEqual(fs[0]["rule"], _RULE)
         self.assertEqual(fs[0]["severity"], "low")
@@ -246,7 +246,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
                 "WALG — журнал записи. Нужно настроить GRPC.\n"
             )
         })
-        fs = check_all.check_review_language_compliance(root)
+        fs = check_protocol.check_review_language_compliance(root)
         self.assertEqual(len(fs), 1)
         self.assertEqual(fs[0]["rule"], _RULE)
         # WALG is glossed (delimiter —, Cyrillic "журнал"), GRPC is NOT
@@ -261,21 +261,21 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "review-heading.md": "## Session Terms\n\nТолько обычный текст.\n"
         })
         self.assertEqual(
-            check_all.check_review_language_compliance(root), [])
+            check_protocol.check_review_language_compliance(root), [])
 
     # ── 15. Registration checks ───────────────────────────────────────
 
     def test_registered_in_rule_groups(self):
         """_RULES_BY_GROUP['review-language-compliance'] == {'review-language-compliance'}."""
-        self.assertIn(_RULE, check_all.RULE_GROUPS)
-        self.assertEqual(check_all.RULE_GROUPS[_RULE], {_RULE})
+        self.assertIn(_RULE, check_protocol.RULE_GROUPS)
+        self.assertEqual(check_protocol.RULE_GROUPS[_RULE], {_RULE})
 
     def test_scan_dispatches_review_language_compliance(self):
         """scan(root, rules=['review-language-compliance']) returns only this rule's findings."""
         root = _make_review_root({
             "review-lead.md": "- Обсудить sess-flag-test.\n"
         })
-        findings = check_all.scan(root, rules=[_RULE])
+        findings = check_protocol.scan(root, rules=[_RULE])
         self.assertTrue(all(f["rule"] == _RULE for f in findings))
 
     def test_scan_with_rule_token_normalized(self):
@@ -283,7 +283,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
         root = _make_review_root({
             "review-lead.md": "- Обсудить sess-flag-test.\n"
         })
-        findings = check_all.scan(root, rules=["review_language_compliance"])
+        findings = check_protocol.scan(root, rules=["review_language_compliance"])
         self.assertTrue(any(f["rule"] == _RULE for f in findings))
 
     # ── 16. Severity ceiling low ──────────────────────────────────────
@@ -294,7 +294,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             "review-a.md": "- Discuss HTTP.\n",
             "review-b.md": "- Discuss sess-zz.\n",
         })
-        fs = check_all.check_review_language_compliance(root)
+        fs = check_protocol.check_review_language_compliance(root)
         self.assertTrue(all(f["severity"] == "low" for f in fs))
 
     # ── 17. Rule name in findings is exact ───────────────────────────
@@ -304,7 +304,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
         root = _make_review_root({
             "review-q.md": "HTTP is used.\n"
         })
-        fs = check_all.check_review_language_compliance(root)
+        fs = check_protocol.check_review_language_compliance(root)
         for f in fs:
             self.assertEqual(f["rule"], _RULE)
 
@@ -319,7 +319,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
                 "Также обсуждаем sess-blank-test.\n"
             )
         })
-        fs = check_all.check_review_language_compliance(root)
+        fs = check_protocol.check_review_language_compliance(root)
         self.assertEqual(len(fs), 1)
         self.assertEqual(fs[0]["severity"], "low")
 
@@ -336,7 +336,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
             fh.write("- Обсудить HTTP.\n")
         with open(os.path.join(s2, "review-y.md"), "w") as fh:
             fh.write("Всё хорошо.\n")
-        fs = check_all.check_review_language_compliance(root2)
+        fs = check_protocol.check_review_language_compliance(root2)
         self.assertEqual(len(fs), 1)
         self.assertIn("review-x.md", fs[0]["file"])
 
@@ -347,7 +347,7 @@ class TestReviewLanguageComplianceAdvisory(unittest.TestCase):
         root = _make_review_root({
             "review-http.md": "- Нужен HTTP сервер.\n"
         })
-        fs = check_all.check_review_language_compliance(root)
+        fs = check_protocol.check_review_language_compliance(root)
         self.assertEqual(len(fs), 1)
         self.assertIn("HTTP", fs[0]["description"])
 

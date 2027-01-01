@@ -373,7 +373,7 @@ This directory holds opt-in diagnostics data collected by the Council framework.
 | Diagnostics are local, manual export only | Collected (manual) |
 | No data leaves the host automatically | Not collected |
 | Export via `--bundle` is the only path | Collected (manual) |
-| `check_all.py` never initiates collection | Not collected |
+| `check_protocol.py` / `check_docs.py` never initiate collection | Not collected |
 
 ## How to disable
 
@@ -392,7 +392,7 @@ fi
 # exits: the orchestrator owns process termination).
 verify_section_council() {
   local MISSING=() f
-  for f in .council/tools/check_all.py .council/update.sh AGENTS.md .council/docs/spec/documentation-rules/index.md; do
+  for f in .council/tools/check_protocol.py .council/update.sh AGENTS.md .council/docs/spec/documentation-rules/index.md; do
     [[ -f "$TARGET_ABS/$f" ]] || MISSING+=("$f")
   done
   # TA-3 pointer contract: whenever the seed feature exists (host-rules

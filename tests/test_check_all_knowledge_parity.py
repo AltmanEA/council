@@ -14,7 +14,7 @@ import unittest
 sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 
-import check_all  # noqa: E402
+import check_protocol  # noqa: E402
 
 
 class _KnowledgeTmp(unittest.TestCase):
@@ -40,7 +40,7 @@ class _KnowledgeTmp(unittest.TestCase):
                      f"|---|---|---|---|---|\n{rows}")
 
     def findings(self):
-        return check_all.check_knowledge_parity(self.root)
+        return check_protocol.check_knowledge_parity(self.root)
 
     # ── slice B helpers (additive; W1/W2 fixtures) ──────────────────────
 
@@ -177,7 +177,7 @@ class TestWebQueue(_KnowledgeTmp):
         t = datetime.date(2026, 12, 22)
         old = t - datetime.timedelta(days=40)
         self.webqueue(self._line(old))
-        fs = check_all.check_knowledge_parity(self.root, today=t)
+        fs = check_protocol.check_knowledge_parity(self.root, today=t)
         fs = [f for f in fs if f["rule"] == "knowledge-webqueue-aged"]
         self.assertEqual(len(fs), 1)
         self.assertEqual(fs[0]["severity"], "low")

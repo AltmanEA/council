@@ -1,47 +1,32 @@
 #!/usr/bin/env bash
 # tools/hooks/pre-commit — versioned documentation pre-commit hook.
-# Stage B, plan sess-doc-reliability-algo. Installed via
-# `git config core.hooksPath tools/hooks` (see tools/install-hooks.sh);
-# never copied into the repository's private hooks directory.
+# Stage B, plan sess-doc-reliability-algo; dual-engine update (step 2
+# boundary refactor, 2027-01-01).
+#
+# Runs BOTH audit engines on every commit:
+#   - the document audit engine   check_docs.py      (document domain, council-docs pin)
+#   - the protocol audit engine   check_protocol.py  (Council workspace, core)
+# Each engine honours the shared contract: exit 0 = clean (silent),
+# 1 = findings (none high), 2 = critical (high findings) or internal error /
+# bad --rule token (the markers `🚨 critical` vs `...: INTERNAL ERROR` on
+# output tell critical findings from a crash).
 #
 # SOAK MODE: warn-only until the operator flips to block mode by creating
 # the marker file tools/hooks/block-mode.flag. Warn mode ALWAYS exits 0;
-# block mode exits 1 only on high-severity findings or validator failure.
-# In BOTH modes all findings are printed — no silent failure.
+# block mode exits 1 on high-severity findings or validator failure of
+# EITHER engine. In BOTH modes all findings are printed — no silent failure.
 #
-# check_all exit-code contract (per its spec):
-#   0 = clean (silent when clean),
-#   1 = findings reported, none high-severity,
-#   2 = at least one high-severity reported (critical) — OR —
-#       internal error (crash, unreadable corpus), bad --rule token
-#       (distinguished on output).
-#
-# TOKEN CONTRACT with tools/check_all.py (reconciliation point for the
-# check_all author — the human-readable findings lines MUST comply):
-#   On findings, check_all prints one header line per severity tier
-#   present:
-#     🚨 critical: N       (when ≥1 high-severity finding reported)
-#     ⚠ findings: M        (M = total reported)
-#   Then one hint line per finding carrying the stable token contract:
+# TOKEN CONTRACT with both engines (one finding per hint line):
 #     rule=<rule-name> severity=<low|medium|high|warning> file=<path> <desc>
-#   The block-mode high filter greps for `severity=high` in the hint lines.
-#   Clean output is silently empty (no "OK" line).
+# Block mode greps for `severity=high` in the captured output of each engine.
 #
-# Exit-code contract of THIS hook (MODE × check_all outcome):
-#   check_all absent / python3 absent / crash / non-contract exit code:
+# Exit-code contract of THIS hook (MODE × engine outcome):
+#   an engine absent / python3 absent / crash / non-contract exit code:
 #       warn-mode → exit 0 (loud)      block-mode → exit 1 (fail-closed)
-#   check_all exit 0 (clean, silent):   both modes → exit 0
-#   check_all exit 1 (findings, no high):
-#       warn-mode → exit 0 (printed)   block-mode → exit 0 too
-#       (belt-and-braces: grep severity=high in output, block if found)
-#   check_all exit 2:
-#       If output contains `🚨 critical` → critical findings:
-#           warn-mode → exit 0 (soak, prints output)
-#           block-mode → exit 1 (block)
-#       If output contains `check_all: INTERNAL ERROR` → crash:
-#           warn-mode → exit 0 (loud)  block-mode → exit 1 (fail-closed)
-#       If neither marker present → non-contract crash:
-#           warn-mode → exit 0 (loud)  block-mode → exit 1 (fail-closed)
+#   both engines clean:                 both modes → exit 0
+#   findings without high:              warn → exit 0;  block → exit 0
+#   critical findings (exit 2, 🚨):     warn → exit 0;  block → exit 1
+#   internal error (exit 2, INTERNAL):  warn → exit 0;  block → exit 1
 set -u
 
 MODE=warn
@@ -65,106 +50,123 @@ fail_closed_exit() {
   exit 0
 }
 
-# Resolve checker location: first try relative to this hook file, then
-# fall back to <repo-root>/tools/check_all.py (backward compat for
-# Council's own repo where hooks live under tools/hooks/).
-CHECKER=""
-REL_CHECKER="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)/../check_all.py"
-if [ -f "$REL_CHECKER" ]; then
-  CHECKER="$REL_CHECKER"
-else
-  # Fallback: try the standard tools/ path under the git root.
-  ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || ROOT=""
-  if [ -n "$ROOT" ] && [ -f "$ROOT/tools/check_all.py" ]; then
-    CHECKER="$ROOT/tools/check_all.py"
+# Resolve an engine: first relative to this hook (sibling in the tools dir:
+# tools/ in the source repo, .council/tools/ on a host), then fall back to
+# <git-root>/tools/<name> (backward compat for the source repo layout).
+resolve_engine() {
+  local name="$1" rel="" root=""
+  rel="${HOOK_DIR}/../${name}"
+  if [ -f "$rel" ]; then
+    local d
+    d="$(cd -- "$(dirname -- "$rel")" >/dev/null 2>&1 && pwd)" || return 1
+    printf '%s/%s' "$d" "$name"
+    return 0
   fi
-fi
+  root="$(git rev-parse --show-toplevel 2>/dev/null)" || root=""
+  if [ -n "$root" ] && [ -f "$root/tools/$name" ]; then
+    printf '%s' "$root/tools/$name"
+    return 0
+  fi
+  return 1
+}
 
-if [ -z "$CHECKER" ]; then
-  echo "[pre-commit] !!! CHECK_ALL NOT RUN — validator not found near the hook ($REL_CHECKER) or under $ROOT/tools/check_all.py" >&2
-  echo "[pre-commit] !!! remediation: ensure check_all.py exists adjacent to the hooks directory or at <repo>/tools/check_all.py" >&2
+DOC_CHECKER="$(resolve_engine check_docs.py || true)"
+PROTOCOL_CHECKER="$(resolve_engine check_protocol.py || true)"
+
+if [ -z "$DOC_CHECKER" ] || [ -z "$PROTOCOL_CHECKER" ]; then
+  MISSING=""
+  [ -z "$DOC_CHECKER" ] && MISSING="${MISSING} check_docs.py"
+  [ -z "$PROTOCOL_CHECKER" ] && MISSING="${MISSING} check_protocol.py"
+  echo "[pre-commit] !!! CHECKER NOT RUN — audit engine missing near the hook or under <repo>/tools/:${MISSING}" >&2
+  echo "[pre-commit] !!! remediation: ensure check_docs.py and check_protocol.py exist next to the hooks directory (run tools/sync_docshome.sh in the dev workspace or reinstall the distribution on a host)" >&2
   fail_closed_exit
 fi
 
 if ! command -v python3 >/dev/null 2>&1; then
-  echo "[pre-commit] !!! CHECK_ALL NOT RUN — python3 missing from PATH" >&2
+  echo "[pre-commit] !!! CHECKER NOT RUN — python3 missing from PATH" >&2
   echo "[pre-commit] !!! remediation: install python3 (3.11+) and re-run; no documentation check was performed" >&2
   fail_closed_exit
 fi
 
-cd -- "$(dirname "$CHECKER")/.." || exit 1
-
-# Compute --root from the resolved checker's parent tools/ dir → one level up.
-RESOLVED_ROOT="$(pwd)"
-
-# Host (isolated) installs: the hook lives under <git-root>/.council/tools/hooks,
-# so RESOLVED_ROOT is .council/ — auditing it alone would check only the CORE
-# corpus and miss host documents entirely (and report false manifest-drift
-# against .council/docs-manifest.yaml).  When the checker's parent differs from
-# the git root, audit the host corpus with the framework root as read-only
-# second resolution space (--core-root).  Absolute paths are passed because the
-# hook has already cd'ed into RESOLVED_ROOT (check_all resolves relative paths
-# against the process CWD).  In the source repo both roots are equal and
-# behaviour is unchanged (no --core-root).
-HOOK_ARGS=(--root "$RESOLVED_ROOT")
+# Root resolution: the audited root is the parent of the tools directory that
+# holds the engines, except on host installs where that path (.council/)
+# differs from the git root — then both engines audit the host root (the
+# document engine with --core-root .council for read-only core resolution).
+TOOLS_PARENT="$(cd -- "$(dirname -- "$DOC_CHECKER")/.." >/dev/null 2>&1 && pwd)"
 GIT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || GIT_ROOT=""
-if [ -n "$GIT_ROOT" ] && [ "$RESOLVED_ROOT" != "$GIT_ROOT" ]; then
-  HOOK_ARGS=(--root "$GIT_ROOT" --core-root "$RESOLVED_ROOT")
+if [ -n "$GIT_ROOT" ] && [ "$TOOLS_PARENT" != "$GIT_ROOT" ]; then
+  DOC_ARGS=(--root "$GIT_ROOT" --core-root "$TOOLS_PARENT")
+  PROTOCOL_ARGS=(--root "$GIT_ROOT")
+else
+  DOC_ARGS=(--root "$TOOLS_PARENT")
+  PROTOCOL_ARGS=(--root "$TOOLS_PARENT")
 fi
 
-OUTPUT="$(python3 "$CHECKER" "${HOOK_ARGS[@]}" 2>&1)"
-RC=$?
+BLOCKED=0
+ENGINE_FAILED=0
+FOUND=0
 
-if [ -n "$OUTPUT" ]; then
-  printf '%s\n' "$OUTPUT"
-fi
-
-case "$RC" in
-  0)
-    # Clean: checker ran cleanly (may be silent output). Both modes pass.
-    exit 0
-    ;;
-  1)
-    # Findings present, none high by definition. Full output printed
-    # verbatim above; each line names rule and file per the token contract.
-    if [ "$MODE" = warn ]; then
-      echo "[pre-commit] WARN-ONLY (soak): findings above do not block this commit."
-      exit 0
-    fi
-    # Block mode: belt-and-braces grep for severity=high in output;
-    # if it appears (non-contract code), block.
-    if printf '%s\n' "$OUTPUT" | grep -q 'severity=high'; then
-      echo "[pre-commit] BLOCKED: high-severity documentation findings (rule + file named in lines above)." >&2
-      echo "[pre-commit] remediation: fix the documents listed, then commit again; last resort 'git commit --no-verify'." >&2
-      exit 1
-    fi
-    echo "[pre-commit] medium/low findings only — not blocking (printed above; fix when convenient)."
-    exit 0
-    ;;
-  2)
-    # Exit 2: could be critical findings (critical marker) or internal
-    # error/crash (check_all: INTERNAL ERROR) or non-contract output.
-    if printf '%s\n' "$OUTPUT" | grep -q '🚨 critical'; then
-      # Critical findings path: differentiate from crash (warn 0 / block 1).
-      if [ "$MODE" = warn ]; then
-        echo "[pre-commit] WARN-ONLY (soak): critical findings above."
-        exit 0
+run_engine() {
+  local label="$1" checker="$2"
+  shift 2
+  local output="" rc=0
+  output="$(python3 "$checker" "$@" 2>&1)"
+  rc=$?
+  if [ -n "$output" ]; then
+    printf '%s\n' "$output"
+  fi
+  case "$rc" in
+    0)
+      return 0
+      ;;
+    1)
+      FOUND=1
+      if [ "$MODE" = block ]; then
+        if printf '%s\n' "$output" | grep -q 'severity=high'; then
+          echo "[pre-commit] BLOCKED: high-severity findings from ${label} (rule + file named in lines above)." >&2
+          echo "[pre-commit] remediation: fix the documents listed, then commit again; last resort 'git commit --no-verify'." >&2
+          BLOCKED=1
+        else
+          echo "[pre-commit] medium/low findings only from ${label} — not blocking (printed above; fix when convenient)."
+        fi
       fi
-      echo "[pre-commit] BLOCKED: critical (high-severity) documentation findings — remediation: fix the documents listed, then commit again; last resort 'git commit --no-verify'." >&2
-      exit 1
-    elif printf '%s\n' "$OUTPUT" | grep -q 'check_all: INTERNAL ERROR'; then
-      # Internal error / crash path: fail-closed as today (warn 0 / block 1).
-      echo "[pre-commit] CHECK_ALL INTERNAL ERROR — remediation: run python3 tools/check_all.py and report the traceback; do not debug the hook itself" >&2
-      fail_closed_exit
-    else
-      # Non-contract output / crash: fail-closed (warn 0 / block 1).
-      echo "[pre-commit] CHECK_ALL INTERNAL ERROR (unexpected output) — remediation: run python3 tools/check_all.py and report the traceback; do not debug the hook itself" >&2
-      fail_closed_exit
-    fi
-    ;;
-  *)
-    # Non-contract exit code: treat as validator failure, fail loud.
-    echo "[pre-commit] CHECK_ALL INTERNAL ERROR (unexpected exit code ${RC}) — remediation: run python3 tools/check_all.py and report the traceback; do not debug the hook itself" >&2
-    fail_closed_exit
-    ;;
-esac
+      ;;
+    2)
+      FOUND=1
+      if printf '%s\n' "$output" | grep -q '🚨 critical'; then
+        if [ "$MODE" = warn ]; then
+          echo "[pre-commit] WARN-ONLY (soak): critical findings above (${label})."
+        else
+          echo "[pre-commit] BLOCKED: critical (high-severity) findings from ${label} — remediation: fix the documents listed, then commit again; last resort 'git commit --no-verify'." >&2
+          BLOCKED=1
+        fi
+      elif printf '%s\n' "$output" | grep -q 'INTERNAL ERROR'; then
+        echo "[pre-commit] CHECKER INTERNAL ERROR (${label}) — remediation: run the engine directly and report the traceback; do not debug the hook itself" >&2
+        ENGINE_FAILED=1
+      else
+        echo "[pre-commit] CHECKER INTERNAL ERROR (${label}, unexpected output) — remediation: run the engine directly and report the traceback; do not debug the hook itself" >&2
+        ENGINE_FAILED=1
+      fi
+      ;;
+    *)
+      FOUND=1
+      echo "[pre-commit] CHECKER INTERNAL ERROR (${label}, unexpected exit code ${rc}) — remediation: run the engine directly and report the traceback; do not debug the hook itself" >&2
+      ENGINE_FAILED=1
+      ;;
+  esac
+}
+
+run_engine "check_docs" "$DOC_CHECKER" "${DOC_ARGS[@]}"
+run_engine "check_protocol" "$PROTOCOL_CHECKER" "${PROTOCOL_ARGS[@]}"
+
+if [ "$MODE" = warn ] && [ "$FOUND" = 1 ]; then
+  echo "[pre-commit] WARN-ONLY (soak): findings above do not block this commit."
+fi
+
+if [ "$BLOCKED" = 1 ]; then
+  exit 1
+fi
+if [ "$ENGINE_FAILED" = 1 ]; then
+  fail_closed_exit
+fi
+exit 0

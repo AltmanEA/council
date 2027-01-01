@@ -23,14 +23,14 @@ Dual-tree awareness (M1): documents with type=guide in the manifest are
 classified as "skipped-guide" (kind None), exit 0, NO log entry (guide docs are
 not subject to version-bump classification). Spec/legacy-en behave as before.
 
-The §-reference resolver is REUSED from check_all._Corpus as-is (never
+The §-reference resolver is REUSED from check_docs._Corpus as-is (never
 forked); document paths are resolved ONLY via gen_manifest.build_entries
 (no blind filesystem scans). stdlib + PyYAML (via docmeta) only, Python 3.11+.
 
 Thin facade: the classification logic lives in the private package
 ``tools/classify_bump_lib/`` (nothing there is a public contract — this file's
 ``__all__`` is). Import-time side effect (preserved contract): the ``tools/``
-directory is inserted at the front of ``sys.path`` and the ``check_all``,
+directory is inserted at the front of ``sys.path`` and the ``check_docs``,
 ``docmeta``, ``gen_manifest`` and ``tests_helpers`` facades imported, so they
 stay module attributes and the module works from any working directory.
 
@@ -58,18 +58,19 @@ sys.path.insert(0, _TOOLS_DIR)
 # next to this facade (dist/bundle.lock pin via tools/sync_docshome.sh, or the
 # 15-docshome section on hosts).  Fail closed when the pin is not present.
 _MISSING_WRITERS = [n for n in ("header_geometry.py", "docmeta.py",
-                                "gen_manifest.py")
+                                "gen_manifest.py", "tests_helpers.py",
+                                "check_docs.py")
                     if not os.path.isfile(os.path.join(_TOOLS_DIR, n))]
 if _MISSING_WRITERS:
     sys.stderr.write(
-        "classify_bump: ERROR — document-home writer cluster missing "
+        "classify_bump: ERROR — document-home support modules missing "
         "next to classify_bump.py (%s).\n"
         "remediation: run `bash tools/sync_docshome.sh` (pinned delivery "
         "from dist/bundle.lock); on a host reinstall the 15-docshome "
         "section.\n" % ", ".join(_MISSING_WRITERS))
     raise SystemExit(2)
 
-import check_all  # noqa: F401,E402  (module attribute by fact of import)
+import check_docs  # noqa: F401,E402  (module attribute by fact of import)
 import docmeta  # noqa: F401,E402  (module attribute by fact of import)
 import gen_manifest  # noqa: F401,E402  (module attribute by fact of import)
 import tests_helpers  # noqa: F401,E402  (module attribute by fact of import)

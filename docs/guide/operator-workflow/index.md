@@ -2,12 +2,12 @@
 
 title: Operator Workflow
 id: operator-workflow
-Version: 0.3.6
+Version: 0.3.7
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/operator-workflow.changes.md
 spec_refs:
-  - {id: "protocol-core", version: "0.14.0"}
+  - {id: "protocol-core", version: "0.14.1"}
   - {id: "operator-communication", version: "0.2.0"}
 
 ---
@@ -87,7 +87,7 @@ Worker и только после вашего шага (5) **Approve** в эт�
 (`boundary:documentation-rules`, `boundary:documenter-service`; принцип **Instant operator
 approval**). Порядок:
 
-1. Агент готовит изменения и прогоняет advisory-аудит `tools/check_all.py`
+1. Агент готовит изменения и прогоняет advisory-аудит (`tools/check_docs.py` и `tools/check_protocol.py`)
    (молчит, если чисто; никогда не блокирует).
 2. Вы видите **карточку согласования**: затронутые файлы, категория, дельта
    строк, механическая/смысловая классификация, вердикт аудита.

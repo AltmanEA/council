@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 
 #: DIST-SOURCE tags whose engine tree is frozen operational history — exempt from
-#: the gate pre-flight (same set as check_all.py _engine_link_source_spaces and the
+#: the gate pre-flight (same set as check_protocol.py _engine_link_source_spaces and the
 #: check_engine_sync v1-exempt pass; consensus sess-fix-engine-links Q3 / §1.5).
 _V1_EXEMPT_TAGS = {"v1-latest", "v1-stable", "v2-pre-dev"}
 

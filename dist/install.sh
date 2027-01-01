@@ -126,7 +126,7 @@ if [[ "$SKIP_DEPS" == "0" ]]; then
 
   if ! python3 -c "import yaml" 2>/dev/null; then
     echo "WARNING: PyYAML not installed. These Council tools will NOT work until it is installed:"
-    echo "         .council/tools/check_all.py, .council/tools/gen_manifest.py, .council/tools/docmeta.py"
+    echo "         .council/tools/check_protocol.py, .council/tools/check_docs.py, .council/tools/gen_manifest.py"
     echo "         Run: pip install pyyaml"
   else
     echo "  PyYAML: installed ✓"
@@ -436,7 +436,7 @@ echo "Next steps:"
 echo "  1. Review and customize docs/spec/project-concept/index.md"
 echo "  2. Review AGENTS.md and adjust for your project context"
 echo "     (framework glossary: .council/docs/spec/glossary; RU guides follow post-upgrade)"
-echo "  3. Run: python3 .council/tools/check_all.py --help"
+echo "  3. Run: python3 .council/tools/check_docs.py --help  (and check_protocol.py --help)"
 echo "  4. Run a council session per .council/docs/spec/protocol-core/index.md"
 echo ""
 echo "To update the framework later:"

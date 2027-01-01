@@ -48,14 +48,14 @@ name: documentation
 description: synthetic home skill
 ---
 
-Intro referencing `docs/spec/documentation-rules/index.md` and `tools/check_all.py`.
-Run: `python3 tools/check_all.py` on the proposed change.
+Intro referencing `docs/spec/documentation-rules/index.md` and `tools/check_docs.py`.
+Run: `python3 tools/check_docs.py` on the proposed change.
 
 **Home adaptation note (council-docs).** This copy lives in the document
 home. Norms `docs/spec/documentation-rules/index.md` and
 `docs/spec/glossary/index.md` are the home's own derivative extracts. The
 Council canon remains in the Council repository, and Council-side tools
-`tools/check_all.py` are not part of this home's inventory.
+`tools/check_docs.py` are not part of this home's inventory.
 
 ---
 
@@ -89,7 +89,7 @@ class TestDocHomeSkillRemap(unittest.TestCase):
         self.assertIn(".council/docs/spec/documenter-service/index.md", out)
         self.assertIn(".council/docs/spec/documentation-rules/index.md", out)
         self.assertIn(".council/fallback/index.md", out)
-        self.assertIn("python3 .council/tools/check_all.py --root . --core-root .council", out)
+        self.assertIn("python3 .council/tools/check_docs.py --root . --core-root .council", out)
 
     def test_home_section_references_normalised_for_host(self):
         out = self.remap.remap(HOME_SKILL)

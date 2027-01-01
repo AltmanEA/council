@@ -159,8 +159,8 @@ class ModuleLayout(unittest.TestCase):
     def test_lib_modules_import_only_facades_and_own_package(self):
         if not os.path.isdir(LIB_DIR):
             self.skipTest("pre-change monolith")
-        banned = {"docmeta_lib", "gen_manifest_lib", "check_all_lib",
-                  "tests_helpers_lib", "bump_version_lib"}
+        banned = {"docmeta_lib", "gen_manifest_lib", "check_docs_lib",
+                  "check_protocol_lib", "tests_helpers_lib", "bump_version_lib"}
         for name in sorted(os.listdir(LIB_DIR)):
             if not name.endswith(".py"):
                 continue
@@ -202,7 +202,7 @@ class PublicSurface(unittest.TestCase):
                          "tools/state/classify_log.jsonl")
 
     def test_facade_module_attributes_exist(self):
-        for name in ("check_all", "docmeta", "gen_manifest", "tests_helpers"):
+        for name in ("check_docs", "docmeta", "gen_manifest", "tests_helpers"):
             self.assertTrue(hasattr(classify_bump, name), name)
 
 

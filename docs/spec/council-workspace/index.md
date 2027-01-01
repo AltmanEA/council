@@ -1,7 +1,7 @@
 # Council Workspace and Regulation Conventions
 
 id: council-workspace
-Version: 0.1.0
+Version: 0.2.0
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/council-workspace.changes.md
@@ -48,7 +48,7 @@ reviewability bound ≈1500 lines), a structural migration SHALL execute as a
 sequence of commits, each satisfying the atomicity principle above, within a
 single operator session under a frozen window: no council sessions may start
 between migration commits. Before each commit, the agent verifies:
-`tools/check_all.py` reports zero critical findings;
+`tools/check_protocol.py` and `tools/check_docs.py` report zero critical findings;
 `python3 tools/gen_manifest.py --check` builds a non-empty manifest (no
 structural corruption); engine regeneration is clean (`check_engine_sync.py`
 OK). On any failure: abort all remaining migration commits and `git revert` to
@@ -86,7 +86,7 @@ Each engine source file carries a one-line pointer to this section beneath its
 MODE annotation (discoverability for agents editing sources; the pointer flows
 into materialized copies automatically). Compliance is surfaced advisories only,
 never gates: `tools/check_engine_sync.py` link-check pass (draft-pinned
-materialized engine tree + `draft/` working copy) and the `check_all.py`
+materialized engine tree + `draft/` working copy) and the `check_protocol.py`
 engine-link advisory pattern (engine sources: `draft/*.md` plus materialized
 trees of draft-pinned engines — see `tools/README.md`); blocking pre-gate
 validation, if ever built, belongs to the gate workflow, not to this audit
@@ -126,7 +126,7 @@ applies). **Drift reserve (BLG-sess-fix-7, consensus `sess-v3-win1-backlog`)**
 anti-drift of pointers is carried by this ownership rule plus the single-writer
 discipline (`AGENTS.md` §2); no mechanical anti-drift predicate is built in
 advance — at the first audit-detected case of a pointer re-growing a duplicate
-body, a `check_all.py` predicate reproducing that failure mode is opened as a
+body, a `check_protocol.py` predicate reproducing that failure mode is opened as a
 reopen item (prevention now, detection on first incident).
 
 **Operator-facing output surfaces.** One-line operator-facing outputs of
@@ -147,7 +147,7 @@ token without a code executor reproduces the BLG-sess-sel-1 defect class. Until
 a line is marker-bearing it follows the honesty-framing convention already in
 force (e.g. `ok` means "no anomaly detected", not "verified").
 
-**Audit.** The advisory `check_all.py` rule group `guarantee-marker` is the
+**Audit.** The advisory `check_protocol.py` rule group `guarantee-marker` is the
 audit point for this section; **activated presence-only** (consensus
 `sess-v3-sel-2-markers`; precedent `ca3-skipguard`): the predicate verifies that
 the three output surfaces named in this section carry a class token where their contracts mandate one,

@@ -2,7 +2,7 @@
 <!-- @id: D-20BFHHFC6V | @annotation: Three-layer architecture map: layer chain, dependency rules, supporting services, distribution and operational modes | @version: 1 | @status: draft | @changelog: applied a1-d-20bfhhfc6v -->
 
 id: planned-architecture
-Version: 0.6.1
+Version: 0.6.2
 Status: draft
 Abstraction: conceptual
 references: [planned-architecture-layer-0, planned-architecture-layer-1, planned-architecture-layer-2, planned-architecture-decisions, council-distribution]
@@ -61,7 +61,7 @@ Supporting services sit outside the layer chain. They may call Layer 1 and MUST 
 
 | Service | Role | Call surface |
 |---------|------|--------------|
-| Documenter | Documentation audit and delegated writes via the Documentation Worker skill | Invoked by the primary agent through the skill; audit engine `tools/check_all.py` is read-only and advisory; no MCP interface |
+| Documenter | Documentation audit and delegated writes via the Documentation Worker skill | Invoked by the primary agent through the skill; audit engines `tools/check_docs.py` (document) and `tools/check_protocol.py` (protocol) are read-only and advisory; no MCP interface |
 | JSON persistence | Session state store (`sessions/<id>/`) | Used by Layer 1 `persistence/`; local-only, not committed |
 
 ## Distribution

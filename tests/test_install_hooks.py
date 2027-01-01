@@ -6,8 +6,8 @@ Every test runs against a THROWAWAY temp git repo — never the live repo.
 The hook is executed directly (git hooks are plain executables); nothing is
 committed, so no git identity is required.
 
-check_all.py is faked: the real validator is developed in parallel and must
-not be a test dependency. The fake honors the hook's token contract —
+check_docs.py and check_protocol.py are faked: the real engines must not be a
+test dependency. The fakes honour the hook's token contract —
 findings lines contain `severity=<level>` and `file=<path>` tokens — and
 its exit code is parameterized (0 clean / 1 findings / 2 crash).
 """
@@ -38,8 +38,8 @@ MEDIUM_LINE = ("rule=anchor-check severity=medium file=docs/en/bar/index.md "
 
 FAKE_TEMPLATE = """\
 #!/usr/bin/env python3
-# Fake tools/check_all.py honoring the hook contract:
-# argv tolerates --root DIR; exit code and findings come from env vars.
+# Fake audit engine honoring the hook contract:
+# argv tolerates --root/--core-root DIR; exit code and findings come from env vars.
 import os, sys
 sys.stdout.reconfigure(line_buffering=True)
 rc = int(os.environ.get("FAKE_RC", "0"))
@@ -49,13 +49,15 @@ if rc == 1:
             print(line)
 elif rc == 2:
     # NOTE: a truly uncaught Python exception would exit 1 (indistinguishable
-    # from findings) — the contract requires the validator to CATCH and exit 2
+    # from findings) — the contract requires the engine to CATCH and exit 2
     # deliberately, which is what this fake simulates.
-    print("check_all: INTERNAL ERROR (fail-loud per contract)")
+    print("engine: INTERNAL ERROR (fail-loud per contract)")
     print("RuntimeError: simulated validator crash")
     sys.exit(2)
 sys.exit(rc)
 """
+
+FAKE_ENGINES = ("check_docs.py", "check_protocol.py")
 
 
 def _git(repo_dir, *args):
@@ -84,8 +86,9 @@ def _install(repo):
 
 
 def _write_fake(repo, rc, findings=""):
-    with open(os.path.join(repo, "tools", "check_all.py"), "w") as fh:
-        fh.write(FAKE_TEMPLATE)
+    for name in FAKE_ENGINES:
+        with open(os.path.join(repo, "tools", name), "w") as fh:
+            fh.write(FAKE_TEMPLATE)
     return {"FAKE_RC": str(rc), "FAKE_FINDINGS": findings}
 
 
@@ -165,7 +168,7 @@ class InstallHooks(unittest.TestCase):
 
 
 class HookExitCodeContract(unittest.TestCase):
-    """MODE × check_all-outcome → hook exit code (contract table).
+    """MODE × engine-outcome → hook exit code (contract table).
 
     warn mode:  0→0, 1(high)→0, 1(medium)→0, 2→0, checker-absent→0
     block mode: 0→0, 1(high)→1, 1(medium)→0, 2→1, checker-absent→1
@@ -184,9 +187,10 @@ class HookExitCodeContract(unittest.TestCase):
         if checker:
             env = _write_fake(self.repo, rc, findings)
         else:
-            p = os.path.join(self.repo, "tools", "check_all.py")
-            if os.path.exists(p):
-                os.remove(p)
+            for name in FAKE_ENGINES:
+                p = os.path.join(self.repo, "tools", name)
+                if os.path.exists(p):
+                    os.remove(p)
         _set_block_mode(self.repo, block)
         return _run_hook(self.repo, env)
 
@@ -210,7 +214,7 @@ class HookExitCodeContract(unittest.TestCase):
     def test_warn_crash_exit_0_but_loud_banner(self):
         proc = self._check(block=False, rc=2)
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("CHECK_ALL INTERNAL ERROR", proc.stderr)
+        self.assertIn("CHECKER INTERNAL ERROR", proc.stderr)
         self.assertIn("do not debug the hook itself", proc.stderr)
         # crash details must still be visible (no silent failure): the hook
         # re-prints the checker's captured output verbatim
@@ -219,7 +223,7 @@ class HookExitCodeContract(unittest.TestCase):
     def test_warn_checker_absent_exit_0_loud(self):
         proc = self._check(block=False, rc=None, checker=False)
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertIn("CHECK_ALL NOT RUN", proc.stderr)
+        self.assertIn("CHECKER NOT RUN", proc.stderr)
         self.assertIn("remediation", proc.stderr)
 
     # --- block mode: high / crash / absent block; medium passes ---
@@ -252,7 +256,7 @@ class HookExitCodeContract(unittest.TestCase):
     def test_block_crash_exit_1(self):
         proc = self._check(block=True, rc=2)
         self.assertEqual(proc.returncode, 1, proc.stdout)
-        self.assertIn("CHECK_ALL INTERNAL ERROR", proc.stderr)
+        self.assertIn("CHECKER INTERNAL ERROR", proc.stderr)
 
     def test_block_unexpected_exit_code_treated_as_crash(self):
         # Non-contract exit code (e.g. 3): loud + fail-closed in block mode.
@@ -261,12 +265,12 @@ class HookExitCodeContract(unittest.TestCase):
         _set_block_mode(self.repo, True)
         proc = _run_hook(self.repo, env)
         self.assertEqual(proc.returncode, 1, proc.stdout)
-        self.assertIn("CHECK_ALL INTERNAL ERROR", proc.stderr)
+        self.assertIn("CHECKER INTERNAL ERROR", proc.stderr)
 
     def test_block_checker_absent_exit_1_fail_closed(self):
         proc = self._check(block=True, rc=None, checker=False)
         self.assertEqual(proc.returncode, 1, proc.stdout)
-        self.assertIn("CHECK_ALL NOT RUN", proc.stderr)
+        self.assertIn("CHECKER NOT RUN", proc.stderr)
         self.assertIn("remediation", proc.stderr)
 
 

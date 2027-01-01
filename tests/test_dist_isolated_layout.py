@@ -110,7 +110,7 @@ class BaseIsolatedLayout(unittest.TestCase):
 # ---------------------------------------------------------------------------
 class TestAC1ManifestPrefix(BaseIsolatedLayout):
     """AC-1: core-manifest.txt entries carry .council/ prefix (e.g.
-    .council/tools/check_all.py)."""
+    .council/tools/check_protocol.py)."""
 
     def test_manifest_has_council_prefix(self):
         tmpdir = tempfile.mkdtemp()
@@ -128,8 +128,8 @@ class TestAC1ManifestPrefix(BaseIsolatedLayout):
             "core-manifest.txt must contain .council/ prefixed entries",
         )
         self.assertIn(
-            ".council/tools/check_all.py", entries,
-            "core-manifest must contain .council/tools/check_all.py",
+            ".council/tools/check_protocol.py", entries,
+            "core-manifest must contain .council/tools/check_protocol.py",
         )
         self.assertIn(
             ".council/fallback/index.md", entries,
@@ -155,8 +155,8 @@ class TestAC1ArchiveNoPrefix(BaseIsolatedLayout):
         with open(os.path.join(tmpdir, "council-dist", "core-manifest.txt")) as f:
             manifest_entries = [l.strip() for l in f if l.strip()]
 
-        # Archive core/ should have plain paths like tools/check_all.py,
-        # NOT .council/tools/check_all.py. Manifest entries carry .council/
+        # Archive core/ should have plain paths like tools/check_protocol.py,
+        # NOT .council/tools/check_protocol.py. Manifest entries carry .council/
         # prefix but the archive itself uses the plain layout.
         for entry in manifest_entries:
             archive_rel = entry
@@ -196,7 +196,7 @@ class TestAC2InstallLayout(BaseIsolatedLayout):
             os.path.isdir(os.path.join(self.host, ".council", "tools")),
         )
         self.assertTrue(
-            os.path.isfile(os.path.join(self.host, ".council", "tools", "check_all.py")),
+            os.path.isfile(os.path.join(self.host, ".council", "tools", "check_protocol.py")),
         )
         self.assertTrue(
             os.path.isdir(os.path.join(self.host, ".council", "fallback")),
@@ -399,7 +399,7 @@ class TestAC6UpdateFlow(BaseIsolatedLayout):
                 with open(os.path.join(arch_content, "version.txt"), "w") as f:
                     f.write("v2.0.0\n")
                 with open(os.path.join(arch_content, "core-manifest.txt"), "w") as f:
-                    f.write(".council/tools/check_all.py\n")
+                    f.write(".council/tools/check_protocol.py\n")
                 shutil.copy2(UPDATE_SH, os.path.join(arch_content, "update.sh"))
 
                 archive_path = os.path.join(fake_dir, "council-dist-test.tar.gz")
@@ -719,8 +719,8 @@ class TestAC9HooksArgument(BaseIsolatedLayout):
             shutil.rmtree(tmpdir, ignore_errors=True)
 
     def test_pre_commit_falls_back_to_root_check_all(self):
-        """pre-commit resolves check_all.py location-relative from hook file,
-        falls back to <root>/tools/check_all.py if not found."""
+        """pre-commit resolves check_protocol.py location-relative from hook file,
+        falls back to <root>/tools/check_protocol.py if not found."""
         tmpdir = tempfile.mkdtemp()
         try:
             repo = os.path.join(tmpdir, "repo")
@@ -741,10 +741,12 @@ class TestAC9HooksArgument(BaseIsolatedLayout):
                 cwd=repo,
             )
 
-            # Write a mock check_all.py at <root>/tools/check_all.py
-            with open(os.path.join(repo, "tools", "check_all.py"), "w") as f:
-                f.write("#!/usr/bin/env python3\nprint('mock')\nexit(0)\n")
-            os.chmod(os.path.join(repo, "tools", "check_all.py"), 0o755)
+            # Write mock engines at <root>/tools/ (both dual-hook engines)
+            for eng in ("check_protocol.py", "check_docs.py"):
+                mock = os.path.join(repo, "tools", eng)
+                with open(mock, "w") as f:
+                    f.write("#!/usr/bin/env python3\nprint('mock')\nexit(0)\n")
+                os.chmod(mock, 0o755)
 
             # Run the hook
             result = _run(
@@ -753,17 +755,17 @@ class TestAC9HooksArgument(BaseIsolatedLayout):
             )
             self.assertEqual(
                 result.returncode, 0,
-                f"pre-commit hook should pass with root check_all.py: {result.stderr}",
+                f"pre-commit hook should pass with root check_protocol.py: {result.stderr}",
             )
         finally:
             shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 # ---------------------------------------------------------------------------
-# AC-11: check_all.py --root . still runs from worktree root
+# AC-11: check_protocol.py --root . still runs from worktree root
 # ---------------------------------------------------------------------------
 class TestAC11CheckAllRoot(unittest.TestCase):
-    """AC-11 guard: existing python3 tools/check_all.py --root . still runs.
+    """AC-11 guard: existing python3 tools/check_protocol.py --root . still runs.
 
     D4 realignment: the assertion checks the tool's contract — the CLI runs
     cleanly (exit 0 clean or 1 with findings, never 2 critical/internal
@@ -775,12 +777,12 @@ class TestAC11CheckAllRoot(unittest.TestCase):
 
     def test_check_all_exits_zero(self):
         result = _run(
-            ["python3", "tools/check_all.py", "--root", "."],
+            ["python3", "tools/check_protocol.py", "--root", "."],
             cwd=REPO,
         )
         self.assertIn(
             result.returncode, (0, 1),
-            f"check_all.py --root . must exit 0/1 from worktree root, "
+            f"check_protocol.py --root . must exit 0/1 from worktree root, "
             f"not 2 (critical/internal error, exit {result.returncode}):\n"
             f"{result.stderr[:2000]}",
         )
@@ -788,13 +790,13 @@ class TestAC11CheckAllRoot(unittest.TestCase):
         # Spec+Guide migration plan now retired to git history); medium/low
         # advisories never gate (never-gating contract).
         if result.returncode == 1:
-            jr = _run(["python3", "tools/check_all.py", "--root", ".", "--json"],
+            jr = _run(["python3", "tools/check_protocol.py", "--root", ".", "--json"],
                       cwd=REPO)
             high_json = [l for l in jr.stdout.splitlines()
                          if '"severity": "high"' in l or '"severity":"high"' in l]
             self.assertEqual(
                 high_json, [],
-                f"check_all.py --root . must report high=0, got "
+                f"check_protocol.py --root . must report high=0, got "
                 f"{len(high_json)} high findings:\n"
                 + "\n".join(high_json[:10]),
             )
