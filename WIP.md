@@ -3,6 +3,10 @@
 Current work state of this workspace (see AGENTS.md §1.9). Operational state
 only — requirements and specifications live in `docs/`.
 
+## Открытие цикла v6 — 2027-01-01
+
+Основание: указание оператора in-chat 2027-01-01 («Создай и переключись на ветку для разработки 6 версии»; выбор объёма — «Полное открытие цикла v6»). Ветка `v6-dev` создана от `main` @ `92af6c6`; аннотированный якорь `v6-pre-dev` — на коммите открытия; `fallback/` → `draft/` (5 файлов, v6 draft-баннеры: `draft/index.md` Version 6.0.0-draft / Status draft, `session-complexity-threshold.md` 0.9.1-draft); `AGENTS.md` 5.0.0→5.1.0 (§1.8 → v6 dev-router, §1.9 scope → `draft/`); запись в `CHANGELOGS/agents.changes.md`. Разработческий движок Mode A — `v5.0.0`; `v5-dev` заморожена как история цикла v5. Тезис/roadmap цикла v6 и opening consilium не заведены (отдельное решение оператора). Push не выполнялся.
+
 ## Будущая архитектура: три проекта — план перехода (2026-12-31)
 
 Основание: `sessions/sess-v5-architecture-boundaries/consensus-doc.md` (три проекта поэтапно; диспозиция оператора 2026-12-31) и `sessions/sess-v5-project-boundaries/consensus-doc.md` + `consensus-addendum-round2.md` (детальные границы, инструменты, план перехода; диспозиция оператора 2026-12-31 in-chat, verbatim: «все подтверждаю» — подтверждены частичный перенос инструментов, план перехода, переписывание DocAssist новым циклом реализации, унификация грамматик §6.1, план для Хоста B/трёх хостов и §9-дайджест). Трек вне окон v5. Каждый этап — отдельный changeset, один атомарный коммит, отдельное именованное одобрение оператора; существующие инварианты (единственный писатель, fail-closed пины, атомарный коммит, never-gating, четыре операторских критерия) сохраняются.

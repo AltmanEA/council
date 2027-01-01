@@ -1,6 +1,6 @@
 # Session Consolidation Prompt
 
-> `MODE: operational/v5.0.0` — операционная сводка v5. Ссылочная конвенция файлов движка: `documentation-rules` §7.9.
+> `MODE: dev-dogfood/v6@<pin>` — ЧЕРНОВИК v6, объект обсуждения, НЕ регламент. Операционная сводка — `fallback/session-consolidation-prompt.md` (ветка `main`). Ссылочная конвенция файлов движка: `documentation-rules` §7.9.
 
 ---
 
