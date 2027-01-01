@@ -1,15 +1,15 @@
 # Subagent Fallback Mode
-Version: 5.0.0-draft
-Status: draft
-Last Modified: 2026-12-21
+Version: 5.0.0
+Status: active
+Last Modified: 2027-01-01
 Abstraction: reference
 changelog-path: CHANGELOGS/fallback-mode.changes.md
 
-> **ЧЕРНОВИК v5 — объект обсуждения, НЕ регламент: сессию по нему не проводить.**
-> Операционный регламент — `fallback/index.md` операционного workspace
-> (`../council/`, branch `main`, версия v4.0.x). Сессии v5-разработки проводятся
-> движком `.engine/<version>/` (см. `tools/gen_engine.sh`), а не этим черновиком.
-> `MODE: dev-dogfood/v5@<pin>` (заполняется в task-brief)
+> **ОПЕРАЦИОННАЯ ВЕРСИЯ v5.0.0 — правки только по подтверждённым дефектам.**
+> Это единственный операционный регламент Council (workspace `council/`,
+> branch `main`). Разработка следующих версий ведётся в dev-worktree
+> (движок `.engine/<version>/`, см. `tools/gen_engine.sh`).
+> `MODE: operational/v5.0.0` (заполняется в task-brief)
 > Ссылочная конвенция файлов движка (sibling-имена + `docs/spec/…` от корня репо):
 > `documentation-rules` §7.9.
 
