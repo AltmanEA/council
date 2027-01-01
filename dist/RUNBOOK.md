@@ -20,7 +20,7 @@ place — improvements go through the source repo and arrive with the next updat
 Isolated layout (consensus `sess-dist-isolated-install-2026-11-22`): the entire
 framework lives under the host's `.council/` directory. The host root contains
 only mandated wiring — `AGENTS.md`, the `opencode.jsonc` skills entry,
-`.opencode/agents/selector.md`, the host `docs-manifest.yaml`, and a managed
+the host `docs-manifest.yaml`, and a managed
 `.gitignore` block (`sessions/`).  Framework-internal ignores (backups,
 bytecode, telemetry) live in `.council/.gitignore`.
 No symlinks are used anywhere.
@@ -60,18 +60,43 @@ bash .council/tools/install-hooks.sh .council/tools/hooks
 ```
 
 Expected output checks:
+- `Verifying vendored bundle against bundle.lock ...` + `[bundle] vendor
+  hashes verified` — fail-closed gate BEFORE any section runs; it verifies
+  the docassist wheel hash and the `vendor/council-docs/` and
+  `vendor/council-impl/` tree digests; a `mismatch` error aborts the install
+  with nothing written (re-copy the archive);
 - `Locked version: <VERSION>` — this is the pinned version;
 - `Core manifest: N files` (entries carry the `.council/` prefix);
 - `Updater copied to .council/update.sh`;
+- `[section docshome]` lines when the bundle ships (the documentation skill +
+  four-module writer cluster install from `vendor/council-docs/` into
+  `.council/skills/documentation/` and `.council/tools/`, then both manifests
+  are generated); `[section implhome]` lines when the bundle ships (the
+  implementation and decomposition skills install as-is from
+  `vendor/council-impl/` into `.council/skills/implementation/` and
+  `.council/skills/decomposition/` after the `metadata.version` cross-check
+  against the lock skill pins); `[section docassist]` lines when the bundle
+  ships (the docassist wheel installs into the dedicated `.council/venv`);
+  sections
+  already complete print `skipping` (completion markers under
+  `.council/.install/` make a re-run idempotent — re-running `install.sh` is
+  the recovery path);
 - `generated .council/docs-manifest.yaml (core)` and `generated host
   docs-manifest.yaml` (or `already exists — kept host version` on overlay) —
   without them the Documentation Worker and `check_all.py` cannot run;
 - `[opencode] created opencode.jsonc` (or `merged skills into …`) — registers
-  `.council/skills` with OpenCode; a host config **without** a `skills` key is
-  left untouched with a WARNING asking you to add `"./.council/skills"`
-  manually — never silently rewritten;
-- `.opencode/agents/selector.md` — OpenCode registers the selector subagent;
-  host model/provider settings are left untouched;
+  `.council/skills` with OpenCode; an occupied key is never silently
+  rewritten — the installer WARNINGs and asks you to add the entry manually;
+- `Syncing host wiring ...` + `  [managed] …` / `  [council.yaml] generated
+  (N entries)` — the AGENTS.md router-clause block, the README echo line, the
+  `.gitignore` block (`sessions/` + `.council/**`), `.council/pins.log` and
+  `.council/council.yaml` (managed touchpoints per `sess-v4-docsep`; ceiling
+  3 + echo).  A manually edited AGENTS.md block is KEPT with a WARNING and a
+  diff — overwrite deliberately with `--force-managed`; stale materialized
+  engine dirs under `.council/engine/` (any dir other than the live
+  `DIST_VERSION`, only when it carries `DIST-SOURCE`) are pruned journalling
+  one `prune-engine` line into `.council/pins.log` first (AI-5; no-op while
+  no engine is deployed — D2);
 - the **Where is Council?** box — docs, tools, skills and updater locations;
 - PyYAML missing → WARNING with the list of broken tools; install it
   (`pip install pyyaml`) before running any `.council/tools/*.py`.
@@ -81,6 +106,13 @@ Run the host audit with both roots:
 ```bash
 python3 .council/tools/check_all.py --root . --core-root .council
 ```
+
+The `host-boundary` rule group audits the `.council/` boundary itself
+(engine markers, `council.yaml` index↔disk, pins.log↔version.lock, the
+AGENTS.md managed block's minimum content): advisory-only, findings address
+you as the local host operator — rerun the installer to repair materialized
+artifacts (`--force-managed` only when the AGENTS.md block was edited by
+mistake). Filter it alone with `--rule host-boundary`.
 
 Council sessions may be run with Koda CLI instead of OpenCode named subagents:
 when the build ships `fallback/` (see `README.md`), use the execution profile in
@@ -122,6 +154,9 @@ bash .council/update.sh /path/to/council-dist-<NEW-VERSION>.tar.gz
 ```
 
 Behaviour:
+- **Bundle integrity (fail-closed):** the archive's vendored bytes are
+  re-verified against its embedded `bundle.lock` first — identical gate to
+  install. A `mismatch` aborts the update before anything is written.
 - **Integrity:** if `SHA256SUMS` sits next to the archive, the checksum is
   verified automatically before unpacking. On mismatch the update aborts —
   re-copy both files. If the file is missing, a loud WARNING is printed;
@@ -130,6 +165,34 @@ Behaviour:
   be broken after the update).
 - **Backup:** every core file is copied to `.council/backup-<timestamp>/`
   before being overwritten.
+- **Sections:** bundle sections (`docshome`, `implhome`, `docassist`) are
+  re-installed only where their completion markers were present (idempotent
+  per-section re-install); the host `.council/bundle.lock` is refreshed.
+- **VA1 document-home migration (2026-12-31):** a host installed before the
+  `docshome` section existed (pre-VA1: documentation skill and writer cluster
+  shipped in core) loses those old core paths through the manifest-union
+  `[removed]` cycle and gets the `15-docshome` section installed once by the
+  same update from `vendor/council-docs/` — the pin-delivered copies land in
+  `.council/skills/documentation/` and `.council/tools/`; no manual step.
+- **VB implementation-home migration (2026-12-31):** a host installed before
+  the `implhome` section existed (pre-VB: implementation and decomposition
+  skills shipped in core) loses those old core paths through the
+  manifest-union `[removed]` cycle and gets the `16-implhome` section
+  installed once by the same update from `vendor/council-impl/` — the
+  pin-delivered copies land in `.council/skills/implementation/` and
+  `.council/skills/decomposition/`; no manual step.
+- **Retired opencode-aside removal (track 0′, 2026-12-31 — pattern
+  `TRANSLATOR_REMOVED`):** a legacy host that still carries the retired aside
+  section (its managed plugin registration in `opencode.jsonc`, the vendored
+  `.council/vendor/opencode-aside/` tree, or `.council/.install/aside.complete`)
+  is migrated in place by the same update: the managed registration is
+  stripped (foreign config entries untouched), the vendor tree and marker are
+  removed, and a `NOTE: the retired opencode-aside section was removed from
+  this host` line prints.  This is a notice, never a fail-stop.  To migrate
+  without a new archive, do the same three steps by hand: delete the
+  `{"package": "./.council/vendor/opencode-aside/plugin/aside", …}` plugin
+  entry from `opencode.jsonc`, `rm -rf .council/vendor/opencode-aside`, and
+  `rm -f .council/.install/aside.complete`.
 - **Removals:** files that were core in the old release but are absent from
   the new one are deleted — each deletion prints the preserved backup path.
   Read the `[removed]` lines; they are not silent.  Manifest entries carry the
@@ -139,6 +202,11 @@ Behaviour:
   host `docs-manifest.yaml`, …) are never touched.  After every update the
   installer-side skills mapping is refreshed (`.council/.agents/skills` →
   `.council/skills`) so the OpenCode-registered skills copy never goes stale.
+- **Host coding rules:** the seeded `HOST-CODING-RULES.md` at the host root is
+  host-owned — `update.sh` never overwrites or removes it.  To reseed, delete
+  the file AND the section marker (`.council/.install/council.complete`) and
+  re-run `install.sh` — or copy fresh content from the archive's
+  `host-rules/hosts/<project>.md`.
 - **Spec+Guide transition notices (0.1.x → 0.2.0):** when the update removes
   any path under `.council/vendor/techdoc-translator/` (the retired translation
   engine), a one-line **credential advisory** prints, pointing to the `.env`
@@ -268,11 +336,22 @@ core framework files.
 From the source repo:
 
 ```bash
-bash dist/test-dry-run.sh          # exit 0 = install → update → restore → overlay OK
+bash dist/test-dry-run.sh          # exit 0 = 16-stage acceptance gate (A1–A11) passed
 ```
 
-Run it once after any change to `dist/*.sh`, before shipping an archive to a
-real host.
+The 16-stage gate covers: build + sums (A1), init install into an empty host,
+update with checksum verification, `[removed]` branch + backup restore, tamper
+detection, overlay install + broken-install precheck, fail-closed vendor↔lock
+refusal (A1′), relative managed config entry + foreign-plugins preserved + no
+retired aside written (A2′), idempotent re-run (A4), fail-closed abort +
+`--components` consistency + retired-aside removal on update (A5′),
+three-world uninstall (A7), two-machines rule (A8), rebuild determinism (A9),
+host-rules seed + byte-survival, document-home pin delivery + core exclusion +
+tampered tree refusal (A10), implementation-home pin delivery + core exclusion
++ tampered tree/version-pin refusal (A11).  Run it after any change to `dist/*.sh`,
+before shipping an archive to a real host.  Smoke builds go to a private temp
+dir via `COUNCIL_OUT_DIR` — the run never touches release artifacts staged in
+`dist/out/` (BLG-sess-v3--18).
 
 ## 10. First release (source repo side)
 
@@ -293,4 +372,69 @@ pass `VERSION` explicitly:
 bash dist/build.sh dev-custom-version   # explicit VERSION — no tag required
 ```
 
+`bash dist/build.sh --relock` refreshes `bundle.lock` from the highest `v*`
+tags of the two upstream repos — council-docs (`COUNCIL_DOCS_REPO`, default
+`../council-docs`; also the source of the DocAssist wheel, rebuilt offline
+from the same tag) and council-impl (`COUNCIL_IMPL_REPO`, default
+`../council-impl`; the opencode-aside component was retired, track 0′).  The
+lock carries ten keys: `council_docs_tag`, `council_docs_commit`,
+`council_docs_tree_sha256`, `council_docs_docassist_wheel`,
+`council_docs_docassist_wheel_sha256`, `council_impl_tag`,
+`council_impl_commit`, `council_impl_tree_sha256`,
+`council_impl_skill_implementation`, `council_impl_skill_decomposition`; it
+is committed together with the release.  A dirty or incomplete lock is FATAL —
+see `docs/spec/planned-architecture/council-distribution.md` §2.2 (spec
+`council-distribution`).
+
 See `dist/README.md` §Releasing.
+
+## 11. Uninstall (three worlds)
+
+```bash
+cd /path/to/council-dist
+bash install.sh --target /path/to/host --uninstall
+```
+
+The uninstall contract reverses exactly the three worlds the installer
+owns (spec `council-distribution` §4.6):
+
+1. **Config** — managed entries removed from `opencode.jsonc` (legacy aside
+   `plugins` entry if still present on a pre-0′ host, legacy
+   `./.council/skills` skills entry).  Foreign entries
+   are never touched; a foreign entry surviving uninstall is expected.
+   Host-wiring managed blocks are also stripped here: the AGENTS.md
+   `council:begin/end` router clause and the README `council:echo` region are
+   removed **only while intact** (byte-equal to the installer's render —
+   compared via `.council/managed-block.md` before `.council/` is moved); a
+   manually edited block is LEFT in place with a WARNING naming the file, so
+   host edits are never destroyed silently.
+2. **Python** — the dedicated `.council/venv/` is deleted.  The host's own
+   python environment was never touched by the installer, so there is
+   nothing to restore there.
+3. **`.council/`** — renamed to `.council.uninstalled-<epoch>` (a backup,
+   never deleted in place; the operator may move or destroy it later).
+
+A failure in any world prints a WARNING and the command exits non-zero;
+fix the cause and re-run — uninstall is idempotent.  A successful uninstall
+leaves no rollback stashes (rollback material lives outside `.council/` only
+until success).  Host-owned templates (`AGENTS.md`, `docs/spec/project-concept/`,
+host manifests and changelogs) are **not** part of the contract — they are
+host files; remove them via the host repo's own history if desired.
+
+## 12. Host-project knowledge acquisition (Host B)
+
+Host-session roles may contribute host-specific knowledge facets; no new code
+runs on the host and the `.council/` container stays read-only. Every host
+action has one owner line below — an action without its line is forbidden
+(consensus `sess-v5-role-knowledge-acquisition` §4c; consensus
+`sess-v5-role-knowledge-web-acquisition` B2):
+
+| Action | Owner line (what to do) |
+|---|---|
+| Facet birth | The host-session role agent writes the facet file under `<host-repo>/knowledge/<role>/` — in the host git project, OUTSIDE `.council/` (path primacy; the container is installer-only). |
+| Profile tail | Take `profile: <host>` from `.council/council.yaml` (guard section, installer-managed; reading the container is allowed, never edit it). Never type the host value by hand. |
+| Promotion shim | Send the finding to Council through the single channel: `tools/extract_project_findings.py` with the mandatory `profile: <host>` tail; a record without a valid tail is refused by construction. |
+| No backflow | Council → host backflow is forbidden; host approvals have no force for Council. All host-originated entries pass the existing promotion gate (cap ≤3, verbatim block); quarantine `unverified-source` is the default, removed only by an in-chat approve of the Council operator naming the object. |
+
+Host approvals never carry authority for Council; the only Council approval
+lives in the Council operator's in-chat thread.

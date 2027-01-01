@@ -217,6 +217,147 @@ if [[ -d ".council/.agents/skills" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
+# SECTIONS (consensus sess-v4-dist-channel D3.1/D5, item-2 remainder): the
+# update path re-verifies the vendored bundle fail-closed EXACTLY like
+# install.sh (shared bundle_verify.sh — one implementation) and re-installs
+# the component sections whose completion markers the host carries.  The
+# council core itself is updated by the manifest loop above, never here.
+# ---------------------------------------------------------------------------
+# shellcheck disable=SC1091
+[[ -f "$NEW_DIR/components/lib/bundle_verify.sh" ]] && source "$NEW_DIR/components/lib/bundle_verify.sh"
+
+# Fragments reference $TARGET_ABS at source time (top-level variable
+# assignments) and update.sh runs with cwd = host project root:
+TARGET_ABS="$(pwd)"
+
+if [[ -f "$NEW_DIR/bundle.lock" ]]; then
+  echo "Verifying new archive bundle against bundle.lock ..."
+  if ! declare -f verify_bundle_against_lock >/dev/null; then
+    echo "ERROR: bundle_verify.sh missing from new archive — refusing section update."
+    exit 1
+  fi
+  verify_bundle_against_lock "$NEW_DIR/bundle.lock" "$NEW_DIR/vendor" || exit 1
+  echo "  [bundle] new archive verified"
+elif ls .council/.install/docassist.complete .council/.install/docshome.complete .council/.install/implhome.complete .council/.install/aside.complete >/dev/null 2>&1; then  # aside.complete = legacy marker, retired below
+  echo "ERROR: host has component sections installed but the new archive has no"
+  echo "       bundle.lock/vendor — refusing to silently regress the bundle."
+  exit 1
+fi
+
+SECTION_RERUN=""
+if [[ -d "$NEW_DIR/components/install.d" ]]; then
+  for frag in "$NEW_DIR"/components/install.d/[0-9][0-9]-*.sh; do
+    [[ -e "$frag" ]] || continue
+    base=${frag##*/}; base=${base%%.sh}; base=${base#*[.-]}
+    SCRIPT_DIR="$NEW_DIR"
+    [[ "$base" == "council" ]] && continue   # council core: manifest loop owns it
+    if [[ -f ".council/.install/$base.complete" ]]; then
+      echo "Re-installing section: $base ..."
+      # shellcheck disable=SC1090
+      source "$frag"
+      if ! install_section_$base; then
+        echo "ERROR: section $base re-install failed — rolling back" >&2
+        rollback_section_$base
+        exit 1
+      fi
+      if ! verify_section_$base; then
+        echo "ERROR: section $base failed verification after update — rolling back" >&2
+        rollback_section_$base
+        exit 1
+      fi
+      echo "$base=$NEW_VERSION" > ".council/.install/$base.complete"
+      SECTION_RERUN="$SECTION_RERUN $base"
+    fi
+  done
+fi
+
+# VA1 migration (2026-12-31): hosts installed before the document-home
+# section existed carry the documentation skill and the writer cluster in the
+# old core manifest; the new core no longer ships them.  Install the
+# 15-docshome section once for any host that has the council section but not
+# its marker (same interface, fail-closed; no-op for framework-only archives).
+if [[ -f ".council/.install/council.complete" \
+      && ! -f ".council/.install/docshome.complete" \
+      && -f "$NEW_DIR/bundle.lock" \
+      && -d "$NEW_DIR/vendor/council-docs" \
+      && -f "$NEW_DIR/components/install.d/15-docshome.sh" ]]; then
+  echo "Installing section: docshome (VA1 migration) ..."
+  SCRIPT_DIR="$NEW_DIR"
+  # shellcheck disable=SC1090
+  source "$NEW_DIR/components/install.d/15-docshome.sh"
+  if ! install_section_docshome; then
+    echo "ERROR: section docshome migration failed — rolling back" >&2
+    rollback_section_docshome
+    exit 1
+  fi
+  if ! verify_section_docshome; then
+    echo "ERROR: section docshome failed verification after update — rolling back" >&2
+    rollback_section_docshome
+    exit 1
+  fi
+  echo "docshome=$NEW_VERSION" > ".council/.install/docshome.complete"
+  SECTION_RERUN="$SECTION_RERUN docshome"
+fi
+
+# VB migration (2026-12-31): hosts installed before the implementation-home
+# section existed carry the implementation/decomposition skills in the old
+# core .agents/skills tree; the new core no longer ships them.  Install the
+# 16-implhome section once for any host that has the council section but not
+# its marker (same interface, fail-closed; no-op for framework-only archives).
+if [[ -f ".council/.install/council.complete" \
+      && ! -f ".council/.install/implhome.complete" \
+      && -f "$NEW_DIR/bundle.lock" \
+      && -d "$NEW_DIR/vendor/council-impl" \
+      && -f "$NEW_DIR/components/install.d/16-implhome.sh" ]]; then
+  echo "Installing section: implhome (VB migration) ..."
+  SCRIPT_DIR="$NEW_DIR"
+  # shellcheck disable=SC1090
+  source "$NEW_DIR/components/install.d/16-implhome.sh"
+  if ! install_section_implhome; then
+    echo "ERROR: section implhome migration failed — rolling back" >&2
+    rollback_section_implhome
+    exit 1
+  fi
+  if ! verify_section_implhome; then
+    echo "ERROR: section implhome failed verification after update — rolling back" >&2
+    rollback_section_implhome
+    exit 1
+  fi
+  echo "implhome=$NEW_VERSION" > ".council/.install/implhome.complete"
+  SECTION_RERUN="$SECTION_RERUN implhome"
+fi
+if [[ -f "$NEW_DIR/bundle.lock" ]]; then
+  cp "$NEW_DIR/bundle.lock" .council/bundle.lock
+  echo "  [bundle] host lock refreshed → .council/bundle.lock"
+fi
+
+# ---------------------------------------------------------------------------
+# Retired section removal — opencode-aside (track 0′, 2026-12-31; pattern
+# TRANSLATOR_REMOVED): a host that still carries the retired aside section
+# (completion marker, vendored tree, managed plugin registration in
+# opencode.jsonc) is migrated in place: notice + managed removal — never a
+# fail-stop.  Foreign config entries are never touched.
+# ---------------------------------------------------------------------------
+ASIDE_REMOVED=0
+if [[ -f ".council/.install/aside.complete" || -d ".council/vendor/opencode-aside" ]]; then
+  ASIDE_REMOVED=1
+fi
+ASIDE_CFG=""
+[[ -f "opencode.jsonc" ]] && ASIDE_CFG="opencode.jsonc"
+[[ -z "$ASIDE_CFG" && -f "opencode.json" ]] && ASIDE_CFG="opencode.json"
+if [[ -n "$ASIDE_CFG" && -f "$NEW_DIR/components/lib/managed_jsonc.py" ]]; then
+  ASIDE_MOUT=""
+  if ASIDE_MOUT=$(python3 "$NEW_DIR/components/lib/managed_jsonc.py" remove-plugin \
+        "$ASIDE_CFG" "./.council/vendor/opencode-aside/plugin/aside" 2>&1); then
+    [[ "$ASIDE_MOUT" == *"MANAGEJC: removed"* ]] && ASIDE_REMOVED=1
+  else
+    echo "  WARNING: [retired aside] could not update $ASIDE_CFG: $ASIDE_MOUT"
+  fi
+fi
+rm -rf ".council/vendor/opencode-aside"
+rm -f ".council/.install/aside.complete"
+
+# ---------------------------------------------------------------------------
 # Update metadata
 # ---------------------------------------------------------------------------
 cp "$NEW_DIR/version.txt" .council/version.lock
@@ -234,6 +375,9 @@ echo "========================================"
 echo "Update complete"
 echo "========================================"
 echo "  $CURRENT_VERSION → $NEW_VERSION"
+if [[ -n "$SECTION_RERUN" ]]; then
+  echo "  Sections re-installed:$SECTION_RERUN"
+fi
 echo "  Backup: $BACKUP_DIR"
 echo ""
 if [[ "$TRANSLATOR_REMOVED" == "1" ]]; then
@@ -253,6 +397,12 @@ if [[ -n "$OLD_EN_ORPHANS" ]]; then
     echo "  - $f"
   done <<< "$OLD_EN_ORPHANS"
   echo "This is a notice, not an error — the update itself completed normally."
+  echo ""
+fi
+if [[ "$ASIDE_REMOVED" == "1" ]]; then
+  echo "NOTE: the retired opencode-aside section was removed from this host:"
+  echo "      managed plugin registration (opencode.jsonc), .council/vendor/opencode-aside/"
+  echo "      and .council/.install/aside.complete (chat is the operator dialog channel)."
   echo ""
 fi
 echo "If anything breaks, restore with:"

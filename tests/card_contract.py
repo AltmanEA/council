@@ -29,8 +29,12 @@ Parser tolerance (negative/robustness):
   - Leading/trailing blank lines are stripped before counting.
 
 Approved Grammar (check_approve):
-  - classification mechanical: bare "approve" → True; "approve: anything" → True.
-  - classification semantic: bare "approve" → False; "approve: <non-empty noun phrase>" → True.
+  - Single closed answer grammar owned by docs/spec/documentation-rules/index.md
+    §6.1; the canonical approval answer token is "одобрено".
+  - classification mechanical: bare "одобрено" → True; "одобрено: anything" → True.
+  - classification semantic: bare "одобрено" → False; "одобрено: <non-empty noun phrase>" → True.
+  - Legacy "approve" / "approve: <object>" (dual-lexicon transition) → False:
+    re-asked, never treated as consent by itself.
   - Boundary rulings (agent-judgment guidance, not code):
       version bump + changelog = mechanical
       glossary term addition = semantic
@@ -259,7 +263,7 @@ def validate_card(lines):
 
 
 def check_approve(reply, classification):
-    """Validate the operator's approval reply against the classify-approve grammar.
+    """Validate the operator's reply against the closed answer grammar (approval token).
 
     Parameters
     ----------
@@ -271,14 +275,21 @@ def check_approve(reply, classification):
     Returns
     -------
     bool
-        True if the reply is a valid approval for the given classification.
+        True if the reply is a valid approval answer for the given classification.
 
-    Grammar:
-      mechanical — bare "approve" → True; "approve: anything" → True.
-      semantic   — bare "approve" → False; "approve: <non-empty noun phrase>" → True.
-                   "approve:" or "approve:   " (empty object) → False.
+    Grammar (single closed answer grammar owned by docs/spec/documentation-rules/index.md
+    §6.1; the canonical approval token is "одобрено"):
+      mechanical — bare "одобрено" → True; "одобрено: anything" → True.
+      semantic   — bare "одобрено" → False; "одобрено: <non-empty noun phrase>" → True.
+                   "одобрено:" or "одобрено:   " (empty object) → False.
       Case-insensitive token match; surrounding whitespace tolerated.
-      Anything not starting with the token "approve" → False.
+      Anything not starting with the token "одобрено" → False — including the
+      legacy "approve" / "approve: <object>" wording (dual-lexicon transition:
+      an old-lexicon reply is re-asked, never interpreted as consent by itself)
+      and the non-approval closed-list answers ("вариант N", "defer", "непонятно").
+      The simple phrase "одобряю"/"да" is accepted only under the §6.1 conditions
+      (single pending decision, last shown card, reversible) and is outside this
+      token contract.
 
     Boundary rulings (documented, not encoded — classification itself remains
     agent judgment):
@@ -286,19 +297,19 @@ def check_approve(reply, classification):
       glossary term addition = semantic
     """
     reply_stripped = reply.strip()
-    # Tokenize: first word (before colon or whitespace) must be "approve"
-    # e.g. "approve: yes" → first word is "approve:" → strip ":" → "approve"
+    # Tokenize: first word (before colon or whitespace) must be "одобрено"
+    # e.g. "одобрено: текст" → first word is "одобрено:" → strip ":" → "одобрено"
     first_word = reply_stripped.split(None, 1)[0] if reply_stripped else ""
     first_token = first_word.rstrip(":")
-    if not first_token or first_token.lower() != "approve":
+    if not first_token or first_token.lower() != "одобрено":
         return False
 
     if classification.lower() == "mechanical":
-        # Bare approve or approve: anything → True
+        # Bare одобрено or одобрено: anything → True
         return True
 
     if classification.lower() == "semantic":
-        # Must have a non-empty object after the approve token
+        # Must have a non-empty object after the approval token
         if len(reply_stripped.split(None, 1)) < 2:
             return False
         # Extract the rest after the first token

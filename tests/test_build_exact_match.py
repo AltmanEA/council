@@ -18,6 +18,15 @@ import subprocess
 import tempfile
 import unittest
 
+try:
+    from tests.support import BASH, require_bash
+except ImportError:
+    from support import BASH, require_bash
+
+
+def setUpModule():
+    require_bash()
+
 WORKTREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD_SH_SRC = os.path.join(WORKTREE, "dist", "build.sh")
 DIST_SRC = os.path.join(WORKTREE, "dist")
@@ -73,6 +82,17 @@ def _setup_build_repo(tmpdir):
         f.write(build_content)
     os.chmod(build_sh, 0o755)
 
+    # Vendoring prerequisites: component repos + relock-produced bundle.lock
+    # (sess-v4-dist-channel).  COUNCIL_ALLOW_DIRTY=1 is baked into the copied
+    # build.sh, so the untracked lock does not trip the dirty guard.
+    fixtures = _make_component_fixtures(tmpdir)
+    vendor_env = os.environ.copy()
+    vendor_env["COUNCIL_DOCS_REPO"] = os.path.join(fixtures, "council-docs")
+    vendor_env["COUNCIL_IMPL_REPO"] = os.path.join(fixtures, "council-impl")
+    relock = _run([BASH, os.path.join(dist_dir, "build.sh"), "--relock"],
+                  cwd=repo, env=vendor_env)
+    assert relock.returncode == 0, f"relock failed: {relock.stderr[:500]}"
+
     # Init git repo
     _run(["git", "init"], cwd=repo)
     _run(["git", "config", "user.email", "test@test.com"], cwd=repo)
@@ -85,13 +105,15 @@ def _setup_build_repo(tmpdir):
     _top_result = _run(["git", "rev-parse", "--show-toplevel"], cwd=repo)
     assert (
         _tags_result.returncode == 0 and _tags_result.stdout.strip() == "" and
-        _top_result.returncode == 0 and _top_result.stdout.strip() == repo
+        _top_result.returncode == 0 and
+        os.path.normcase(os.path.realpath(_top_result.stdout.strip()))
+        == os.path.normcase(os.path.realpath(repo))
     ), (
         f"Repo isolation check failed: tags={_tags_result.stdout.strip()!r}, "
         f"toplevel={_top_result.stdout.strip()!r}"
     )
 
-    return repo, build_sh
+    return repo, build_sh, vendor_env
 
 
 def _copy_item(src, dst):
@@ -105,16 +127,77 @@ def _copy_item(src, dst):
             shutil.copy2(src, dst)
 
 
+def _make_component_fixtures(tmpdir):
+    """Synthetic council-docs + council-impl git repos for vendoring.
+
+    DR-AC8: the docassist package ships inside the council-docs fixture —
+    build.sh rebuilds the wheel from the cd tag offline, no separate repo.
+    """
+    fixtures = os.path.join(tmpdir, "components")
+    # Document-home fixture (VA1): shipped subset paths must exist in the tag.
+    cd = os.path.join(fixtures, "council-docs")
+    for rel in (
+        ".agents/skills/documentation/SKILL.md",
+        "tools/header_geometry.py",
+        "tools/header_geometry_lib/__init__.py",
+        "tools/docmeta.py",
+        "tools/docmeta_lib/__init__.py",
+        "tools/gen_manifest.py",
+        "tools/gen_manifest_lib/__init__.py",
+        "tools/bump_version.py",
+        "tools/bump_version_lib/__init__.py",
+    ):
+        p = os.path.join(cd, *rel.split("/"))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f:
+            f.write("# placeholder\n")
+    # DR-AC8: the docassist package ships inside the council-docs fixture.
+    with open(os.path.join(cd, "pyproject.toml"), "w",
+              encoding="utf-8", newline="\n") as f:
+        f.write('[build-system]\nrequires = ["setuptools>=61"]\n'
+                'build-backend = "setuptools.build_meta"\n\n'
+                '[project]\nname = "docassist"\nversion = "0.0.1"\n\n'
+                '[tool.setuptools]\npackages = ["docassist"]\n')
+    os.makedirs(os.path.join(cd, "docassist"), exist_ok=True)
+    with open(os.path.join(cd, "docassist", "__init__.py"), "w",
+              encoding="utf-8", newline="\n") as f:
+        f.write('__version__ = "0.0.1"\n')
+    # Implementation-home fixture (VB): shipped subset paths + metadata.version
+    # pins the lock records.
+    ci = os.path.join(fixtures, "council-impl")
+    for rel, body in (
+        (".agents/skills/implementation/SKILL.md",
+         '---\nname: implementation\nmetadata:\n  version: "1.13.0"\n---\n# placeholder\n'),
+        (".agents/skills/implementation/helpers/path-gate.sh",
+         "#!/usr/bin/env bash\n"),
+        (".agents/skills/decomposition/SKILL.md",
+         '---\nname: decomposition\nmetadata:\n  version: "1.8.0"\n---\n# placeholder\n'),
+        (".agents/skills/decomposition/helpers/boundary_check.py",
+         "# placeholder\n"),
+    ):
+        p = os.path.join(ci, *rel.split("/"))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8", newline="\n") as f:
+            f.write(body)
+    gid = ["-c", "user.name=Fix", "-c", "user.email=fix@example"]
+    for r in (cd, ci):
+        subprocess.run(["git", "-C", r] + gid + ["init", "-q"], check=True)
+        subprocess.run(["git", "-C", r] + gid + ["add", "-A"], check=True)
+        subprocess.run(["git", "-C", r] + gid + ["commit", "-q", "-m", "f"], check=True)
+        subprocess.run(["git", "-C", r] + gid + ["tag", "v0.0.1"], check=True)
+    return fixtures
+
+
 class TestBuildExactMatchUntagged(unittest.TestCase):
     """Bare build.sh on an untagged commit must fail with exit 1 + FATAL message."""
 
     def test_untagged_exits_1(self):
         """When HEAD has no tag, bare invocation → exit 1."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            repo, build_sh = _setup_build_repo(tmpdir)
+            repo, build_sh, vendor_env = _setup_build_repo(tmpdir)
             # No tags → untagged
 
-            result = _run(["bash", build_sh], cwd=repo)
+            result = _run([BASH, build_sh], cwd=repo)
             self.assertEqual(
                 result.returncode, 1,
                 f"Untagged commit must exit 1, got {result.returncode}: {result.stderr[:500]}",
@@ -131,9 +214,9 @@ class TestBuildExactMatchUntagged(unittest.TestCase):
     def test_untagged_message_content(self):
         """The FATAL message must mention passing VERSION explicitly."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            repo, build_sh = _setup_build_repo(tmpdir)
+            repo, build_sh, vendor_env = _setup_build_repo(tmpdir)
 
-            result = _run(["bash", build_sh], cwd=repo)
+            result = _run([BASH, build_sh], cwd=repo)
             self.assertIn(
                 "VERSION", result.stderr,
                 "FATAL message must mention VERSION argument",
@@ -146,10 +229,10 @@ class TestBuildExactMatchWithTagged(unittest.TestCase):
     def test_tagged_exits_0(self):
         """When HEAD has an exact tag, bare invocation succeeds."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            repo, build_sh = _setup_build_repo(tmpdir)
+            repo, build_sh, vendor_env = _setup_build_repo(tmpdir)
             _run(["git", "tag", "v1.0.0"], cwd=repo)
 
-            result = _run(["bash", build_sh], cwd=repo)
+            result = _run([BASH, build_sh], cwd=repo, env=vendor_env)
             self.assertEqual(
                 result.returncode, 0,
                 f"Tagged commit must exit 0, got {result.returncode}: {result.stderr[:500]}",
@@ -162,10 +245,10 @@ class TestBuildExactMatchExplicitVersion(unittest.TestCase):
     def test_explicit_version_succeeds(self):
         """Explicit VERSION argument bypasses the tag check."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            repo, build_sh = _setup_build_repo(tmpdir)
+            repo, build_sh, vendor_env = _setup_build_repo(tmpdir)
             # No tags — explicit VERSION should still work
 
-            result = _run(["bash", build_sh, "custom-version"], cwd=repo)
+            result = _run([BASH, build_sh, "custom-version"], cwd=repo, env=vendor_env)
             self.assertEqual(
                 result.returncode, 0,
                 f"Explicit VERSION must succeed even without tags, got {result.returncode}: {result.stderr[:500]}",

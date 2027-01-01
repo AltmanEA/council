@@ -2,7 +2,7 @@
 
 id: guide-index
 title: Guide Index
-Version: 0.3.0
+Version: 0.3.1
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/guide-index.changes.md
@@ -19,8 +19,8 @@ changelog-path: CHANGELOGS/guide-index.changes.md
 контекст — сценарии, принципы, пошаговые HOWTO.
 
 Язык определяется деревом: `docs/spec/` → английский, `docs/guide/` → русский
-(`documentation-rules` §3). Guide никогда не переопределяет spec
-(`documentation-rules` §2.7, уровень приоритета 1).
+(`docs/spec/documentation-rules/index.md` §3). Guide никогда не переопределяет spec
+(`docs/spec/documentation-rules/index.md` §2.7, уровень приоритета 1).
 
 ## Карта руководств
 
@@ -38,7 +38,7 @@ changelog-path: CHANGELOGS/guide-index.changes.md
 Протоколы, фазы, форматы и инварианты — в `docs/spec/` (английский). Канонические
 определения доменных терминов — `docs/spec/glossary/index.md`; русские
 эквиваленты глоссария — единственный источник терминологии для этого дерева
-(`documentation-rules` §4).
+(`docs/spec/documentation-rules/index.md` §4).
 
 ## История
 

@@ -2,13 +2,13 @@
 
 title: Session Scenarios
 id: session-scenarios
-Version: 0.1.1
+Version: 0.1.2
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/session-scenarios.changes.md
 spec_refs:
   - {id: "protocol-core", version: "0.14.0"}
-  - {id: "scenario", version: "0.5.1"}
+  - {id: "scenario", version: "0.5.2"}
   - {id: "project-concept", version: "0.4.0"}
 
 ---
@@ -22,7 +22,7 @@ spec_refs:
 [`protocol-core`](../../spec/protocol-core/index.md) (§Interaction Protocol), а
 параметризацию сценариев — [`scenario`](../../spec/scenario/index.md). Формальные
 правила здесь не дублируются: при любом расхождении источник истины — spec
-(`documentation-rules` §2.7).
+(`docs/spec/documentation-rules/index.md` §2.7).
 
 ## Базовая модель: рецепт, вход, исполнение
 

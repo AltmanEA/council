@@ -1,3 +1,4 @@
+<!-- CHANGES v0.5.2: debt A-2: numeric documentation-rules section references normalized to file-bound path form (consensus sess-v3-debt-xref-a2, operator approve 2026-12-22) -->
 <!-- CHANGES v0.5.1: dead reference to removed §3.3 RU workflow replaced with spec-tree note (spec-guide migration M1) -->
 <!-- CHANGES v0.5.0: внедрение CA-3 Task Clarifier (Pre-Council Grill, Hybrid A+) -->
 <!-- CHANGES v0.4.0: Consistency remediation per sess-doc-consistency-review: SUBJ-001 pre-phase inheritance (L16/L28), excluded_core_roles rename completion -->

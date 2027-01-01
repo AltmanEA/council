@@ -1,585 +1,679 @@
-"""Unit tests for tools/extract_project_findings.py — out-of-scope findings channel.
+#!/usr/bin/env python3
+"""test_extract_project_findings.py — contract tests for extract-project-findings.
 
-Every case builds a minimal temp tree with a session dir (containing
-consensus-doc.md) and a backlog file under the CWD root, imports the
-module via sys.path, calls main(argv), inspects exit code, stdout/stderr,
-and the resulting files.
+Written from the module contract (## extract-project-findings) and target task
+T11. Unittest only; deterministic; temp dirs only; no network; no real-clock
+dependence. Layout import: ``tools/`` on ``sys.path``, top-level
+``import extract_project_findings`` — works on the PRE-CHANGE monolith
+(collection never errors). Module-layout invariants are REQUIRED RED on the
+monolith (lib package absent, facade monolithic, oversized functions/file)
+and pass after the rewrite; behaviour tests pin the preserved contract on
+both. Banned-token names are built by concatenation (never literal).
+
+Gap (reported, not guessed): the acceptance criterion "`--help` exits 0"
+conflicts with the target task's parked observation "_NoExitParser exit(0)
+path" — the pre-change monolith's help path exits 2 (the intercepted exit(0)
+does not raise; parsing then fails on the required args), and exit codes are
+preserved by the task. No `--help` exit-code assertion is pinned here.
 """
+import ast
 import hashlib
+import inspect
 import io
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 
-import extract_project_findings  # noqa: E402
+import extract_project_findings as epf  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO_ROOT = os.path.dirname(HERE)
+FACADE = os.path.join(os.path.dirname(HERE), "tools",
+                      "extract_project_findings.py")
+LIB_DIR = os.path.join(os.path.dirname(FACADE),
+                       "extract_project_findings_lib")
+
+#: Public surface per the contract; ``tokens_of`` is explicitly NOT required.
+ALL_EXPECTED = ["main", "parse_action_items", "normalize",
+                "overlap_coefficient", "validate_item"]
+
+#: Banned dynamic-loading tokens, built by concatenation (never literal).
+_BANNED = ["import" + "lib", "__" + "import" + "__", "ex" + "ec"]
+
+SID = "sess-abcd1234"
+SESS8 = SID[:8]
+SUMMARY = "Update the retry policy for CA-5 connections"
+IMPACT = "Prevents cascade failures during maintenance windows"
+NEAR_S = SUMMARY + " now"
+NEAR_I = "Prevent cascade failures during maintenance windows"
+OLD = ("## BLG-%s-1\n- summary: Old entry\n- impact: Old impact\n"
+       "- status: open\n\n" % SESS8)
+BT = chr(96)  # backtick
 
 
-def _seed_hash(text):
-    """sha256 hex of *text* — produces a deterministic valid hash."""
+def _hash(text):
     return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+HASH = _hash(SUMMARY + " " + IMPACT)
+VALID = {"origin": SID + "/operations", "review": "review-operations",
+         "subjects": "SUBJ-001,SUBJ-002", "severity": "high",
+         "profile": "universal", "summary": SUMMARY, "impact": IMPACT,
+         "hash": HASH}
 
-class _TempRoot:
-    """Manage a temporary repo-root tree for one test."""
+
+def _read(path):
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _params(fn):
+    return [p.name for p in inspect.signature(fn).parameters.values()]
+
+
+def _code_lines(src, node):
+    """Physical lines in node range minus blank, comment-only, docstring."""
+    lines = src.splitlines()
+    start = 1 if isinstance(node, ast.Module) else node.lineno
+    end = len(lines) if isinstance(node, ast.Module) else node.end_lineno
+    body = lines[start - 1:end]
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.Expr) and isinstance(child.value, ast.Constant) \
+                and isinstance(child.value.value, str):
+            base = child.value.lineno - start
+            for k in range(base, base + child.value.end_lineno
+                           - child.value.lineno + 1):
+                body[k] = ""
+            break
+    return sum(1 for ln in body if ln.strip()
+               and not ln.strip().startswith("#"))
+
+
+def _cli(*argv):
+    return subprocess.run([sys.executable, FACADE, *argv],
+                          capture_output=True, text=True)
+
+
+def _item(n=1, sep="\xb7", **over):
+    """One backticked-metadata Action Item line; None values drop the field."""
+    fields = {"scope": "project", "origin": SID + "/operations",
+              "review": "review-operations", "subjects": "SUBJ-001,SUBJ-002",
+              "severity": "high", "profile": "universal", "summary": SUMMARY,
+              "impact": IMPACT, "hash": HASH}
+    fields.update(over)
+    meta = (" " + sep + " ").join(
+        "%s: %s" % kv for kv in fields.items() if kv[1] is not None)
+    return "%d. item %d %s%s%s\n" % (n, n, BT, meta, BT)
+
+
+def _err_item(**over):
+    """Item line whose summary/impact/hash stay consistent with ``over``."""
+    summary = over.pop("summary", SUMMARY)
+    impact = over.pop("impact", IMPACT)
+    return _item(summary=summary, impact=impact,
+                 hash=over.pop("hash", _hash(summary + " " + impact)),
+                 **over)
+
+
+def _consensus(*lines):
+    return "# C\n\n## Action Items\n\n" + "".join(lines)
+
+
+def _backlog_entry(bid, summary, impact, with_profile=True):
+    prof = "- profile: universal\n" if with_profile else ""
+    return ("## %s\n- summary: %s\n- origin: %s/old\n"
+            "- related_subjects: SUBJ-099\n- severity: low\n%s"
+            "- impact: %s\n- status: open\n- justification_hash: %s\n\n"
+            % (bid, summary, SID, prof, impact, HASH))
+
+
+class _Tree:
+    """Temp repo tree: <root>/sessions/<sid>/consensus-doc.md; backlog at
+    <root>/backlog/project-backlog.md (the relative CLI arg default)."""
 
     def __init__(self):
         self.root = tempfile.mkdtemp()
+        self.cli_argv = ["--session-dir",
+                         os.path.join(self.root, "sessions", SID),
+                         "--backlog-file", self.backlog]
 
-    @property
-    def sessions(self):
-        p = os.path.join(self.root, "sessions")
-        os.makedirs(p, exist_ok=True)
-        return p
+    def close(self):
+        shutil.rmtree(self.root, ignore_errors=True)
 
-    @property
-    def backlog_path(self):
-        bp = os.path.join(self.root, "backlog", "project-backlog.md")
-        os.makedirs(os.path.dirname(bp), exist_ok=True)
-        return bp
-
-    def session_dir(self, sid):
-        d = os.path.join(self.sessions, sid)
+    def session(self, sid):
+        d = os.path.join(self.root, "sessions", sid)
         os.makedirs(d, exist_ok=True)
         return d
 
-    def cleanup(self):
-        try:
-            shutil.rmtree(self.root)
-        except OSError:
-            pass
-
-    def tearDown(self):
-        self.cleanup()
-
     def write_consensus(self, sid, text):
-        with open(os.path.join(self.session_dir(sid), "consensus-doc.md"),
+        with open(os.path.join(self.session(sid), "consensus-doc.md"),
                   "w", encoding="utf-8") as fh:
             fh.write(text)
 
+    @property
+    def backlog(self):
+        p = os.path.join(self.root, "backlog", "project-backlog.md")
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        return p
+
     def write_backlog(self, text):
-        with open(self.backlog_path, "w", encoding="utf-8") as fh:
+        with open(self.backlog, "w", encoding="utf-8") as fh:
             fh.write(text)
 
     def read_backlog(self):
-        with open(self.backlog_path, encoding="utf-8") as fh:
-            return fh.read()
+        return _read(self.backlog)
 
-    def has_dedup_candidates(self, sid):
-        return os.path.isfile(
-            os.path.join(self.session_dir(sid), "dedup-candidates.md"))
-
-    def read_dedup_candidates(self, sid):
-        with open(os.path.join(self.session_dir(sid), "dedup-candidates.md"),
-                  encoding="utf-8") as fh:
-            return fh.read()
+    def candidates_path(self, sid):
+        return os.path.join(self.session(sid), "dedup-candidates.md")
 
 
-def _run_session(tmp, sid, extra_args=None):
-    """Invoke CLI; returns (exit_code, stdout_text, stderr_text)."""
+def _main(argv):
+    """Call main(argv) capturing prints; assert the 3-tuple contract."""
     out, err = io.StringIO(), io.StringIO()
-    argv = ["--session-dir", tmp.session_dir(sid),
-            "--backlog-file", os.path.relpath(tmp.backlog_path, tmp.root)]
-    if extra_args:
-        argv += list(extra_args)
     with redirect_stdout(out), redirect_stderr(err):
-        result = extract_project_findings.main(argv)
-    return result[0], result[1] or out.getvalue(), result[2] or err.getvalue()
+        result = epf.main(argv)
+    assert len(result) == 3 and isinstance(result[0], int), result
+    assert isinstance(result[1], str) and isinstance(result[2], str), result
+    return result
+
+
+def _run(tree, sid, backlog_rel="backlog/project-backlog.md"):
+    sdir = os.path.join(tree.root, "sessions", sid)
+    bpath = backlog_rel if os.path.isabs(backlog_rel) \
+        else os.path.join(tree.root, backlog_rel)
+    os.makedirs(os.path.dirname(bpath), exist_ok=True)
+    return _main(["--session-dir", sdir, "--backlog-file", backlog_rel])
 
 
 # ---------------------------------------------------------------------------
-# Test fixtures: consensus-doc samples
+# 1. Module layout (REQUIRED RED on the pre-change monolith)
 # ---------------------------------------------------------------------------
 
-_SESSION_ID = "sess-abcd1234"
-_SESS8 = _SESSION_ID[:8]       # sess-abc (literal first 8 chars, includes the "sess-" prefix)
 
-SUMMARY_OK = "Update the retry policy for CA-5 connections"
-IMPACT_OK = "Prevents cascade failures during maintenance windows"
-_HASH_OK = _seed_hash((SUMMARY_OK + " " + IMPACT_OK).lower())
+class ModuleLayout(unittest.TestCase):
+    def test_private_package_exists_beside_facade(self):
+        self.assertTrue(os.path.isdir(LIB_DIR), "private package missing")
+        self.assertTrue(os.path.isfile(os.path.join(LIB_DIR, "__init__.py")))
 
-_GOOD_ITEM = (
-    f"1. {SUMMARY_OK} `scope: project"
-    f" \xb7 origin: {_SESSION_ID}/operations"
-    f" \xb7 review: review-operations"
-    f" \xb7 subjects: SUBJ-001,SUBJ-002"
-    f" \xb7 severity: high"
-    f" \xb7 summary: {SUMMARY_OK}"
-    f" \xb7 impact: {IMPACT_OK}"
-    f" \xb7 hash: {_HASH_OK}`\n"
-)
+    def test_facade_is_thin_reexport_module(self):
+        for node in ast.parse(_read(FACADE)).body:
+            self.assertNotIsInstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef),
+                "facade must be a thin re-export module: line %s"
+                % getattr(node, "lineno", "?"))
 
-_CONSENSUS_ONE = (
-    f"# Consensus\n\n## Action Items\n\n{_GOOD_ITEM}\n"
-)
+    def test_facade_all_is_exact_list(self):
+        self.assertEqual(epf.__all__, ALL_EXPECTED)
 
-_CONSENSUS_MULTIPLE = (
-    "# Consensus\n\n## Action Items\n\n"
-    f"{_GOOD_ITEM}"
-    f"{SUMMARY_OK}_second `scope: project"
-    f" \xb7 origin: {_SESSION_ID}/review"
-    f" \xb7 review: review-meta"
-    f" \xb7 subjects: SUBJ-003"
-    f" \xb7 severity: medium"
-    f" \xb7 summary: {SUMMARY_OK}_second"
-    f" \xb7 impact: Meta update"
-    f" \xb7 hash: {_seed_hash((SUMMARY_OK + '_second' + ' Meta update').lower())}`\n"
-)
+    def test_facade_importable_and_module_file_is_facade(self):
+        self.assertEqual(os.path.abspath(epf.__file__),
+                         os.path.abspath(FACADE))
 
-_NON_PROJECT = "2. Fix typo in docs/en/glossary/index.md\n"
+    def test_lib_modules_import_only_stdlib_and_own_package(self):
+        self.assertTrue(os.path.isdir(LIB_DIR),
+                        "pre-change: lib package not yet created")
+        for name in sorted(os.listdir(LIB_DIR)):
+            if not name.endswith(".py"):
+                continue
+            tree = ast.parse(_read(os.path.join(LIB_DIR, name)))
+            for node in ast.walk(tree):
+                mods = ([a.name for a in node.names]
+                        if isinstance(node, ast.Import) else
+                        [node.module or ""]
+                        if isinstance(node, ast.ImportFrom) else [])
+                for mod in mods:
+                    top = mod.split(".")[0]
+                    self.assertTrue(
+                        top == "extract_project_findings_lib"
+                        or top in sys.stdlib_module_names,
+                        "%s: import %r off-limits" % (name, mod))
 
-_DEFERRED_ITEM = (
-    f"3. Defer migration `scope: project"
-    f" \xb7 origin: {_SESSION_ID}/ops"
-    f" \xb7 review: review-migrate"
-    f" \xb7 subjects: SUBJ-010"
-    f" \xb7 severity: low"
-    f" \xb7 summary: Defer DB migration"
-    f" \xb7 impact: No risk this sprint"
-    f" \xb7 defer: true"
-    f" \xb7 hash: {_seed_hash(('Defer DB migration' + ' No risk this sprint').lower())}`\n"
-)
+    def test_no_banned_tokens_in_owned_py(self):
+        pattern = re.compile(r"\b(?:" + "|".join(_BANNED) + r")\b")
+        self.assertIsNone(pattern.search(_read(os.path.abspath(__file__))),
+                          "test: banned token")
+        sources = {"facade": _read(FACADE)}
+        if os.path.isdir(LIB_DIR):
+            sources.update({"lib:" + n: _read(os.path.join(LIB_DIR, n))
+                            for n in sorted(os.listdir(LIB_DIR))
+                            if n.endswith(".py")})
+        for label, src in sources.items():
+            self.assertIsNone(pattern.search(src), "%s: banned token" % label)
 
-# Pipe-separator variant of _GOOD_ITEM (using " | " instead of " · ")
-_GOOD_ITEM_PIPE = _GOOD_ITEM.replace("\xb7", "|")
-_CONSENSUS_ONE_PIPE = (
-    f"# Consensus\n\n## Action Items\n\n{_GOOD_ITEM_PIPE}\n"
-)
+    def test_functions_and_files_within_size_limits(self):
+        paths = [FACADE]
+        if os.path.isdir(LIB_DIR):
+            paths += [os.path.join(LIB_DIR, n)
+                      for n in sorted(os.listdir(LIB_DIR))
+                      if n.endswith(".py")]
+        for path in paths:
+            src = _read(path)
+            tree = ast.parse(src)
+            self.assertLessEqual(_code_lines(src, tree), 300, path)
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    self.assertLessEqual(
+                        _code_lines(src, node), 30,
+                        "%s: function %s exceeds 30 code lines"
+                        % (path, node.name))
 
 
 # ---------------------------------------------------------------------------
-# Tests
+# 2. Public surface and signatures
 # ---------------------------------------------------------------------------
 
-class TestHappyPath(unittest.TestCase):
-    """Basic happy-path: valid project item → appended."""
 
+class PublicSurface(unittest.TestCase):
+    def test_public_names_present_and_callable(self):
+        for name in ALL_EXPECTED:
+            self.assertTrue(callable(getattr(epf, name)), name)
+
+    def test_tokens_of_not_in_all(self):
+        self.assertNotIn("tokens_of", epf.__all__)
+
+    def test_signature_params(self):
+        self.assertEqual(_params(epf.normalize), ["text"])
+        self.assertEqual(_params(epf.overlap_coefficient),
+                         ["a_tokens", "b_tokens"])
+        self.assertEqual(_params(epf.parse_action_items),
+                         ["consensus_text", "session_id"])
+        self.assertEqual(_params(epf.validate_item), ["item", "session_id"])
+        sig = inspect.signature(epf.main)
+        self.assertEqual(list(sig.parameters), ["argv"])
+        self.assertIsNone(sig.parameters["argv"].default)
+
+
+# ---------------------------------------------------------------------------
+# 3. Pure functions: normalize, overlap_coefficient
+# ---------------------------------------------------------------------------
+
+
+class PureFunctions(unittest.TestCase):
+    def test_normalize(self):
+        self.assertEqual(epf.normalize("  Hello, World!!  "), "hello world")
+        self.assertEqual(epf.normalize("A-B_c  123!"), "a-b_c 123")
+        # tabs/newlines are stripped (not in the kept class), not collapsed
+        self.assertEqual(epf.normalize("Tabs\tand\nnewlines"),
+                         "tabsandnewlines")
+
+    def test_overlap_coefficient(self):
+        self.assertAlmostEqual(
+            epf.overlap_coefficient({"a", "b", "c"}, {"b", "c", "d"}), 2 / 3)
+        self.assertEqual(epf.overlap_coefficient({"a"}, set()), 0.0)
+        self.assertEqual(epf.overlap_coefficient(set(), set()), 0.0)
+        self.assertEqual(epf.overlap_coefficient({"a"}, {"a"}), 1.0)
+
+
+# ---------------------------------------------------------------------------
+# 4. parse_action_items
+# ---------------------------------------------------------------------------
+
+
+class ParseActionItems(unittest.TestCase):
+    def test_section_stops_at_next_heading(self):
+        text = "0. before heading `scope: project`\n" + _consensus(
+            _item(1)) + "\n## Other\n\n" + _item(2, summary="After section")
+        items = epf.parse_action_items(text, SID)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["summary"], SUMMARY)
+
+    def test_whole_text_fallback_when_heading_absent(self):
+        items = epf.parse_action_items(
+            "# C\n\ntext\n" + _item(1) + _item(2, summary="Another"), SID)
+        self.assertEqual(len(items), 2)
+
+    def test_pipe_delimiter_equals_middle_dot(self):
+        self.assertEqual(epf.parse_action_items(_consensus(_item(1)), SID),
+                         epf.parse_action_items(_consensus(_item(1, sep="|")),
+                                                SID))
+
+    def test_only_project_scope_selected(self):
+        items = epf.parse_action_items(
+            _consensus(_item(1, scope="session"), _item(2)), SID)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["summary"], SUMMARY)
+
+    def test_keys_missing_fields_empty_defer_bool(self):
+        item = epf.parse_action_items(
+            _consensus(_item(1, hash=None, profile=None)), SID)[0]
+        self.assertEqual(
+            set(item), {"origin", "review", "subjects", "severity",
+                        "profile", "summary", "impact", "hash", "defer"})
+        self.assertEqual(item["hash"], "")
+        self.assertEqual(item["profile"], "")
+        self.assertIs(item["defer"], False)
+        for val, want in (("true", True), ("TRUE", True), ("false", False)):
+            got = epf.parse_action_items(
+                _consensus(_item(1, defer=val)), SID)[0]["defer"]
+            self.assertIs(got, want, val)
+
+    def test_session_id_accepted_but_unused(self):
+        text = _consensus(_item(1))
+        self.assertEqual(epf.parse_action_items(text, SID),
+                         epf.parse_action_items(text, "other-sess-xyz"))
+
+
+# ---------------------------------------------------------------------------
+# 5. validate_item
+# ---------------------------------------------------------------------------
+
+
+class ValidateItem(unittest.TestCase):
+    def test_valid_returns_none(self):
+        self.assertIsNone(epf.validate_item(VALID, SID))
+
+    def test_each_required_field_enforced(self):
+        for fld in ("origin", "review", "subjects", "severity", "summary",
+                    "impact", "hash", "profile"):
+            with self.subTest(field=fld):
+                err = epf.validate_item(dict(VALID, **{fld: ""}), SID)
+                self.assertTrue(err and err.startswith("ERROR:"), err)
+
+    def test_format_rules(self):
+        cases = [("origin", "sess-x/ops", ("ab/ops", "S/ops", "AB/ops",
+                                           "sess-abcd1234/")),
+                 ("review", "review-x", ("r", "review-", "REVIEW-x")),
+                 ("profile", "docassist", ("My Host", "a/b", "x",
+                                           "UNIVERSAL")),
+                 ("severity", "critical", ("extreme",)),
+                 ("summary", "a" * 80, ("a" * 81,)),
+                 ("impact", "a" * 60, ("a" * 61,)),
+                 ("subjects", "SUBJ-001,SUBJ-002,SUBJ-003",
+                  ("SUBJ-001,SUBJ-002,SUBJ-003,SUBJ-004", "SUBJ-01",
+                   "X001")),
+                 ("hash", "sha256:" + "0" * 64, ("sha256:zzz", HASH[:-1] + "z",
+                                                 "deadbeef"))]
+        for fld, ok, bads in cases:
+            self.assertIsNone(epf.validate_item(dict(VALID, **{fld: ok}),
+                                                SID), fld)
+            for bad in bads:
+                with self.subTest(field=fld, bad=bad):
+                    err = epf.validate_item(dict(VALID, **{fld: bad}), SID)
+                    self.assertTrue(err.startswith("ERROR:"), err)
+
+    def test_profile_universal_accepted(self):
+        self.assertIsNone(
+            epf.validate_item(dict(VALID, profile="universal"), SID))
+
+
+# ---------------------------------------------------------------------------
+# 6. main(argv) direct calls
+# ---------------------------------------------------------------------------
+
+
+class MainAppend(unittest.TestCase):
     def setUp(self):
-        self.tmp = _TempRoot()
+        self.tree = _Tree()
+        self.addCleanup(self.tree.close)
 
-    def tearDown(self):
-        self.tmp.tearDown()
+    def test_happy_path_append(self):
+        self.tree.write_consensus(SID, _consensus(_item()))
+        rc, out, err = _run(self.tree, SID)
+        self.assertEqual((rc, err), (0, ""))
+        self.assertIn("appended BLG-%s-1: %s" % (SESS8, SUMMARY), out)
+        body = self.tree.read_backlog()
+        for frag in ("## BLG-%s-1" % SESS8, "- summary: %s" % SUMMARY,
+                     "- origin: %s/operations" % SID,
+                     "- related_subjects: SUBJ-001, SUBJ-002",
+                     "- profile: universal", "- severity: high",
+                     "- impact: %s" % IMPACT, "- status: open",
+                     "- justification_hash: %s" % HASH):
+            self.assertIn(frag, body)
+        self.assertTrue(body.endswith("\n\n"), "trailing blank-line separation")
 
-    def test_exit_zero_and_output_line(self):
-        self.tmp.write_consensus(_SESSION_ID, _CONSENSUS_ONE)
-        rc, out, _ = _run_session(self.tmp, _SESSION_ID)
+    def test_id_sequences(self):
+        self.tree.write_consensus(SID, _consensus(
+            _item(1), _err_item(summary=SUMMARY + " second",
+                                impact="Meta update", review="review-meta",
+                                severity="medium", subjects="SUBJ-003")))
+        rc, out, _ = _run(self.tree, SID)
         self.assertEqual(rc, 0)
-        self.assertIn(f"appended BLG-{_SESS8}-1:", out)
+        self.assertIn("appended BLG-%s-1:" % SESS8, out)
+        self.assertIn("appended BLG-%s-2:" % SESS8, out)
+        # existing backlog continues the per-prefix sequence
+        self.tree.write_backlog(
+            _backlog_entry("BLG-%s-1" % SESS8, "Old one", "Old impact")
+            + _backlog_entry("BLG-%s-3" % SESS8, "Old three", "Old impact 3"))
+        rc, out, _ = _run(self.tree, SID)
+        self.assertEqual(rc, 0)
+        self.assertIn("appended BLG-%s-4:" % SESS8, out)
+        # a different session starts a new prefix (distinct summary: the
+        # exact-dedup key is summary+impact only, metadata-independent)
+        other = "sess-ffff9999"
+        self.tree.write_consensus(other, _consensus(_item(
+            origin=other + "/ops", summary="Distinct summary for prefix",
+            impact="Distinct impact", review="review-pfx",
+            hash=_hash("Distinct summary for prefix Distinct impact"))))
+        rc, out, _ = _run(self.tree, other)
+        self.assertEqual(rc, 0)
+        self.assertIn("appended BLG-%s-1:" % other[:8], out)
 
-    def test_backlog_contains_correct_entry(self):
-        self.tmp.write_consensus(_SESSION_ID, _CONSENSUS_ONE)
-        _run_session(self.tmp, _SESSION_ID)
-        body = self.tmp.read_backlog()
-        self.assertIn(f"## BLG-{_SESS8}-1", body)
-        self.assertIn(f"- summary: {SUMMARY_OK}", body)
-        self.assertIn(f"- origin: {_SESSION_ID}/operations", body)
-        self.assertIn("- related_subjects: SUBJ-001, SUBJ-002", body)
-        self.assertIn("- severity: high", body)
-        self.assertIn(f"- impact: {IMPACT_OK}", body)
-        self.assertIn("- status: open", body)
-        self.assertIn(f"- justification_hash: {_HASH_OK}", body)
-        self.assertNotIn("link_to_task_brief", body)
-
-    def test_atomic_write_result(self):
-        self.tmp.write_consensus(_SESSION_ID, _CONSENSUS_ONE)
-        _run_session(self.tmp, _SESSION_ID)
-        self.assertTrue(os.path.getsize(self.tmp.backlog_path) > 0)
+    def test_atomic_write_invariant(self):
+        self.tree.write_backlog(OLD)
+        self.tree.write_consensus(SID, _consensus(_item()))
+        rc, out, _ = _run(self.tree, SID)
+        self.assertEqual(rc, 0)
+        self.assertIn("appended BLG-%s-2:" % SESS8, out)
+        body = self.tree.read_backlog()
+        self.assertTrue(body.startswith("## BLG-%s-1" % SESS8),
+                        "old content preserved")
+        self.assertIn("\n\n## BLG-%s-2" % SESS8, body,
+                      "blank-line separation between old and new")
+        tmps = [n for n in os.listdir(os.path.dirname(self.tree.backlog))
+                if n.endswith(".tmp")]
+        self.assertEqual(tmps, [], "no temp file left behind")
 
 
-class TestIdSequence(unittest.TestCase):
-    """ID assignment: sequence continues per-prefix."""
-
+class MainDedup(unittest.TestCase):
     def setUp(self):
-        self.tmp = _TempRoot()
+        self.tree = _Tree()
+        self.addCleanup(self.tree.close)
 
-    def tearDown(self):
-        self.tmp.tearDown()
-
-    def test_two_items_same_session(self):
-        self.tmp.write_consensus(_SESSION_ID, _CONSENSUS_MULTIPLE)
-        rc, out, _ = _run_session(self.tmp, _SESSION_ID)
-        self.assertEqual(rc, 0)
-        self.assertIn(f"appended BLG-{_SESS8}-1:", out)
-        self.assertIn(f"appended BLG-{_SESS8}-2:", out)
-
-    def test_existing_backlog_continues_sequence(self):
-        existing = (
-            f"## BLG-{_SESS8}-1\n"
-            f"- summary: Old item\n"
-            f"- origin: {_SESSION_ID}/old\n"
-            f"- related_subjects: SUBJ-099\n"
-            f"- severity: low\n"
-            f"- impact: Old impact\n"
-            f"- status: resolved\n"
-            f"- justification_hash: {_seed_hash('old')}\n"
-            f"\n"
-            f"## BLG-{_SESS8}-2\n"
-            f"- summary: Previous second\n"
-            f"- origin: {_SESSION_ID}/old2\n"
-            f"- related_subjects: SUBJ-098\n"
-            f"- severity: low\n"
-            f"- impact: Old impact 2\n"
-            f"- status: open\n"
-            f"- justification_hash: {_seed_hash('old2')}\n"
-        )
-        self.tmp.write_backlog(existing)
-        self.tmp.write_consensus(_SESSION_ID, _CONSENSUS_ONE)
-        rc, out, _ = _run_session(self.tmp, _SESSION_ID)
-        self.assertEqual(rc, 0)
-        self.assertIn(f"appended BLG-{_SESS8}-3:", out)
-
-    def test_new_prefix_for_different_session(self):
-        other_sid = "sess-ffff9999"
-        self.tmp.write_consensus(
-            other_sid, f"# C\n\n## Action Items\n\n{_GOOD_ITEM.replace(_SESSION_ID, other_sid)}\n")
-        rc, out, _ = _run_session(self.tmp, other_sid)
-        self.assertEqual(rc, 0)
-        self.assertIn(f"BLG-{other_sid[:8]}-1", out)
-
-
-class TestExactDuplicate(unittest.TestCase):
-    """Re-running the same consensus doc skips duplicates."""
-
-    def setUp(self):
-        self.tmp = _TempRoot()
-
-    def tearDown(self):
-        self.tmp.tearDown()
-
-    def test_exact_duplicate_skipped(self):
-        self.tmp.write_consensus(_SESSION_ID, _CONSENSUS_ONE)
-        rc1, out1, _ = _run_session(self.tmp, _SESSION_ID)
+    def _append_then(self, item, expect):
+        """Seed one item, re-run with ``item`` (line or None), assert."""
+        self.tree.write_consensus(SID, _consensus(_item()))
+        rc1, _, _ = _run(self.tree, SID)
         self.assertEqual(rc1, 0)
-        self.assertIn(f"appended BLG-{_SESS8}-1:", out1)
+        if item is not None:
+            self.tree.write_consensus(SID, _consensus(item))
+        rc, out, _ = _run(self.tree, SID)
+        self.assertEqual(rc, expect[0])
+        self.assertIn(expect[1], out)
+        self.assertEqual(self.tree.read_backlog().count("## BLG-"),
+                         expect[2])
+        return out
 
-        rc2, out2, _ = _run_session(self.tmp, _SESSION_ID)
-        self.assertEqual(rc2, 0)
-        self.assertIn("skip (exact duplicate", out2)
-        body = self.tmp.read_backlog()
-        self.assertEqual(body.count(f"## BLG-{_SESS8}-"), 1)
+    def test_exact_duplicate_skip_on_rerun(self):
+        self._append_then(None, (0, "skip (exact duplicate of BLG-%s-1): %s"
+                                 % (SESS8, SUMMARY), 1))
 
+    def test_exact_dedup_independent_of_metadata(self):
+        self._append_then(_item(review="review-other", subjects="SUBJ-005",
+                                severity="low", origin=SID + "/review"),
+                          (0, "skip (exact duplicate of BLG-%s-1):" % SESS8,
+                           1))
 
-class TestNearDuplicate(unittest.TestCase):
-    """Near-duplicate detection via Jaccard token-set similarity ≥ 0.7."""
+    def test_pipe_separator_exact_duplicate_across_runs(self):
+        self._append_then(_item(sep="|"),
+                          (0, "skip (exact duplicate of BLG-%s-1):" % SESS8,
+                           1))
 
-    def setUp(self):
-        self.tmp = _TempRoot()
+    def test_near_dup_candidate_not_appended(self):
+        out = self._append_then(_err_item(summary=NEAR_S, impact=NEAR_I,
+                                          review="review-near",
+                                          subjects="SUBJ-005",
+                                          severity="medium"),
+                                (1, "DEDUP-CANDIDATE vs BLG-%s-1: %s"
+                                 % (SESS8, NEAR_S), 1))
+        self.assertIn(NEAR_S, out)
+        body = _read(self.tree.candidates_path(SID))
+        self.assertIn("## DEDUP-CANDIDATE", body)
+        self.assertIn("- summary: %s" % NEAR_S, body)
+        self.assertIn("- matched_vs: BLG-%s-1" % SESS8, body)
 
-    def tearDown(self):
-        self.tmp.tearDown()
-
-    def test_near_dup_emits_candidate_not_appended(self):
-        self.tmp.write_consensus(_SESSION_ID, _CONSENSUS_ONE)
-        _run_session(self.tmp, _SESSION_ID)
-
-        near_summary = "Update the retry policy for CA-5 connections now"
-        near_impact = "Prevent cascade failures during maintenance windows"
-        near_hash = _seed_hash((near_summary + " " + near_impact).lower())
-        near_item = (
-            f"1. {near_summary} `scope: project"
-            f" \xb7 origin: {_SESSION_ID}/ops"
-            f" \xb7 review: review-near"
-            f" \xb7 subjects: SUBJ-005"
-            f" \xb7 severity: medium"
-            f" \xb7 summary: {near_summary}"
-            f" \xb7 impact: {near_impact}"
-            f" \xb7 hash: {near_hash}`\n"
-        )
-        near_consensus = f"# Consensus\n\n## Action Items\n\n{near_item}\n"
-        self.tmp.write_consensus(_SESSION_ID, near_consensus)
-        rc, out, _ = _run_session(self.tmp, _SESSION_ID)
+    def test_mixed_clean_and_near_dup(self):
+        self.tree.write_backlog(_backlog_entry(
+            "BLG-%s-1" % SESS8, "Update the CA-5 retry policy",
+            "Prevention"))
+        near_s = "Update the CA-5 retry policies for connections now"
+        near_i = "Preventing cascade failures during maintenance windows"
+        clean_s = "Run smoke tests nightly"
+        clean_i = "Catch regressions early"
+        self.tree.write_consensus(SID, _consensus(
+            _err_item(summary=near_s, impact=near_i, review="review-n",
+                      subjects="SUBJ-002"),
+            _err_item(n=2, summary=clean_s, impact=clean_i,
+                      review="review-t", subjects="SUBJ-003",
+                      severity="low")))
+        rc, out, _ = _run(self.tree, SID)
         self.assertEqual(rc, 1)
-        self.assertIn("DEDUP-CANDIDATE vs BLG-", out)
-        body = self.tmp.read_backlog()
-        self.assertEqual(body.count("## BLG-"), 1)
-
-    def test_dedup_candidates_file_created(self):
-        self.tmp.write_consensus(_SESSION_ID, _CONSENSUS_ONE)
-        _run_session(self.tmp, _SESSION_ID)
-
-        near_summary = "Update the retry policy for CA-5 connections now"
-        near_impact = "Prevent cascade failures during maintenance windows"
-        near_hash = _seed_hash((near_summary + " " + near_impact).lower())
-        near_item = (
-            f"2. {near_summary} `scope: project"
-            f" \xb7 origin: {_SESSION_ID}/ops"
-            f" \xb7 review: review-cand"
-            f" \xb7 subjects: SUBJ-005"
-            f" \xb7 severity: medium"
-            f" \xb7 summary: {near_summary}"
-            f" \xb7 impact: {near_impact}"
-            f" \xb7 hash: {near_hash}`\n"
-        )
-        near_consensus = f"# Consensus\n\n## Action Items\n\n{near_item}\n"
-        self.tmp.write_consensus(_SESSION_ID, near_consensus)
-        _run_session(self.tmp, _SESSION_ID)
-        self.assertTrue(self.tmp.has_dedup_candidates(_SESSION_ID))
-        cand_body = self.tmp.read_dedup_candidates(_SESSION_ID)
-        self.assertIn("## DEDUP-CANDIDATE", cand_body)
+        self.assertIn("DEDUP-CANDIDATE vs BLG-%s-1:" % SESS8, out)
+        self.assertIn("appended BLG-%s-2: %s" % (SESS8, clean_s), out)
+        self.assertEqual(self.tree.read_backlog().count("## BLG-"), 2)
+        self.assertTrue(os.path.isfile(self.tree.candidates_path(SID)))
 
 
-class TestValidationFailure(unittest.TestCase):
-    """Invalid metadata → exit 2, nothing written."""
-
+class MainErrors(unittest.TestCase):
     def setUp(self):
-        self.tmp = _TempRoot()
+        self.tree = _Tree()
+        self.addCleanup(self.tree.close)
 
-    def tearDown(self):
-        self.tmp.tearDown()
+    def test_validation_failures_exit_two_write_nothing(self):
+        bads = [_err_item(hash=None), _err_item(severity="extreme"),
+                _err_item(summary="a" * 81), _err_item(subjects=""),
+                _err_item(subjects="SUBJ-001,SUBJ-002,SUBJ-003,SUBJ-004"),
+                _err_item(hash="sha256:zzzz"), _err_item(origin="ab/ops"),
+                _err_item(review="r"), _err_item(profile=None),
+                _err_item(profile="My Host"), _err_item(profile="a/b"),
+                _err_item(profile="x"), _err_item(profile="UNIVERSAL")]
+        for bad in bads:
+            with self.subTest(bad=bad[:30]):
+                tree = _Tree()
+                try:
+                    tree.write_consensus(SID, _consensus(bad))
+                    rc, out, err = _run(tree, SID)
+                    self.assertEqual((rc, out), (2, ""))
+                    self.assertIn("ERROR:", err)
+                    self.assertFalse(os.path.exists(tree.backlog))
+                    self.assertFalse(
+                        os.path.isfile(tree.candidates_path(SID)))
+                finally:
+                    tree.close()
 
-    def test_missing_hash_field(self):
-        bad = ("1. Some fix `scope: project"
-               f" \xb7 origin: {_SESSION_ID}/ops"
-               f" \xb7 review: review-x"
-               f" \xb7 subjects: SUBJ-001"
-               f" \xb7 severity: low"
-               f" \xb7 summary: Short summary"
-               f" \xb7 impact: Low impact`\n")
-        self.tmp.write_consensus(_SESSION_ID, f"# C\n\n## Action Items\n\n{bad}")
-        rc, _, err = _run_session(self.tmp, _SESSION_ID)
-        self.assertEqual(rc, 2)
-        self.assertIn("ERROR:", err)
-
-    def test_invalid_severity(self):
-        bad = (f"1. Item `scope: project"
-               f" \xb7 origin: {_SESSION_ID}/ops"
-               f" \xb7 review: r"
-               f" \xb7 subjects: SUBJ-001"
-               f" \xb7 severity: extreme"
-               f" \xb7 summary: S"
-               f" \xb7 impact: I"
-               f" \xb7 hash: {_seed_hash('S I')}`\n")
-        self.tmp.write_consensus(_SESSION_ID, f"# C\n\n## Action Items\n\n{bad}")
-        rc, _, err = _run_session(self.tmp, _SESSION_ID)
-        self.assertEqual(rc, 2)
-        self.assertIn("ERROR:", err)
-
-    def test_summary_too_long(self):
-        long_summary = "a" * 81
-        bad = (f"1. x `scope: project"
-               f" \xb7 origin: {_SESSION_ID}/ops"
-               f" \xb7 review: r"
-               f" \xb7 subjects: SUBJ-001"
-               f" \xb7 severity: low"
-               f" \xb7 summary: {long_summary}"
-               f" \xb7 impact: i"
-               f" \xb7 hash: {_seed_hash(long_summary + ' i')}`\n")
-        self.tmp.write_consensus(_SESSION_ID, f"# C\n\n## Action Items\n\n{bad}")
-        rc, _, err = _run_session(self.tmp, _SESSION_ID)
-        self.assertEqual(rc, 2)
-        self.assertIn("ERROR:", err)
-
-    def test_empty_subjects(self):
-        bad = (f"1. Item `scope: project"
-               f" \xb7 origin: {_SESSION_ID}/ops"
-               f" \xb7 review: r"
-               f" \xb7 subjects: "
-               f" \xb7 severity: low"
-               f" \xb7 summary: S"
-               f" \xb7 impact: I"
-               f" \xb7 hash: {_seed_hash('S I')}`\n")
-        self.tmp.write_consensus(_SESSION_ID, f"# C\n\n## Action Items\n\n{bad}")
-        rc, _, err = _run_session(self.tmp, _SESSION_ID)
-        self.assertEqual(rc, 2)
-        self.assertIn("ERROR:", err)
-
-    def test_four_subjects(self):
-        bad = (f"1. Item `scope: project"
-               f" \xb7 origin: {_SESSION_ID}/ops"
-               f" \xb7 review: r"
-               f" \xb7 subjects: SUBJ-001,SUBJ-002,SUBJ-003,SUBJ-004"
-               f" \xb7 severity: low"
-               f" \xb7 summary: S"
-               f" \xb7 impact: I"
-               f" \xb7 hash: {_seed_hash('S I')}`\n")
-        self.tmp.write_consensus(_SESSION_ID, f"# C\n\n## Action Items\n\n{bad}")
-        rc, _, err = _run_session(self.tmp, _SESSION_ID)
-        self.assertEqual(rc, 2)
-        self.assertIn("ERROR:", err)
-
-    def test_invalid_hash_format(self):
-        bad = (f"1. Item `scope: project"
-               f" \xb7 origin: {_SESSION_ID}/ops"
-               f" \xb7 review: r"
-               f" \xb7 subjects: SUBJ-001"
-               f" \xb7 severity: low"
-               f" \xb7 summary: S"
-               f" \xb7 impact: I"
-               f" \xb7 hash: sha256:zzzz`\n")
-        self.tmp.write_consensus(_SESSION_ID, f"# C\n\n## Action Items\n\n{bad}")
-        rc, _, err = _run_session(self.tmp, _SESSION_ID)
-        self.assertEqual(rc, 2)
-        self.assertIn("ERROR:", err)
-
-    def test_origin_session_mismatch(self):
-        bad = (f"1. Item `scope: project"
-               f" \xb7 origin: sess-other1234/ops"
-               f" \xb7 review: r"
-               f" \xb7 subjects: SUBJ-001"
-               f" \xb7 severity: low"
-               f" \xb7 summary: S"
-               f" \xb7 impact: I"
-               f" \xb7 hash: {_seed_hash('S I')}`\n")
-        self.tmp.write_consensus(_SESSION_ID, f"# C\n\n## Action Items\n\n{bad}")
-        rc, _, err = _run_session(self.tmp, _SESSION_ID)
-        self.assertEqual(rc, 2)
-        self.assertIn("ERROR:", err)
-
-
-class TestDeferMarker(unittest.TestCase):
-    """defer: true → status: deferred."""
-
-    def setUp(self):
-        self.tmp = _TempRoot()
-
-    def tearDown(self):
-        self.tmp.tearDown()
-
-    def test_deferred_status_in_backlog(self):
-        self.tmp.write_consensus(_SESSION_ID, _CONSENSUS_ONE)
-        _run_session(self.tmp, _SESSION_ID)
-
-        self.tmp.write_consensus(_SESSION_ID, _DEFERRED_ITEM)
-        rc, out, _ = _run_session(self.tmp, _SESSION_ID)
+    def test_defer_true_marks_deferred(self):
+        self.tree.write_consensus(SID, _consensus(_item(defer="true")))
+        rc, _, _ = _run(self.tree, SID)
         self.assertEqual(rc, 0)
-        body = self.tmp.read_backlog()
-        self.assertIn("- status: deferred", body)
-
-
-class TestUsageError(unittest.TestCase):
-    """Missing arguments or missing files → exit 2."""
-
-    def setUp(self):
-        self.tmp = _TempRoot()
-
-    def tearDown(self):
-        self.tmp.tearDown()
-
-    def test_missing_session_dir_arg(self):
-        rc, _, _ = extract_project_findings.main(["--backlog-file", "b"])
-        self.assertEqual(rc, 2)
-
-    def test_missing_backlog_file_arg(self):
-        rc, _, _ = extract_project_findings.main(["--session-dir", "/tmp/x"])
-        self.assertEqual(rc, 2)
+        self.assertIn("- status: deferred", self.tree.read_backlog())
 
     def test_missing_consensus_doc(self):
-        sdir = self.tmp.session_dir("sess-xxxx0000")
-        rc, _, err = _run_session(self.tmp, "sess-xxxx0000")
-        self.assertEqual(rc, 2)
-        self.assertIn("ERROR:", err)
+        sdir = self.tree.session("sess-xxxx0000")
+        rc, out, err = _run(self.tree, "sess-xxxx0000")
+        self.assertEqual((rc, out), (2, ""))
+        self.assertEqual(
+            err, "ERROR: consensus document not found: %s\n"
+            % os.path.join(sdir, "consensus-doc.md"))
 
+    def test_no_project_scope_items(self):
+        self.tree.write_consensus(SID, "just text, no items\n")
+        self.assertEqual(_run(self.tree, SID),
+                         (0, "no project-scope items\n", ""))
 
-class TestNoProjectScopeItems(unittest.TestCase):
-    """Consensus doc with no project-scope items → no-op, exit 0."""
+    def test_usage_errors_return_two_empty_empty(self):
+        for argv in (["--backlog-file", "b"], ["--session-dir", "/nope"]):
+            with self.subTest(argv=argv):
+                out, err = io.StringIO(), io.StringIO()
+                with redirect_stdout(out), redirect_stderr(err):
+                    self.assertEqual(epf.main(argv), (2, "", ""))
 
-    def setUp(self):
-        self.tmp = _TempRoot()
-
-    def tearDown(self):
-        self.tmp.tearDown()
-
-    def test_non_project_only(self):
-        self.tmp.write_consensus(_SESSION_ID, _NON_PROJECT)
-        rc, out, _ = _run_session(self.tmp, _SESSION_ID)
+    def test_backlog_path_resolution(self):
+        self.tree.write_consensus(SID, _consensus(_item()))
+        rc, _, _ = _run(self.tree, SID, "backlog/project-backlog.md")
         self.assertEqual(rc, 0)
-        self.assertIn("no project-scope items", out)
+        self.assertTrue(os.path.isfile(self.tree.backlog))
+        elsewhere = os.path.join(self.tree.root, "other", "b.md")
+        os.makedirs(os.path.dirname(elsewhere))
+        rc, _, _ = _run(self.tree, SID, elsewhere)
+        self.assertEqual(rc, 0)
+        self.assertIn("## BLG-%s-1" % SESS8, _read(elsewhere))
+
+    def test_historical_backlog_without_profile_ok(self):
+        hs, hi = "Historical entry old style", "Pre-mandation record"
+        self.tree.write_backlog(_backlog_entry(
+            "BLG-%s-1" % SESS8, hs, hi, with_profile=False))
+        self.tree.write_consensus(SID, _consensus(_err_item(
+            summary=hs, impact=hi)))
+        rc, out, _ = _run(self.tree, SID)
+        self.assertEqual(rc, 0)
+        self.assertIn("skip (exact duplicate of BLG-%s-1):" % SESS8, out)
+        self.tree.write_consensus(SID, _consensus(_err_item(
+            n=2, summary="Fresh profiled entry",
+            impact="Post-history promotion")))
+        rc, out, _ = _run(self.tree, SID)
+        self.assertEqual(rc, 0)
+        self.assertIn("appended BLG-%s-2:" % SESS8, out)
+
+    def test_profile_universal_and_host_accepted(self):
+        self.tree.write_consensus(
+            SID, _consensus(_item(profile="universal"),
+                            _err_item(n=2, profile="docassist",
+                                      summary="Host profile item",
+                                      impact="Docassist origin")))
+        rc, _, _ = _run(self.tree, SID)
+        self.assertEqual(rc, 0)
+        body = self.tree.read_backlog()
+        self.assertIn("- profile: universal", body)
+        self.assertIn("- profile: docassist", body)
 
 
-class TestMixed(unittest.TestCase):
-    """One valid item + one near-duplicate."""
+# ---------------------------------------------------------------------------
+# 7. CLI as a real subprocess (sys.executable, temp tree)
+# ---------------------------------------------------------------------------
 
+
+class CliSubprocess(unittest.TestCase):
     def setUp(self):
-        self.tmp = _TempRoot()
+        self.tree = _Tree()
+        self.addCleanup(self.tree.close)
 
-    def tearDown(self):
-        self.tmp.tearDown()
+    def test_happy_path(self):
+        self.tree.write_consensus(SID, _consensus(_item()))
+        proc = _cli(*self.tree.cli_argv)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("appended BLG-%s-1:" % SESS8, proc.stdout)
+        self.assertIn("## BLG-%s-1" % SESS8, self.tree.read_backlog())
 
-    def test_clean_appended_near_dup_candidate(self):
-        # Seed backlog with an existing entry that will be near-dup'd
-        old_hash = _seed_hash(("Update the CA-5 retry policy" + " Prevention").lower())
-        existing = (
-            f"## BLG-{_SESS8}-1\n"
-            f"- summary: Update the CA-5 retry policy"
-            f"\n- origin: {_SESSION_ID}/old\n"
-            f"- related_subjects: SUBJ-001\n"
-            f"- severity: high\n"
-            f"- impact: Prevention\n"
-            f"- status: open\n"
-            f"- justification_hash: {old_hash}\n"
-        )
-        self.tmp.write_backlog(existing)
+    def test_near_dup_exit_one(self):
+        self.tree.write_consensus(SID, _consensus(_item()))
+        _cli(*self.tree.cli_argv)
+        self.tree.write_consensus(SID, _consensus(_err_item(
+            summary=NEAR_S, impact=NEAR_I, review="review-near",
+            subjects="SUBJ-005", severity="medium")))
+        proc = _cli(*self.tree.cli_argv)
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("DEDUP-CANDIDATE", proc.stdout)
 
-        close_summary = "Update the CA-5 retry policies for connections now"
-        close_impact = "Preventing cascade failures during maintenance windows"
-        close_hash = _seed_hash((close_summary + " " + close_impact).lower())
-        near_item = (
-            f"1. Near-duplicate attempt `scope: project"
-            f" \xb7 origin: {_SESSION_ID}/n"
-            f" \xb7 review: review-n"
-            f" \xb7 subjects: SUBJ-002"
-            f" \xb7 severity: high"
-            f" \xb7 summary: {close_summary}"
-            f" \xb7 impact: {close_impact}"
-            f" \xb7 hash: {close_hash}`\n"
-        )
-        clean_summary = "Run smoke tests nightly"
-        clean_impact = "Catch regressions early"
-        clean_hash = _seed_hash((clean_summary + " " + clean_impact).lower())
-        clean_item = (
-            f"2. Clean item here `scope: project"
-            f" \xb7 origin: {_SESSION_ID}/t"
-            f" \xb7 review: review-t"
-            f" \xb7 subjects: SUBJ-003"
-            f" \xb7 severity: low"
-            f" \xb7 summary: {clean_summary}"
-            f" \xb7 impact: {clean_impact}"
-            f" \xb7 hash: {clean_hash}`\n"
-        )
-        self.tmp.write_consensus(_SESSION_ID,
-                                 f"# C\n\n## Action Items\n\n{near_item}{clean_item}")
-        rc, out, _ = _run_session(self.tmp, _SESSION_ID)
-        self.assertEqual(rc, 1)
-        self.assertIn("appended", out)
-        self.assertIn("DEDUP-CANDIDATE vs BLG-", out)
-        self.assertEqual(self.tmp.read_backlog().count("## BLG-"), 2)
-        self.assertTrue(self.tmp.has_dedup_candidates(_SESSION_ID))
+    def test_missing_consensus_exit_two(self):
+        self.tree.session("sess-xxxx0000")
+        proc = _cli("--session-dir",
+                    os.path.join(self.tree.root, "sessions", "sess-xxxx0000"),
+                    "--backlog-file", self.tree.backlog)
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("ERROR:", proc.stderr)
 
-
-class TestPipeSeparator(unittest.TestCase):
-    """The pipe separator ` | ` works identically to ` · `."""
-
-    def setUp(self):
-        self.tmp = _TempRoot()
-
-    def tearDown(self):
-        self.tmp.tearDown()
-
-    def test_pipe_separator_parsed(self):
-        """Using ` | ` as metadata delimiter → same result as ` · `."""
-        # First run with bullet (·) separators
-        self.tmp.write_consensus(_SESSION_ID, _CONSENSUS_ONE)
-        rc1, out1, _ = _run_session(self.tmp, _SESSION_ID)
-        self.assertEqual(rc1, 0)
-        self.assertIn(f"appended BLG-{_SESS8}-1:", out1)
-
-        # Second run with pipe (|) separators — exact duplicate by content
-        self.tmp.write_consensus(_SESSION_ID, _CONSENSUS_ONE_PIPE)
-        rc2, out2, _ = _run_session(self.tmp, _SESSION_ID)
-        self.assertEqual(rc2, 0)
-        self.assertIn("skip (exact duplicate", out2)
+    def test_missing_required_args_exit_two(self):
+        for argv in (("--backlog-file", "b"), ("--session-dir", "/nope")):
+            with self.subTest(argv=argv):
+                proc = _cli(*argv)
+                self.assertEqual(proc.returncode, 2,
+                                 proc.stdout + proc.stderr)
 
 
 if __name__ == "__main__":

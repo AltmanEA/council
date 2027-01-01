@@ -235,14 +235,14 @@
     },
     {
       "id": "DOC-M-03",
-      "statement": "Approve grammar: bare approve approves a mechanical change; semantic requires approve: <object> naming its object.",
+      "statement": "Approval answer grammar (documentation-rules §6.1): одобрено approves a mechanical change; a semantic change requires одобрено: <object> naming its object in simple words; a reply in the legacy approve / approve: <object> wording is re-asked during the dual-lexicon transition.",
       "source": {
         "path": "docs/spec/documenter-service/index.md",
         "section": "Operating model"
       },
       "enforceability": "LLM SELF-MONITORED",
       "enforcement_point": "operator act at step-(3); rendered on Approval Card",
-      "observable_assertion": "mechanical changes receive bare 'approve'; semantic changes require 'approve: <noun phrase>' with named object",
+      "observable_assertion": "mechanical changes receive 'одобрено'; semantic changes require 'одобрено: <noun phrase>' with named object; a legacy 'approve' / 'approve: <object>' reply is re-asked, not treated as consent",
       "status": "specified"
     },
     {

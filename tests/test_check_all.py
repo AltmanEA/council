@@ -90,11 +90,13 @@ class TestCleanCorpus(unittest.TestCase):
 
     def test_fixture_manifest_is_in_parity(self):
         # Guard: the checked-in fixture manifest must equal generated output.
-        with open(os.path.join(CORPUS, "docs-manifest.yaml"), "rb") as fh:
+        # Text mode normalizes CRLF to LF so a Windows checkout with
+        # core.autocrlf=true stays in parity with the generated LF output.
+        with open(os.path.join(CORPUS, "docs-manifest.yaml"), encoding="utf-8") as fh:
             on_disk = fh.read()
         text, errors = gen_manifest.generate(CORPUS)
         self.assertEqual(errors, [])
-        self.assertEqual(text.encode("utf-8"), on_disk)
+        self.assertEqual(text, on_disk)
 
 
 class TestContractRenderExitCodes(unittest.TestCase):
@@ -299,6 +301,29 @@ class TestRule1LineCount(unittest.TestCase):
         self.assertEqual(len(hits), 1)
         self.assertEqual(hits[0]["file"], "docs/en/beta/index.md")
         self.assertEqual(rc, 1 if not hits else 2)
+
+    def test_docassist_metadata_comments_not_counted(self):
+        """@id stamping is metadata: docassist metadata comment lines
+        (bare `<!-- @id: E-… -->` under headings, full doc line under H1)
+        never count toward the rule-1 ceiling (documentation-rules §7.3:
+        "excluding metadata")."""
+        root = _clean_root()
+        body = "\n".join(f"line {i}" for i in range(198))
+        _write_doc(root, "docs/en/beta/index.md",
+                   "# Beta Document\n"
+                   "<!-- @id: D-AAAAAAAAAA | @version: 0 | @status: draft "
+                   "| @changelog: CHANGELOGS/council-live.md -->\n"
+                   "id: beta\n"
+                   "Version: 0.1\n"
+                   "Status: draft\n"
+                   "Abstraction: conceptual\n"
+                   "changelog-path: CHANGELOGS/beta.changes.md\n\n"
+                   "## Purpose\n"
+                   "<!-- @id: E-BBBBBBBBBB -->\n\n" + body + "\n")
+        _touch_manifest(root)
+        rc, records = _jsonl(root)
+        self.assertEqual(_find(records, rule="line-count"), [])
+        self.assertEqual(rc, 0)
 
     def test_metadata_and_blank_lines_not_counted(self):
         root = _clean_root()
@@ -522,6 +547,78 @@ class TestRule4CrossRefs(unittest.TestCase):
         self.assertIn("docs/en/beta/index.md", hit["description"])
         # Default severity=low: low finding reported -> exit 1
         self.assertEqual(rc, 1)
+
+    # -- (c2) Spec+Guide-tree resolver defects (debt cross-ref watch, 2026-12-22)
+    #
+    # Two defects kept the rule-4 cascade from ever reaching its promised
+    # "canonical-id hints" / "any *.md token mentioned elsewhere on the line"
+    # steps in the live Spec+Guide layout (docs/spec/, docs/guide/):
+    #   1. _prose_hint_files resolved canonical ids only against docs/en/,
+    #      a tree dead since the Spec+Guide migration — hints were always
+    #      empty in the spec/guide corpus;
+    #   2. _ref_files_for_line dropped every token whose basename was
+    #      index.md, including targeting tokens like
+    #      `service-contract/index.md`.
+    # Both fixes can only turn findings OFF (candidate contexts never
+    # generate findings; broken-anchor binds only via the immediately
+    # preceding token), so these tests pin pass-behavior, no new classes.
+
+    def _add_spec_doc(self, root, dir_name, doc_id, body):
+        rel = f"docs/spec/{dir_name}/index.md"
+        _write_doc(root, rel,
+                   f"# {doc_id.title()} Document\n"
+                   f"id: {doc_id}\n"
+                   "Version: 0.1\n"
+                   "Status: draft\n"
+                   "Abstraction: conceptual\n"
+                   "changelog-path: CHANGELOGS/beta.changes.md\n\n" + body)
+        return rel
+
+    def test_spec_tree_canonical_id_hint_resolves_ambiguous(self):
+        """`spec-a §Shared Heading` in docs/spec/ passes via the canonical-id
+        hint (token spec-a -> docs/spec/spec-a/index.md) even when the heading
+        sits in two spec-tree files; pre-fix the hint resolved only against
+        the dead docs/en/ tree and the reference stayed ambiguous."""
+        root = _clean_root()
+        self._add_spec_doc(root, "spec-a", "spec-a",
+                           "## Purpose\n\nPurposes.\n\n## Shared Heading\n\n"
+                           "First copy of the shared heading.\n")
+        self._add_spec_doc(root, "spec-b", "spec-b",
+                           "## Purpose\n\nPurposes.\n\n## Shared Heading\n\n"
+                           "Second copy of the shared heading.\n")
+        self._add_spec_doc(root, "spec-c", "spec-c",
+                           "## Purpose\n\n"
+                           "Compare spec-a §Shared Heading across documents.\n")
+        _touch_manifest(root)
+        _, records = _jsonl(root)
+        hits = _find(records, rule="ambiguous-section-reference")
+        self.assertEqual([h for h in hits if "Shared Heading" in h["description"]],
+                         [])
+
+    def test_spec_tree_dir_index_token_binds_section_reference(self):
+        """A `spec-b/index.md` token on the line (basename index.md, directory
+        carrying the targeting) enters the same-line named context, so
+        `§SessionManifest` — a heading duplicated across spec-tree files —
+        resolves against spec-b and passes; pre-fix the token was dropped as
+        generic and the reference stayed ambiguous."""
+        root = _clean_root()
+        self._add_spec_doc(root, "spec-a", "spec-a",
+                           "## Purpose\n\nPurposes.\n\n"
+                           "## SessionManifest\n\nOther manifest.\n")
+        self._add_spec_doc(root, "spec-b", "spec-b",
+                           "## Purpose\n\nPurposes.\n\n"
+                           "## Field Reference\n\nFields.\n\n"
+                           "## SessionManifest\n\nManifest.\n")
+        self._add_spec_doc(root, "spec-c", "spec-c",
+                           "## Purpose\n\n"
+                           "Contract fields per `spec-b/index.md` "
+                           "§Field Reference, §SessionManifest table.\n")
+        _touch_manifest(root)
+        _, records = _jsonl(root)
+        hits = _find(records, rule="ambiguous-section-reference")
+        self.assertEqual([h for h in hits if "SessionManifest" in h["description"]],
+                         [])
+        self.assertEqual(_find(records, rule="broken-anchor"), [])
 
     def test_zero_matches_stays_medium(self):
         root = _clean_root()

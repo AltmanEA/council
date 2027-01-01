@@ -310,6 +310,40 @@ class TestBriefHeaderAdvisory(unittest.TestCase):
         fx = _Fixture(body=body)
         self.assertEqual(fx.findings(), [])
 
+    # ---- T14: exact-token reason markers (T1(2), sess-v4-gate-arbiter rec. 3)
+
+    def test_t14_substring_spoof_metamorphosis(self):
+        """Latent-open spoofing: reason_part 'metamorphosis study' contains
+        'meta' as SUBSTRING but no exact reason token → must still be flagged."""
+        body = (_PROVENANCE_HEADER.format(session_id="sess-demo")
+                + "- **Classification:** Complex\n"
+                + "- **analyzer_enabled:** false (metamorphosis study)\n")
+        fx = _Fixture(body=body)
+        fs = _filter_for_file(fx.findings(), "task-brief.md")
+        self.assertEqual(len(fs), 1)
+        rule, sev, _ = _first(fs)
+        self.assertEqual(rule, f"{_RULE_BASE}-analyzer")
+        self.assertEqual(sev, "medium")
+
+    def test_t14_exact_token_still_passes(self):
+        """Exact marker token (hyphen/paren forms) → 0 findings (no regression)."""
+        for reason in ("false (meta-task exemption)",
+                       "false because operator decision",
+                       "false (economy)"):
+            with self.subTest(reason=reason):
+                body = (_PROVENANCE_HEADER.format(session_id="sess-demo")
+                        + "- **Classification:** Complex\n"
+                        + f"- **analyzer_enabled:** {reason}\n")
+                fx = _Fixture(body=body)
+                self.assertEqual(fx.findings(), [])
+
+    def test_t14_marker_constant_exact_tokens(self):
+        """_REASON_MARKERS is single source of truth, exact-token semantics:
+        no whitespace/paren substrings live in the marker word set."""
+        self.assertTrue(check_all._REASON_MARKERS)
+        for m in check_all._REASON_MARKERS:
+            self.assertTrue(m.isalnum(), f"marker {m!r} is not a word token")
+
     # ---- T13: prose fallback hack regression ------------------------------
 
     def test_t13_headerless_brief_ignored_when_sibling_has_provenance(self):

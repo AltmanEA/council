@@ -17,6 +17,15 @@ import tarfile
 import tempfile
 import unittest
 
+try:
+    from tests.support import BASH, require_bash, bash_path, write_lf
+except ImportError:
+    from support import BASH, require_bash, bash_path, write_lf
+
+
+def setUpModule():
+    require_bash()
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(REPO, "dist")
 
@@ -86,7 +95,7 @@ class BuildHelper(unittest.TestCase):
         env = os.environ.copy()
         if allow_dirty:
             env["COUNCIL_ALLOW_DIRTY"] = "1"
-        result = _run(["bash", BUILD_SH, version], env=env)
+        result = _run([BASH, BUILD_SH, version], env=env)
         archive = os.path.join(DIST, "out", f"council-dist-{version}.tar.gz")
         self.assertTrue(
             os.path.isfile(archive),
@@ -130,8 +139,6 @@ class TestDirtyTreeGuard(BuildHelper):
                 f.write("# check_all\n")
             os.makedirs(os.path.join(repo, ".agents", "skills"))
             os.makedirs(os.path.join(repo, ".opencode", "agents"))
-            with open(os.path.join(repo, ".opencode", "agents", "selector.md"), "w") as f:
-                f.write("# selector\n")
             for d in [
                 "docs/en/documentation-rules", "docs/en/documenter-service",
                 "docs/en/translation-project", "docs/en/protocol-core",
@@ -212,7 +219,7 @@ class TestDirtyTreeGuard(BuildHelper):
 
             # --- Clean build should succeed ---
             build_env = _clean_env()
-            result = _run(["bash", "dist/build.sh", "scratch-clean"], env=build_env, cwd=repo)
+            result = _run([BASH, "dist/build.sh", "scratch-clean"], env=build_env, cwd=repo)
             archive = os.path.join(dist_dir, "out", "council-dist-scratch-clean.tar.gz")
             self.assertTrue(
                 os.path.isfile(archive),
@@ -223,7 +230,7 @@ class TestDirtyTreeGuard(BuildHelper):
             with open(os.path.join(dist_dir, "build.sh"), "a") as f:
                 f.write("\n# dirty\n")
 
-            result = _run(["bash", "dist/build.sh", "scratch-dirty"], env=build_env, cwd=repo)
+            result = _run([BASH, "dist/build.sh", "scratch-dirty"], env=build_env, cwd=repo)
             self.assertNotEqual(
                 result.returncode, 0,
                 "build.sh must fail with dirty dist/",
@@ -236,7 +243,7 @@ class TestDirtyTreeGuard(BuildHelper):
             # --- Override must succeed ---
             override_env = os.environ.copy()
             override_env["COUNCIL_ALLOW_DIRTY"] = "1"
-            result2 = _run(["bash", "dist/build.sh", "scratch-override"], env=override_env, cwd=repo)
+            result2 = _run([BASH, "dist/build.sh", "scratch-override"], env=override_env, cwd=repo)
             archive2 = os.path.join(dist_dir, "out", "council-dist-scratch-override.tar.gz")
             self.assertTrue(
                 os.path.isfile(archive2),
@@ -292,7 +299,7 @@ class TestContentSetCore(BuildHelper):
         cls.archive_path = None
         env = os.environ.copy()
         env["COUNCIL_ALLOW_DIRTY"] = "1"
-        result = _run(["bash", BUILD_SH, "composition-test"], env=env)
+        result = _run([BASH, BUILD_SH, "composition-test"], env=env)
         cls.archive_path = os.path.join(DIST, "out", "council-dist-composition-test.tar.gz")
         cls.assertTrue(
             os.path.isfile(cls.archive_path),
@@ -354,12 +361,6 @@ class TestContentSetCore(BuildHelper):
             self.assertEqual(ru_entries, [], f"docs/ru entries found: {ru_entries}")
             en_entries = [e for e in entries if ".council/docs/en/" in e]
             self.assertEqual(en_entries, [], f"docs/en entries found: {en_entries}")
-
-            # Check selector agent (with .council/ prefix)
-            self.assertTrue(
-                any(".council/.opencode/agents/selector.md" in e for e in entries),
-                "selector agent must be in core",
-            )
 
             # Check fallback (with .council/ prefix)
             self.assertTrue(
@@ -494,7 +495,7 @@ class TestHostInstall(BuildHelper):
             # Run install
             dist_dir = os.path.join(tmpdir, "council-dist")
             result = _run(
-                ["bash", "install.sh", "--target", host, "--mode", "init",
+                [BASH, "install.sh", "--target", host, "--mode", "init",
                  "--project-name", "testhost"],
                 cwd=dist_dir,
             )
@@ -744,7 +745,7 @@ class TestInstallFatalPrecheck(BuildHelper):
             host = os.path.join(tmpdir, "host")
             os.makedirs(host)
             result = _run(
-                ["bash", "install.sh", "--target", host, "--mode", "init",
+                [BASH, "install.sh", "--target", host, "--mode", "init",
                  "--project-name", "testhost"],
                 cwd=dist_dir,
             )
@@ -784,7 +785,7 @@ class TestInstallVerification(BuildHelper):
             os.makedirs(host)
             dist_dir = os.path.join(tmpdir, "council-dist")
             result = _run(
-                ["bash", "install.sh", "--target", host, "--mode", "init",
+                [BASH, "install.sh", "--target", host, "--mode", "init",
                  "--project-name", "testhost", "--skip-deps-check"],
                 cwd=dist_dir,
             )
@@ -842,11 +843,9 @@ class TestUpdateOrphanRemoval(unittest.TestCase):
 
             # .council/
             os.makedirs(os.path.join(host, ".council"))
-            with open(os.path.join(host, ".council", "version.lock"), "w") as f:
-                f.write("v1.0.0\n")
-            with open(os.path.join(host, ".council", "core-manifest.txt"), "w") as f:
-                f.write("tools/keep.txt\n")
-                f.write("tools/orphan.txt\n")
+            write_lf(os.path.join(host, ".council", "version.lock"), "v1.0.0\n")
+            write_lf(os.path.join(host, ".council", "core-manifest.txt"),
+                     "tools/keep.txt\ntools/orphan.txt\n")
             # Copy update.sh into .council/ (as install.sh would)
             shutil.copy2(UPDATE_SH, os.path.join(host, ".council", "update.sh"))
             os.chmod(os.path.join(host, ".council", "update.sh"), 0o755)
@@ -865,12 +864,11 @@ class TestUpdateOrphanRemoval(unittest.TestCase):
             archive_dir = tempfile.mkdtemp()
             arch_content = os.path.join(archive_dir, "council-dist")
             os.makedirs(os.path.join(arch_content, "core", "tools"))
-            with open(os.path.join(arch_content, "core", "tools", "keep.txt"), "w") as f:
-                f.write("NEW KEEP\n")
-            with open(os.path.join(arch_content, "core-manifest.txt"), "w") as f:
-                f.write("tools/keep.txt\n")
-            with open(os.path.join(arch_content, "version.txt"), "w") as f:
-                f.write("v2.0.0\n")
+            write_lf(os.path.join(arch_content, "core", "tools", "keep.txt"),
+                     "NEW KEEP\n")
+            write_lf(os.path.join(arch_content, "core-manifest.txt"),
+                     "tools/keep.txt\n")
+            write_lf(os.path.join(arch_content, "version.txt"), "v2.0.0\n")
 
             # Copy update.sh into the archive so update.sh updates itself
             shutil.copy2(UPDATE_SH, os.path.join(arch_content, "update.sh"))
@@ -881,7 +879,7 @@ class TestUpdateOrphanRemoval(unittest.TestCase):
 
             # 3. Run update.sh --force from the host
             result = _run(
-                ["bash", ".council/update.sh", archive_path, "--force"],
+                [BASH, ".council/update.sh", bash_path(archive_path), "--force"],
                 cwd=host,
             )
 
@@ -948,19 +946,16 @@ class TestUpdateTransitionNotices(unittest.TestCase):
         try:
             host = os.path.join(tmpdir, "host")
             os.makedirs(os.path.join(host, ".council"))
-            with open(os.path.join(host, ".council", "version.lock"), "w") as f:
-                f.write("v1.0.0\n")
-            with open(os.path.join(host, ".council", "core-manifest.txt"), "w") as f:
-                for line in old_manifest_lines:
-                    f.write(line + "\n")
+            write_lf(os.path.join(host, ".council", "version.lock"), "v1.0.0\n")
+            write_lf(os.path.join(host, ".council", "core-manifest.txt"),
+                     "".join(line + "\n" for line in old_manifest_lines))
             shutil.copy2(UPDATE_SH, os.path.join(host, ".council", "update.sh"))
             # Materialize old host files named by the old manifest
             for line in old_manifest_lines:
                 rel = line[len(".council/"):]
                 p = os.path.join(host, ".council", *rel.split("/"))
                 os.makedirs(os.path.dirname(p), exist_ok=True)
-                with open(p, "w") as fh:
-                    fh.write("OLD " + line + "\n")
+                write_lf(p, "OLD " + line + "\n")
 
             arch_dir = tempfile.mkdtemp()
             try:
@@ -970,20 +965,17 @@ class TestUpdateTransitionNotices(unittest.TestCase):
                     rel = line[len(".council/"):]
                     p = os.path.join(content, "core", *rel.split("/"))
                     os.makedirs(os.path.dirname(p), exist_ok=True)
-                    with open(p, "w") as fh:
-                        fh.write("NEW " + line + "\n")
-                with open(os.path.join(content, "core-manifest.txt"), "w") as f:
-                    for line in new_manifest_lines:
-                        f.write(line + "\n")
-                with open(os.path.join(content, "version.txt"), "w") as f:
-                    f.write("v2.0.0\n")
+                    write_lf(p, "NEW " + line + "\n")
+                write_lf(os.path.join(content, "core-manifest.txt"),
+                         "".join(line + "\n" for line in new_manifest_lines))
+                write_lf(os.path.join(content, "version.txt"), "v2.0.0\n")
                 shutil.copy2(UPDATE_SH, os.path.join(content, "update.sh"))
                 archive = os.path.join(arch_dir, "council-dist-notices.tar.gz")
                 with tarfile.open(archive, "w:gz") as tf:
                     tf.add(content, arcname="council-dist")
 
-                result = _run(["bash", ".council/update.sh", archive, "--force"],
-                              cwd=host)
+                result = _run([BASH, ".council/update.sh", bash_path(archive),
+                               "--force"], cwd=host)
                 return result, host
             finally:
                 shutil.rmtree(arch_dir, ignore_errors=True)
@@ -1058,7 +1050,7 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                       "docs/spec/glossary",
                       "docs/spec/archive",
                       "tools", ".agents/skills",
-                      ".agents/skills/documentation", ".agents/skills/selector",
+                      ".agents/skills/documentation",
                       ".opencode/agents"):
                 os.makedirs(os.path.join(repo, d), exist_ok=True)
             for fpath in ("fallback/index.md",
@@ -1067,9 +1059,8 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                           "docs/spec/protocol-core/index.md",
                           "docs/spec/glossary/index.md",
                           "docs/spec/archive/index.md",
-                          "tools/check_all.py", ".opencode/agents/selector.md",
-                          ".agents/skills/documentation/SKILL.md",
-                          ".agents/skills/selector/SKILL.md"):
+                          "tools/check_all.py",
+                          ".agents/skills/documentation/SKILL.md"):
                 with open(os.path.join(repo, fpath), "w") as f:
                     f.write("# placeholder\n")
             with open(os.path.join(repo, "AGENTS.md"), "w") as f:
@@ -1078,9 +1069,81 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
             shutil.copytree(DIST, os.path.join(repo, "dist"),
                             ignore=shutil.ignore_patterns("out", "__pycache__"))
 
+            # Vendoring prerequisites (sess-v4-dist-channel; DR-AC8): the
+            # docassist wheel is built offline from the council-docs fixture
+            # tag — no separate docassist repo.  A relock-generated
+            # bundle.lock is created below (uncommitted — COUNCIL_ALLOW_DIRTY
+            # below already covers it).
+            fixtures = tempfile.mkdtemp()
+            # Document-home fixture (VA1): shipped subset paths must exist.
+            cd_repo = os.path.join(fixtures, "council-docs")
+            for rel in (
+                ".agents/skills/documentation/SKILL.md",
+                "tools/header_geometry.py",
+                "tools/header_geometry_lib/__init__.py",
+                "tools/docmeta.py",
+                "tools/docmeta_lib/__init__.py",
+                "tools/gen_manifest.py",
+                "tools/gen_manifest_lib/__init__.py",
+                "tools/bump_version.py",
+                "tools/bump_version_lib/__init__.py",
+            ):
+                p = os.path.join(cd_repo, *rel.split("/"))
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w") as f:
+                    f.write("# placeholder\n")
+            # DR-AC8: the docassist package ships inside the council-docs
+            # fixture — build.sh rebuilds the wheel from the cd tag offline.
+            with open(os.path.join(cd_repo, "pyproject.toml"), "w",
+                      encoding="utf-8", newline="\n") as f:
+                f.write('[build-system]\nrequires = ["setuptools>=61"]\n'
+                        'build-backend = "setuptools.build_meta"\n\n'
+                        '[project]\nname = "docassist"\nversion = "0.0.1"\n\n'
+                        '[tool.setuptools]\npackages = ["docassist"]\n')
+            os.makedirs(os.path.join(cd_repo, "docassist"), exist_ok=True)
+            with open(os.path.join(cd_repo, "docassist", "__init__.py"), "w",
+                      encoding="utf-8", newline="\n") as f:
+                f.write('__version__ = "0.0.1"\n')
+            # Implementation-home fixture (VB): shipped subset paths + the
+            # SKILL.md metadata.version pins the lock records.
+            ci_repo = os.path.join(fixtures, "council-impl")
+            for rel, body in (
+                (".agents/skills/implementation/SKILL.md",
+                 '---\nname: implementation\nmetadata:\n  version: "1.13.0"\n---\n# placeholder\n'),
+                (".agents/skills/implementation/helpers/path-gate.sh",
+                 "#!/usr/bin/env bash\n"),
+                (".agents/skills/decomposition/SKILL.md",
+                 '---\nname: decomposition\nmetadata:\n  version: "1.8.0"\n---\n# placeholder\n'),
+                (".agents/skills/decomposition/helpers/boundary_check.py",
+                 "# placeholder\n"),
+            ):
+                p = os.path.join(ci_repo, *rel.split("/"))
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(body)
+            git_id = ["-c", "user.name=Fix", "-c", "user.email=fix@example"]
+            for r_path, tag in ((cd_repo, "v0.1.0"), (ci_repo, "v0.1.0")):
+                subprocess.run(["git", "-C", r_path] + git_id + ["init", "-q"],
+                               check=True)
+                subprocess.run(["git", "-C", r_path] + git_id + ["add", "-A"],
+                               check=True)
+                subprocess.run(["git", "-C", r_path] + git_id +
+                               ["commit", "-q", "-m", "fixture"], check=True)
+                subprocess.run(["git", "-C", r_path] + git_id +
+                               ["tag", tag], check=True)
+            relock_env = os.environ.copy()
+            relock_env["COUNCIL_DOCS_REPO"] = cd_repo
+            relock_env["COUNCIL_IMPL_REPO"] = ci_repo
+            relock = _run([BASH, "dist/build.sh", "--relock"],
+                          env=relock_env, cwd=repo)
+            self.assertEqual(relock.returncode, 0,
+                             f"relock failed: {relock.stderr[:1000]}")
+
             env = os.environ.copy()
+            env["COUNCIL_DOCS_REPO"] = cd_repo
+            env["COUNCIL_IMPL_REPO"] = ci_repo
             env["COUNCIL_ALLOW_DIRTY"] = "1"
-            result = _run(["bash", "dist/build.sh", "staging-test"],
+            result = _run([BASH, "dist/build.sh", "staging-test"],
                           env=env, cwd=repo)
             self.assertEqual(result.returncode, 0,
                              f"staging build failed: {result.stderr[:2000]}")
@@ -1118,6 +1181,7 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                 shutil.rmtree(extract, ignore_errors=True)
         finally:
             shutil.rmtree(staging, ignore_errors=True)
+            shutil.rmtree(fixtures, ignore_errors=True)
 
 
 # ---------------------------------------------------------------------------
@@ -1147,7 +1211,7 @@ class TestCheckAllOnHost(unittest.TestCase):
         try:
             env = os.environ.copy()
             env["COUNCIL_ALLOW_DIRTY"] = "1"
-            result = _run(["bash", BUILD_SH, "checkall-test"], env=env)
+            result = _run([BASH, BUILD_SH, "checkall-test"], env=env)
             archive = os.path.join(DIST, "out", "council-dist-checkall-test.tar.gz")
 
             with tarfile.open(archive, "r:gz") as tf:
@@ -1157,7 +1221,7 @@ class TestCheckAllOnHost(unittest.TestCase):
             os.makedirs(host)
             dist_dir = os.path.join(tmpdir, "council-dist")
             _run(
-                ["bash", "install.sh", "--target", host, "--mode", "init",
+                [BASH, "install.sh", "--target", host, "--mode", "init",
                  "--project-name", "testhost"],
                 cwd=dist_dir,
             )

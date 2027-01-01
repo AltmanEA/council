@@ -2,8 +2,8 @@
 """test_gen_engine.py — unit tests for tools/gen_engine.sh
 
 Tests pin the behavior of gen_engine.sh (Acceptance Criteria 1–4):
-  AC-1:  happy path — extracts fallback/.md files, adds ENGINE header,
-         produces DIST-SOURCE with tag/tree/generated.
+  AC-1:  happy path — extracts fallback/.md files, adds COUNCIL GENERATED
+         comment marker, produces DIST-SOURCE with tag/tree/generated.
   AC-2:  idempotency — second run yields same file set and content
          modulo the generated= timestamp.
   AC-3:  errors — missing arg, unknown ref, ref without fallback/ → exit 2.
@@ -21,6 +21,15 @@ import re
 import subprocess
 import tempfile
 import unittest
+
+try:
+    from tests.support import BASH, require_bash
+except ImportError:
+    from support import BASH, require_bash
+
+
+def setUpModule():
+    require_bash()
 
 WORKTREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN_ENGINE = os.path.join(WORKTREE, "tools", "gen_engine.sh")
@@ -59,7 +68,7 @@ class TestGenEngineHappyPath(unittest.TestCase):
             _run(["git", "tag", "test-tag"], cwd=repo)
 
             engine_dir = os.path.join(repo, ".engine", "test-tag")
-            result = _run(["bash", GEN_ENGINE, "test-tag"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "test-tag"], cwd=repo)
             self.assertEqual(result.returncode, 0, f"exit 0 expected, got {result.returncode}: {result.stderr}")
 
             md_file = os.path.join(engine_dir, "index.md")
@@ -67,11 +76,11 @@ class TestGenEngineHappyPath(unittest.TestCase):
 
             with open(md_file) as f:
                 content = f.read()
-            # Must have ENGINE header before H1
+            # Must have grep-visible comment marker before H1 (BLG-sess-v4--2)
             self.assertRegex(
                 content,
-                r"^ENGINE: test-tag @ [a-f0-9]+ — generated, do not edit\n",
-                "First line must be ENGINE header",
+                r"^<!-- COUNCIL GENERATED: test-tag @ [a-f0-9]+ — do not edit -->\n",
+                "First line must be COUNCIL GENERATED comment marker",
             )
             # Blank line after header
             lines = content.split("\n", 1)
@@ -84,7 +93,7 @@ class TestGenEngineHappyPath(unittest.TestCase):
             _run(["git", "tag", "test-tag"], cwd=repo)
 
             engine_dir = os.path.join(repo, ".engine", "test-tag")
-            _run(["bash", GEN_ENGINE, "test-tag"], cwd=repo)
+            _run([BASH, GEN_ENGINE, "test-tag"], cwd=repo)
 
             ds = os.path.join(engine_dir, "DIST-SOURCE")
             self.assertTrue(os.path.isfile(ds), "DIST-SOURCE must be created")
@@ -120,7 +129,7 @@ class TestGenEngineHappyPath(unittest.TestCase):
             _run(["git", "tag", "multi"], cwd=repo)
 
             engine_dir = os.path.join(repo, ".engine", "multi")
-            result = _run(["bash", GEN_ENGINE, "multi"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "multi"], cwd=repo)
             self.assertEqual(result.returncode, 0)
 
             self.assertTrue(os.path.isfile(os.path.join(engine_dir, "a.md")))
@@ -138,13 +147,13 @@ class TestGenEngineIdempotency(unittest.TestCase):
             engine_dir = os.path.join(repo, ".engine", "test-tag")
 
             # First run
-            _run(["bash", GEN_ENGINE, "test-tag"], cwd=repo)
+            _run([BASH, GEN_ENGINE, "test-tag"], cwd=repo)
             ds1 = self._read_file(os.path.join(engine_dir, "DIST-SOURCE"))
             md1 = self._read_file(os.path.join(engine_dir, "index.md"))
             files1 = set(os.listdir(engine_dir))
 
             # Second run (same tag)
-            _run(["bash", GEN_ENGINE, "test-tag"], cwd=repo)
+            _run([BASH, GEN_ENGINE, "test-tag"], cwd=repo)
             ds2 = self._read_file(os.path.join(engine_dir, "DIST-SOURCE"))
             md2 = self._read_file(os.path.join(engine_dir, "index.md"))
             files2 = set(os.listdir(engine_dir))
@@ -173,14 +182,14 @@ class TestGenEngineErrors(unittest.TestCase):
 
     def test_missing_argument(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            result = _run(["bash", GEN_ENGINE])
+            result = _run([BASH, GEN_ENGINE])
             self.assertEqual(result.returncode, 2, f"exit 2 for missing arg, got {result.returncode}")
             self.assertIn("gen_engine:", result.stderr, "Error prefix on stderr")
 
     def test_unknown_ref(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             repo = _setup_repo(tmpdir, "index.md")
-            result = _run(["bash", GEN_ENGINE, "nonexistent-ref"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "nonexistent-ref"], cwd=repo)
             self.assertEqual(result.returncode, 2, f"exit 2 for unknown ref, got {result.returncode}")
             self.assertIn("gen_engine:", result.stderr, "Error prefix on stderr")
 
@@ -212,7 +221,7 @@ class TestGenEngineErrors(unittest.TestCase):
             _run(["git", "commit", "-m", "remove fallback"], cwd=repo)
             _run(["git", "tag", "no-fb"], cwd=repo)
 
-            result = _run(["bash", GEN_ENGINE, "no-fb"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "no-fb"], cwd=repo)
             self.assertEqual(result.returncode, 2, f"exit 2 for ref without fallback/, got {result.returncode}")
             self.assertIn("gen_engine:", result.stderr, "Error prefix on stderr")
 
@@ -225,7 +234,7 @@ class TestGenEngineVersionNaming(unittest.TestCase):
             repo = _setup_repo(tmpdir, "index.md")
             _run(["git", "tag", "v1.0.0"], cwd=repo)
 
-            _run(["bash", GEN_ENGINE, "v1.0.0"], cwd=repo)
+            _run([BASH, GEN_ENGINE, "v1.0.0"], cwd=repo)
 
             engine_dir = os.path.join(repo, ".engine", "v1.0.0")
             self.assertTrue(
@@ -242,7 +251,7 @@ class TestGenEngineVersionNaming(unittest.TestCase):
             ).stdout.strip()
             short_sha = head_sha[:7]
 
-            _run(["bash", GEN_ENGINE, "HEAD"], cwd=repo)
+            _run([BASH, GEN_ENGINE, "HEAD"], cwd=repo)
 
             engine_dir = os.path.join(repo, ".engine", short_sha)
             self.assertTrue(
@@ -270,7 +279,7 @@ class TestGenEngineAnnotatedTag(unittest.TestCase):
             commit_sha = _run(["git", "rev-parse", "v1.0.2^{commit}"], cwd=repo).stdout.strip()
             tag_obj_sha = _run(["git", "rev-parse", "v1.0.2"], cwd=repo).stdout.strip()
 
-            result = _run(["bash", GEN_ENGINE, "v1.0.2"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "v1.0.2"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
 
             engine_dir = os.path.join(repo, ".engine", "v1.0.2")
@@ -293,7 +302,7 @@ class TestGenEngineAnnotatedTag(unittest.TestCase):
             _run(["git", "tag", "-a", "v1.0.2", "-m", "release"], cwd=repo)
             tree_sha = _run(["git", "rev-parse", "v1.0.2^{tree}"], cwd=repo).stdout.strip()
 
-            result = _run(["bash", GEN_ENGINE, "v1.0.2"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "v1.0.2"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
 
             engine_dir = os.path.join(repo, ".engine", "v1.0.2")
@@ -311,7 +320,7 @@ class TestGenEngineAnnotatedTag(unittest.TestCase):
             _run(["git", "tag", "v0.6.1"], cwd=repo)
             tree_sha = _run(["git", "rev-parse", "v0.6.1^{tree}"], cwd=repo).stdout.strip()
 
-            result = _run(["bash", GEN_ENGINE, "v0.6.1"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "v0.6.1"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
             keys = self._keys(os.path.join(repo, ".engine", "v0.6.1", "DIST-SOURCE"))
             self.assertEqual(keys["tree"], tree_sha)
@@ -329,7 +338,7 @@ class TestGenEngineAliasDirNaming(unittest.TestCase):
             _run(["git", "tag", "-a", "v1-latest", "-m", "alias"], cwd=repo)
             short_sha = _run(["git", "rev-parse", "--short=7", "v1-latest^{commit}"], cwd=repo).stdout.strip()
 
-            result = _run(["bash", GEN_ENGINE, "v1-latest"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "v1-latest"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
 
             self.assertFalse(
@@ -355,9 +364,88 @@ class TestGenEngineAliasDirNaming(unittest.TestCase):
             repo = _setup_repo(tmpdir, "index.md")
             _run(["git", "tag", "-a", "v1.0.3", "-m", "release"], cwd=repo)
 
-            result = _run(["bash", GEN_ENGINE, "v1.0.3"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "v1.0.3"], cwd=repo)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue(os.path.isdir(os.path.join(repo, ".engine", "v1.0.3")))
+
+    # ---- T3 (WIP tools-track): alias-suffix canon + collision determinism ----
+    # The former hardcoded case list (v1-latest|v1-stable|v2-pre-dev) rotted:
+    # any newer moving alias (v4-stable, v9-latest, …) sharing a commit with a
+    # semver tag could win `git describe --tags --exact-match` and name the
+    # directory by the alias, violating operator decision 4 (sess-branch-
+    # version-strategy). Canon: alias = tag ending in -latest/-stable/-pre-dev.
+
+    def test_alias_outside_old_list_names_dir_by_sha(self):
+        """Suffix-canon alias (v9-latest, NOT in the old case list) never
+        names the dir; short commit sha is used instead."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = _setup_repo(tmpdir, "index.md")
+            _run(["git", "tag", "-a", "v9-latest", "-m", "alias"], cwd=repo)
+            short_sha = _run(["git", "rev-parse", "--short=7",
+                              "v9-latest^{commit}"], cwd=repo).stdout.strip()
+
+            result = _run([BASH, GEN_ENGINE, "v9-latest"], cwd=repo)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(os.path.isdir(os.path.join(repo, ".engine", "v9-latest")))
+            self.assertTrue(os.path.isdir(os.path.join(repo, ".engine", short_sha)))
+
+    def test_stable_anchor_outside_old_list_names_dir_by_sha(self):
+        """-stable anchor (v4-stable shape, e.g. the real c65c2a11 collision)
+        never names the dir even as the only exact tag."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = _setup_repo(tmpdir, "index.md")
+            _run(["git", "tag", "-a", "v4-stable", "-m", "anchor"], cwd=repo)
+            short_sha = _run(["git", "rev-parse", "--short=7",
+                              "v4-stable^{commit}"], cwd=repo).stdout.strip()
+
+            result = [BASH, GEN_ENGINE, "v4-stable"]
+            r = _run(result, cwd=repo)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertFalse(os.path.isdir(os.path.join(repo, ".engine", "v4-stable")))
+            self.assertTrue(os.path.isdir(os.path.join(repo, ".engine", short_sha)))
+
+    def test_semver_alias_collision_never_names_dir_by_alias(self):
+        """Collision (semver + moving alias on the SAME commit — the real
+        v4-stable@1759b5ba case): the dir name is NEVER the alias (decision 4).
+        Depending on which tag `describe --exact-match` resolves, the outcome
+        is the semver tag or the short commit sha — both immutable; the alias
+        is recorded in DIST-SOURCE tag= either way."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = _setup_repo(tmpdir, "index.md")
+            _run(["git", "tag", "-a", "v4.0.1", "-m", "release"], cwd=repo)
+            _run(["git", "tag", "-a", "v4-stable", "-m", "anchor"], cwd=repo)
+            short_sha = _run(["git", "rev-parse", "--short=7",
+                              "v4-stable^{commit}"], cwd=repo).stdout.strip()
+
+            result = _run([BASH, GEN_ENGINE, "v4-stable"], cwd=repo)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(
+                os.path.isdir(os.path.join(repo, ".engine", "v4-stable")),
+                "alias must never name the engine dir on collision, got %s"
+                % os.listdir(os.path.join(repo, ".engine")))
+            dirs = set(os.listdir(os.path.join(repo, ".engine")))
+            self.assertTrue(
+                dirs & {"v4.0.1", short_sha},
+                "dir must be the semver tag or the short sha, got %s" % dirs)
+            ds_name = ("v4.0.1" if "v4.0.1" in dirs else short_sha)
+            with open(os.path.join(repo, ".engine", ds_name, "DIST-SOURCE")) as f:
+                self.assertIn("tag=v4-stable", f.read())  # requested ref recorded
+
+    def test_querying_semver_of_colliding_commit_names_dir_by_semver(self):
+        """Requesting the SEMVER tag of a commit that also carries a moving
+        alias must name the dir by the semver tag — describe picking the
+        alias must not steal the name (real case: v4.0.1 + v4-stable @ one
+        commit; regression check)."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = _setup_repo(tmpdir, "index.md")
+            _run(["git", "tag", "-a", "v4.0.1", "-m", "release"], cwd=repo)
+            _run(["git", "tag", "-a", "v4-stable", "-m", "anchor"], cwd=repo)
+
+            result = _run([BASH, GEN_ENGINE, "v4.0.1"], cwd=repo)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(os.path.isdir(os.path.join(repo, ".engine", "v4.0.1")),
+                            "got %s" % os.listdir(os.path.join(repo, ".engine")))
+            self.assertFalse(os.path.isdir(os.path.join(repo, ".engine", "v4-stable")))
 
 
 class TestGenEnginePathFlag(unittest.TestCase):
@@ -384,7 +472,7 @@ class TestGenEnginePathFlag(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             repo = self._setup_draft_repo(tmpdir)
             result = _run(
-                ["bash", GEN_ENGINE, "draft-pin", "--path", "draft/"], cwd=repo,
+                [BASH, GEN_ENGINE, "draft-pin", "--path", "draft/"], cwd=repo,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
 
@@ -396,8 +484,8 @@ class TestGenEnginePathFlag(unittest.TestCase):
             with open(os.path.join(engine_dir, "index.md")) as f:
                 content = f.read()
             self.assertTrue(
-                content.startswith("ENGINE: draft-pin @ "),
-                "ENGINE header must be prepended with --path",
+                content.startswith("<!-- COUNCIL GENERATED: draft-pin @ "),
+                "COUNCIL GENERATED marker must be prepended with --path",
             )
             # other/ must not leak
             self.assertFalse(os.path.exists(os.path.join(engine_dir, "..", "other")))
@@ -406,7 +494,7 @@ class TestGenEnginePathFlag(unittest.TestCase):
         """Without --path, extraction targets fallback/ (regression guard)."""
         with tempfile.TemporaryDirectory() as tmpdir:
             repo = self._setup_draft_repo(tmpdir)  # has draft/ and other/, no fallback/
-            result = _run(["bash", GEN_ENGINE, "draft-pin"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "draft-pin"], cwd=repo)
             self.assertEqual(
                 result.returncode, 2,
                 "no fallback/ at ref → exit 2 when --path omitted",
@@ -417,11 +505,74 @@ class TestGenEnginePathFlag(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             repo = self._setup_draft_repo(tmpdir)
             result = _run(
-                ["bash", GEN_ENGINE, "draft-pin", "--path", "missing/"], cwd=repo,
+                [BASH, GEN_ENGINE, "draft-pin", "--path", "missing/"], cwd=repo,
             )
             self.assertEqual(result.returncode, 2)
             self.assertIn("gen_engine:", result.stderr)
             self.assertIn("missing/", result.stderr)
+
+
+class TestGenEngineMarkerContract(unittest.TestCase):
+    """AC-8 (BLG-sess-v4--2, consensus sess-v4-docsep D3): the marker is a
+    single-line HTML comment visible to grep/head and transparent to the
+    H1-based header parser (docmeta D7-a tolerance). Non-.md files stay raw."""
+
+    def test_non_md_files_stay_raw(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = os.path.join(tmpdir, "repo")
+            os.makedirs(os.path.join(repo, "fallback"))
+            with open(os.path.join(repo, "fallback", "index.md"), "w") as f:
+                f.write("# Hello World\n")
+            with open(os.path.join(repo, "fallback", "a.txt"), "w") as f:
+                f.write("plain\n")
+            _run(["git", "init"], cwd=repo)
+            _run(["git", "config", "user.email", "test@test.com"], cwd=repo)
+            _run(["git", "config", "user.name", "test"], cwd=repo)
+            _run(["git", "add", "."], cwd=repo)
+            _run(["git", "commit", "-m", "init"], cwd=repo)
+            _run(["git", "tag", "mix-tag"], cwd=repo)
+
+            outdir = os.path.join(repo, ".engine", "mix-tag")
+            result = _run([BASH, GEN_ENGINE, "mix-tag"], cwd=repo)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(sorted(os.listdir(outdir)),
+                             ["DIST-SOURCE", "a.txt", "index.md"])
+            with open(os.path.join(outdir, "index.md")) as f:
+                self.assertTrue(
+                    f.read().startswith("<!-- COUNCIL GENERATED: mix-tag @ "),
+                    ".md carries the comment marker first",
+                )
+            with open(os.path.join(outdir, "a.txt")) as f:
+                self.assertEqual(f.read(), "plain\n",
+                                 "non-.md content must stay raw")
+
+    def test_marker_survives_docmeta_h1_tolerant_parse(self):
+        """A generated file with a full canonical header still parses:
+        complete one-line HTML comments adjacent to H1 are transparent
+        (docmeta D7-a tolerance covers the marker line)."""
+        import sys
+        sys.path.insert(0, os.path.join(WORKTREE, "tools"))
+        import docmeta
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = os.path.join(tmpdir, "repo")
+            os.makedirs(os.path.join(repo, "fallback"))
+            with open(os.path.join(repo, "fallback", "index.md"), "w") as f:
+                f.write("# Title\nid: t-doc\nVersion: 0.1.0\nStatus: draft\n"
+                        "Abstraction: reference\n"
+                        "changelog-path: CHANGELOGS/x.changes.md\n")
+            _run(["git", "init"], cwd=repo)
+            _run(["git", "config", "user.email", "test@test.com"], cwd=repo)
+            _run(["git", "config", "user.name", "test"], cwd=repo)
+            _run(["git", "add", "."], cwd=repo)
+            _run(["git", "commit", "-m", "init"], cwd=repo)
+            _run(["git", "tag", "hdr-pin"], cwd=repo)
+            result = _run([BASH, GEN_ENGINE, "hdr-pin"], cwd=repo)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            path = os.path.join(repo, ".engine", "hdr-pin", "index.md")
+            with open(path) as f:
+                content = f.read()
+            data = docmeta.parse_header(content, "index.md")
+            self.assertEqual(data.h1_title, "Title")
 
 
 if __name__ == "__main__":

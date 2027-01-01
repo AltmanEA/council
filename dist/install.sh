@@ -15,6 +15,9 @@ TARGET=""
 PROJECT_NAME=""
 SKIP_DEPS=0
 ENABLE_TELEMETRY=0
+COMPONENTS=""
+UNINSTALL=0
+FORCE_MANAGED=0
 
 usage() {
   cat <<EOF
@@ -26,6 +29,9 @@ Options:
   --project-name <name>    Project identifier (default: basename of target)
   --skip-deps-check        Skip Python / PyYAML / git checks
   --enable-telemetry       Create telemetry config and directories
+  --components=a,b,c           Only install these sections (default: all)
+  --force-managed              Overwrite manually-edited managed host blocks (AGENTS.md)
+  --uninstall                  Uninstall contract (three worlds), then exit
 
 Examples:
   bash install.sh --target ../my-project --mode init --project-name my-project
@@ -42,6 +48,14 @@ while [[ $# -gt 0 ]]; do
     --project-name)     PROJECT_NAME="$2"; shift 2 ;;
     --skip-deps-check)  SKIP_DEPS=1; shift ;;
     --enable-telemetry) ENABLE_TELEMETRY=1; shift ;;
+    --components)
+      COMPONENTS="$2"; shift 2 ;;
+    --components=*)
+      COMPONENTS="${1#*=}"; shift ;;
+    --uninstall)
+      UNINSTALL=1; shift ;;
+    --force-managed)
+      FORCE_MANAGED=1; shift ;;
     -h|--help) usage ;;
     *) echo "Unknown option: $1"; usage ;;
   esac
@@ -145,426 +159,264 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# Install CORE (framework files) — all under <target>/.council/
+# UNINSTALL CONTRACT — three worlds (consensus sess-v4-dist-channel D3.3,
+# acceptance A7): 1) config: managed entries removed from the host opencode
+# config (foreign entries untouched — warn-not-overwrite); 2) python world:
+# dedicated .council/venv removed (host .venv was never touched — D3.3);
+# 3) .council → backup rename (NOT deleted).  Per-world failures are loud
+# WARNINGs, never crash mid-world; exit 1 if any world failed.  --uninstall
+# is orthogonal to --components: everything managed goes, in one pass.
 # ---------------------------------------------------------------------------
-echo ""
-echo "Installing core framework files ..."
-
-if [[ "$MODE" == "init" ]] && [[ -d "$TARGET_ABS/.council" ]]; then
-  rm -rf "$TARGET_ABS/.council"
-fi
-mkdir -p "$TARGET_ABS/.council"
-
-for item in "$SCRIPT_DIR/core/"* "$SCRIPT_DIR/core/".*; do
-  base=$(basename "$item")
-  [[ "$base" == "*" || "$base" == "." || "$base" == ".." ]] && continue
-  if [[ "$MODE" == "init" || ! -e "$TARGET_ABS/.council/$base" ]]; then
-    if [[ -e "$TARGET_ABS/.council/$base" ]]; then
-      rm -rf "$TARGET_ABS/.council/$base"
-    fi
-    cp -R "$item" "$TARGET_ABS/.council/$base"
-    echo "  [core] installed .council/$base"
-  else
-    # overlay: merge into existing directory without deleting existing files
-    if [[ -d "$item" ]]; then
-      cp -R "$item/"* "$TARGET_ABS/.council/$base/" 2>/dev/null || true
-      for dot in "$item/".*; do
-        [[ "$(basename "$dot")" == "." || "$(basename "$dot")" == ".." || "$(basename "$dot")" == "*" ]] && continue
-        cp -R "$dot" "$TARGET_ABS/.council/$base/" 2>/dev/null || true
-      done
-    else
-      cp "$item" "$TARGET_ABS/.council/$base"
-    fi
-    echo "  [core] merged .council/$base"
+if [[ "$UNINSTALL" == "1" ]]; then
+  if [[ ! -d "$TARGET_ABS/.council" ]]; then
+    echo "FATAL: nothing to uninstall — $TARGET_ABS/.council does not exist." >&2
+    exit 1
   fi
-done
+  echo "Uninstalling Council from $TARGET_ABS (three worlds) ..."
+  UN_OK=1
 
-# AC-2 mapping: .agents/skills → .council/skills (skills moves up one level)
-if [[ -d "$TARGET_ABS/.council/.agents/skills" ]]; then
-  rm -rf "$TARGET_ABS/.council/skills"
-  cp -R "$TARGET_ABS/.council/.agents/skills" "$TARGET_ABS/.council/skills"
-  echo "  [core] mapped .council/.agents/skills → .council/skills"
-fi
-
-# ---------------------------------------------------------------------------
-# Install TEMPLATES (project-specific scaffolding) — host root
-# ---------------------------------------------------------------------------
-echo ""
-echo "Installing project templates ..."
-
-copy_template_item() {
-  local src="$1"
-  local dst="$2"
-  if [[ -f "$src" ]]; then
-    if [[ ! -e "$dst" ]]; then
-      mkdir -p "$(dirname "$dst")"
-      cp "$src" "$dst"
-      echo "  [template] installed $dst"
-    else
-      echo "  [template] SKIP (exists): $dst"
-    fi
-  elif [[ -d "$src" ]]; then
-    mkdir -p "$dst"
-    for sub in "$src"/*; do
-      [[ "$(basename "$sub")" == "*" ]] && continue
-      copy_template_item "$sub" "$dst/$(basename "$sub")"
-    done
-  fi
-}
-
-for item in "$SCRIPT_DIR/templates/"*; do
-  [[ "$(basename "$item")" == "*" ]] && continue
-  base=$(basename "$item")
-  copy_template_item "$item" "./$base"
-done
-
-# ---------------------------------------------------------------------------
-# Substitute project name in templates
-# ---------------------------------------------------------------------------
-echo ""
-echo "Personalizing templates for '$PROJECT_NAME' ..."
-while IFS= read -r -d '' f; do
-  if grep -q '{{PROJECT_NAME}}' "$f" 2>/dev/null; then
-    sed -i "s/{{PROJECT_NAME}}/$PROJECT_NAME/g" "$f"
-    echo "  Substituted in $f"
-  fi
-done < <(find . -maxdepth 4 -type f \( -name '*.md' -o -name '*.md.template' \) -print0 2>/dev/null || true)
-
-# Rename .template files to their real names.
-# Overlay-safe: never clobber an existing host file.
-while IFS= read -r -d '' f; do
-  dest="${f%.template}"
-  if [[ -e "$dest" ]]; then
-    echo "  SKIP (exists): $dest — kept host file, removed $(basename "$f")"
-    rm -f "$f"
-  else
-    mv "$f" "$dest"
-    echo "  Renamed $f → $(basename "$dest")"
-  fi
-done < <(find . -maxdepth 4 -type f -name '*.template' -print0 2>/dev/null || true)
-
-# ---------------------------------------------------------------------------
-# AC-4: Documentation manifests
-#   CORE manifest at .council/docs-manifest.yaml (always generated if PyYAML)
-#   HOST manifest at root only when host has docs (existing behavior kept)
-# ---------------------------------------------------------------------------
-echo ""
-echo "Ensuring documentation manifest ..."
-if python3 -c "import yaml" 2>/dev/null; then
-  if python3 "$TARGET_ABS/.council/tools/gen_manifest.py" --root "$TARGET_ABS/.council" --write >/dev/null 2>&1; then
-    echo "  [manifest] generated .council/docs-manifest.yaml (core)"
-  else
-    echo "  WARNING: core manifest generation failed (see error above)"
-  fi
-else
-  echo "  [manifest] skipped — PyYAML not available (run pip install pyyaml)"
-fi
-
-if [[ -f "docs-manifest.yaml" ]]; then
-  echo "  [manifest] docs-manifest.yaml already exists — kept host version"
-elif python3 -c "import yaml" 2>/dev/null; then
-  if python3 .council/tools/gen_manifest.py --root "$TARGET_ABS" --write >/dev/null 2>&1; then
-    echo "  [manifest] generated host docs-manifest.yaml"
-  else
-    echo "  WARNING: host manifest generation failed (see error above)"
-  fi
-fi
-
-# ---------------------------------------------------------------------------
-# AC-3: OpenCode config wiring — opencode.jsonc
-#   Creates the file when absent; merges skills entry when it exists.
-#   If host has an opencode.json(c) *without* a skills array, warn loudly.
-# ---------------------------------------------------------------------------
-echo ""
-echo "Configuring OpenCode ..."
-
-OPENCODE_PATH="$TARGET_ABS/opencode.jsonc"
-OPENCODE_JSON_PATH="$TARGET_ABS/opencode.json"
-
-if [[ -f "$OPENCODE_PATH" ]] || [[ -f "$OPENCODE_JSON_PATH" ]]; then
-  TARGET_FILE=""
-  if [[ -f "$OPENCODE_PATH" ]]; then
-    TARGET_FILE="$OPENCODE_PATH"
-  else
-    TARGET_FILE="$OPENCODE_JSON_PATH"
-  fi
-  MERGED=$(python3 - "$TARGET_FILE" 2>/dev/null <<'PYEOF'
-import sys, json, re
-
+  # -- World 1: host config (managed entries only; the retired aside plugin
+  #    registration is legacy cleanup — present only on pre-0′ hosts) ---------
+  CFG=""
+  [[ -f "$TARGET_ABS/opencode.jsonc" ]] && CFG="$TARGET_ABS/opencode.jsonc"
+  [[ -z "$CFG" && -f "$TARGET_ABS/opencode.json" ]] && CFG="$TARGET_ABS/opencode.json"
+  if [[ -n "$CFG" ]]; then
+    OUT=$(python3 "$SCRIPT_DIR/components/lib/managed_jsonc.py" remove-plugin \
+          "$CFG" "./.council/vendor/opencode-aside/plugin/aside" 2>&1) \
+      || { echo "  WARNING: [uninstall] config: $OUT"; UN_OK=0; }
+    [[ -n "$OUT" ]] && echo "  [uninstall] config: $OUT"
+    # Strip OUR literal skills path (exact string only; foreign entries stay).
+    python3 - "$CFG" <<'PYEOF' || echo "  WARNING: [uninstall] skills strip skipped (unparseable config?)"
+import sys, json
 path = sys.argv[1]
-with open(path, 'r') as f:
-    text = f.read()
-
-lines = []
-for line in text.splitlines():
-    stripped = ''
-    in_str = False
-    escape_next = False
-    i = 0
-    while i < len(line):
-        c = line[i]
-        if escape_next:
-            stripped += c
-            escape_next = False
-            i += 1
-            continue
-        if c == '\\' and in_str:
-            stripped += c
-            escape_next = True
-            i += 1
-            continue
-        if c == '"':
-            in_str = not in_str
-            stripped += c
-            i += 1
-            continue
-        if not in_str and c == '/' and i + 1 < len(line) and line[i+1] == '/':
-            break
-        stripped += c
-        i += 1
-    lines.append(stripped)
-
-clean_text = '\n'.join(lines)
-data = json.loads(clean_text)
-
-skills_val = './.council/skills'
-if 'skills' not in data:
-    print(f'  WARNING: {path} has no "skills" array — please add "./.council/skills" manually.')
-    print(f'  To fix, edit {path} and add:')
-    print(f'    "skills": ["{skills_val}", ...]')
-    sys.exit(0)
-skills_list = data.get('skills', [])
-if isinstance(skills_list, list):
-    if skills_val not in skills_list:
-        skills_list.append(skills_val)
-        data['skills'] = skills_list
-    else:
-        print(f"  [opencode] {path}: skills already contains {skills_val}")
-else:
-    print(f'  WARNING: {path} has no "skills" array — please add "./.council/skills" manually.')
-    print(f'  To fix, edit {path} and add:')
-    print(f'    "skills": ["{skills_val}", ...]')
-    sys.exit(0)
-
-data['$schema'] = data.get('$schema', 'https://opencode.ai/schema.json')
-data['$comment'] = data.get('$comment', '') or 'Council-managed'
-
-out = json.dumps(data, indent=2)
-with open(path, 'w') as f:
-    f.write(out + '\n')
-print(f"  [opencode] merged skills into {path}")
+def strip_comments(text):
+    out = []
+    for line in text.splitlines():
+        s, ins, esc, i = '', False, False, 0
+        while i < len(line):
+            c = line[i]
+            if esc: s += c; esc = False; i += 1; continue
+            if c == '\\' and ins: s += c; esc = True; i += 1; continue
+            if c == '"': ins = not ins; s += c; i += 1; continue
+            if not ins and c == '/' and i + 1 < len(line) and line[i+1] == '/': break
+            s += c; i += 1
+        out.append(s)
+    return '\n'.join(out)
+try:
+    with open(path) as fh:
+        data = json.loads(strip_comments(fh.read()))
+except (OSError, ValueError):
+    sys.exit(1)
+if isinstance(data, dict) and isinstance(data.get('skills'), list):
+    skills = [x for x in data['skills'] if x != './.council/skills']
+    if len(skills) != len(data['skills']):
+        data['skills'] = skills
+        with open(path, 'w') as fh:
+            fh.write(json.dumps(data, indent=2) + '\n')
+        print('  [uninstall] config: removed ./.council/skills entry')
 PYEOF
-)
-  rc=$?
-  [[ -n "$MERGED" ]] && echo "$MERGED"
-  if [[ $rc -ne 0 ]]; then
-    echo "  WARNING: could not merge opencode config — create $OPENCODE_PATH manually:"
-    echo "    {\"\$schema\": \"...\", \"skills\": [\"./.council/skills\"]}"
-  fi
-fi
-
-# Create opencode.jsonc if it does not exist yet
-if [[ ! -f "$OPENCODE_PATH" ]]; then
-  cat > "$OPENCODE_PATH" <<'JSONC'
-{
-  "$schema": "https://opencode.ai/schema.json",
-  "$comment": "Council-managed",
-  "skills": [
-    "./.council/skills"
-  ]
-}
-JSONC
-  echo "  [opencode] created opencode.jsonc"
-fi
-
-# Install .opencode/agents/selector.md if not present
-SRC_SELECTOR="$SCRIPT_DIR/core/.opencode/agents/selector.md"
-if [[ -f "$SRC_SELECTOR" ]]; then
-  mkdir -p "$TARGET_ABS/.opencode/agents"
-  if [[ ! -f "$TARGET_ABS/.opencode/agents/selector.md" ]]; then
-    cp "$SRC_SELECTOR" "$TARGET_ABS/.opencode/agents/selector.md"
-    echo "  [selector] installed .opencode/agents/selector.md"
+    echo "  [uninstall] config world done"
   else
-    echo "  [selector] SKIP (exists): .opencode/agents/selector.md"
+    echo "  [uninstall] config: no opencode config present — nothing to remove"
   fi
-fi
 
-# ---------------------------------------------------------------------------
-# Council metadata (version.lock, core-manifest.txt, update.sh)
-# ---------------------------------------------------------------------------
-echo ""
-echo "Installing metadata ..."
-if [[ -f "$SCRIPT_DIR/version.txt" ]]; then
-  cp "$SCRIPT_DIR/version.txt" "$TARGET_ABS/.council/version.lock"
-  echo "  Locked version: $(cat "$TARGET_ABS/.council/version.lock")"
-fi
-if [[ -f "$SCRIPT_DIR/core-manifest.txt" ]]; then
-  cp "$SCRIPT_DIR/core-manifest.txt" "$TARGET_ABS/.council/core-manifest.txt"
-  echo "  Core manifest: $(wc -l < "$TARGET_ABS/.council/core-manifest.txt") files"
-fi
-if [[ -f "$SCRIPT_DIR/update.sh" ]]; then
-  cp "$SCRIPT_DIR/update.sh" "$TARGET_ABS/.council/update.sh"
-  chmod +x "$TARGET_ABS/.council/update.sh"
-  echo "  Updater copied to .council/update.sh"
-fi
+  # Strip intact host-wiring managed blocks (AGENTS.md / README.md) BEFORE
+  # .council is moved: council_wiring_uninstall compares against DIST_VERSION
+  # or falls back to the persisted .council/managed-block.md render.  Edited
+  # blocks are kept with a loud WARNING (test contract); never fatal here.
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/components/lib/managed_block.sh" \
+    || echo "  WARNING: [wiring] managed_block.sh not loadable — skipped"
+  if declare -f council_wiring_uninstall >/dev/null 2>&1; then
+    council_wiring_uninstall \
+      || echo "  WARNING: [uninstall] managed: block stripping failed"
+  fi
 
-# ---------------------------------------------------------------------------
-# AC-7: Host .gitignore — append managed block (idempotent)
-# The host block covers host-root Council paths only (session workspaces).
-# Everything internal to the framework lives in .council/.gitignore below.
-# ---------------------------------------------------------------------------
-echo ""
-echo "Ensuring .gitignore ..."
-GITIGNORE="$TARGET_ABS/.gitignore"
-if [[ ! -f "$GITIGNORE" ]]; then
-  touch "$GITIGNORE"
-fi
-if ! grep -q "# Council framework (managed block)" "$GITIGNORE"; then
-  printf '\n# Council framework (managed block)\nsessions/\n' >> "$GITIGNORE"
-  echo "  [gitignore] appended Council-managed block (sessions/)"
-else
-  # Self-heal hosts installed with an older block that lacked sessions/.
-  if ! grep -qx "sessions/" "$GITIGNORE"; then
-    printf 'sessions/\n' >> "$GITIGNORE"
-    echo "  [gitignore] added missing sessions/ to existing managed block"
+  # -- World 2: python (dedicated venv — host python never touched) ---------
+  rm -rf "$TARGET_ABS/.council/venv"
+  rm -f  "$TARGET_ABS/.council/.install/docassist.version" \
+         "$TARGET_ABS/.council/.install/docassist-pip.log" \
+         "$TARGET_ABS/.council/.install/docassist.complete" \
+         "$TARGET_ABS/.council/.install/docshome.complete" \
+         "$TARGET_ABS/.council/.install/implhome.complete" \
+         "$TARGET_ABS/.council/.install/aside.complete"  # legacy retired section
+  echo "  [uninstall] python: .council/venv removed"
+
+  # -- Section stashes (leftover rollback material) -------------------------
+  rm -rf "$TARGET_ABS/.council-rollback" \
+         "$TARGET_ABS/.council-rollback-docassist" \
+         "$TARGET_ABS/.council-rollback-docshome" \
+         "$TARGET_ABS/.council-rollback-implhome" \
+         "$TARGET_ABS/.council-rollback-aside"  # legacy retired section
+
+  # -- World 3: .council → backup (renamed, NOT deleted — D3.3) -------------
+  BACKUP="$TARGET_ABS/.council.uninstalled-$(date +%s)"
+  if mv "$TARGET_ABS/.council" "$BACKUP"; then
+    echo "  [uninstall] .council moved to $BACKUP (backup, not deleted)"
   else
-    echo "  [gitignore] Council-managed block already present (idempotent)"
+    echo "  WARNING: [uninstall] could not move .council to backup" >&2
+    UN_OK=0
+  fi
+
+  echo "========================================"
+  if [[ "$UN_OK" == "1" ]]; then
+    echo "Uninstall complete — restore point: $BACKUP"
+    exit 0
+  else
+    echo "Uninstall completed WITH WARNINGS — see above"
+    exit 1
   fi
 fi
 
-# .council/.gitignore — owns ignores for framework-internal runtime artifacts.
-# Paths are relative to .council/, so the framework carries its own ignore rules
-# and the host's managed block stays minimal.
-cat > "$TARGET_ABS/.council/.gitignore" <<'GITEOF'
-# Council framework internals — runtime artifacts, never versioned.
-backup-*/
-**/__pycache__/
-*.pyc
-telemetry/**/*.jsonl
-GITEOF
-echo "  [gitignore] wrote .council/.gitignore"
+# ---------------------------------------------------------------------------
+# SECTION DISPATCH (consensus sess-v4-dist-channel D1/D3): components/install.d/
+# NN-<name>.sh fragments define install_section_<name> / verify_section_<name> /
+# rollback_section_<name>.  Completion markers under <target>/.council/.install/
+# make re-runs idempotent (D3.2: re-run IS the recovery path).
+# ---------------------------------------------------------------------------
+INSTALL_D="$SCRIPT_DIR/components/install.d"
+MARKER_DIR="$TARGET_ABS/.council/.install"
 
-# ---------------------------------------------------------------------------
-# Git hooks — use installer from host's location after install
-# ---------------------------------------------------------------------------
-HOOK_INSTALLER=""
-for candidate in "$TARGET_ABS/tools/install-hooks.sh" "$TARGET_ABS/.council/tools/install-hooks.sh"; do
-  if [[ -f "$candidate" ]]; then
-    HOOK_INSTALLER="$candidate"
-    break
+# Fail-closed bundle verification (D3.1) BEFORE any section: when the
+# distribution carries bundle.lock, every vendored artifact must match its
+# lock entry — an ERROR, never a warning (the sidecar is not proof of
+# authenticity by itself; integrity first).
+if [[ -f "$SCRIPT_DIR/bundle.lock" ]]; then
+  echo "Verifying vendored bundle against bundle.lock ..."
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/components/lib/bundle_verify.sh"
+  if ! verify_bundle_against_lock "$SCRIPT_DIR/bundle.lock" "$SCRIPT_DIR/vendor"; then
+    exit 1
   fi
+  echo "  [bundle] vendor hashes verified against bundle.lock"
+fi
+
+# Discover fragments
+SECTIONS=()
+for f in "$INSTALL_D"/[0-9][0-9]-*.sh; do
+  [[ -e "$f" ]] || continue
+  base=${f##*/}      # basename (shell-independent — SCRIPT_DIR may contain '.')
+  base=${base%%.sh}  # strip .sh suffix
+  base=${base#*[.-]} # strip NN- prefix → section name
+  SECTIONS+=("$base")
 done
-if [[ -n "$HOOK_INSTALLER" ]]; then
-  echo ""
-  echo "Installing git hooks ..."
-  # install-hooks.sh cds to the git root and validates the hooks dir RELATIVE
-  # to it; derive the dir from the installer's own location (.council/tools/
-  # hooks for the isolated layout, tools/hooks in the source repo).
-  HOOKS_ARG="$(dirname "${HOOK_INSTALLER#"$TARGET_ABS"/}")/hooks"
-  bash "$HOOK_INSTALLER" "$HOOKS_ARG" 2>/dev/null || echo "  WARNING: hook installation failed"
-fi
-
-# ---------------------------------------------------------------------------
-# Telemetry config (opt-in diagnostics)
-# ---------------------------------------------------------------------------
-if [[ "$ENABLE_TELEMETRY" == "1" ]]; then
-  TELEMETRY_DIR="$TARGET_ABS/.council/telemetry"
-  mkdir -p "$TELEMETRY_DIR/diagnostics"
-  mkdir -p "$TELEMETRY_DIR/metrics"
-
-  TELEMETRY_CFG="$TARGET_ABS/.council/telemetry.yml"
-  if [[ ! -f "$TELEMETRY_CFG" ]]; then
-    cat > "$TELEMETRY_CFG" <<TELEOF
-enabled: true
-project_name: ${PROJECT_NAME}
-redact_symbols: false
-max_file_size_mb: 10
-max_total_dir_mb: 50
-retention_days: 30
-collect:
-TELEOF
-    echo "  [telemetry] created .council/telemetry.yml"
-  else
-    echo "  [telemetry] telemetry.yml already exists — skipped (overlay-safe)"
-  fi
-
-  cat > "$TELEMETRY_DIR/.gitignore" <<'GITEOF'
-# Telemetry data — collected diagnostics (opt-in, manual export).
-# See RUNBOOK.md §Telemetry for details.
-*.jsonl
-GITEOF
-
-  cat > "$TELEMETRY_DIR/README.md" <<'READMEEOF'
-# Telemetry Directory
-
-This directory holds opt-in diagnostics data collected by the Council framework.
-
-## Checklist
-
-| Item | Status |
-|------|--------|
-| `*.jsonl` files are listed in `.gitignore` | Not collected (safe) |
-| Diagnostics are local, manual export only | Collected (manual) |
-| No data leaves the host automatically | Not collected |
-| Export via `--bundle` is the only path | Collected (manual) |
-| `check_all.py` never initiates collection | Not collected |
-
-## How to disable
-
-Create the file `.council/opt-out-telemetry` to prevent any collection.
-
-See `RUNBOOK.md` for the full Telemetry section.
-READMEEOF
-
-  echo "  [telemetry] created diagnostics/, metrics/, .gitignore, README.md"
-fi
-
-# ---------------------------------------------------------------------------
-# Disclosure (always printed, per OP-2 transparency)
-# ---------------------------------------------------------------------------
-echo ""
-echo "========================================"
-echo "Telemetry (opt-in diagnostics)"
-echo "========================================"
-echo ""
-echo "  Telemetry is OFF BY DEFAULT — nothing is collected"
-echo "  until you explicitly enable it with --enable-telemetry."
-echo ""
-echo "  When enabled, the following is collected:"
-echo "    - Error records (JSONL) written to .council/telemetry/diagnostics/"
-echo "    - Record count, categories, and directory size via --inspect"
-echo "    - Bundled export via --bundle (gzip-tar to stdout)"
-echo ""
-echo "  The following is NEVER collected or transmitted:"
-echo "    - Source code, environment variables, prompts"
-echo "    - API keys, tokens, credentials (redacted automatically)"
-echo "    - Any data is never transmitted — export is manual only"
-echo ""
-echo "  Opt-out: create .council/opt-out-telemetry to disable collection"
-echo "           even when enabled in telemetry.yml."
-echo ""
-echo "  Data stays on the host. No daemon, no network, no git hooks."
-
-# ---------------------------------------------------------------------------
-# AC-5: Success verification — check NEW .council/ paths
-# ---------------------------------------------------------------------------
-echo ""
-echo "Verifying installation ..."
-MISSING=()
-for f in .council/tools/check_all.py .council/update.sh AGENTS.md .council/docs/spec/documentation-rules/index.md; do
-  if [[ ! -f "$f" ]]; then
-    MISSING+=("$f")
-  fi
-done
-if [[ ${#MISSING[@]} -gt 0 ]]; then
-  echo "FATAL: Installation incomplete — missing required files:"
-  for m in "${MISSING[@]}"; do
-    echo "  - $m"
-  done
-  echo "       Refusing to mark installation as successful."
+if [[ ${#SECTIONS[@]} -eq 0 ]]; then
+  echo "FATAL: no section fragments found in components/install.d/" >&2
   exit 1
 fi
 
+# --components selection (validate against discovered fragments)
+if [[ -n "$COMPONENTS" ]]; then
+  SELECTED=(${COMPONENTS//,/ })
+  for s in "${SELECTED[@]}"; do
+    found=0
+    for avail in "${SECTIONS[@]}"; do [[ "$s" == "$avail" ]] && found=1; done
+    if [[ "$found" -ne 1 ]]; then
+      echo "ERROR: unknown component: $s (available: ${SECTIONS[*]})" >&2
+      exit 1
+    fi
+  done
+else
+  SELECTED=("${SECTIONS[@]}")
+fi
+
+RAN_COUNCIL=0
+for name in "${SELECTED[@]}"; do
+  frag=""
+  for f in "$INSTALL_D"/[0-9][0-9]-*.sh; do
+    base=${f##*/}; base=${base%%.sh}; base=${base#*[.-]}
+    [[ "$base" == "$name" ]] && frag="$f"
+  done
+  # shellcheck disable=SC1090
+  source "$frag"
+  marker="$MARKER_DIR/$name.complete"
+  if [[ -f "$marker" ]] && verify_section_$name; then
+    echo "  [section $name] complete (marker present, verify ok) — skipping"
+    [[ "$name" == "council" ]] && RAN_COUNCIL=1
+    continue
+  elif [[ -f "$marker" ]]; then
+    echo "  WARNING: [section $name] marker present but verify FAILED — reinstalling"
+    rm -f "$marker"
+  fi
+  echo "Installing section: $name ..."
+  if ! install_section_$name; then
+    echo "FATAL: section $name failed — rolling back" >&2
+    rollback_section_$name
+    exit 1
+  fi
+  if ! verify_section_$name; then
+    echo "FATAL: section $name failed verification — rolling back" >&2
+    rollback_section_$name
+    exit 1
+  fi
+  mkdir -p "$MARKER_DIR"
+  echo "$name=$DIST_VERSION" > "$marker"
+  echo "  [section $name] complete (verified)"
+  [[ "$name" == "council" ]] && RAN_COUNCIL=1
+done
+
+# Host provenance record (D5): the lock the host currently runs.  update.sh
+# compares and refreshes it; the uninstall contract leaves it in the backup.
+# AFTER dispatch on purpose — the council section wipes .council on init.
+if [[ -f "$SCRIPT_DIR/bundle.lock" ]]; then
+  mkdir -p "$TARGET_ABS/.council"
+  cp "$SCRIPT_DIR/bundle.lock" "$TARGET_ABS/.council/bundle.lock"
+  echo "  [bundle] host lock written → .council/bundle.lock"
+fi
+
+# ---------------------------------------------------------------------------
+# HOST WIRING (AI-3 / managed_block.sh): after sections + bundle lock, sync
+# AGENTS.md managed block, README echo region, .gitignore managed block,
+# pins.log, engine prune (AI-5) and council.yaml.  Only when the council
+# section ran this pass (fresh OR marker-skip rerun) so docassist-only
+# runs never touch host docs.  Every step is non-fatal: set -e must never
+# abort install on a wiring hiccup.  FORCE_MANAGED (default 0) governs
+# overwrite of manual edits.
+# ---------------------------------------------------------------------------
+if [[ "${RAN_COUNCIL:-0}" == 1 ]]; then
+  echo ""
+  echo "Syncing host wiring ..."
+  # shellcheck disable=SC1091
+  source "$SCRIPT_DIR/components/lib/managed_block.sh" || echo "  WARNING: [wiring] managed_block.sh not loadable — skipped"
+  if declare -f council_agents_sync >/dev/null 2>&1; then
+    [[ "$FORCE_MANAGED" == "1" ]] && export FORCE_MANAGED
+    council_agents_sync        || echo "  WARNING: [wiring] AGENTS.md sync failed (non-fatal)"
+    council_readme_sync        || echo "  WARNING: [wiring] README.md sync failed (non-fatal)"
+    council_gitignore_sync     || echo "  WARNING: [wiring] .gitignore sync failed (non-fatal)"
+    council_pins_log           || echo "  WARNING: [wiring] pins.log append failed (non-fatal)"
+    council_engine_prune       || echo "  WARNING: [wiring] engine prune failed (non-fatal)"
+    python3 "$SCRIPT_DIR/components/lib/gen_council_yaml.py" "$TARGET_ABS/.council" \
+      || echo "  WARNING: [council.yaml] generation failed (non-fatal)"
+  fi
+fi
+
+if [[ "${RAN_COUNCIL:-0}" == 1 ]]; then
+  # ---------------------------------------------------------------------------
+  # Disclosure (always printed, per OP-2 transparency)
+  # ---------------------------------------------------------------------------
+  echo ""
+  echo "========================================"
+  echo "Telemetry (opt-in diagnostics)"
+  echo "========================================"
+  echo ""
+  echo "  Telemetry is OFF BY DEFAULT — nothing is collected"
+  echo "  until you explicitly enable it with --enable-telemetry."
+  echo ""
+  echo "  When enabled, the following is collected:"
+  echo "    - Error records (JSONL) written to .council/telemetry/diagnostics/"
+  echo "    - Record count, categories, and directory size via --inspect"
+  echo "    - Bundled export via --bundle (gzip-tar to stdout)"
+  echo ""
+  echo "  The following is NEVER collected or transmitted:"
+  echo "    - Source code, environment variables, prompts"
+  echo "    - API keys, tokens, credentials (redacted automatically)"
+  echo "    - Any data is never transmitted — export is manual only"
+  echo ""
+  echo "  Opt-out: create .council/opt-out-telemetry to disable collection"
+  echo "           even when enabled in telemetry.yml."
+  echo ""
+  echo "  Data stays on the host. No daemon, no network, no git hooks."
+fi
 # ---------------------------------------------------------------------------
 # Done
 # ---------------------------------------------------------------------------

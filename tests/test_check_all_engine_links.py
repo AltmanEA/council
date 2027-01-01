@@ -103,7 +103,8 @@ class TestEngineTreeScoping(unittest.TestCase):
         f.write(".engine/draft-pin-1/index.md", BAD_DRAFT)
         got = f.findings()
         self.assertEqual(len(got), 1)
-        self.assertIn(".engine/draft-pin-1/index.md", got[0]["file"])
+        self.assertIn(".engine/draft-pin-1/index.md",
+                      got[0]["file"].replace(os.sep, "/"))
 
     def test_v1_pinned_engine_exempt(self):
         """operator Q3: frozen v1 (origin/-pinned) is operational history."""

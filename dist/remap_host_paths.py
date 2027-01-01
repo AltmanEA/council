@@ -21,6 +21,14 @@ framework corpus lives under ``docs/spec/``; the RU guides under
 below keeps the ``docs/guide/`` branch present-and-empty so a later Option-Y
 opt-in is additive, not a rewrite.
 
+Document-home skill (VA1, 2026-12-31): the documentation SKILL.md now comes
+from the council-docs tag (vendored tree, see build.sh stage_docs_home).  The
+home copy carries home-specific wording (a Home adaptation note, AGENTS.md
+§2/§3 references, ``Council `...` `` qualifiers); on a host the Council canon
+sits under ``.council/docs/spec/`` and the AGENTS.md template keeps its
+§1.6/§1.7 guards, so those forms are normalised back to host wording before
+the generic path rewrites.
+
 Usage: python3 remap_host_paths.py <file> [<file> ...] [--host-note AGENTS]
 
 Idempotent: already-prefixed paths are not double-prefixed (negative
@@ -28,6 +36,23 @@ lookbehind on the framework-root tokens).
 """
 import re
 import sys
+
+# Document-home skill host adaptation (VA1): strip the home-only adaptation
+# note and reverse the home-specific section/qualifier wording.  Applied
+# before the generic path rewrites.
+DOC_HOME_SKILL_REWRITES = [
+    (re.compile(r"\n\n\*\*Home adaptation note \(council-docs\)\.\*\*"
+                r".*?\n\n---\n", re.S), "\n\n---\n"),
+    (re.compile(r"Council `docs/spec/"), "`docs/spec/"),
+    (re.compile(r"Council `fallback/"), "`fallback/"),
+    (re.compile(r"Council `tests/"), "`tests/"),
+    (re.compile(r"Council `AGENTS\.md` §2"), "`AGENTS.md` §2"),
+    (re.compile(r"per `AGENTS\.md` §2 \(exemptions\)"),
+     "per `AGENTS.md` §1.6 (Documentation Separation)"),
+    (re.compile(r"- `AGENTS\.md` \(§2, §3\) — write rule and home boundaries"),
+     "- `AGENTS.md` (§1.6, §1.7) — documentation/tooling separation guards"),
+    (re.compile(r"`AGENTS\.md` §3"), "`AGENTS.md` §1.7"),
+]
 
 # Framework docs shipped into .council/ (build.sh copy_core list), keyed by
 # tree prefix.  Only these ids get the prefix; host-authored docs/spec/<id>/
@@ -97,6 +122,8 @@ guides follow post-upgrade (not yet shipped under Option X).
 
 
 def remap(text: str) -> str:
+    for pat, repl in DOC_HOME_SKILL_REWRITES:
+        text = pat.sub(repl, text)
     for pat, repl in COMMAND_REWRITES:
         text = pat.sub(repl, text)
     for pat, repl in GENERIC_REWRITES:
