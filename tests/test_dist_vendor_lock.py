@@ -99,6 +99,8 @@ DOCS_HOME_FILES = (
     "tools/check_docs_lib/__init__.py",
     "tools/tests_helpers.py",
     "tools/tests_helpers_lib/__init__.py",
+    "tools/classify_bump.py",
+    "tools/classify_bump_lib/__init__.py",
 )
 # Documentation canon exported by build.sh from the same pinned home tag into
 # the host core docs corpus (step 1).
@@ -117,6 +119,7 @@ DOCS_HOME_WRITERS = (
     "bump_version.py", "bump_version_lib",
     "check_docs.py", "check_docs_lib",
     "tests_helpers.py", "tests_helpers_lib",
+    "classify_bump.py", "classify_bump_lib",
 )
 
 

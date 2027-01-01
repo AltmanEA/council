@@ -2,12 +2,12 @@
 
 title: Troubleshooting
 id: troubleshooting
-Version: 0.1.2
+Version: 0.1.3
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/troubleshooting.changes.md
 spec_refs:
-  - {id: "protocol-core", version: "0.14.1"}
+  - {id: "protocol-core", version: "0.14.2"}
   - {id: "planned-architecture-layer-0", version: "0.2.6"}
 
 ---

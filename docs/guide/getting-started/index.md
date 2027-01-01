@@ -1,11 +1,11 @@
 # Начало работы с Консилиумом
 id: getting-started
-Version: 0.2.3
+Version: 0.2.4
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/getting-started.changes.md
 spec_refs:
-  - {id: "protocol-core", version: "0.14.1"}
+  - {id: "protocol-core", version: "0.14.2"}
   - {id: "project-concept", version: "0.4.0"}
 
 ---

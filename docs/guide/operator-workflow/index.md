@@ -2,12 +2,12 @@
 
 title: Operator Workflow
 id: operator-workflow
-Version: 0.3.7
+Version: 0.3.8
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/operator-workflow.changes.md
 spec_refs:
-  - {id: "protocol-core", version: "0.14.1"}
+  - {id: "protocol-core", version: "0.14.2"}
   - {id: "operator-communication", version: "0.2.0"}
 
 ---

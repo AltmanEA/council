@@ -426,6 +426,9 @@ class TestDocHomeSection(SectionInstallMixin):
                     ".council/tools/docmeta.py",
                     ".council/tools/gen_manifest.py",
                     ".council/tools/bump_version.py",
+                    ".council/tools/check_docs.py",
+                    ".council/tools/classify_bump.py",
+                    ".council/tools/tests_helpers.py",
                     ".council/.install/docshome.complete"):
             self.assertTrue(os.path.isfile(os.path.join(target, rel)),
                             "missing after install: %s" % rel)
@@ -436,6 +439,7 @@ class TestDocHomeSection(SectionInstallMixin):
         with open(os.path.join(target, ".council", "core-manifest.txt")) as f:
             manifest = f.read()
         self.assertNotIn("docmeta.py", manifest)
+        self.assertNotIn("classify_bump.py", manifest)
         self.assertNotIn("skills/documentation", manifest)
 
     def test_council_only_selection_has_no_docshome_state(self):

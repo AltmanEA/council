@@ -1,3 +1,4 @@
+<!-- CHANGES v0.5.0: step 3: bump classifier moves to the document home; shipped subset/registry updated; hook stays Council -->
 <!-- CHANGES v0.4.0: step 2: document audit engine check_docs.py moves to the document home; Council keeps the protocol engine check_protocol.py; hook runs both -->
 <!-- CHANGES v0.3.0: step 1 boundary refactor: documentation canon ownership moved to council-docs; registry extended with canon, operator standard, council-workspace and Council tool handles; documentation canon exported from the document-home pin into host core docs -->
 <!-- CHANGES v0.2.0: step 0 refactor: add cross-project reference registry and rules (section 4.6); shared operator standard ownership updated -->

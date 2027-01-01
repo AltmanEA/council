@@ -39,9 +39,10 @@ DOCS_HOME_REPO="${COUNCIL_DOCS_REPO:-$ROOT_DIR/../council-docs}"
 IMPL_HOME_REPO="${COUNCIL_IMPL_REPO:-$ROOT_DIR/../council-impl}"
 LOCK_FILE="$SCRIPT_DIR/bundle.lock"
 
-# Shipped subset of the document home (VA1 + step 1 + step 2): the
+# Shipped subset of the document home (VA1 + step 1 + step 2 + step 3): the
 # documentation skill, the four writer modules, the document audit engine
-# (check_docs.py + lib) and the shared text helpers (tests_helpers.py + lib),
+# (check_docs.py + lib), the bump classifier (classify_bump.py + lib) and the
+# shared text helpers (tests_helpers.py + lib),
 # with their private _lib packages; the home also owns the documentation canon
 # docs/spec/documentation-rules and docs/spec/documenter-service, which build.sh
 # exports into the core docs corpus.
@@ -53,6 +54,7 @@ DOCS_HOME_VENDOR_PATHS=(
   "tools/bump_version.py" "tools/bump_version_lib"
   "tools/check_docs.py" "tools/check_docs_lib"
   "tools/tests_helpers.py" "tools/tests_helpers_lib"
+  "tools/classify_bump.py" "tools/classify_bump_lib"
 )
 
 # Shipped subset of the implementation home (VB): the implementation and
@@ -354,10 +356,11 @@ copy_core() {
   fi
 }
 
-# Deterministic tools — Council-owned tools only (check_protocol.py, the
-# classifiers, workspace/engine tools).  The document-home tools (the four
-# corpus writers, the document audit engine check_docs.py + lib and the shared
-# text helpers tests_helpers.py + lib) are vendored from vendor/council-docs/
+# Deterministic tools — Council-owned tools only (check_protocol.py,
+# workspace/engine tools).  The document-home tools (the four corpus writers,
+# the document audit engine check_docs.py + lib, the bump classifier
+# classify_bump.py + lib and the shared text helpers tests_helpers.py + lib)
+# are vendored from vendor/council-docs/
 # and installed by the 15-docshome section, never from core.
 copy_core "tools"
 for moved in header_geometry.py header_geometry_lib \
@@ -365,7 +368,8 @@ for moved in header_geometry.py header_geometry_lib \
              gen_manifest.py gen_manifest_lib \
              bump_version.py bump_version_lib \
              check_docs.py check_docs_lib \
-             tests_helpers.py tests_helpers_lib; do
+             tests_helpers.py tests_helpers_lib \
+             classify_bump.py classify_bump_lib; do
   rm -rf "$OUT_DIR/$DIST_NAME/core/tools/$moved"
 done
 echo "  [core] excluded document-home tools from core/tools/ (pin-delivered)"

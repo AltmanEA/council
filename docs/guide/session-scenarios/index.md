@@ -2,12 +2,12 @@
 
 title: Session Scenarios
 id: session-scenarios
-Version: 0.1.4
+Version: 0.1.5
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/session-scenarios.changes.md
 spec_refs:
-  - {id: "protocol-core", version: "0.14.1"}
+  - {id: "protocol-core", version: "0.14.2"}
   - {id: "scenario", version: "0.6.0"}
   - {id: "project-concept", version: "0.4.0"}
 

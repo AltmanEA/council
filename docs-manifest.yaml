@@ -182,13 +182,13 @@ documents:
   - id: getting-started
     path: docs/guide/getting-started/index.md
     title: Начало работы с Консилиумом
-    version: 0.2.3
+    version: 0.2.4
     status: active
     abstraction: reference
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.14.1
+        version: 0.14.2
       - id: project-concept
         version: 0.4.0
     changelog-path: CHANGELOGS/getting-started.changes.md
@@ -235,13 +235,13 @@ documents:
   - id: operator-workflow
     path: docs/guide/operator-workflow/index.md
     title: Operator Workflow
-    version: 0.3.7
+    version: 0.3.8
     status: active
     abstraction: reference
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.14.1
+        version: 0.14.2
       - id: operator-communication
         version: 0.2.0
     changelog-path: CHANGELOGS/operator-workflow.changes.md
@@ -304,7 +304,7 @@ documents:
   - id: project-boundaries
     path: docs/spec/project-boundaries/index.md
     title: Project Boundaries and Inter-Home Contract
-    version: 0.4.0
+    version: 0.5.0
     status: active
     abstraction: protocol
     type: spec
@@ -335,7 +335,7 @@ documents:
   - id: protocol-core
     path: docs/spec/protocol-core/index.md
     title: Protocol Core
-    version: 0.14.1
+    version: 0.14.2
     status: active
     abstraction: protocol
     type: spec
@@ -384,13 +384,13 @@ documents:
   - id: session-scenarios
     path: docs/guide/session-scenarios/index.md
     title: Session Scenarios
-    version: 0.1.4
+    version: 0.1.5
     status: active
     abstraction: reference
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.14.1
+        version: 0.14.2
       - id: scenario
         version: 0.6.0
       - id: project-concept
@@ -426,13 +426,13 @@ documents:
   - id: troubleshooting
     path: docs/guide/troubleshooting/index.md
     title: Troubleshooting
-    version: 0.1.2
+    version: 0.1.3
     status: active
     abstraction: reference
     type: guide
     spec_refs:
       - id: protocol-core
-        version: 0.14.1
+        version: 0.14.2
       - id: planned-architecture-layer-0
         version: 0.2.6
     changelog-path: CHANGELOGS/troubleshooting.changes.md

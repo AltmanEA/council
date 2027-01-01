@@ -1,7 +1,7 @@
 """Tests for tools/sync_docshome.sh — VA2 reverse pin delivery (2026-12-31).
 
 The script materializes the document-home shipped subset (documentation skill
-+ four corpus writer modules) from the sibling council-docs repository at the
++ writers + document engine + classifier + helpers) from the sibling council-docs repository at the
 tag pinned in dist/bundle.lock (tag commit + shipped-tree digest, fail-closed)
 into the gitignored workspace paths tools/ and .agents/skills/documentation/.
 """
@@ -44,6 +44,8 @@ SHIPPED_FILES = {
     "tools/check_docs_lib/__init__.py": "#\n",
     "tools/tests_helpers.py": "# th\n",
     "tools/tests_helpers_lib/__init__.py": "#\n",
+    "tools/classify_bump.py": "# cb\n",
+    "tools/classify_bump_lib/__init__.py": "#\n",
 }
 
 

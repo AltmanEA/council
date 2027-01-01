@@ -1,3 +1,4 @@
+<!-- CHANGES v0.1.3: step 3: protocol-core spec_refs 0.14.2 -->
 <!-- CHANGES v0.1.2: step 2: guide references follow the dual-engine split; protocol-core spec_refs 0.14.1 -->
 <!-- CHANGES v0.1.1: step 1 boundary refactor: references to the documentation canon switched to the boundary handle; spec_refs entries for moved document canon specs removed -->
 # Changelog — troubleshooting

@@ -233,9 +233,11 @@ class _LiveRunMixin(unittest.TestCase):
     # the shared builder, patched here locally (test_dist_vendor_lock.py is
     # out of scope for this task).
     _HOST_TOOL_CLOSURE = ("gen_manifest.py", "docmeta.py", "tests_helpers.py",
-                          "header_geometry.py")
+                          "header_geometry.py", "classify_bump.py",
+                          "check_docs.py")
     _HOST_TOOL_CLOSURE_DIRS = ("gen_manifest_lib", "docmeta_lib",
-                               "tests_helpers_lib", "header_geometry_lib")
+                               "tests_helpers_lib", "header_geometry_lib",
+                               "classify_bump_lib", "check_docs_lib")
 
     @classmethod
     def _install_tool_closure(cls, repo):

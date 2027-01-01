@@ -25,10 +25,11 @@ archive/sessions/*/*
 # tools/gen_engine.sh, never committed (consensus sess-branch-version-strategy).
 .engine/
 
-# Document-home pin materialization (VA2, 2026-12-31; step 2, 2027-01-01):
-# the documentation skill, the four corpus writer modules, the document audit
-# engine (check_docs.py + lib) and the shared text helpers (tests_helpers.py +
-# lib) are owned by council-docs and delivered to this workspace from the
+# Document-home pin materialization (VA2, 2026-12-31; step 2, 2027-01-01;
+# step 3, 2027-01-01): the documentation skill, the four corpus writer modules,
+# the document audit engine (check_docs.py + lib), the bump classifier
+# (classify_bump.py + lib) and the shared text helpers (tests_helpers.py + lib)
+# are owned by council-docs and delivered to this workspace from the
 # dist/bundle.lock pin by tools/sync_docshome.sh.
 # Never tracked in Council (the lock entry, not file placement, is the
 # ownership boundary).
@@ -44,6 +45,8 @@ archive/sessions/*/*
 /tools/check_docs_lib/
 /tools/tests_helpers.py
 /tools/tests_helpers_lib/
+/tools/classify_bump.py
+/tools/classify_bump_lib/
 /.agents/skills/documentation/
 
 # Implementation-home pin materialization (VB, 2026-12-31): the implementation

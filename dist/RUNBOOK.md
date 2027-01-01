@@ -68,8 +68,9 @@ Expected output checks:
 - `Locked version: <VERSION>` — this is the pinned version;
 - `Core manifest: N files` (entries carry the `.council/` prefix);
 - `Updater copied to .council/update.sh`;
-- `[section docshome]` lines when the bundle ships (the documentation skill +
-  four-module writer cluster install from `vendor/council-docs/` into
+- `[section docshome]` lines when the bundle ships (the documentation skill,
+  writer cluster, document audit engine, bump classifier and shared helpers
+  install from `vendor/council-docs/` into
   `.council/skills/documentation/` and `.council/tools/`, then both manifests
   are generated); `[section implhome]` lines when the bundle ships (the
   implementation and decomposition skills install as-is from

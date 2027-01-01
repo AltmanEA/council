@@ -2,11 +2,12 @@
 set -euo pipefail
 # sync_docshome.sh — materialize the pinned document-home subset into this workspace.
 #
-# VA2 (2026-12-31) + step 2 (2027-01-01): reverse pin delivery.  The document
+# VA2 (2026-12-31) + step 2/3 (2027-01-01): reverse pin delivery.  The document
 # home `council-docs` owns the documentation skill, the four corpus writer
-# modules, the document audit engine (check_docs.py + check_docs_lib/) and the
-# shared text helpers (tests_helpers.py + tests_helpers_lib/); Council consumes
-# them from the pin recorded in dist/bundle.lock
+# modules, the document audit engine (check_docs.py + check_docs_lib/), the
+# bump classifier (classify_bump.py + classify_bump_lib/) and the shared text
+# helpers (tests_helpers.py + tests_helpers_lib/); Council consumes them from
+# the pin recorded in dist/bundle.lock
 # (council_docs_tag / council_docs_commit / council_docs_tree_sha256).
 # This script exports the shipped subset from the pinned tag of the sibling
 # council-docs repository, verifies the commit and the shipped-tree digest
@@ -19,6 +20,7 @@ set -euo pipefail
 #   tools/bump_version.py,    tools/bump_version_lib/
 #   tools/check_docs.py,      tools/check_docs_lib/
 #   tools/tests_helpers.py,   tools/tests_helpers_lib/
+#   tools/classify_bump.py,   tools/classify_bump_lib/
 #   .agents/skills/documentation/
 # These paths are gitignored in Council (see .gitignore) — they are delivered
 # pinned bytes, never local copies.  Hosts receive the same subset from the
@@ -56,6 +58,7 @@ DOCS_HOME_PATHS=(
   "tools/bump_version.py" "tools/bump_version_lib"
   "tools/check_docs.py" "tools/check_docs_lib"
   "tools/tests_helpers.py" "tools/tests_helpers_lib"
+  "tools/classify_bump.py" "tools/classify_bump_lib"
 )
 
 lock_get() { grep "^$2=" "$1" 2>/dev/null | head -n1 | cut -d= -f2- || true; }

@@ -432,12 +432,14 @@ mkdir -p "$WORK/host15"
 [[ -f "$WORK/host15/.council/skills/documentation/SKILL.md" ]] \
   || fail "15/15: documentation skill not installed by the docshome section"
 for t in header_geometry.py docmeta.py gen_manifest.py bump_version.py \
-         check_docs.py tests_helpers.py; do
+         check_docs.py classify_bump.py tests_helpers.py; do
   [[ -f "$WORK/host15/.council/tools/$t" ]] \
     || fail "15/15: document-home tool missing after install: $t"
 done
 [[ -f "$WORK/host15/.council/tools/check_docs_lib/dispatch.py" ]] \
   || fail "15/15: check_docs_lib package missing after install"
+[[ -f "$WORK/host15/.council/tools/classify_bump_lib/classifier.py" ]] \
+  || fail "15/15: classify_bump_lib package missing after install"
 [[ -f "$WORK/host15/.council/.install/docshome.complete" ]] \
   || fail "15/15: docshome completion marker missing"
 [[ ! -e "$WORK/host15/.council/.agents/skills/documentation" ]] \
@@ -448,7 +450,7 @@ grep -q '^council_docs_docassist_wheel=' "$WORK/host15/.council/bundle.lock" \
   || fail "15/15: council_docs_docassist_wheel pin key missing from host bundle.lock"
 grep -q '^council_docs_docassist_wheel_sha256=' "$WORK/host15/.council/bundle.lock" \
   || fail "15/15: council_docs_docassist_wheel_sha256 pin key missing from host bundle.lock"
-if grep -Eq '\.council/tools/(docmeta|gen_manifest|bump_version|header_geometry|check_docs|tests_helpers)\.py' \
+if grep -Eq '\.council/tools/(docmeta|gen_manifest|bump_version|header_geometry|check_docs|tests_helpers|classify_bump)\.py' \
      "$WORK/host15/.council/core-manifest.txt"; then
   fail "15/15: document-home tools leaked into core-manifest.txt"
 fi

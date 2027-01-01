@@ -1277,7 +1277,7 @@ task moves internals under `tools/check_protocol_lib/` behind this facade.
 
 ## classify-bump
 
-**Facade:** `tools/classify_bump.py`
+**Facade:** `tools/classify_bump.py` (moved to `council-docs` in the step 3 boundary refactor, 2027-01-01; delivered back to Council by pin via `tools/sync_docshome.sh`)
 
 Backfill section (map v2, 2026-12-29). Written from fact: read-only
 diff→bump classifier plus decision-log report gate; behavior preserved, internals

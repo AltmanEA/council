@@ -150,6 +150,8 @@ def _make_component_fixtures(tmpdir):
         "tools/check_docs_lib/__init__.py",
         "tools/tests_helpers.py",
         "tools/tests_helpers_lib/__init__.py",
+        "tools/classify_bump.py",
+        "tools/classify_bump_lib/__init__.py",
         # documentation canon exported by build.sh from the pinned home tag
         # into the host core docs corpus (step 1).
         "docs/spec/documentation-rules/index.md",

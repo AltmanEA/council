@@ -1092,6 +1092,8 @@ class TestStagingRepresentativeBuild(unittest.TestCase):
                 "tools/check_docs_lib/__init__.py",
                 "tools/tests_helpers.py",
                 "tools/tests_helpers_lib/__init__.py",
+                "tools/classify_bump.py",
+                "tools/classify_bump_lib/__init__.py",
                 "docs/spec/documentation-rules/index.md",
                 "docs/spec/documenter-service/index.md",
                 "docs/spec/documenter-service/impl-guide.md",

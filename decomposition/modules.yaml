@@ -8,7 +8,9 @@
 # Map version: v3 — added module `header-geometry` (contract-change C9,
 # 2026-12-30). VA1 (2026-12-31): `header-geometry`, `docmeta`, `manifest` and
 # `bump-version` are marked `moved_to: council-docs` (the document home owns
-# them). VA2 (2026-12-31, reverse pin delivery): the Council local copies are
+# them). Step 2 (2027-01-01): `tests-helpers` and
+# `check-documenter-audit-contract-inventory` moved. Step 3 (2027-01-01):
+# `classify-bump` moved. VA2 (2026-12-31, reverse pin delivery): the Council local copies are
 # removed from git; `tools/sync_docshome.sh` materializes the pinned writer
 # cluster from `dist/bundle.lock` into the gitignored `tools/` path, and the
 # rows below stay as the moved-module map (their tests/fixtures live in
@@ -158,6 +160,7 @@ modules:
       - "manifest"
       - "tests-helpers"
     contract: "decomposition/contracts.md#classify-bump"
+    moved_to: "council-docs"
 
   - id: "check-documenter-audit-contract-inventory"
     responsibility: "Validate the Documenter Audit Contract Inventory JSON against its record schema (CLI exit 0/1/2)"

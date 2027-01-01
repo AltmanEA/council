@@ -1,3 +1,4 @@
+<!-- CHANGES v0.14.2: step 3: bump classifier reference uses boundary:bump-classifier -->
 <!-- CHANGES v0.14.1: step 2: tool reference check_all.py renamed to check_protocol.py -->
 <!-- CHANGES v0.14.0: BLG-sess-fix-1 (consensus sess-v3-win1-backlog): legacy ca-run.jsonl trace disposition at canonical owner (prose-mode contract; code path uses events.jsonl/manifest.json) -->
 <!-- CHANGES v0.13.1: Terminology: complexity predicate delegates to session-complexity-threshold.md per consensus sess-fix-complexity-criteria (fix-list L32) -->
