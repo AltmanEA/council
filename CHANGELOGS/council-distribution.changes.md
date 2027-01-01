@@ -1,3 +1,4 @@
+<!-- CHANGES v0.9.0: ownership boundary, shipped subsets, pin semantics and reverse pin delivery consolidated into project-boundaries; distribution spec keeps mechanics and links the new spec -->
 <!-- CHANGES v0.8.0: DR-AC8: DocAssist wheel built from the council-docs pin; lock group council_docs_docassist_wheel/_sha256 replaces the retired docassist_* group (ten-key lock) -->
 <!-- CHANGES v0.7.0: VB implementation-home pin: council_impl_* lock group, 16-implhome section, sync_implhome.sh, core skills removed, acceptance A11 -->
 <!-- CHANGES v0.6.1: VA3 follow-up: Documenter workflow wording in §8 updated to approval answer per documentation-rules §6.1 -->

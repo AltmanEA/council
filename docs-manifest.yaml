@@ -47,7 +47,7 @@ documents:
   - id: council-distribution
     path: docs/spec/planned-architecture/council-distribution.md
     title: Council Distribution System
-    version: 0.8.0
+    version: 0.9.0
     status: active
     abstraction: protocol
     type: spec
@@ -327,6 +327,19 @@ documents:
     references:
       - documenter-service
     allow_non_index_paths: true
+
+  - id: project-boundaries
+    path: docs/spec/project-boundaries/index.md
+    title: Project Boundaries and Inter-Home Contract
+    version: 0.1.0
+    status: active
+    abstraction: protocol
+    type: spec
+    changelog-path: CHANGELOGS/project-boundaries.changes.md
+    references:
+      - council-distribution
+      - documentation-rules
+      - documenter-service
 
   - id: project-concept
     path: docs/spec/project-concept/index.md
