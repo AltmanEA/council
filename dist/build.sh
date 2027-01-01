@@ -506,6 +506,10 @@ if [[ -d "$SCRIPT_DIR/components" ]]; then
   rm -rf "$OUT_DIR/$DIST_NAME/components"
   cp -R "$SCRIPT_DIR/components" "$OUT_DIR/$DIST_NAME/components"
   echo "  [meta] components/ (install.d section fragments)"
+  # Bytecode exclusion for components/
+  find "$OUT_DIR/$DIST_NAME/components" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+  find "$OUT_DIR/$DIST_NAME/components" -type f -name "*.pyc" -delete 2>/dev/null || true
+  echo "  [meta] removed __pycache__ and *.pyc from components/"
 fi
 
 cp "$SCRIPT_DIR/install.sh" "$OUT_DIR/$DIST_NAME/install.sh"

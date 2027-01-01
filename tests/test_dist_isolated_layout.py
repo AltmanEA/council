@@ -386,7 +386,8 @@ class TestAC6UpdateFlow(BaseIsolatedLayout):
             os.makedirs(os.path.join(host, ".council", "tools"), exist_ok=True)
             with open(os.path.join(host, ".council", "tools", "smoke-extra.txt"), "w") as f:
                 f.write("orphan content\n")
-            with open(os.path.join(host, ".council", "core-manifest.txt"), "a") as f:
+            with open(os.path.join(host, ".council", "core-manifest.txt"), "a",
+                      encoding="utf-8", newline="\n") as f:
                 f.write(".council/tools/smoke-extra.txt\n")
 
             # 3. Build a minimal fake archive (V2, no orphan file)

@@ -798,7 +798,7 @@ class TestInstallVerification(BuildHelper):
                 ".council/tools/check_all.py",
                 ".council/update.sh",
                 ".council/fallback/index.md",
-                ".council/docs/en/documentation-rules/index.md",
+                ".council/docs/spec/documentation-rules/index.md",
             ]
             for rel in required_files:
                 fpath = os.path.join(host, rel)
@@ -810,7 +810,7 @@ class TestInstallVerification(BuildHelper):
             host_templates = [
                 "AGENTS.md",
                 "CHANGELOGS/project-concept.changes.md",
-                "docs/en/project-concept/index.md",
+                "docs/spec/project-concept/index.md",
             ]
             for rel in host_templates:
                 fpath = os.path.join(host, rel)
