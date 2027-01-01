@@ -1,1 +1,2 @@
+<!-- CHANGES v0.2.0: step 0 refactor: add cross-project reference registry and rules (section 4.6); shared operator standard ownership updated -->
 <!-- CHANGES v0.1.0: Initial specification of the three-project ownership boundary and inter-home contract (council, council-docs, council-impl): parties, ownership matrix, shipped subsets, pin representation, host delivery, reverse pin delivery, canon by reference, forbidden couplings, change protocol, verification map, retired scope; holds the ownership and seam text consolidated out of council-distribution -->

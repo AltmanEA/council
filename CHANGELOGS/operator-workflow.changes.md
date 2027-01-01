@@ -1,3 +1,5 @@
+<!-- CHANGES v0.3.5: step 0 refactor: spec_refs refreshed to current documentation-rules and documenter-service versions -->
+<!-- CHANGES v0.3.4: step 0 refactor: closed answer grammar reference moved to operator-communication; spec_refs refreshed -->
 <!-- CHANGES v0.3.3: VA3 follow-up: documenter-service pin refreshed to 2.3.1 -->
 <!-- CHANGES v0.3.2: VA3: documentation cycle answer step uses одобрено / одобрено: <объект> per documentation-rules §6.1; spec_refs refreshed -->
 <!-- CHANGES v0.3.1: debt A-2: numeric documentation-rules section references normalized to file-bound path form (consensus sess-v3-debt-xref-a2, operator approve 2026-12-22) -->

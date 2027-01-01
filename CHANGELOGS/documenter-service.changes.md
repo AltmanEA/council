@@ -1,3 +1,4 @@
+<!-- CHANGES v2.4.0: step 0 refactor: operator principles moved to operator-communication; documenter-service keeps operating loop, audit contract and evolution stance -->
 <!-- CHANGES v2.3.1: VA3 follow-up: remaining legacy approve token references in Operating model and principle wording reconciled with the closed answer grammar of documentation-rules §6.1 -->
 <!-- CHANGES v2.3.0: VA3: operating-model step 3 approval answer follows the unified closed answer grammar of documentation-rules §6.1 (одобрено / одобрено: <object>, no hashes or paths in the answer) -->
 <!-- CHANGES v2.2.1: debt A-2: numeric documentation-rules section references normalized to file-bound path form (consensus sess-v3-debt-xref-a2, operator approve 2026-12-22) -->

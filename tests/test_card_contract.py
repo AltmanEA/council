@@ -946,14 +946,14 @@ class TestAnchorActiveContractVocabulary(unittest.TestCase):
 
 # ---------------------------------------------------------------------------
 # (d) Canon congruence + never-render (consensus sess-fix-approval-card-canon,
-#     fix-list L27: impl-guide §Approval Card is the canonical template owner;
+#     operator-communication §Approval Card is the canonical template owner;
 #     SKILL.md keeps the guarded label skeleton; Translations is retired —
 #     new cards never render it.)
 # ---------------------------------------------------------------------------
 
 IMPL_GUIDE_PATH = str(
     pathlib.Path(__file__).resolve().parents[1]
-    / "docs" / "spec" / "documenter-service" / "impl-guide.md"
+    / "docs" / "spec" / "operator-communication" / "index.md"
 )
 
 
@@ -998,9 +998,9 @@ def _labels_of(block_lines):
 
 
 class TestCanonicalCongruence(unittest.TestCase):
-    """The impl-guide §Approval Card template is congruent with CARD_FIELDS.
+    """The operator-communication §Approval Card template is congruent with CARD_FIELDS.
 
-    Guards the sole-owner canon (impl-guide) against drift from the machine
+    Guards the sole-owner canon (operator-communication) against drift from the machine
     contract, independent of the SKILL.md anchors.
     """
 

@@ -65,7 +65,7 @@ documents:
   - id: documentation-rules
     path: docs/spec/documentation-rules/index.md
     title: Documentation Rules
-    version: 0.20.0
+    version: 0.21.0
     status: active
     abstraction: protocol
     type: spec
@@ -74,7 +74,7 @@ documents:
   - id: documenter-service
     path: docs/spec/documenter-service/index.md
     title: Documenter
-    version: 2.3.1
+    version: 2.4.0
     status: active
     abstraction: conceptual
     type: spec
@@ -106,7 +106,7 @@ documents:
   - id: documenter-service-impl-guide
     path: docs/spec/documenter-service/impl-guide.md
     title: Documenter Implementation Guide
-    version: 0.9.0
+    version: 0.10.0
     status: active
     abstraction: reference
     type: spec
@@ -114,6 +114,7 @@ documents:
     references:
       - documenter-service
       - documentation-rules
+      - operator-communication
     allow_non_index_paths: true
 
   - id: documenter-service-legacy
@@ -228,7 +229,7 @@ documents:
   - id: glossary
     path: docs/spec/glossary/index.md
     title: Glossary
-    version: 0.31.1
+    version: 0.32.0
     status: active
     abstraction: reference
     type: spec
@@ -242,6 +243,15 @@ documents:
     abstraction: reference
     type: guide
     changelog-path: CHANGELOGS/guide-index.changes.md
+
+  - id: operator-communication
+    path: docs/spec/operator-communication/index.md
+    title: Operator Communication and Approval
+    version: 0.1.0
+    status: active
+    abstraction: protocol
+    type: spec
+    changelog-path: CHANGELOGS/operator-communication.changes.md
 
   - id: operator-ingress
     path: docs/spec/archive/operator-ingress/index.md
@@ -258,7 +268,7 @@ documents:
   - id: operator-workflow
     path: docs/guide/operator-workflow/index.md
     title: Operator Workflow
-    version: 0.3.3
+    version: 0.3.5
     status: active
     abstraction: reference
     type: guide
@@ -266,9 +276,11 @@ documents:
       - id: protocol-core
         version: 0.14.0
       - id: documentation-rules
-        version: 0.20.0
+        version: 0.21.0
       - id: documenter-service
-        version: 2.3.1
+        version: 2.4.0
+      - id: operator-communication
+        version: 0.1.0
     changelog-path: CHANGELOGS/operator-workflow.changes.md
 
   - id: planned-architecture
@@ -331,7 +343,7 @@ documents:
   - id: project-boundaries
     path: docs/spec/project-boundaries/index.md
     title: Project Boundaries and Inter-Home Contract
-    version: 0.1.0
+    version: 0.2.0
     status: active
     abstraction: protocol
     type: spec
@@ -340,6 +352,7 @@ documents:
       - council-distribution
       - documentation-rules
       - documenter-service
+      - operator-communication
 
   - id: project-concept
     path: docs/spec/project-concept/index.md

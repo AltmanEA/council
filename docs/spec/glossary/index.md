@@ -1,7 +1,7 @@
 # Glossary
 <!-- @id: D-8NH98WNVRY | @annotation: Canonical bilingual glossary: term definitions with mandated RU renderings; terminology source for all guides | @version: 1 | @status: active | @changelog: applied p1-card3-NVRY -->
 id: glossary
-Version: 0.31.1
+Version: 0.32.0
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/glossary.changes.md
@@ -186,7 +186,7 @@ Terms and definitions for the AI-Agent Collaborative Design Framework core proto
 ### Framework Principles
 <!-- @id: E-VVZRFVBTWC | @annotation: Glossary form of the design principles (multi-perspective, consensus-before-commitment, code-over-instruction, …) -->
 
-Canonical citation forms for the named principles of `project-concept` and `documenter-service`; the citation rule is `docs/spec/documentation-rules/index.md` §7.7 (bold name form only — acronyms and positional references prohibited).
+Canonical citation forms for the named principles of `project-concept` and `operator-communication`; the citation rule is `docs/spec/documentation-rules/index.md` §7.7 (bold name form only — acronyms and positional references prohibited).
 
 **Multi-perspective evaluation** (Многоперспективная оценка) Core Principle: each design artifact is analyzed independently by different roles before agreement is reached, preventing single-perspective blind spots. Defined in: `project-concept` §Core Principles.
 
@@ -200,11 +200,11 @@ Canonical citation forms for the named principles of `project-concept` and `docu
 
 **Dynamic scenario formation** (Динамическое формирование сценария) Core Principle: rigid pre-written scenario catalogs are not used; service agents form the Council scenario before a session, subject to operator approval. Defined in: `project-concept` §Core Principles.
 
-**Instant operator approval** (Мгновенное утверждение оператором) Operator principle: a single operator may approve any documentation edit at any moment; the approval act is one conversation turn, no waiting, no gating. Defined in: `documenter-service` §Principles.
+**Instant operator approval** (Мгновенное утверждение оператором) Operator principle: a single operator may approve any documentation edit at any moment; the approval act is one conversation turn, no waiting, no gating. Defined in: `operator-communication` §Operator Principles.
 
-**Maximum simplicity** (Максимальная простота) Operator principle: every retained mechanism must justify its existence; the default is deletion. Defined in: `documenter-service` §Principles.
+**Maximum simplicity** (Максимальная простота) Operator principle: every retained mechanism must justify its existence; the default is deletion. Defined in: `operator-communication` §Operator Principles.
 
-**Commit audit as primary error control** (Аудит коммитов как основной контроль ошибок) Operator principle: errors are controlled after the fact — commits are audited against the documentation rules and a bad commit is reverted with git; audit never blocks any action. Defined in: `documenter-service` §Principles.
+**Commit audit as primary error control** (Аудит коммитов как основной контроль ошибок) Operator principle: errors are controlled after the fact — commits are audited against the documentation rules and a bad commit is reverted with git; audit never blocks any action. Defined in: `operator-communication` §Operator Principles.
 
 ---
 

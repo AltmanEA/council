@@ -1,3 +1,4 @@
+<!-- CHANGES v0.10.0: step 0 refactor: Approval Card template and approve grammar moved to operator-communication; pointers retained -->
 <!-- CHANGES v0.9.0: VA3: Approve grammar section aligned with the unified closed answer grammar of documentation-rules §6.1; dual-lexicon transition; component matrix row updated -->
 <!-- CHANGES v0.8.0: одобряю: карточка решения и грамматика ответа в правилах документации -->
 <!-- CHANGES v0.7.2: debt A-2: numeric documentation-rules section references normalized to file-bound path form (consensus sess-v3-debt-xref-a2, operator approve 2026-12-22) -->

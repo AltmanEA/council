@@ -1,10 +1,10 @@
 # Project Boundaries and Inter-Home Contract
 
 id: project-boundaries
-Version: 0.1.0
+Version: 0.2.0
 Status: active
 Abstraction: protocol
-references: [council-distribution, documentation-rules, documenter-service]
+references: [council-distribution, documentation-rules, documenter-service, operator-communication]
 changelog-path: CHANGELOGS/project-boundaries.changes.md
 
 ---
@@ -46,7 +46,8 @@ and their semantics, never their values.
 | Corpus writers: `header_geometry`, `docmeta`, `gen_manifest`, `bump_version` (+ `*_lib`) | `council-docs` | `tools/` | `15-docshome` → `.council/tools/`; reverse delivery to Council dev workspace |
 | DocAssist package (`docassist/`, `tests/docassist/`, `pyproject.toml`) | `council-docs` | repository root | wheel rebuilt offline from the home tag; `20-docassist` → `.council/venv` |
 | Implementation and decomposition skills | `council-impl` | `.agents/skills/{implementation,decomposition}/` | `16-implhome` → `.council/skills/`; reverse delivery to Council dev workspace |
-| Approval canon (§6.1), Approval Card, Documenter principles and service | Council | `docs/spec/documentation-rules/`, `docs/spec/documenter-service/` | by reference only |
+| Shared operator standard: operator principles, ambiguity handling, operator communication, Approval Card, approve grammar | Council | `docs/spec/operator-communication/` | by reference only |
+| Documenter specification and implementation guide (documentation process) | Council | `docs/spec/documenter-service/` | by reference only |
 | Audit engine and classifiers (`check_all.py`, `classify_bump.py`, `tests_helpers.py`) | Council | `tools/` | Council only |
 | Framework canon corpus (`docs/spec/*`), distribution (`dist/`) | Council | repository | core shipment per `council-distribution` |
 | Council decomposition data | Council | `decomposition/` | input to the decomposition skill; data of Council, not home code |
@@ -109,11 +110,40 @@ of home-owned skills or writers.
 
 ### 4.5 Canon by Reference
 
-The approval canon (`documentation-rules` §6.1), the Approval Card template
-(`documenter-service/impl-guide.md` §Approval Card), the Documenter
-principles and specification, and the audit engine remain Council-owned.
-Homes and hosts link to them by reference and never restate, fork or replace
-them; no home builds its own approval channel, card form or audit engine.
+The shared operator standard (operator principles, ambiguity handling,
+operator communication, the Approval Card template and the approve grammar) is
+owned by `operator-communication`. The Documenter specification, the
+documentation rules and the audit engine remain Council-owned. Homes and hosts
+link to them by reference and never restate, fork or replace them; no home
+builds its own approval channel, card form or audit engine.
+
+### 4.6 Cross-Project Reference Registry
+
+Every reference between projects goes through this specification. An artifact
+that another project may cite has a **handle** in the registry below. Governed
+documents cite own-project artifacts by local path or canonical identifier and
+other projects' artifacts only by the handle (`boundary:<handle>`) plus an
+optional section anchor. A repository-relative path into another project is
+forbidden in governed documents; this specification itself may be cited as
+`boundary:project-boundaries`.
+
+| Handle | Owner | Owner-relative path | Delivery / pin |
+|---|---|---|---|
+| `project-boundaries` | Council | `docs/spec/project-boundaries/index.md` | core shipment; the single public boundary |
+| `documentation-skill` | `council-docs` | `.agents/skills/documentation/` | `15-docshome`; `council_docs_*` |
+| `documentation-writers` | `council-docs` | `tools/{header_geometry,docmeta,gen_manifest,bump_version}.py` (+ `*_lib`) | `15-docshome`; reverse delivery; `council_docs_*` |
+| `docassist` | `council-docs` | `docassist/`, `tests/docassist/`, `pyproject.toml` | `20-docassist` wheel; `council_docs_docassist_wheel*` |
+| `implementation-skill` | `council-impl` | `.agents/skills/implementation/` | `16-implhome`; `council_impl_*` |
+| `decomposition-skill` | `council-impl` | `.agents/skills/decomposition/` | `16-implhome`; `council_impl_*` |
+
+Rules: (a) the registry is the only cross-project routing table; homes and
+hosts never duplicate it; (b) each project's own audit rejects references to
+another project's path and unknown `boundary:` handles, and does not probe the
+owner's repository; (c) existence and content of a registered artifact are
+verified by the owner's audit and by the pinned distribution build, never by a
+sibling project; (d) handles are stable and never reused; adding, changing or
+retiring a handle is a contract change under §6; (e) version anchoring uses the
+owner's manifest version or the pin key named in the registry or lock group.
 
 ## 5. Forbidden Couplings
 

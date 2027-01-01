@@ -2,12 +2,12 @@
 <!-- @id: D-T1X2MK6RFS | @annotation: Documenter implementation guide: script-versus-prompt allocation, deterministic core, Approval Card template canon, approve grammar, phasing | @version: 2 | @status: active | @changelog: applied debt-a2-v2-D-T1X2MK6RFS -->
 
 id: documenter-service-impl-guide
-Version: 0.9.0
+Version: 0.10.0
 Status: active
 Abstraction: reference
 changelog-path: CHANGELOGS/documenter-service-impl-guide.changes.md
 allow_non_index_paths: true
-references: [documenter-service, documentation-rules]
+references: [documenter-service, documentation-rules, operator-communication]
 
 ---
 
@@ -43,7 +43,7 @@ disk-verified inventory is the `tools/README.md` tool table (consensus
 | Version/changelog/manifest writer | script | `tools/bump_version.py` (atomic, ordered) |
 | Bump classification proposal | script (read-only) | `tools/classify_bump.py` (spec strict; `skipped-guide` for guides) |
 | Mechanical/semantic classification | prompt | agent judgment; labeled card line; operator override; no machine classifier |
-| Approval answer grammar (`одобрено` / `одобрено: <object>`, closed grammar of `docs/spec/documentation-rules/index.md` §6.1) | prompt | operator act (**Instant operator approval**), card-bound |
+| Approval answer grammar (`одобрено` / `одобрено: <object>`, closed grammar of `docs/spec/operator-communication/index.md` §Operator Communication) | prompt | operator act (**Instant operator approval**), card-bound |
 | Pre-commit hook | script (warn-only) | `tools/hooks/pre-commit` |
 | Staging for complex edits | prompt procedure + gitignored area | `sessions/<id>/staging/` |
 
@@ -101,75 +101,12 @@ writer of `docs/`, `docs-manifest.yaml`, `CHANGELOGS/`.
 
 
 ## Approval Card (in-chat artifact of the approve act)
-<!-- @id: E-3B831BJ98Q | @annotation: Canonical sole home of the fixed <=10-line Approval Card template, field conditions, and archive/translation line rules -->
 
-**Canonical template owner:** this section is the single normative home of the
-Approval Card template. The Documentation Worker skill delegates here — its
-§Step-(5) Approve keeps only the guarded label skeleton (per consensus
-`sess-fix-approval-card-canon`, fix-list L27 / SUBJ-001 run 1); the template
-field set is congruent with the machine contract `CARD_FIELDS` in
-`tests/card_contract.py` (verified by `TestCanonicalCongruence`).
-
-Fixed template, maximum 10 lines (normally 6–8), fixed order and labels;
-variable-format cards are prohibited:
-
-```
-Files: <affected files, max 8 per line>
-Category: <create | update | delete | split | translation>
-Delta: +<N> / −<M> / net ±<K>
-Classification: <mechanical | semantic> [agent proposed: <original>]
-Audit: <omitted when clean; else ⚠ findings: N / 🚨 critical: N + hints>
-Archive: <omitted; else <N files entering archive | archived <N>>>  # only if an archive path is touched
-Translations: <mode> · verified <N> · unverified <M>   # only if translation involved
-State: <final | intermediate>                          # staged work only
-```
-
-- `Classification` bracket appears only on operator override (lightweight
-  override log). `Audit` line is absent entirely when clean (silent-when-
-  clean). `State: intermediate` warns the card binds to a not-yet-assembled
-  bundle; approval binds to `final`.
-- `Archive:` line appears only when an archive path is touched. An archived
-  document is a file under an archive path prefix (`docs/spec/archive/`,
-  `docs/guide/archive/`, or the retired-legacy `docs/en/archive/`,
-  `docs/ru/archive/`) or carrying a `Status: archive` frontmatter; before any
-  write, consult the manifest for the target and every affected file. An
-  archived document is read-only by discipline — refuse content edits to it
-  and escalate (spec `index.md` §Archive; accepted risk 7, archive blind spot:
-  the `Archive:` line is the operator's visibility at the approve moment).
-  Moving a live document into the archive is a **semantic** change.
-- The `Translations:` line and the `translation` category are retired with the
-  2026-11-27 Spec+Guide migration: the machine contract keeps them for
-  historical cards only; new cards never render either.
-- Terminology: **Approval Card / Карточка согласования** (operator decision,
-  sess-documenter-impl-design 2026-11-19). The deprecated glossary term
-  "Operator Surface" is not used; not to be confused with Operator Ingress
-  (Council Layer 2, ADR-018).
+The Approval Card template, its field conditions, and the operator-facing terminology are owned by `docs/spec/operator-communication/index.md` §Approval Card. The Documentation Worker skill delegates there and keeps only the guarded label skeleton; the template field set is congruent with the machine contract `CARD_FIELDS` in `tests/card_contract.py` (verified by `TestCanonicalCongruence`). This guide does not restate the template.
 
 ## Approve grammar
-<!-- @id: E-7BGJJ5XDS0 | @annotation: Approval answer grammar: одобрено for mechanical, одобрено: <object> for semantic, boundary rulings, labeled card field with operator override; no hashes or paths in the operator's answer; unified closed answer grammar owned by documentation-rules §6.1, dual-lexicon transition -->
 
-The single closed answer grammar owned by
-`docs/spec/documentation-rules/index.md` §6.1 applies to both approval paths —
-the documentation path (the Approval Card above) and the implementation loop
-(the decision card). (a) A mechanical change is approved with `одобрено`.
-(b) A semantic change requires `одобрено: <noun phrase>` naming its object in
-simple words — no hashes or paths are requested in the operator's answer; the
-digest and preconditions are held by the write mechanics, never by the human
-reply. (c) Boundary rulings: version bump + changelog = mechanical; glossary
-term addition = semantic. (d) The agent always renders classification as a
-labeled card field, never buried in prose; the operator may override.
-(e) During the dual-lexicon transition the legacy wording (`approve` /
-`approve: <object>`) stays documented; no third form is introduced, and a reply
-in the old lexicon is re-asked in plain words — it is never interpreted as
-consent by itself. (f) In the implementation loop (decomposition layer and
-implementation skill), approval requests use the unified decision card and the
-same closed answer grammar: a reversible decision accepts a simple phrase when
-it is the single pending decision and the last shown card; an irreversible
-decision requires the object named in simple words as the card shows it;
-ambiguous answers and silence are not approval; the machine fingerprint,
-pair-link, fail-closed invalidation, and the ban on silent re-pin are defined
-in `docs/spec/documentation-rules/index.md` §6.1 and referenced here, never
-restated.
+The single closed answer grammar of `docs/spec/operator-communication/index.md` §Operator Communication applies to both approval paths — the documentation path (the Approval Card) and the implementation loop (the decision card). The approve-grammar boundary rulings and the dual-lexicon transition are owned there; this guide references them and never restates them.
 
 ## Simplicity and displacement (guidance)
 <!-- @id: E-35BK1NQAVQ | @annotation: No numeric tooling ceiling; operator judges complexity at approval; displacement recommended, not required -->
@@ -249,7 +186,8 @@ Staging lives in the gitignored `sessions/<id>/staging/` area outside the
 
 ## References
 <!-- @id: E-3A7S2ZT5XF | @annotation: Pointers to concept spec, rules, skill, tool inventory, retired contract archive, producing consensus -->
-- `docs/spec/documenter-service/index.md` — concept spec (operator principles, loop, audit contract)
+- `docs/spec/documenter-service/index.md` — concept spec (documentation loop, audit contract, accepted risks)
+- `docs/spec/operator-communication/index.md` — shared operator standard (principles, communication, Approval Card, approve grammar)
 - `docs/spec/documentation-rules/index.md` — audited rules (`docs/spec/documentation-rules/index.md`, numbered sections)
 - `.agents/skills/documentation/SKILL.md` — skill (sole writer; behavioral authority)
 - `tools/README.md` — tool inventory and prose-contract registry
