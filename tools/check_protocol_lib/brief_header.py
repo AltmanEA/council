@@ -19,9 +19,10 @@ from .brief_io import _field_declaration, _brief_files_under_sessions
 #: Regex matching a canonical pin value: semver@sha7+ or draft@sha7+.
 _canonical_re = re.compile(r"^(v?\d+\.\d+\.\d+|draft)@[0-9a-fA-F]{7,}$")
 
-#: Recognized mode prefixes; any declared mode whose first token does not
-#: start with one of these is flagged as unknown. Note: `dev-moderator` was
-#: retired with the D4 code-Moderator closure (consensus sess-v4-fallback-primary,
+#: Recognized modes; a declared mode token must equal one of these or be
+#: followed by `/` (form suffix: `operational/v5.0.0`, `dev-dogfood/v3@<sha>`,
+#: `dev-engine`, `fallback`). Note: `dev-moderator` was retired with the D4
+#: code-Moderator closure (consensus sess-v4-fallback-primary,
 #: operator-approved 2026-12-12); historical briefs carrying that mode are
 #: flagged low by this advisory rule only (never-gating).
 _KNOWN_MODES = ("operational", "dev-engine", "dev-dogfood", "fallback")
@@ -42,7 +43,7 @@ _REASON_MARKERS = [
 #: Keys extracted from the Provenance header block (header-only extraction,
 #: invariant #2); lower-cased with spaces mapped to underscores on store.
 _PROVENANCE_KEYS = ("worktree-path", "engine", "arbiter", "pin", "mode",
-                    "classification", "analyzer_enabled")
+                    "rollback-anchor", "classification", "analyzer_enabled")
 
 
 def _provenance_wp_index(lines: list):
@@ -53,9 +54,30 @@ def _provenance_wp_index(lines: list):
     return None
 
 
+def _rollback_anchor_declaration(line: str):
+    """Value of a ``rollback-anchor:`` declaration line, or None. Its
+    ``<tag> = <full sha>`` form carries spaces and ``=`` so the single-token
+    :func:`_field_declaration` rejects it; accepted here as a plain field so
+    the Provenance block parse does not stop at it."""
+    cleaned = line.strip()
+    comment_at = cleaned.find("<!--")
+    if comment_at != -1:
+        cleaned = cleaned[:comment_at]
+    cleaned = cleaned.lstrip("-*+ \t").strip()
+    cleaned = cleaned.replace("**", "").replace("`", "").strip()
+    head, sep, tail = cleaned.partition(":")
+    if not sep or head.strip().lower() != "rollback-anchor":
+        return None
+    return tail.strip() or None
+
+
 def _provenance_field(line: str, result: dict):
     """Store a known-key field declaration from ``line`` into ``result``;
     return the stored (normalized) key, or None when the line declares none."""
+    anchor = _rollback_anchor_declaration(line)
+    if anchor is not None:
+        result["rollback-anchor"] = anchor
+        return "rollback-anchor"
     for key in _PROVENANCE_KEYS:
         val = _field_declaration(line, key)
         if val is not None:
@@ -161,18 +183,20 @@ def _pin_form_findings(rel: str, headers: dict) -> list:
 
 
 def _mode_findings(rel: str, headers: dict) -> list:
-    """Check B: mode — unknown mode prefix."""
+    """Check B: mode — unknown mode (exact known mode or known mode
+    followed by ``/`` with a form suffix; a bare lookalike prefix such as
+    ``operationalXYZ`` is rejected)."""
     mode_val = headers.get("mode", "")
     if not mode_val:
         return []
     mode_token = mode_val.split()[0] if mode_val.strip() else ""
     if mode_token and not any(
-            mode_token.startswith(prefix)
+            mode_token == prefix or mode_token.startswith(prefix + "/")
             for prefix in _KNOWN_MODES):
         return [_finding(
             "brief-header-mode", "low", rel,
             f"mode {mode_token!r} does not match any "
-            f"known mode prefix ({', '.join(_KNOWN_MODES)})")]
+            f"known mode ({', '.join(_KNOWN_MODES)})")]
     return []
 
 

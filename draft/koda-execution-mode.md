@@ -2,9 +2,9 @@
 
 > `MODE: dev-dogfood/v6@<pin>` — ЧЕРНОВИК v6, объект обсуждения, НЕ регламент. Операционная версия — `fallback/koda-execution-mode.md` (ветка `main`). Ссылочная конвенция файлов движка: `docs/spec/council-workspace/index.md` §Engine Artifact Link Conventions.
 
-Operational helper cross-referenced from `fallback/index.md`. It does **not** change the
+Operational helper cross-referenced from `index.md`. It does **not** change the
 protocol: the five phases, role semantics, output structure and conflict aggregation rules are
-defined in `fallback/index.md` and remain authoritative. This file only binds those phases to the
+defined in `index.md` and remain authoritative. This file only binds those phases to the
 concrete primitives of the Koda CLI harness.
 
 **Profile selection.** Two execution profiles exist for the same protocol:
@@ -15,7 +15,7 @@ concrete primitives of the Koda CLI harness.
 | **Koda execution profile** (this file) | Child `koda -p` processes spawned by the orchestrating agent | Additive |
 
 Use this profile when the orchestrating agent is the Koda CLI and no named-subagent tool is
-available. All other rules of `fallback/index.md` apply verbatim.
+available. All other rules of `index.md` apply verbatim.
 
 `AGENTS.md` §1.7 compliance: this profile invokes no `council.*` or `documenter.*` MCP tools.
 Subagents are plain CLI processes; the absence of registered MCP servers stays the effective guard.
@@ -129,7 +129,7 @@ Parts of the contract:
 1. **Role identity** (`prompts/role-<slug>.md`) — perspective and responsibilities copied from
    `docs/spec/protocol-core/index.md` §Role Model, plus the isolation clause below.
 2. **Task input** (`prompts/phase2-<slug>.md`) — filled task brief, canonical subject list,
-   required output structure from `fallback/index.md` §Output Structure, output limits. For
+   required output structure from `index.md` §Output Structure, output limits. For
    Phase 3, additionally the other roles' reviews from the previous round.
 3. **Self-contained input, no tool use.** Everything the role needs is inline in the stdin
    document, and the prompt states explicitly that tools must not be used. If a subject under
@@ -165,7 +165,7 @@ behaviour described above.
 
 ## Phase Mapping
 
-| Phase | `fallback/index.md` | Koda profile actions |
+| Phase | `index.md` | Koda profile actions |
 |-------|---------------------|----------------------|
 | 1 — Task Submission | operator provides task + subjects | Orchestrator fills `task-brief.md` from `session-task-brief-template.md`, writes `subjects.md`; operator approves the brief **before** any launch |
 | 2 — Individual Review | launch one subagent per role in parallel | Spawn all role processes concurrently (`& … wait`), one `review-<slug>.md` each |
@@ -197,7 +197,7 @@ consensus-doc.md           # Phase 5
 ```
 
 `raw-*.json` are kept until the operator confirms `consensus-doc.md`, then may be deleted together
-with `prompts/` per the lifecycle rules in `fallback/index.md`.
+with `prompts/` per the lifecycle rules in `index.md`.
 
 ---
 
@@ -237,4 +237,4 @@ roles in parallel finished within one batch. Set the orchestrator's command time
 
 ---
 
-*Part of the fallback mode; protocol semantics inherited from `fallback/index.md`.*
+*Part of the fallback mode; protocol semantics inherited from `index.md`.*

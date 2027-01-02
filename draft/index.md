@@ -392,7 +392,7 @@ The following auxiliary documents live in the same directory and are referenced 
 
 Fill out before launching subagents. Defines session goal, focus areas, questionnaires, output limits, and constraints. Pass as context to every activated subagent in Phase 2.
 
-See also: `docs/spec/protocol-core/index.md` §1.x (task submission requirements).
+See also: `docs/spec/protocol-core/index.md` §Phase 1 — Task Submission (task submission requirements).
 
 ### Execution Profile (`koda-execution-mode.md`)
 
@@ -419,7 +419,7 @@ validated by the question gate, delivers it to the operator in the session chat,
 and returns to the model exactly one «Результат уточнения» block; the raw
 Russian dialogue (request and operator reply) is stripped from model context by
 plugin hooks. The plugin is never-gating — it never blocks the agent. The
-binding contract is owned by `sessions/sess-v3-opplugin-council/architecture.md`
+binding contract is owned by `sessions/sess-v3-opplugin-council/consensus-doc.md`
 and `sessions/sess-v3-opplugin-secretary/consensus-doc.md` (consensus
 `sess-v3-opplugin-council`; live pilot passed 2026-12-09; superseded: the
 earlier `[OP-GATE]` marker directive, removed from AGENTS.md §1.10 in 3.8.0).
@@ -428,51 +428,9 @@ The plugin source is maintained in the separate project `~/projects/human-helper
 `.opencode/plugins/operator_dialog/`. This is a reference-by-path norm — no
 mechanism copy (precedent `sess-fix-doctrine-duplication`).
 
-### Mode — Programmatic Moderator (`dev-moderator`)
-
-> **СТАТУС РЕЖИМА (2026-12-21, подтверждённый дефект): режим выведен из эксплуатации** —
-> D4 code-Moderator закрыт операторским решением (consensus `sess-v4-fallback-primary`,
-> 2026-12-12); `tools/moderator_cli.py` удалён из репозитория. Секция ниже — историческое
-> описание, не исполнимый путь; сессии `dev-moderator` не регистрируются. Содержательная
-> правка/удаление секции — в плановой пачке (draft-слой, T/D/C).
-
-A dogfood session may run Phase 4 (Consensus Check) under the code-based
-Moderator instead of the operator acting as fallback Moderator. This is the
-`dev-moderator` brief mode (registered in `tools/check_protocol.py._KNOWN_MODES`);
-the entry point is `tools/moderator_cli.py` (`init` / `record-phase` /
-`phase4` / `status` / `recover`) driving the real `SessionStore` and the
-Layer 1 control plane over a structured session directory.
-
-- **Scope boundary.** Only Phase 4 is programmatic. Phases 1–3 and role-agent
-  dispatch remain operator/orchestration responsibilities — the Moderator MVP
-  does not launch agents (that is the deferred Layer 2 adapter, cycle ④, gated
-  on `BLG-sess-sel-3`). The operator still opens the session, records phases
-  1–3, supplies the role-status list to `phase4`, and acts on any escalation
-  the Moderator routes to `awaiting-operator`.
-- **Structured namespace.** A `dev-moderator` session DOES produce the runtime
-  artifacts the fallback exemption below omits: `manifest.json` (hash-chained),
-  `phase-N.json`, `events.jsonl`, and `escalation-<id>.json` — it lives inside
-  the `execution-runtime` §Session Directory Contract namespace, not the
-  fallback plain-text one. The operator-authored `task-brief.md` and
-  `consensus-doc.md` still apply; the JSON artifacts are session-local (gitignored
-  under `sessions/*/*` like `wal.jsonl`).
-- **Crash + recovery.** `recover` never raises; a tampered or torn manifest
-  yields a `failed`/`manifest_ok=false` verdict (never silently green).
-- **Filesystem admission.** The session root must pass the `execution-runtime`
-  §Persistence Mechanics pre-flight (ext4/xfs/btrfs/zfs, or a probed
-  v9fs/9p/virtiofs); a rejected filesystem stops the Moderator at `init`.
-- **Metrics.** Every `moderator_cli` command prints the `footer-cost:` line
-  (`phase4_duration_ms`, `touchpoints`, `replays`) — the deterministic proxies
-  for the Phase-4 duration reopen criterion (sign-off 2026-12-05); the live
-  dogfood Cost baseline still follows `session-consolidation-prompt.md`.
-- **Brief header.** `MODE: dev-moderator` with the usual `engine:`/`arbiter:`
-  pins per rule 2 (the `dev-engine`/`dev-dogfood` engine-materialization
-  ritual still applies — `dev-moderator` changes who moderates Phase 4, not
-  which regulation the session discusses).
-
 ### Session workspace convention
 
-- **Exemption from runtime contract.** Fallback sessions use a plain-text Markdown layout (`task-brief.md`, `review-*.md`, `consensus-doc.md`) instead of the structured JSON schema defined in `execution-runtime/index.md` (§Session Directory Contract) and `service-contract/index.md` (§SessionManifest). Fallback sessions do NOT produce a `SessionManifest`, `phase-*.json`, or `events.jsonl`. They exist outside the moderator's namespace contract until a future adapter translates them. This exemption was formalized to resolve readiness finding A-02. (`dev-moderator` sessions are the exception: they DO produce those artifacts — see §Mode — Programmatic Moderator.)
+- **Exemption from runtime contract.** Fallback sessions use a plain-text Markdown layout (`task-brief.md`, `review-*.md`, `consensus-doc.md`) instead of the structured JSON schema defined in `execution-runtime/index.md` (§Session Directory Contract) and `service-contract/index.md` (§SessionManifest). Fallback sessions do NOT produce a `SessionManifest`, `phase-*.json`, or `events.jsonl`. They exist outside the moderator's namespace contract until a future adapter translates them. This exemption was formalized to resolve readiness finding A-02.
 
 **Session workspace lifecycle.** Per-session workspace files (`task-brief.md`, `review-<role>.md`, `consensus-doc.md`, `discussion-round-N.md`) are created and maintained by the operator/orchestration layer and are outside the scope of Documenter. Cleanup responsibility belongs to the operator: after a session concludes, the operator determines which files to retain (e.g., archived consensus docs) and which to delete. No automatic cleanup is specified at MVP.
 
@@ -555,14 +513,21 @@ artifact is written.
   (4) purpose validation → (5) proceed. Independent statuses, one aggregated line.
 - **Carriers.** The guard reads only the filled Provenance header of `task-brief.md`; a *pin* is
   any sha-bearing header field — `engine:` and `arbiter:` always, `pin:` when present. Form
-  `<semver>@<sha>` or `draft@<sha>`, 7+ hex (`git rev-parse --short`). Aliases are prohibited
-  (per `arbiter-gate-rules.md` rule 2): `v2-latest`, `v1-latest`, `master`, `main`,
+  `<semver>@<sha>` or `draft@<sha>`, 7+ hex (`git rev-parse --short`). For non-gate sessions
+  `arbiter:` carries the legal non-pin form `n/a (<reason>)` (e.g. `n/a (операционная сессия, не
+  gate-окно)`); alias check and sha-verification do not apply to that form. An optional
+  `rollback-anchor:` field (`<tag> = <full 40-hex sha>`, e.g.
+  `v5.0.0 = 9205a99e13a6f7a7f32a4003129b7776537770fe`) records the pre-session rollback point
+  for operational/switch-over sessions; it is an informational anchor, not a pin — the tag alias
+  is its canonical notation and the guard does not alias-check or sha-verify it (the full sha is
+  required for unambiguity). Aliases are prohibited for pin fields (per `arbiter-gate-rules.md`
+  rule 2): `v2-latest`, `v1-latest`, `master`, `main`,
   `draft-freeze-*`/`draft-rehearsal-*` without a sha suffix, and COPY-ME placeholder values
   (`draft@9662fb7`, `draft-freeze-1`); unknown forms fail under "no alias accepted". Alias check
-  and sha-verification apply to **each** sha-bearing field.
+  and sha-verification apply to **each** sha-bearing pin field.
 - **Probe permission.** Reading `.engine/<dir>` (directory + `DIST-SOURCE`) is an authorized
   read-only probe — "do not touch" means do not modify. One formulation for `dev-engine` and
-  `dev-dogfood`: Mode B is not exempt.
+  `dev-dogfood`: `dev-dogfood` is not exempt.
 - **Purpose contract.** Absent `purpose:` = ordinary session, gate-eligible. The only way to
   declare a rehearsal is the affirmative line `purpose: rehearsal — not a switch-over gate`;
   rehearsal context derives exclusively from a `draft-rehearsal-*` pin token in the brief header —

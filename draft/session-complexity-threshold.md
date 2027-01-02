@@ -6,7 +6,7 @@ Origin: consensus `sess-council-role-selection` (2026-11-23), action items №2�
 Abstraction: operational
 changelog-path: CHANGELOGS/fallback-mode.changes.md
 
-> `MODE: dev-dogfood/v6@<pin>` — ЧЕРНОВИК v6, объект обсуждения, НЕ регламент.
+> `MODE: dev-dogfood/v6@<pin>` — ЧЕРНОВИК v6, объект обсуждения, НЕ регламент. Ссылочная конвенция файлов движка: `docs/spec/council-workspace/index.md` §Engine Artifact Link Conventions.
 
 Determines when to launch the advisory Role Analyzer (§Pre-Phase 0 in `index.md`) versus proceeding directly with Core-only roles. This criterion prevents unnecessary overhead for simple tasks while ensuring complex ones get extended expertise.
 

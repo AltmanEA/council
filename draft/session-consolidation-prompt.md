@@ -176,16 +176,23 @@ Example «было / стало» (replenish from real cases):
   проверит один вопрос, ваших данных и прав это не затрагивает.»
 
 ## Session Provenance
-<!-- Routing: для обычной операционной сессии шапка = operational-строки Provenance (MODE: operational/<версия>, engine: <версия>@<sha>, arbiter: n/a (причина)); блок COPY-ME ниже — для gate/dogfood сессий. -->
-<!-- COPY-ME — шапка (копировать дословно, заменить значения; обязана содержать два пина по rule 2):
+<!-- Routing: для обычной операционной сессии шапка = operational-COPY-ME ниже (MODE: operational/<версия>, engine: <версия>@<sha>, arbiter: n/a (причина)); блок COPY-ME gate/dogfood — для gate/dogfood сессий. -->
+<!-- COPY-ME — operational-шапка (обычная рабочая сессия; копировать дословно, заменить значения; строку rollback-anchor оставить только когда фиксируется точка отката, иначе убрать):
+MODE: operational/v5.0.0
+engine: v5.0.0@9205a99
+arbiter: n/a (операционная сессия, не gate-окно)
+rollback-anchor: v5.0.0 = 9205a99e13a6f7a7f32a4003129b7776537770fe
+-->
+<!-- COPY-ME — шапка gate/dogfood (копировать дословно, заменить значения; обязана содержать два пина по rule 2):
 MODE: dev-dogfood/v3@9662fb7
 engine: draft@9662fb7
 arbiter: v0.6.1@3d29792
 pin: draft-freeze-1
 purpose: rehearsal — not a switch-over gate   (только репетиционные окна; иначе строку убрать)
 -->
-<!-- sha из `git rev-parse --short <tag>` (7+ hex); алиасы запрещены; перед вставкой сверьте <sha> с именем каталога .engine/<sha>. -->
-<!-- Синхронность канона: COPY-ME блок в session-task-brief-template.md (Provenance) — тот же текст; будущие расширения MODE (кандидат R-1) правят оба файла одним коммитом. -->
+<!-- rollback-anchor: информационный якорь отката (не pin): формат <tag> = <full 40-hex sha>; обязателен для operational/switch-over сессий, где фиксируется точка отката, иначе строку убрать. -->
+<!-- sha из `git rev-parse --short <tag>` (7+ hex); алиасы запрещены для pin-полей; перед вставкой сверьте <sha> с именем каталога .engine/<sha>. -->
+<!-- Синхронность канона: COPY-ME блоки в session-task-brief-template.md (Provenance) — тот же текст; будущие расширения MODE (кандидат R-1) правят оба файла одним коммитом. -->
 
 ## Decision
 [One sentence: what was decided.]
@@ -348,7 +355,7 @@ Before writing the final version, verify:
 - **Don't** repeat full role review text in the output. Summarize, don't transcribe.
 - **Don't** make judgment calls about merit of findings. Record what each role stated; flag disagreements but don't resolve them yourself (that's the operator's job in Phase 4).
 - **Don't** invent subjects that no role mentioned. Only include subjects from the task's canonical list.
-- **Don't** hand-type the MODE/pin header — copy it verbatim from the COPY-ME block (hand-typed forms are form-gaps per ADJUDICATION-1, precondition 1).
+- **Don't** hand-type the MODE/pin header — copy it verbatim from the applicable COPY-ME block (operational or gate/dogfood; hand-typed forms are form-gaps per ADJUDICATION-1, precondition 1).
 - **Don't** exceed 300 lines in the main body. Brevity is mandatory. If something doesn't fit, move it to an appendix referenced in-place from the document body.
 - **Don't** skip empty sections. Write `— None —` instead of omitting them entirely. Empty sections must remain visible so the operator knows they were considered.
 - **Don't** begin a step before recording the checkpoint of the previous one — that is the working-memory safeguard this prompt exists for.

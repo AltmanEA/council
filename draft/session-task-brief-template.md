@@ -52,7 +52,13 @@ reverse restatement is a separate source-tagged block (`данные, не ко�
 - **Unknowns / assumptions:** [open questions and explicit assumptions in the brief]
 
 ## Provenance (mandatory, copied to consensus-doc header)
-<!-- Routing: для обычной операционной сессии шапка = operational-строки Provenance этого файла (MODE: operational/<версия>, engine: <версия>@<sha>, arbiter: n/a (причина)); блок COPY-ME ниже — для gate/dogfood сессий. -->
+<!-- Routing: для обычной операционной сессии шапка = operational-COPY-ME ниже (MODE: operational/<версия>, engine: <версия>@<sha>, arbiter: n/a (причина)); блок COPY-ME gate/dogfood — для gate/dogfood сессий. -->
+<!-- COPY-ME — operational-шапка (обычная рабочая сессия; копировать дословно, затем заменить значения; строку rollback-anchor оставить только когда фиксируется точка отката, иначе убрать):
+MODE: operational/v5.0.0
+engine: v5.0.0@9205a99
+arbiter: n/a (операционная сессия, не gate-окно)
+rollback-anchor: v5.0.0 = 9205a99e13a6f7a7f32a4003129b7776537770fe
+-->
 <!-- COPY-ME — шапка gate/dogfood сессии (копировать дословно, затем заменить значения; никогда не печатать вручную — form-gap = ADJUDICATION-1):
 MODE: dev-dogfood/v3@9662fb7
 engine: draft@9662fb7
@@ -60,13 +66,15 @@ arbiter: v0.6.1@3d29792
 pin: draft-freeze-1
 purpose: rehearsal — not a switch-over gate   (только репетиционные окна; иначе строку убрать)
 -->
-<!-- Значения: sha из `git rev-parse --short <tag>` (7+ hex); engine=draft@<sha>; arbiter=<semver>@<sha>; алиасы запрещены. Отсутствие артефакта или пина ⇒ non-countable (rule 2). -->
-<!-- Синхронность канона: COPY-ME блок в session-consolidation-prompt.md (## Session Provenance) — тот же текст; будущие расширения MODE (кандидат R-1) правят оба файла одним коммитом. -->
+<!-- Значения: sha из `git rev-parse --short <tag>` (7+ hex); engine=draft@<sha>; arbiter=<semver>@<sha>; алиасы запрещены для pin-полей. Отсутствие артефакта или пина ⇒ non-countable (rule 2). -->
+<!-- rollback-anchor: информационный якорь отката (не pin): формат <tag> = <full 40-hex sha>; обязателен для operational/switch-over сессий, где фиксируется точка отката, иначе строку убрать; alias-check и sha-верификация Starter Ritual к нему не применяются (тег — его каноническая нотация). -->
+<!-- Синхронность канона: COPY-ME блоки в session-consolidation-prompt.md (## Session Provenance) — тот же текст; будущие расширения MODE (кандидат R-1) правят оба файла одним коммитом. -->
 <!-- (pre-drift) Перед вставкой сверьте <sha> с именем каталога .engine/<sha>, из которого ведётся сессия. -->
 - **worktree-path:** [actual working directory of the session, e.g. `/home/ea/council`]
-- **MODE:** dev-dogfood/v3@9662fb7 <!-- канон rule 2: <режим>/<версия>@<pin> (пример-значение, заменить); dev-engine сессии: `MODE: dev-engine`; догфуд с программным модератором Phase 4: `MODE: dev-moderator` (сессионный каталог структурирован, `tools/moderator_cli.py`, см. `index.md` §Mode — Programmatic Moderator); никогда голый алиас -->
+- **MODE:** dev-dogfood/v3@9662fb7 <!-- канон rule 2: <режим>/<версия>@<pin> (пример-значение, заменить); dev-engine сессии: `MODE: dev-engine`; operational-сессии: `MODE: operational/<версия>`; никогда голый алиас -->
 - **engine:** draft@9662fb7 <!-- пример-значение (реальное из COPY-ME); regulation this session is conducted by: `v2.x.y@<sha>` operational/engine; `draft@<sha>` dogfood (draft frozen Phase 1 → consensus-doc) -->
-- **arbiter:** [semver@sha for gate windows | n/a (reason) otherwise] <!-- required field; value and criteria owned by arbiter-gate-rules.md L9–10 (gate sessions: two pins, engine + arbiter) -->
+- **arbiter:** [semver@sha for gate windows | n/a (reason) otherwise] <!-- required field; value and criteria owned by arbiter-gate-rules.md L9–10 (gate sessions: two pins, engine + arbiter); non-gate `n/a (<reason>)` is the legal non-pin form named in `index.md` §Starter Ritual -->
+- **rollback-anchor:** [<tag> = <full 40-hex sha>] <!-- optional — only when the session records a rollback point (operational/switch-over); omit the line otherwise; informational anchor, not a pin (`index.md` §Starter Ritual) -->
 - **backlog_id:** [set ONLY when this brief is raised from a backlog entry, e.g. `BLG-abc12345-2`; omit the line entirely otherwise; cross-reference per `index.md` §Phase 5 Extension — Project-Wide Promotion Gate]
 - **pin:** [draft-freeze-<N> tag — required for dogfood gate windows; omit otherwise] <!-- gate-window notation per arbiter-gate-rules.md; operator decision Q1, sess-fix-brief-provenance -->
 - **operator-language-rule:** норма — `docs/spec/operator-communication/index.md` §Operator Communication; текст нормы не копируется — ссылка по пути. <!-- обязательная строка брифа: оркестратор передаёт её каждой роли при dispatch (Phase 2/3); блок «Термины, впервые упомянутые в этом отзыве» и агрегация в «Термины сессии» — по §6.1 и `index.md` §Output Structure (consensus sess-v5-operator-communication D3) -->

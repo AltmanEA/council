@@ -215,6 +215,51 @@ class TestBriefHeaderAdvisory(unittest.TestCase):
         self.assertEqual(rule, f"{_RULE_BASE}-mode")
         self.assertEqual(sev, "low")
 
+    def test_t8_mode_boundary_legal_forms(self):
+        """Known mode exactly or followed by `/` is legal."""
+        for token in ("operational", "operational/v5.0.0",
+                      "operational/v5.0.0@9205a99",
+                      "dev-engine", "dev-engine/v3.0.0@3b7ea06",
+                      "dev-dogfood", "dev-dogfood/v3@9662fb7",
+                      "fallback"):
+            body = (_PROVENANCE_HEADER.format(session_id="sess-demo")
+                    + f"- **mode:** `{token}`\n"
+                    + _CANONICAL_ENGINE)
+            fs = _filter_for_file(_Fixture(body=body).findings(),
+                                  "task-brief.md")
+            mode_fs = [f for f in fs
+                       if f["rule"] == f"{_RULE_BASE}-mode"]
+            self.assertEqual(mode_fs, [], token)
+
+    def test_t8_mode_lookalike_prefix_rejected(self):
+        """A known mode name as a bare prefix of another token is unknown."""
+        for token in ("operationalXYZ", "operational_extra",
+                      "dev-dogfoodish", "dev-engineer", "fallback2"):
+            body = (_PROVENANCE_HEADER.format(session_id="sess-demo")
+                    + f"- **mode:** `{token}`\n"
+                    + _CANONICAL_ENGINE)
+            fs = _filter_for_file(_Fixture(body=body).findings(),
+                                  "task-brief.md")
+            mode_fs = [f for f in fs
+                       if f["rule"] == f"{_RULE_BASE}-mode"]
+            self.assertEqual(len(mode_fs), 1, token)
+            self.assertEqual(mode_fs[0]["severity"], "low", token)
+
+    def test_t8_rollback_anchor_does_not_break_header_parse(self):
+        """Optional rollback-anchor field is skipped, not treated as prose
+        end-of-block, so fields after it still parse."""
+        body = (_PROVENANCE_HEADER.format(session_id="sess-demo")
+                + "- **mode:** `operational/v5.0.0`\n"
+                + _CANONICAL_ENGINE
+                + "- **rollback-anchor:** v5.0.0 = "
+                  "9205a99e13a6f7a7f32a4003129b7776537770fe\n"
+                + _ANALYZER_MEDIUM)
+        fs = _filter_for_file(_Fixture(body=body).findings(), "task-brief.md")
+        self.assertEqual([f for f in fs if f["rule"] == f"{_RULE_BASE}-mode"],
+                         [])
+        self.assertEqual(len([f for f in fs
+                              if f["rule"] == f"{_RULE_BASE}-analyzer"]), 1)
+
     # ---- T9: analyzer_enabled ↔ Classification consistency ---------------
 
     def test_t9_complex_false_no_reason(self):
