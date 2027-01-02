@@ -26,34 +26,87 @@ def _read_brief_lines(root: str, rel: str):
         return None
 
 
+def _visible_lines(lines: list):
+    """Lines with HTML comments (single- and multi-line) removed so the
+    commented COPY-ME example inside a template never counts as a field
+    declaration."""
+    in_comment = False
+    for line in lines:
+        text = line
+        if in_comment:
+            end = text.find("-->")
+            if end == -1:
+                continue
+            text = text[end + 3:]
+            in_comment = False
+        while "<!--" in text:
+            start = text.find("<!--")
+            end = text.find("-->", start + 4)
+            if end == -1:
+                text = text[:start]
+                in_comment = True
+                break
+            text = text[:start] + text[end + 3:]
+        yield text
+
+
+def _is_provenance_heading(stripped: str) -> bool:
+    """True for ``## Session Provenance`` and the operational-template form
+    ``## Provenance (mandatory, copied to consensus-doc header)``."""
+    if not stripped.startswith("## "):
+        return False
+    heading = stripped[3:].strip()
+    return (heading == "Session Provenance"
+            or heading.startswith("Session Provenance ")
+            or heading.startswith("Session Provenance(")
+            or heading == "Provenance"
+            or heading.startswith("Provenance ")
+            or heading.startswith("Provenance("))
+
+
 def _has_session_provenance(lines: list) -> bool:
     """True when the brief declares Provenance intent: inline ``session:/
-    session-id:`` with non-empty value OR a ``## Session Provenance`` heading
-    followed by at least one non-empty ``worktree-path:`` / ``mode:`` /
-    ``engine:`` field line."""
-    for line in lines:
+    session-id:`` with non-empty value, OR a ``## Session Provenance`` /
+    ``## Provenance ...`` heading followed by at least one non-empty
+    ``worktree-path:`` / ``mode:`` / ``engine:`` field line, OR a top-level
+    operational header declaring both ``MODE:``/``mode:`` and ``engine:``
+    with non-empty values (e.g. ``MODE: operational/v5.0.0`` +
+    ``engine: v5.0.0@9205a99``)."""
+    visible = list(_visible_lines(lines))
+    for line in visible:
         v = _field_declaration(line, "session")
         if v is not None and v != "":
             return True
         v = _field_declaration(line, "session-id")
         if v is not None and v != "":
             return True
-    # Heading-based provenance: ## Session Provenance + at least one
-    # non-empty worktree-path/mode/engine field line after it.
+    # Heading-based provenance: ## Session Provenance / ## Provenance ... +
+    # at least one non-empty worktree-path/mode/engine field line after it.
     in_provenance_heading = False
-    for line in lines:
+    for line in visible:
         stripped = line.strip()
-        if stripped == "## Session Provenance":
+        if _is_provenance_heading(stripped):
             in_provenance_heading = True
             continue
         if in_provenance_heading:
             if stripped.startswith("## "):
-                break
+                in_provenance_heading = False
+                continue
             for key in ("worktree-path", "mode", "engine"):
                 v = _field_declaration(stripped, key)
                 if v is not None and v != "":
                     return True
-    return False
+    # Operational header without a heading: non-empty MODE plus engine.
+    has_mode = False
+    has_engine = False
+    for line in visible:
+        v = _field_declaration(line, "mode")
+        if v is not None and v != "":
+            has_mode = True
+        v = _field_declaration(line, "engine")
+        if v is not None and v != "":
+            has_engine = True
+    return has_mode and has_engine
 
 
 def _parse_wal_lines(text: str) -> list:

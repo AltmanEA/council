@@ -16,7 +16,8 @@ BLG-sess-doc-4. Missing/unreadable files are skipped (never crash the scan).
 import os
 
 from .finding import _finding
-from .brief_io import _field_declaration, _brief_files_under_sessions
+from .brief_io import (_field_declaration, _field_declared,
+                       _brief_files_under_sessions)
 
 _CA3_INTENT_KEY = "enable_clarification_pass"
 _CA3_SKIP_KEYS = ("ca3_skipped", "ca3_skip_reason")
@@ -54,7 +55,7 @@ def check_ca3_skipguard(root: str) -> list:
             if val is not None and val.startswith("true"):
                 intent = True
             for key in _CA3_SKIP_KEYS:
-                if _field_declaration(line, key) is not None:
+                if _field_declared(line, key):
                     skip_documented = True
         if not intent or skip_documented:
             continue  # pass not intended, or skip already documented

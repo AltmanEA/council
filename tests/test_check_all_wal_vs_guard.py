@@ -566,5 +566,82 @@ class TestKickoffHashPresence(unittest.TestCase):
         self.assertEqual(self.presence_findings(), [])
 
 
+class TestOperationalProvenance(unittest.TestCase):
+    """Operational v5 briefs carry provenance under ``## Provenance (...)``
+    with ``MODE: operational/<version>`` / ``engine: <version>@<sha>`` (and
+    sometimes as a top-level header without a heading). Both forms must
+    activate wal-vs-guard; commented template examples must not."""
+
+    _OPERATIONAL_HEADING = """\
+# Session Task Brief
+
+## Provenance (mandatory, copied to consensus-doc header)
+- **worktree-path:** C:\\workspace\\council
+- **MODE:** operational/v5.0.0
+- **engine:** v5.0.0@9205a99
+- **arbiter:** n/a (meta, no gate)
+"""
+
+    _OPERATIONAL_TOP_LEVEL = """\
+# Session Task Brief
+
+MODE: operational/v5.0.0
+engine: v5.0.0@9205a99
+arbiter: n/a (meta, no gate)
+"""
+
+    _TEMPLATE_WITH_COMMENTED_COPY_ME = """\
+# Session Task Brief
+
+## Provenance (mandatory, copied to consensus-doc header)
+<!-- COPY-ME (commented example):
+MODE: dev-dogfood/v3@9662fb7
+engine: draft@9662fb7
+arbiter: v0.6.1@3d29792 -->
+- **worktree-path:**
+- **MODE:**
+- **engine:**
+"""
+
+    def test_operational_heading_form_is_active(self):
+        fx = _Fixture(brief=self._OPERATIONAL_HEADING, wal=None)
+        fs = fx.findings()
+        self.assertEqual(len(fs), 1)
+        self.assertEqual(fs[0]["rule"], _RULE)
+        self.assertEqual(fs[0]["severity"], "medium")
+
+    def test_operational_heading_form_with_pair_is_silent(self):
+        fx = _Fixture(
+            brief=self._OPERATIONAL_HEADING,
+            wal=_wal_lines([
+                {"transition": "starter-ritual", "status": "pre"},
+                {"transition": "starter-ritual", "status": "post"},
+            ]))
+        self.assertEqual(fx.findings(), [])
+
+    def test_operational_top_level_header_is_active(self):
+        fx = _Fixture(brief=self._OPERATIONAL_TOP_LEVEL, wal=None)
+        fs = fx.findings()
+        self.assertEqual(len(fs), 1)
+        self.assertEqual(fs[0]["rule"], _RULE)
+
+    def test_commented_template_copy_me_not_active(self):
+        fx = _Fixture(brief=self._TEMPLATE_WITH_COMMENTED_COPY_ME, wal=None)
+        self.assertEqual(fx.findings(), [])
+
+    def test_operational_header_without_engine_not_active(self):
+        fx = _Fixture(
+            brief="# Session Task Brief\n\nMODE: operational/v5.0.0\n",
+            wal=None)
+        self.assertEqual(fx.findings(), [])
+
+    def test_heading_with_arbiter_only_not_active(self):
+        fx = _Fixture(
+            brief=("# Session Task Brief\n\n## Provenance\n\n"
+                   "- arbiter: n/a (meta)\n"),
+            wal=None)
+        self.assertEqual(fx.findings(), [])
+
+
 if __name__ == "__main__":
     unittest.main()

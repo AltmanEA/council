@@ -163,6 +163,27 @@ class TestCa3SkipguardAdvisory(unittest.TestCase):
         os.remove(os.path.join(fx.sess, "task-brief.md"))
         self.assertEqual(fx.findings(), [])
 
+    def test_skip_reason_only_with_annotation_counts(self):
+        # a ca3_skip_reason line whose value carries a trailing annotation
+        # (dash or parenthetical) still documents the skip
+        for line in (
+                "- **ca3_skip_reason:** `meta` — исследовательский консилиум\n",
+                "- ca3_skip_reason: simple - note\n",
+                "- **ca3_skip_reason:** operator (облегчённый протокол)\n"):
+            fx = _Fixture(brief=_INTENT + "\n" + line)
+            self.assertEqual(fx.findings(), [], line)
+
+    def test_skip_skipped_with_annotation_counts(self):
+        fx = _Fixture(brief=_INTENT + "\n- **ca3_skipped:** true — meta\n")
+        self.assertEqual(fx.findings(), [])
+
+    def test_skip_reason_prose_like_value_not_declaration(self):
+        # `ca3_skip_reason: meta is documented` is prose, not a declaration:
+        # the trailing text is neither a parenthetical nor a dash annotation
+        fx = _Fixture(
+            brief=_INTENT + "\nca3_skip_reason: meta is documented\n")
+        self.assertEqual(len(fx.findings()), 1)
+
     def test_prose_mention_not_flagged(self):
         # a PROSE mention of `enable_clarification_pass: true` inside a bullet
         # (followed by more words) is a declaration site reference, NOT a
