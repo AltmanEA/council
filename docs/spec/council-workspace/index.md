@@ -1,7 +1,7 @@
 # Council Workspace and Regulation Conventions
 
 id: council-workspace
-Version: 0.2.0
+Version: 0.2.1
 Status: active
 Abstraction: protocol
 changelog-path: CHANGELOGS/council-workspace.changes.md
@@ -170,4 +170,3 @@ pattern, not a Selector-local one.)
 - `boundary:documenter-service` — Documenter specification and implementation guide (document home)
 - `docs/spec/selector/index.md` — Selector specification and §Guarantees matrix (detailed carrier under §Guarantee Enforceability Marking)
 - `tools/README.md` — Council tool inventory and rule coverage
-- `fallback/index.md` — operational fallback procedure (frozen v1 tree)

@@ -1,3 +1,4 @@
+<!-- CHANGES v0.18.4: ADR-012: cite documentation-rules section 3.3 via boundary handle (external anchor) -->
 <!-- CHANGES v0.18.3: step 2: backlog-schema rule group belongs to check_protocol.py -->
 <!-- CHANGES v0.6.2: step 2: audit engine reference split into document and protocol engines -->
 <!-- CHANGES v0.5.2 / v0.18.2: step 1 boundary refactor: layer-2 and decisions cite documenter-service via the boundary handle -->

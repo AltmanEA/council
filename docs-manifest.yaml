@@ -56,7 +56,7 @@ documents:
   - id: council-workspace
     path: docs/spec/council-workspace/index.md
     title: Council Workspace and Regulation Conventions
-    version: 0.2.0
+    version: 0.2.1
     status: active
     abstraction: protocol
     type: spec
@@ -170,7 +170,7 @@ documents:
   - id: execution-runtime
     path: docs/spec/execution-runtime/index.md
     title: Execution Runtime & Session Lifecycle
-    version: 0.9.0
+    version: 0.9.1
     status: draft
     abstraction: protocol
     type: spec
@@ -265,7 +265,7 @@ documents:
   - id: planned-architecture-decisions
     path: docs/spec/planned-architecture/decisions/index.md
     title: Decisions Index
-    version: 0.18.3
+    version: 0.18.4
     status: draft
     abstraction: reference
     type: spec
@@ -353,7 +353,7 @@ documents:
   - id: selector
     path: docs/spec/selector/index.md
     title: Selector
-    version: 0.11.0
+    version: 0.11.1
     status: draft
     abstraction: conceptual
     type: spec

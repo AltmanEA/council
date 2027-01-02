@@ -2,7 +2,7 @@
 <!-- @id: D-VXTXVE5QXZ | @annotation: Layer-1 Execution Runtime spec: control plane, phase machine, persistence, escalation routing | @version: 1 | @status: draft | @changelog: applied p1-card2-5QXZ -->
 
 id: execution-runtime
-Version: 0.9.0
+Version: 0.9.1
 Status: draft
 Abstraction: protocol
 references: [service-contract, operator-ingress]
@@ -180,4 +180,3 @@ If orchestration outgrows Layer 1, extract an Orchestration Core behind Layer 1'
 - `archive/operator-ingress/index.md` — transport, identity, escalation delivery (SUPERSEDED, archived)
 - `planned-architecture/layer-1.md` — architecture summary
 - `planned-architecture/layer-0.md` — deterministic protocol functions
-- `fallback/index.md` — manual fallback procedure

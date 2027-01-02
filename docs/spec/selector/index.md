@@ -2,7 +2,7 @@
 <!-- @id: D-5Z2KKGSVZV | @annotation: Selector contract: read-only retrieval utility, Layer 1/2 forms, input/output contracts, observability, guarantees matrix | @version: 1 | @status: draft | @changelog: applied c1-d-5z2kkgsvzv -->
 
 id: selector
-Version: 0.11.0
+Version: 0.11.1
 Status: draft
 Abstraction: conceptual
 changelog-path: CHANGELOGS/selector.changes.md
@@ -135,6 +135,5 @@ class assignments below — it links there for the requirement, never restates i
 - `boundary:documenter-service` — analogous non-participant utility/service pattern and thin-concept principles
 - `AGENTS.md` — context routing and documentation read rules
 - `docs-manifest.yaml` — authoritative index for project documentation paths/IDs
-- `fallback/index.md` — fallback-mode session procedure and artifact conventions
 - `docs/spec/execution-runtime/index.md` — future runtime/layering design target (Selector as Supporting Service direction)
 - `docs/spec/glossary/index.md` — project terminology (e.g. Supporting Service, Primary/Subagent)

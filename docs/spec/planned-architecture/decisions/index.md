@@ -2,7 +2,7 @@
 <!-- @id: D-P701N9NX01 | @annotation: Central registry of binding ADRs; identifiers assigned only here; superseded rows preserved as historical record | @version: 1 | @status: draft | @changelog: applied a1-d-p701n9nx01 -->
 
 id: planned-architecture-decisions
-Version: 0.18.3
+Version: 0.18.4
 Status: draft
 Abstraction: reference
 changelog-path: CHANGELOGS/planned-architecture.changes.md
@@ -35,7 +35,7 @@ ADR-006–009 originate from `sess-documenter-contract` (2026-11-12); their norm
 | ADR-009 | Documenter MVP architecture: Ports & Adapters, pure core, five ports | `archive/documenter-service/mvp-contract.md` |
 | ADR-010 | `documenter/hashes.json` as rebuildable cache; git history as primary audit trail; `tools/` exempt from hash-store updates | `archive/documenter-service/configuration-guide.md` |
 | ADR-011 | Start of Documenter MVP (Tier 0–1) and tools/ implementation; fallback remains session mode | `AGENTS.md` §1.5 |
-| ADR-012 | Post-Approve automatic RU synchronization: conditional lift of §3.3 suspension; write only via Documentation Worker after Phase 4 write-gates; per-document opt-out; per-run cloud consent | `documentation-rules` §3.3, `/.agents/skills/documentation/SKILL.md` |
+| ADR-012 | Post-Approve automatic RU synchronization: conditional lift of `boundary:documentation-rules` §3.3 suspension; write only via Documentation Worker after Phase 4 write-gates; per-document opt-out; per-run cloud consent | `boundary:documentation-rules` §3.3, `/.agents/skills/documentation/SKILL.md` |
 | ADR-013 | Documenter Tier 2+ dual interlock (amends ADR-007): write branch implemented but dormant behind a policy gate; ADR-007 "no writes" holds for the registered surface (MCP unregistered); Tier 2+ not activatable until the Operator Surface exists as code providing authenticated ingress — the specification alone is not sufficient; editing `documenter_policy.yml` is an activation act reserved to the operator out-of-session | `AGENTS.md` §1.5/§1.7, `archive/documenter-service/mvp-contract.md` §4, `documenter-service/approval-surface.md` |
 | ADR-014 | External Translation Project boundary: the EN→RU translation engine lives in the standalone repository techdoc-translator (CLI contract v1, exit-code API, .env configuration); Council retains only the adapter path (Documentation Worker skill), the verification layer (`check_drift.py`, metadata fingerprint), write authority (Documentation Worker only), RU documents and provenance artifacts; dependency direction is one-way (Council pins the engine via `defaults/translation.lock`); the engine project knows nothing about Council; Documenter integration deferred | `AGENTS.md` §1.6–§1.7, `docs/spec/translation-project/`, `/.agents/skills/documentation/SKILL.md` |
 | ADR-015 | Operator Surface MVP build parameters (from p2 roadmap + p3 impl-plan, operator-confirmed 2026-11-15): MVP session store is a disk-backed JSONL stub behind `Layer1Port` (schema pinned at port definition; stub-annotated; crash-recovery scan/roll-forward deferred); pre_check timeout boot-fixed constant 5s via `PRE_CHECK_TIMEOUT`; `unavailable` verdict = timeout-and-continue with warning event | `operator-ingress/index.md`, `archive/sessions/p3-operator-surface-impl-plan/consensus-doc.md` |

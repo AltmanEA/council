@@ -1,3 +1,4 @@
+<!-- CHANGES v0.11.1: cross-reference cleanup: remove dangling fallback/index.md identifier (absent on v6-dev; implementation territory) -->
 <!-- CHANGES v0.11.0: step 1 boundary refactor: guarantee requirement pointer moved to council-workspace; document-format-library and documenter-service cited via boundary handles -->
 <!-- CHANGES v0.10.0: Guarantees matrix: pointer to documentation-rules §7.10 canonical requirement (consensus sess-v3-sel-1-closure) -->
 <!-- CHANGES v0.9.0: Add cross-reference to document-format-library (A5 read-side interface spec) -->
