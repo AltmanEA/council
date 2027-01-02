@@ -151,7 +151,7 @@
 - severity: high
 - impact: premature code wastes effort before runtime consumer
 - status: resolved
-- annotation: sess-v3-sel-2-markers (2026-12-02, operator approve of packet B) — output-surface markers + PRESENCE-ONLY `guarantee-marker` predicate activated via the first live-marker dogfood (operator Q2=C "earlier of the two"; consumer-event = sessions/sess-v3-sel-2-markers/selector-SEL-SEL2-001.md), discharged the deferred_by: BLG-sess-sel-1 link. Entry REMAINS OPEN: class-correctness validation + honestly-computed (ME) tokens still require the deterministic code consumer (code-Moderator or equivalent programmatic caller); stagnation rule inherited (2 operational council cycles).
+- annotation: sess-v3-sel-2-markers (2026-12-02, operator approve of packet B) — output-surface markers + PRESENCE-ONLY `guarantee-marker` predicate activated via the first live-marker dogfood (operator Q2=C "earlier of the two"; consumer-event = selector-SEL-SEL2-001 audit (file not retained; see sessions/sess-v3-sel-2-markers/consensus-doc.md)), discharged the deferred_by: BLG-sess-sel-1 link. Entry REMAINS OPEN: class-correctness validation + honestly-computed (ME) tokens still require the deterministic code consumer (code-Moderator or equivalent programmatic caller); stagnation rule inherited (2 operational council cycles).
 - justification_hash: sha256:b93d4e2d3800c301c3f92c4fcedc8dfd7c04f57f3fb0f28f7c937feb587fb9b4
 
 - criteria void: 2026-12-23 (reopen_criteria «first deterministic caller of the selector» погашен: ни code-consumer (тег d4-closed-2026-12-12), ни Selector-контура (удалён d2a609c) — объект отсутствует; D5 archaeology D2)
