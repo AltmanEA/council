@@ -1,3 +1,4 @@
+<!-- CHANGES v0.11.1: closing step: shipped subset prose lists the bump classifier and shared text helpers (matches project-boundaries 0.5.0) -->
 <!-- CHANGES v0.11.0: step 2: document-home shipped subset includes the document audit engine and shared text helpers -->
 <!-- CHANGES v0.10.0: step 1 boundary refactor: host core documentation corpus includes the documentation canon exported from the pinned document-home tag; core classification table and build stage updated -->
 <!-- CHANGES v0.9.0: ownership boundary, shipped subsets, pin semantics and reverse pin delivery consolidated into project-boundaries; distribution spec keeps mechanics and links the new spec -->
